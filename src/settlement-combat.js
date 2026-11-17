@@ -13,6 +13,12 @@
   const residentMotion=new Map(),residentLastPosition=new Map();
   let transitLastFrame=0,alarmRing=null;
   let combat=null;
+  // /assedio (reverse siege, settlement-attack.js): the player commands the besiegers. They stay
+  // the engine's `enemy` side (assault AI, storms, rams), tagged faction 'player_army'; the
+  // castle's garrison (`units`) is left to the defence AI. Outside that mode nothing changes.
+  const attackMode=()=>!!window.__CONQUER_ATTACK_MODE__;
+  const isArmy=e=>!!e&&e.faction==='player_army';
+  const armyUnits=()=>(combat?.enemy||[]).filter(e=>isArmy(e)&&!e.defeated&&!(e.stats&&e.stats.hp<=0)&&!e.routing);
   const archerCache=new Map();
   const mobileArcherCache=new WeakMap();
   let archerRoster=[],nextArcherRosterAt=0,archerRosterSize=-1;
@@ -635,7 +641,9 @@
     }
     if(next!==alertState){
       alertState=next;
-      if(next==='general')status('GENERAL ALARM — hostile unit spotted in safe zone');
+      // /assedio: the alarm is the besieged castle's, seen from outside.
+      if(attackMode()){if(next!=='clear')status(next==='general'?'Il castello suona l\'allarme generale: vi hanno visti dentro la cinta':'Le sentinelle del castello vi hanno avvistati')}
+      else if(next==='general')status('GENERAL ALARM — hostile unit spotted in safe zone');
       else if(next==='local')status('LOCAL ALERT — hostile unit spotted inside yellow zone');
       else status('No hostile contacts in protected zones');
     }
@@ -857,6 +865,7 @@
     return true;
   }
   function issueGroupMove(target){
+    if(window.__CONQUER_ATTACK_MODE__)return armyGroupMove(target);
     const units=combat.units.filter(u=>selectedIds.has(u.id)&&!u.defeated&&!u.routing);
     if(!units.length)return;
     const centroid={x:units.reduce((sum,u)=>sum+u.x,0)/units.length,y:units.reduce((sum,u)=>sum+u.y,0)/units.length};
@@ -1347,6 +1356,77 @@
     status(ok?ok+' unit(s) sent onto the wall':'No stair (tower or gate) leads onto this wall');
     return ok;
   }
+  // ---------- /assedio: the player's besieging army ----------
+  // A move order puts a man on 'hold': he walks there, then answers only foes within HOLD_R and
+  // walks back to his post. 'free' hands him to the attackers' own AI (sectors, rams, keep).
+  // Joining an engine (a storm) gives him to its assault AI, as for the AI attackers.
+  const HOLD_R=4;
+  const selectedArmy=()=>armyUnits().filter(e=>selectedIds.has(e.id));
+  function armyLegs(e,goal){
+    if(unitWall(e)||e.climbing)return planLegs(e,{ground:goal},{down:'stairs'})||planLegs(e,{ground:goal},{down:'storm'});
+    const leg=groundLeg(e,goal,e),end=leg.points.at(-1);
+    if(leg.points.length>=2&&end&&Math.hypot(end.x-goal.x,end.y-goal.y)<.6)return[leg];
+    return legsViaGate(e,goal);
+  }
+  function armyOrder(e,goal,stance='hold'){
+    const legs=armyLegs(e,goal);if(!legs)return false;
+    Object.assign(e,{assault:null,cameDown:false,campaignLegs:false,atKeep:false,stance,order:{x:goal.x,y:goal.y},legs,nextThink:0});
+    return true;
+  }
+  function armyGroupMove(target){
+    const units=selectedArmy();if(!units.length)return;
+    const c={x:units.reduce((s,u)=>s+u.x,0)/units.length,y:units.reduce((s,u)=>s+u.y,0)/units.length};
+    // A tight block keeps the formation but squeezes long columns to at most 6U across.
+    const spread=Math.max(...units.map(u=>Math.hypot(u.x-c.x,u.y-c.y)),.01),k=Math.min(1,6/spread);
+    let moved=0;
+    for(const u of units)if(armyOrder(u,point(target.x+(u.x-c.x)*k,target.y+(u.y-c.y)*k)))moved++;
+    if(moved)changed();
+    status(moved+'/'+units.length+' uomini in marcia'+(State.clock.speed===0&&moved?' · tempo in pausa: premi 1×':'')+(moved<units.length?' · '+(units.length-moved)+' senza percorso':''));
+  }
+  // Clicking a wall top with men selected: they join the ladder or tower on that stretch.
+  function armyWallOrder(loc){
+    const units=selectedArmy();if(!units.length)return;
+    const storm=(combat.storms||[]).find(s=>!s.done&&!s.burnt&&s.wallId===loc.wallId&&['ladder','tower'].includes(s.kind));
+    if(!storm){
+      const p=WW()?.at(loc);if(p)armyGroupMove(p);
+      status('Nessuna scala o torre su questo tratto: piazzane una, poi manda gli uomini');return;
+    }
+    for(const e of units)Object.assign(e,{assault:storm.id,stance:'assault',legs:null,nextThink:0,cameDown:false});
+    changed();status(units.length+' uomini all\'assalto da '+(storm.kind==='ladder'?'la scala':'la torre'));
+  }
+  function setArmyStance(units,stance){
+    let n=0;
+    for(const e of units){
+      if(stance==='hold'){if(!e.assault||e.wall)continue;Object.assign(e,{assault:null,stance:'hold',order:{x:e.x,y:e.y},legs:null,nextThink:0})}
+      else Object.assign(e,{stance,order:null,campaignLegs:false,nextThink:0,...(e.wall||e.assault?{}:{legs:null})});
+      n++;
+    }
+    if(n)changed();return n;
+  }
+  function holdThink(e,now){
+    if(e.engaged||e.climbing||unitWall(e)||now<(e.nextThink||0)||e.legs?.length)return;
+    e.nextThink=now+THINK_S*1000;
+    if((e.combatKind||e.kind)!=='archer'){
+      const foe=best(combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&!u.climbing&&Math.hypot(u.x-e.x,u.y-e.y)<=HOLD_R&&sameArea(u,e)),u=>Math.hypot(u.x-e.x,u.y-e.y));
+      if(foe){if(Math.hypot(foe.x-e.x,foe.y-e.y)>.7){const leg=groundLeg(e,foe,e);if(leg.points.length>=2)e.legs=[leg]}return}
+    }
+    const o=e.order;
+    if(o&&Math.hypot(o.x-e.x,o.y-e.y)>1.5&&seekBudget>0){seekBudget--;const legs=armyLegs(e,o);if(legs)e.legs=legs}
+  }
+  // Who goes to a new engine: the AI attackers all go (the dev assault); the player's army sends
+  // the men selected, or else the nearest free ones, as many as the engine needs.
+  let autoRig=false;
+  const STORM_MEN={ladder:6,tower:8,keep:6};
+  function stormRecruits(storm){
+    const legacy=combat.enemy.filter(e=>livingUnit(e)&&!e.wall);
+    if(!attackMode()||autoRig)return legacy;
+    const need=storm.kind==='ram'?RAM_CREW[storm.variant]+2:STORM_MEN[storm.kind]||6;
+    const picked=selectedArmy().filter(e=>!e.wall&&!e.climbing);
+    const pool=picked.length?picked:armyUnits().filter(e=>!e.wall&&!e.climbing&&!e.assault&&(e.combatKind||e.kind)!=='archer'&&(e.combatKind||e.kind)!=='knight')
+      .sort((a,b)=>dist(a,storm.foot)-dist(b,storm.foot)).slice(0,need);
+    for(const e of pool){e.stance='assault';e.order=null}
+    return pool;
+  }
   // Storm points: an assault ladder or tower set against a wall (ConquerSiege.assaultCheck).
   function addStorm(kind,loc){
     const ww=WW(),f=ww.frame(loc),s=f.wall,level=structureLevel(s);
@@ -1368,9 +1448,9 @@
     }
     const storm={id:'storm-'+uid(),kind,wallId:s.id,t:loc.t,foot,origin,heading,level};
     (combat.storms||(combat.storms=[])).push(storm);
-    // Every hostile outside joins the assault.
+    // Every hostile outside joins the assault (/assedio: the men the player sends).
     let n=0;
-    for(const e of combat.enemy)if(livingUnit(e)&&!e.wall){e.assault=storm.id;e.legs=null;e.nextThink=0;n++}
+    for(const e of stormRecruits(storm)){e.assault=storm.id;e.legs=null;e.nextThink=0;n++}
     changed();status((kind==='ladder'?'Ladder':'Assault tower')+' set against the wall · '+n+' attacker(s)');
     return storm;
   }
@@ -1388,7 +1468,7 @@
       foot:{x:g.base.x+g.frame.outward.x*.45,y:g.base.y+g.frame.outward.y*.45}};
     (combat.storms||(combat.storms=[])).push(storm);
     let n=0;
-    for(const e of combat.enemy)if(livingUnit(e)&&!e.wall){e.assault=storm.id;e.legs=null;e.nextThink=0;e.cameDown=false;n++}
+    for(const e of stormRecruits(storm)){e.assault=storm.id;e.legs=null;e.nextThink=0;e.cameDown=false;n++}
     changed();status('Ladder set against the Mastio door · '+n+' attacker(s)');
     return storm;
   }
@@ -1447,7 +1527,7 @@
       foot:{x:origin.x+out.x*1.2,y:origin.y+out.y*1.2}};
     (combat.storms||(combat.storms=[])).push(storm);
     let n=0;
-    for(const e of combat.enemy)if(livingUnit(e)&&!e.wall){e.assault=storm.id;e.legs=null;e.nextThink=0;e.cameDown=false;n++}
+    for(const e of stormRecruits(storm)){e.assault=storm.id;e.legs=null;e.nextThink=0;e.cameDown=false;n++}
     changed();status('Ram set against the gate · '+n+' attacker(s)');
     return storm;
   }
@@ -1937,9 +2017,13 @@
     if((combat.storms||[]).some(s=>s.kind==='ram'&&s.gateId===gate.id&&(!s.done||s.burnt&&performance.now()-(s.burntAt||0)<ENGINE_REBUILD_MS)))return;
     const keep=new Map(combat.enemy.map(e=>[e,{assault:e.assault,legs:e.legs,cameDown:e.cameDown}]));
     // Eight free men-at-arms bring up the covered ram; fewer carry the light one.
-    const free=combat.enemy.filter(e=>livingUnit(e)&&!e.routing&&(e.combatKind||e.kind)==='infantry'&&!e.assault&&!unitWall(e));
+    // The player's own men on hold are not taken from their post.
+    const free=combat.enemy.filter(e=>livingUnit(e)&&!e.routing&&(e.combatKind||e.kind)==='infantry'&&!e.assault&&!unitWall(e)&&(!isArmy(e)||e.stance==='free'));
+    // /assedio: no men-at-arms free (archers and knights do not work a ram): no ram left unmanned.
+    if(attackMode()&&!free.length)return;
     const variant=free.length>=RAM_CREW.covered?'covered':'light';
-    const storm=addRamStorm(gate,variant);if(!storm)return;
+    autoRig=true;let storm;try{storm=addRamStorm(gate,variant)}finally{autoRig=false}
+    if(!storm)return;
     const crew=new Set(free.sort((a,b)=>dist(a,near)-dist(b,near)).slice(0,RAM_CREW[variant]+2));
     for(const e of combat.enemy){const k=keep.get(e);if(k&&!crew.has(e)){e.assault=k.assault;e.legs=k.legs;e.cameDown=k.cameDown}}
   }
@@ -2056,12 +2140,16 @@
   function tick(dt){
     if(!combat||!activeWell()||!Number.isFinite(dt)||dt<=0)return;
     dt=Math.min(dt,.25);
+    // /assedio is a set battle: no wolves, outlaws or random threats join it.
+    if(!attackMode()){
     window.ConquerWolves?.tick(dt);
     // Outlaws (brigands, bandit lair, raiders) are ordinary enemy entities;
     // their spawning and AI belong to settlement-outlaws.js.
     window.ConquerOutlaws?.tick(dt);
     // The threat generator decides, once a game day, what appears next.
     window.ConquerThreats?.tick(dt);
+    }
+    window.ConquerAttack?.tick?.(dt);
     window.ConquerCamp?.synchronize();
     const thinkAt=performance.now();seekBudget=window.__conquerSeekOff?0:3;   // QA switch: compare with no seeking
     if(combat.enemy.length&&!window.__conquerSeekOff){const foes=hostileFoes();if(foes.length)for(const u of combat.units)defenderThink(u,thinkAt,foes)}
@@ -2109,6 +2197,7 @@
       if(!livingUnit(e)||e.routing)continue;
       if(e.assault)assaultThink(e,nowMs);
       else if(e.torch)torchThink(e,nowMs);
+      else if(isArmy(e)&&e.stance!=='free')holdThink(e,nowMs);
       else if(!e.digging&&e.kind!=='wolf'&&!e.neutral){const d=circleData();if(d)campaignThink(e,nowMs,d);else raidThink(e,nowMs)}
       if(e.legs?.length&&stepLegs(e,dt,e.kind==='knight'||e.combatKind==='knight'?1.5:.8))moved=true;
     }
@@ -2240,7 +2329,8 @@
       draw();return;
     }
     if(kind==='combat-orders'||kind==='select'){
-      const hit=combat.units.filter(u=>!u.defeated&&!u.routing&&!u.campState&&dist(u,p)<1.1)
+      // /assedio: the player selects his besiegers, never the castle's garrison.
+      const hit=(attackMode()?armyUnits():combat.units).filter(u=>!u.defeated&&!u.routing&&!u.campState&&dist(u,p)<(attackMode()?.6:1.1))
         .sort((a,b)=>dist(a,p)-dist(b,p))[0];
       // The player's warships take the same orders (settlement-fleet.js).
       if(!hit&&window.ConquerFleet?.selectAt(p,e.shiftKey)){
@@ -2286,9 +2376,9 @@
         const x0=Math.min(drag.start.x,drag.end.x),x1=Math.max(drag.start.x,drag.end.x);
         const y0=Math.min(drag.start.y,drag.end.y),y1=Math.max(drag.start.y,drag.end.y);
         const hits=combat.units.filter(u=>{
-          if(u.defeated||u.routing||u.campState)return false;
+          if(u.defeated||u.routing||u.campState||attackMode())return false;
           const q=w2s(u,.08+(u.z||0));return q.x>=x0&&q.x<=x1&&q.y>=y0&&q.y<=y1;
-        });
+        }).concat(attackMode()?armyUnits().filter(u=>{const q=w2s(u,.08+(u.z||0));return q.x>=x0&&q.x<=x1&&q.y>=y0&&q.y<=y1}):[]);
         selectCombatUnits(hits,drag.shift);
         const shipHits=window.ConquerFleet?.selectInBox(x0,y0,x1,y1,drag.shift)||0;
         if(hits.length||shipHits)setTool({kind:'combat-orders',label:'Orders: click destination'});
@@ -2298,7 +2388,8 @@
       }else if(drag.kind==='combat-orders'&&selectedIds.size&&!drag.shift){
         // Clicking a wall top sends the selection up onto the wall walk.
         const wallHit=WW()?.pickScreen(pointerScreen(e));
-        if(wallHit)issueWallOrder(combat.units.filter(u=>selectedIds.has(u.id)&&!u.defeated&&!u.routing),wallHit);
+        if(wallHit&&attackMode())armyWallOrder(wallHit);
+        else if(wallHit)issueWallOrder(combat.units.filter(u=>selectedIds.has(u.id)&&!u.defeated&&!u.routing),wallHit);
         else issueGroupMove(pointerWorld(e));
       }else if(!drag.shift){
         clearCombatSelection();
@@ -2427,6 +2518,10 @@
   window.ConquerCombat={tick,serialize,restore,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
     dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],
+    // /assedio (settlement-attack.js): the player's army and its orders.
+    army:armyUnits,selectedArmy,selectUnits:(list,additive=false)=>{selectCombatUnits(list,additive);draw()},
+    clearSelection:()=>{clearCombatSelection();draw()},setArmyStance,armyOrder,armyGroupMove,
+    attackState:()=>combat?(combat.attack||null):null,setAttackState:v=>{if(combat){combat.attack=v;changed()}},
     recruitKnight,assignCirclePatrol,addPatrol,removePatrol,withdrawPatrols,townRoundPoints,knightRecruitment:()=>{
       const cap=window.ConquerSiege?.capacity?.()||{},current=(combat?.units||[]).filter(u=>u.kind==='knight'&&!u.defeated).length;
       return {current,limit:Math.min(cap.knights||0,cap.horses||0),rooms:cap.knights||0,horses:cap.horses||0};

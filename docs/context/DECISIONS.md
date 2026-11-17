@@ -1,5 +1,12 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-ATTACK-261117 — Assedio al contrario (17/11/2026)
+
+- **DECISO (product owner, 17/11/2026):** scenario in cui il giocatore arriva in un territorio nemico (per ora IA) e lo assedia. Scelte: pagina `/assedio/` collegata a MARCH; **comando diretto RTS** dell'esercito; castello **Portoreale** (`layouts/TEST.json`); **solo assalto** in questa iterazione (niente blocco, fame o resa).
+- **CONTRATTO TECNICO:** nessun secondo motore. Gli assedianti sono il lato `enemy` di `ConquerCombat` con fazione `player_army` e stance (`hold`, `assault`, `free`); la guarnigione è il lato `units`, guidata dall'IA. Tutto è dietro `window.__CONQUER_ATTACK_MODE__`; fuori dalla pagina il comportamento del motore è invariato. Il castello vive in uno slot `conquer.assedio.schema2.<feudo>`, mai nel salvataggio del Builder né nel cloud.
+- **CONTRATTO CON MARCH:** l'esito `{fief, result: victory|defeat|withdrawn, survivors, start, garrisonLeft}` passa da `localStorage['conquer.march.assaultOutcome']`; la vittoria apre la breccia ma **non annette** (la conquista resta un comando separato, come da `docs/march.md`). Il bottone di TEST di MARCH resta per lo sviluppo.
+- **APERTO:** castello diverso per feudo, bilanciamento, difese IA più ricche (sortite, rinforzo alla porta), integrazione con il futuro World/Feudal (oggi entrambe le parti sono fixture).
+
 ## D-RENDER-3D-261111 — Edifici e fortificazioni solo in 3D; ritiro del renderer 2.5D (11/11/2026)
 
 - **DECISO (utente, 11/11/2026):** edifici, torri, mura, porte ed elementi esterni delle stanze si disegnano solo nel World 3D (WebGL2: `settlement-world3d.js`, mesh di `settlement-castle3d.js` `worldMeshes()`, legno `settlement-wood3d.js`). Il percorso 2.5D painter-sorted (tetti culled, strisce di ordinamento, esterni visti attraverso i muri, es. latrina W1 della PR #155) non si corregge più: si elimina.

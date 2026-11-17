@@ -29,6 +29,9 @@
   const FACTIONS={
     realm:{livery:null},
     dev_hostile:{livery:{main:'#171716',alt:'#e3bd31',mainDark:'#090909',altDark:'#95781a'}},
+    // /assedio: the lord of the besieged castle (its garrison) and the player's own army (realm look).
+    enemy_lord:{livery:{main:'#7d1f24',alt:'#d9d4c4',mainDark:'#4a1013',altDark:'#8f8a7c'}},
+    player_army:{livery:null},
     // Outlaws wear no colours of a lord: undyed wool and forest green.
     outlaw:{livery:{main:'#4a5233',alt:'#7a6446',mainDark:'#2c3120',altDark:'#4c3e2b'}}
   };

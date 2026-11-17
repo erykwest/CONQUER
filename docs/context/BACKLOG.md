@@ -1,5 +1,18 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
 
+### 2026-11-17 — ATTACK-261117 · Assedio al contrario (il giocatore assedia un castello IA)
+
+**IMPLEMENTATO SU BRANCH `feature/reverse-siege`, NON MERGE.** Dettagli in [STATUS](STATUS.md), decisione [D-ATTACK-261117](DECISIONS.md).
+- [x] Pagina `/assedio/` con castello IA (Portoreale, `layouts/TEST.json`) in uno slot di salvataggio separato.
+- [x] Comando diretto dell'esercito: selezione, movimento, macchine (scala, torre, ariete, trabucco, fascine), tieni posizione / assalto libero / assalto generale, ritirata.
+- [x] Difesa IA: porte chiuse, uomini sul muro attaccato, ripiegamento e arcieri del motore esistente.
+- [x] Esito (vittoria, sconfitta, ritirata) con perdite reali restituito a MARCH («Assalto tattico ▸»).
+- [ ] Castello per feudo (layout diversi o generati per taglia) invece di Portoreale per tutti.
+- [ ] Bilanciamento attaccanti/difensori e durata dell'assalto.
+- [ ] Nascondere gli strumenti di costruzione del Builder sul castello nemico.
+- [ ] Blocco, fame e resa (fuori scope di questa iterazione).
+- [ ] Sortite della guarnigione e difesa attiva della porta sotto l'ariete.
+
 ### 2026-11-17 — FIG-HANDS-261117 · Mani e piedi delle figure
 
 **IMPLEMENTATO SU BRANCH `feature/figure-hands-feet`, NON MERGE.** Dettagli in [STATUS](STATUS.md).

@@ -260,7 +260,12 @@
     renderTacticalBackdrop(d);
     if(!activeWell())return;
     const captain=combat.units.find(u=>u.kind==='captain');
-    for(const u of combat.units){
+    // /assedio: the player commands the besiegers (faction player_army, on the enemy side) and the
+    // castle's garrison wears the colours of its lord.
+    const attack=!!window.__CONQUER_ATTACK_MODE__,ownArmy=e=>attack&&e.faction==='player_army';
+    const garrisonLivery=attack?window.ConquerCombatRules?.liveryOf('enemy_lord')||window.ConquerCombatRules?.liveryOf('dev_hostile')||null:null;
+    // (the army's own selection is its ring, drawn with the figures below)
+    for(const u of attack?[]:combat.units){
       if(!selectedIds.has(u.id)||u.defeated||u.campState)continue;
       g.strokeStyle=u.kind==='captain'?'rgba(255,211,116,.86)':'#e3fcac';
       g.lineWidth=1.5;g.setLineDash([5,4]);
@@ -309,7 +314,7 @@
     const sightSources=combat.enemy.length?observers():null;
     withRenderContext(g,()=>{
       for(const soldier of characters){
-        drawPosedFigure(soldier.p,soldier.type,soldier.id,null,soldier.unit,soldier.index,soldier.z);
+        drawPosedFigure(soldier.p,soldier.type,soldier.id,garrisonLivery,soldier.unit,soldier.index,soldier.z);
         if(soldier.unit.defeated)continue;
         // Without the combat animations, a spear thrust line still shows engagement.
         if(!anim&&soldier.type==='spearman'&&soldier.unit.engaged){
@@ -337,14 +342,19 @@
           if(!down&&(!combat.fog||spotted(e,sightSources)))window.ConquerWolves?.draw(g,e);
           continue;
         }
-        if(!spotted(e,sightSources))continue;
-        const livery=window.ConquerCombatRules?.liveryOf(e.faction||'dev_hostile');
+        // The player always sees his own army, in his own colours.
+        if(!ownArmy(e)&&!spotted(e,sightSources))continue;
+        const livery=ownArmy(e)?null:window.ConquerCombatRules?.liveryOf(e.faction||'dev_hostile');
         // Men working a ram have both hands on it: no spear, weapon or shield (e.atRam, ramStep).
         const figure=e.atRam?'unarmed':e.kind==='knight'||e.combatKind==='knight'?'knight':e.kind==='archer'||e.combatKind==='archer'?'archer':e.weapon==='axe'?'axeman':'spearman';
         drawPosedFigure(e,figure,e.id,livery,e,0,.08+(e.z||0));
         if(down)continue;
         if(e.torch)window.ConquerFire?.drawTorch(g,w2s(e,.08+(e.z||0)),State.view.scale,e.id);
-        const p=w2s(e,.08+(e.z||0));g.strokeStyle='#e45151';g.lineWidth=2;
+        const p=w2s(e,.08+(e.z||0)),own=ownArmy(e);
+        // The player's own men: a small ring under the feet that grows with the zoom (blue, pale when selected).
+        if(own){g.strokeStyle=selectedIds.has(e.id)?'#e3fcac':'rgba(95,168,232,.85)';g.lineWidth=selectedIds.has(e.id)?2:1.25;
+          const r=Math.max(2.5,Math.min(10,State.view.scale*2.6));g.beginPath();g.ellipse(p.x,p.y,r,r*.55,0,0,Math.PI*2);g.stroke();continue}
+        g.strokeStyle='#e45151';g.lineWidth=2;
         g.beginPath();g.arc(p.x,p.y-8,11,0,Math.PI*2);g.stroke();
       }
     });
