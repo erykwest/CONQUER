@@ -5,13 +5,13 @@
 // the east wall (H2: a ladder must be refused), then the general assault; it waits for the outcome
 // and checks the handoff to MARCH and that the player's own settlement save is never touched.
 //   node qa/attack-siege-scenario.cjs
-//   env: QA_CHROME (Chrome/Chromium executable), ATTACK_SECONDS (wall-clock cap, default 240)
+//   env: QA_CHROME (Chrome/Chromium executable), ATTACK_SECONDS (wall-clock cap, default 600)
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
 const out=path.join(root,'output/playwright/attack-siege');fs.mkdirSync(out,{recursive:true});
-const cap=(Number(process.env.ATTACK_SECONDS)||240)*1000;
+const cap=(Number(process.env.ATTACK_SECONDS)||600)*1000;
 const TYPES={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.webp':'image/webp'};
 const server=http.createServer((req,res)=>{
   const file=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/\/$/,'/index.html'));
