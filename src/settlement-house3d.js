@@ -18,6 +18,7 @@
   // L4 add the corner turret (turretPart) and roof dormers on the same townhouse body.
   const LEVELS=new Set([1,2,3,4]);
   function handles(s){
+    if(s?.type==='house'&&s.archetype)return !!window.ConquerHouseArchetypes?.ARCHETYPES?.[s.archetype]&&!!DATA()&&!!window.ConquerMesh3D;
     return !!s&&s.type==='house'&&LEVELS.has(houseLevel(s))&&!!DATA()&&!!window.ConquerMesh3D&&
       !(typeof underConstruction==='function'&&underConstruction(s));
   }
@@ -183,6 +184,105 @@
       windowAt(m,pal,d.window.p,ground+d.window.z,d.window.normal,d.window.hw,d.window.hh,.004);
     }
   }
+  // ---------- residential archetypes L1–L4 × D1–D3 (settlement-house-archetypes.js)
+  // Bodies in house-local units dressed with the same kit: storeys of daub, stone or a stone ground
+  // floor under timbered plaster, kit windows per storey, gable infill, kit roofs, doors, chimneys.
+  // Only Asset Lab specs carry `archetype`: in-game houses keep the houseLevel plans below.
+  const ARCH=()=>window.ConquerHouseArchetypes;
+  const ARCH_WALL_H=.55,ARCH_WALL_T=.12;
+  function archFrame(house){
+    const a=house.angle||0,c=Math.cos(a),s=Math.sin(a),hx=Number(house.x)||0,hy=Number(house.y)||0;
+    return{a,front:{x:-s,y:c},P:(lx,ly)=>({x:hx+lx*c-ly*s,y:hy+lx*s+ly*c})};
+  }
+  // A courtyard wall segment: a stone box ARCH_WALL_T thick.
+  function archBox(m,a,b,z0,z1,t,col){
+    const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,nx=-dy/L*t/2,ny=dx/L*t/2;
+    const q=[{x:a.x+nx,y:a.y+ny},{x:b.x+nx,y:b.y+ny},{x:b.x-nx,y:b.y-ny},{x:a.x-nx,y:a.y-ny}];
+    const ground=terrainElevation({x:(a.x+b.x)/2,y:(a.y+b.y)/2}),g=group(m);
+    for(let i=0;i<4;i++){const p=q[i],r=q[(i+1)%4];poly(g,[[p.x,p.y,ground+z0],[r.x,r.y,ground+z0],[r.x,r.y,ground+z1],[p.x,p.y,ground+z1]],tint(col[i%2]))}
+    poly(g,q.map(p=>[p.x,p.y,ground+z1]),tint(col[1]));close(g);
+  }
+  function archWallColour(style,floor){return style==='daub'?DAUB:style==='stone'||floor===0?STONE:PLASTER}
+  function archBody(m,F,b,pal,stats){
+    const H=b.floors.reduce((s,h)=>s+h,0),round=!!b.round;
+    const P=round?Array.from({length:10},(_,i)=>{const t=i/10*Math.PI*2;return F.P(b.x+Math.cos(t)*b.r,b.y+Math.sin(t)*b.r)})
+      :[[-1,-1],[1,-1],[1,1],[-1,1]].map(([sx,sy])=>F.P(b.x+sx*b.w/2,b.y+sy*b.d/2));
+    const center=F.P(b.x,b.y),ground=terrainElevation(center),top=ground+H;
+    const ridgeA=F.a+(b.ridge==='y'?Math.PI/2:0),rd={x:Math.cos(ridgeA),y:Math.sin(ridgeA)};
+    const rw=round?0:(b.ridge==='y'?b.d:b.w),span=round?0:(b.ridge==='y'?b.w:b.d);
+    const rise=b.roof==='thatch'?Math.min(.55,span*.6):b.roof==='pyramid'?b.w*.75:b.roof==='cone'?b.r*2.6:HOUSE_ROOF_PITCH*span/2;
+    const doors=[b.door,b.door2].filter(Boolean).map(d=>F.P(b.x+d.at,b.y+b.d/2));
+    for(const edge of edgesOf(P)){
+      const {o,L,at,tk}=wallFrame(edge,center),half=L/2;
+      const isFront=!round&&o.x*F.front.x+o.y*F.front.y>.9;
+      const ed={x:(edge.b.x-edge.a.x)/(L||1),y:(edge.b.y-edge.a.y)/(L||1)};
+      const gable=!round&&b.roof!=='pyramid'&&Math.abs(ed.x*rd.x+ed.y*rd.y)<.3;
+      const mid=at(0),doorOffs=isFront?doors.map(d=>(d.x-mid.x)*ed.x+(d.y-mid.y)*ed.y):[];
+      // Storey walls.
+      let z=0;const g=group(m);
+      b.floors.forEach((h,f)=>{const c=archWallColour(b.style,f)[round?0:edge.index%2];
+        poly(g,[[edge.a.x,edge.a.y,ground+z],[edge.b.x,edge.b.y,ground+z],[edge.b.x,edge.b.y,ground+z+h],[edge.a.x,edge.a.y,ground+z+h]],tint(c));z+=h});
+      close(g);
+      if(gable){
+        const gg=group(m,0,'gable'),c=b.style==='daub'?DAUB[0]:b.style==='stone'?STONE[0]:GABLE;
+        poly(gg,[[edge.a.x,edge.a.y,top],[edge.b.x,edge.b.y,top],[mid.x,mid.y,top+rise]],tint(c));close(gg);
+      }
+      // Windows per storey, evenly spaced, clear of the doors; shop fronts get wide ground openings.
+      const t=HOUSE_TIMBER_W/2,beams=group(m,0,'beam'),frame=[];
+      z=0;
+      b.floors.forEach((h,f)=>{
+        const timbered=b.style==='daub'||(b.style==='town'&&f>0);
+        const n=round?(edge.index%3===f%3?1:0):h<.45?0:Math.max(1,Math.floor(L/.5));
+        const small=h<.6,hw=small?.06:HOUSE_WINDOW_HALF_W,hh=small?.1:HOUSE_WINDOW_HALF_H;
+        const wz=z+(f===0?Math.min(.42,h*.55):h*.5);
+        const offs=[];
+        for(let i=0;i<n;i++){const off=round?0:-half+L*(i+.5)/n;
+          if(f===0&&doorOffs.some(d=>Math.abs(d-off)<HOUSE_WINDOW_HALF_W+.16))continue;
+          if(!round&&Math.abs(off)>half-hw-.05)continue;offs.push(off)}
+        for(const off of offs){
+          const c=at(off);stats.windows++;
+          if(b.style==='daub')piece(m,'windowCottage',{x:c.x,y:c.y,z:ground+wz},tk,o,{},pal);
+          else if(f===0&&!small)piece(m,'windowGround',{x:c.x,y:c.y,z:ground+wz},tk,o,{sx:b.shopFront&&isFront?1.9:1},pal);
+          else windowAt(m,pal,c,ground+wz,o,hw,hh,.004);
+          if(timbered&&!round)for(const s of [-1,1]){const x=off+s*(hw+HOUSE_TIMBER_W*.9);frame.push([{off:x,z:z+t},{off:x,z:z+h-t}])}
+        }
+        if(timbered&&!round){
+          frame.push([{off:-half,z:z+t},{off:half,z:z+t}],[{off:-half,z:z+h-t},{off:half,z:z+h-t}],
+            [{off:-half+t,z:z+t},{off:-half+t,z:z+h-t}],[{off:half-t,z:z+t},{off:half-t,z:z+h-t}]);
+          if(!offs.length&&L>.4)frame.push([{off:-half+t,z:z+t*2},{off:0,z:z+h-t*2}],[{off:half-t,z:z+t*2},{off:0,z:z+h-t*2}]);
+        }
+        z+=h;
+      });
+      for(const [p0,p1] of frame)member(beams,at,o,ground,p0,p1);
+      stats.members+=frame.length;close(beams);
+      // Doors on the street front.
+      for(const d of doorOffs){const c=at(d);stats.doors++;
+        piece(m,b.style==='daub'?'doorCottage':'door',{x:c.x,y:c.y,z:ground},tk,o,{},pal)}
+      if(b.chimney==='side'&&gable&&edge.index===3){
+        piece(m,'chimneySide',{x:mid.x,y:mid.y,z:ground},{x:o.y,y:-o.x},o,{sz:(H+rise*.8)/CHIMNEY_SIDE_H},pal);stats.chimneys++;
+      }
+    }
+    // Roofs: the kit gable roof (60°) or thatch, the turret kit's pyramid or cone.
+    const rn={x:-rd.y,y:rd.x};
+    if(round)piece(m,'turretRoofRound',{x:center.x,y:center.y,z:top},rd,rn,{sx:b.r*1.2,sy:b.r*1.2,sz:rise,tag:'roof'},pal);
+    else if(b.roof==='pyramid')piece(m,'turretRoofSquare',{x:center.x,y:center.y,z:top},rd,rn,{sx:b.w/2*1.18,sy:b.d/2*1.18,sz:rise,tag:'roof'},pal);
+    else piece(m,b.roof==='thatch'?'roofThatch':'roof',{x:center.x,y:center.y,z:top},rd,rn,
+      {sx:rw,sy:span,sz:rise/(b.roof==='thatch'?1:HOUSE_ROOF_PITCH*.5),tag:'roof'},pal);
+    if(b.chimney==='ridge'){
+      const c={x:center.x+rd.x*rw*.28,y:center.y+rd.y*rw*.28},z0=top+rise*.45,z1=top+rise+.22;
+      piece(m,'chimney',{x:c.x,y:c.y,z:z0},rd,rn,{sz:(z1-z0)/CHIMNEY_H,tag:'roof'},pal);stats.chimneys++;
+    }
+  }
+  function buildArchetype(house,arch){
+    const m=meshOut(),pal=kitPalette(),F=archFrame(house);
+    const stats={bodies:0,windows:0,doors:0,chimneys:0,members:0,walls:0};
+    for(const b of arch.bodies){archBody(m,F,b,pal,stats);stats.bodies++}
+    for(const line of arch.walls||[])for(let i=0;i<line.length-1;i++){
+      archBox(m,F.P(line[i].x,line[i].y),F.P(line[i+1].x,line[i+1].y),0,ARCH_WALL_H,ARCH_WALL_T,STONE);stats.walls++;
+    }
+    m.archetype={key:house.archetype,tier:arch.tier,density:arch.density,label:arch.label,...stats};
+    return m;
+  }
   // ---------- one house
   function build(house,entry){
     const m=meshOut(),pal=kitPalette(),jetty=houseJetty(house),cottage=houseLevel(house)===1;
@@ -255,6 +355,13 @@
   }
   const cache=new Map();
   function geometry(house){
+    if(house.archetype){
+      const arch=ARCH()?.ARCHETYPES?.[house.archetype];if(!arch)return null;
+      const key=['arch',house.archetype,house.x,house.y,house.angle||0,State.season,State.visualPalette,State.stonePaletteId,!!DATA()].join('|');
+      const hit=cache.get(house.id);if(hit&&hit.key===key)return hit.mesh;
+      const mesh=withStructureVisualMaterial(house,()=>buildArchetype(house,arch));
+      cache.set(house.id,{key,mesh});return mesh;
+    }
     const entry=urbanHouseGeometry().find(e=>e.house.id===house.id);if(!entry)return null;
     const urban=typeof urbanRevision!=='undefined'?urbanRevision:0;
     const key=[house.x,house.y,house.angle||0,house.w,house.h,house.doorSide,urban,State.season,State.visualPalette,State.stonePaletteId,

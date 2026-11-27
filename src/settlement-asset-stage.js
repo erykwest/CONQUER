@@ -30,6 +30,12 @@
       // Door side towards the default camera: the thumbnail shows the street front and its sign.
       spec:{type:'house',auto:true,houseLevel:tier,socialTier:tier,w:1.5,h:1,doorSide:1,groundZ:0,shopKind:kind}})));
   }
+  // Residential archetypes L1-L4 x D1-D3 (settlement-house-archetypes.js): only the 8 existing ones.
+  function archetypeVariants(){
+    const A=window.ConquerHouseArchetypes;if(!A)return[];
+    return A.list().map(k=>{const a=A.ARCHETYPES[k];return{id:'casa-'+k.toLowerCase(),label:k+' · '+a.label,family:'Case L1–L4 × D1–D3',category:'Edifici',
+      spec:{type:'house',auto:true,archetype:k,houseLevel:a.tier,socialTier:a.tier,densityLevel:a.density,w:1.5,h:1,doorSide:1,groundZ:0}}});
+  }
   // Every variant of the gallery (wood ones too) plus a built section.
   function variants(){
     const G=SP().GALLERY;
@@ -65,7 +71,7 @@
       ['Mura',['Addossato alle mura W1 · pietra',{type:'built',leanTo:true,leanMaterial:'stone',leanSide:1,flip:true,level:1,functions:[]}]],
       ['Mura',['Addossato alle mura W1 · mattoni',{type:'built',leanTo:true,leanMaterial:'brick',masonryMaterial:'brick',leanSide:1,flip:true,level:1,functions:[]}]],
       ['Mura',['Long house W2 · sala comune',{type:'built',material:'wood',span:'wide',level:1,flip:true,functions:['commonHall']}]],...G.gates.map(r=>['Porte',r])]
-      .map(([family,[label,spec]])=>({id:slug(label),label,family,spec})).concat(shopVariants(),hillTowerVariants());
+      .map(([family,[label,spec]])=>({id:slug(label),label,family,spec})).concat(shopVariants(),archetypeVariants(),hillTowerVariants());
   }
   // Stone towers on a hill crest (user, 24/11/2026): every shape and W with each base, the body
   // half on the hilltop and half on the slope, turned with its door to the summit as placement does.
@@ -92,6 +98,7 @@
     const {spec}=find(id);
     if(spec.hill)return[{id:'intact',label:'Bordo collina',group:'intatto'}];
     // Open front by day (intact), shutters closed (night, Sunday), cutaway when selected.
+    if(spec.type==='house'&&spec.archetype)return[{id:'intact',label:'Nel gioco',group:'intatto'}];
     if(spec.type==='house')return[{id:'intact',label:'Nel gioco',group:'intatto'},{id:'closed',label:'Bottega chiusa',group:'chiusa'},{id:'cutaway',label:'Cutaway',group:'cutaway'}];
     const s=SP().galleryStructure(spec,0,0);
     const out=[{id:'intact',label:'Nel gioco',group:'intatto'}];
