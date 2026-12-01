@@ -75,4 +75,11 @@ function fixture(rendererSource=source){
  assert.ok(q.trace.some(t=>t[0]==='lineTo'),'arrows retain their drawing');
  console.log('PASS rules run without canvas; arrows and stones render without changing combat time or damage');
 }
+{
+ const q=fixture();
+ q.combat.units=[{id:'near-friend',kind:'infantry',x:10,y:15}];
+ q.combat.enemy=[{id:'far-enemy',kind:'infantry',x:10,y:5}];
+ q.renderer.renderOverlay();
+ assert.deepEqual(q.figures.map(f=>f.id),['far-enemy','near-friend'],'both armies share depth order');
+}
 module.exports={fixture};

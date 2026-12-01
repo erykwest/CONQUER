@@ -300,12 +300,35 @@
         }
       }
     }
-    characters.sort((a,b)=>viewDepthPoint(a.p)-viewDepthPoint(b.p));
     const sightSources=combat.enemy.length?observers():null;
+    for(const e of combat.enemy){
+      const down=e.defeated||e.stats?.hp<=0;
+      if(down&&!anim?.dying(e))continue;
+      if(e.kind==='wolf'||e.faction==='wildlife'){
+        if(!down&&(!combat.fog||spotted(e,sightSources)))characters.push({p:e,wildlife:true,z:0});
+        continue;
+      }
+      if(!spotted(e,sightSources))continue;
+      const type=e.atRam?'unarmed':e.kind==='knight'||e.combatKind==='knight'?'knight':e.kind==='archer'||e.combatKind==='archer'?'archer':e.weapon==='axe'?'axeman':'spearman';
+      characters.push({p:e,type,id:e.id,unit:e,z:.08+(e.z||0),hostile:true,
+        livery:window.ConquerCombatRules?.liveryOf(e.faction||'dev_hostile')});
+    }
+    // Both armies share the painter's order. Compute depth once per figure,
+    // including wall height, instead of reprojecting on each sort comparison.
+    for(const c of characters)c.depth=viewDepthPoint(c.p)+.9*(c.z+terrainElevation(c.p));
+    characters.sort((a,b)=>a.depth-b.depth);
     withRenderContext(g,()=>{
       for(const soldier of characters){
-        const view=drawPosedFigure(soldier.p,soldier.type,soldier.id,null,soldier.unit,soldier.index,soldier.z);
-        if(soldier.unit.defeated)continue;
+        if(soldier.wildlife){window.ConquerWolves?.draw(g,soldier.p);continue}
+        const view=drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
+        if(soldier.unit.defeated||soldier.unit.stats?.hp<=0)continue;
+        if(soldier.hostile){
+          const e=soldier.unit;
+          if(e.torch)window.ConquerFire?.drawTorch(g,w2s(e,soldier.z),State.view.scale,e.id);
+          const p=w2s(e,soldier.z);g.strokeStyle='#e45151';g.lineWidth=2;
+          g.beginPath();g.arc(p.x,p.y-8,11,0,Math.PI*2);g.stroke();
+          continue;
+        }
         // Without the combat animations, a spear thrust line still shows engagement.
         if(!anim&&(soldier.type==='spearman'||soldier.type==='pikeman')&&soldier.unit.engaged){
           const target=combat.enemy.filter(e=>!e.neutral&&!e.defeated&&e.stats?.hp>0)
@@ -322,25 +345,6 @@
           drawSquadStandard(soldier.p,soldier.unit.id,soldier.z,view||'S'));
         if(soldier.torch)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
           drawPatrolTorch(soldier.p,soldier.id,soldier.z));
-      }
-      for(const e of combat.enemy){
-        const down=e.defeated||e.stats?.hp<=0;
-        if(down&&!anim?.dying(e))continue;
-        if(e.kind==='wolf'||e.faction==='wildlife'){
-          // Wildlife remains a visible neutral creature by day; at night the
-          // exact same entity is rendered while its combat flag turns hostile.
-          if(!down&&(!combat.fog||spotted(e,sightSources)))window.ConquerWolves?.draw(g,e);
-          continue;
-        }
-        if(!spotted(e,sightSources))continue;
-        const livery=window.ConquerCombatRules?.liveryOf(e.faction||'dev_hostile');
-        // Men working a ram have both hands on it: no spear, weapon or shield (e.atRam, ramStep).
-        const figure=e.atRam?'unarmed':e.kind==='knight'||e.combatKind==='knight'?'knight':e.kind==='archer'||e.combatKind==='archer'?'archer':e.weapon==='axe'?'axeman':'spearman';
-        drawPosedFigure(e,figure,e.id,livery,e,0,.08+(e.z||0));
-        if(down)continue;
-        if(e.torch)window.ConquerFire?.drawTorch(g,w2s(e,.08+(e.z||0)),State.view.scale,e.id);
-        const p=w2s(e,.08+(e.z||0));g.strokeStyle='#e45151';g.lineWidth=2;
-        g.beginPath();g.arc(p.x,p.y-8,11,0,Math.PI*2);g.stroke();
       }
     });
     // Burning siege engines: flames on the timber, bigger as the fire grows.
