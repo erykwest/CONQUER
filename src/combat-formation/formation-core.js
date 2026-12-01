@@ -198,8 +198,11 @@
   }
   const RP=Regiment.prototype;
   RP.living=function(m){return!!m&&!m.defeated&&!(m.stats&&m.stats.hp<=0)&&!m.detached};
+  // heading trig cached per heading value (slotWorld runs several times per soldier per tick)
+  RP.trig=function(){if(this._th!==this.h){this._th=this.h;this._c=Math.cos(this.h);this._s=Math.sin(this.h)}};
   RP.slotWorld=function(k,out){
-    const c=Math.cos(this.h),s=Math.sin(this.h),l=this.slots.lat[k],b=this.slots.back[k];
+    if(this._th!==this.h)this.trig();
+    const c=this._c,s=this._s,l=this.slots.lat[k],b=this.slots.back[k];
     out.x=this.ax-s*l-c*b;out.y=this.ay+c*l-s*b;return out;
   };
   RP.centre=function(out){const d=this.slots.depth/2;out.x=this.ax-Math.cos(this.h)*d;out.y=this.ay-Math.sin(this.h)*d;return out};
@@ -346,7 +349,7 @@
       if(world.clearHalfWidth)return world.clearHalfWidth(x,y,h,maxHalf);
       const rx=-Math.sin(h),ry=Math.cos(h);
       stats.clearanceSamples++;
-      if(blocked(x,y,.05))return 0;
+      if(blocked(x,y,.05))return -1;   // centre itself blocked: no information about the corridor
       let left=0,right=0;
       for(let d=step;d<=maxHalf+1e-9;d+=step){stats.clearanceSamples++;if(blocked(x+rx*d,y+ry*d,.05))break;right=d}
       for(let d=step;d<=maxHalf+1e-9;d+=step){stats.clearanceSamples++;if(blocked(x-rx*d,y-ry*d,.05))break;left=d}
@@ -584,13 +587,13 @@
       const base=Math.min(r.alive,r.requestedFrontage||defaultFrontage(r.type,r.alive));
       const fx=Math.cos(r.h),fy=Math.sin(r.h),wantHalf=((base-1)*r.sx)/2+r.radius*1.5,step=r.sx*.5,maxHalf=wantHalf+r.sx;
       let free=Infinity;
-      if(marching){const look=Math.max(1.2,r.sy*2);for(let k=0;k<=2;k++)free=Math.min(free,clearHalfWidth(r.ax+fx*look*k*.5,r.ay+fy*look*k*.5,r.h,maxHalf,step))}
+      if(marching){const look=Math.max(1.2,r.sy*2);for(let k=0;k<=2;k++){const w=clearHalfWidth(r.ax+fx*look*k*.5,r.ay+fy*look*k*.5,r.h,maxHalf,step);if(w>=0&&w<free)free=w}}
       let target=fitFrontage(free,base,r);target=target>=base?0:target;
       if(target===0&&r.squeeze){
         // the wide formation must fit where it would stand
         const wideDepth=(Math.ceil(r.alive/base)-1)*r.sy;
         let wfree=Infinity;
-        for(let d=0;d<=wideDepth+1e-9&&wfree>0;d+=.5)wfree=Math.min(wfree,clearHalfWidth(r.ax-fx*d,r.ay-fy*d,r.h,maxHalf,step));
+        for(let d=0;d<=wideDepth+1e-9&&wfree>0;d+=.5){const w=clearHalfWidth(r.ax-fx*d,r.ay-fy*d,r.h,maxHalf,step);wfree=Math.min(wfree,w<0?0:w)}
         const wfit=fitFrontage(wfree,base,r);
         target=wfit>=base?0:Math.max(r.squeeze,wfit);
       }

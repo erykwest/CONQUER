@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-01 — COMBAT-FORMATION · Movimento in formazione a reggimenti (`feature/combat-formation`)
+
+Nuovo Formation Engine di sola simulazione (`src/combat-formation/`) agganciato al Combat Engine con hook protetti: reggimenti di soldati individuali, percorso condiviso, wheeling, strettoie, traffico, carica/ritirata/rotta. Codice portato da progetti MIT tracciato in PROVENANCE e THIRD_PARTY_NOTICES. ROADMAP e DECISIONS invariate: nuova capacità di simulazione senza UI, nessun contratto esistente cambiato.
+
 ### 2026-11-27 — ANIMAL-VIEWS · Animali 2D in 8 viste (`feature/animal-views`)
 
 Gli animali 2D ottengono le 6 viste fuori profilo con la pipeline Blender della PR 314 (asset generato ~1 MB); al passo e fermi la card del mondo 3D sceglie la vista dalla direzione. ROADMAP e DECISIONS invariate.
