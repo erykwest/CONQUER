@@ -12,6 +12,8 @@
 (function(root){
   const TAU=Math.PI*2;
   const clamp=(v,lo,hi)=>v<lo?lo:v>hi?hi:v;
+  // Math.hypot is not lowered by V8 and boxes its result: hot paths use sqrt instead
+  const len2=(x,y)=>Math.sqrt(x*x+y*y);
   const angDiff=(a,b)=>{let d=(b-a)%TAU;if(d>Math.PI)d-=TAU;else if(d<-Math.PI)d+=TAU;return d};
 
   // PROVENANCE #1 — war-host src/sim/rng.js makeRng (mulberry32), MIT.
@@ -150,17 +152,15 @@
     const s=this.start,f=this.fill,inv=1/this.cell;s.fill(0);
     for(let i=0;i<n;i++){const c=this.key(Math.floor(X[i]*inv),Math.floor(Y[i]*inv));this.cellOf[i]=c;s[c+1]++}
     for(let c=0;c<=this.mask;c++)s[c+1]+=s[c];
-    f.set(s.subarray(0,this.mask+1));
+    for(let c=0;c<=this.mask;c++)f[c]=s[c];
     for(let i=0;i<n;i++)this.items[f[this.cellOf[i]]++]=i;
   };
 
   // ------------------------------------------------------------------ regiment
   const PHASE_NONE=0,PHASE_ROTATE=1,PHASE_WHEEL=2,PHASE_MARCH=3,PHASE_ABOUT=4,PHASE_SHIFT=5;
-  let nextRegimentSerial=1;
-
-  function Regiment(opts){
+  function Regiment(opts,serial){
     const cls=CLASSES[opts.unitClass]||CLASSES.infantry;
-    this.id=opts.id??('regiment-'+(nextRegimentSerial++));
+    this.serial=serial;this.id=opts.id??('regiment-'+serial);
     this.side=opts.side||'realm';
     this.unitClass=CLASSES[opts.unitClass]?opts.unitClass:'infantry';
     this.cls=cls;
@@ -245,7 +245,7 @@
       for(let j=0;j<w;j++)this.slotOf[part[j]]=slot+j;
       a+=w;slot+=w;
     }
-    const costOf=arr=>{let t=0;const P=this._p||(this._p={x:0,y:0});for(let a=0;a<m;a++){const i=idx[a],mem=this.members[i];this.slotWorld(arr[i],P);t+=Math.hypot(P.x-mem.x,P.y-mem.y)}return t};
+    const costOf=arr=>{let t=0;const P=this._p||(this._p={x:0,y:0});for(let a=0;a<m;a++){const i=idx[a],mem=this.members[i];this.slotWorld(arr[i],P);t+=len2(P.x-mem.x,P.y-mem.y)}return t};
     if(this.type!=='wedge'&&this.type!=='square'){
       // slots grouped by file, each file front to back
       const sIdx=this.slotIdx;for(let k=0;k<m;k++)sIdx[k]=k;
@@ -332,7 +332,8 @@
     const hash=new SpatialHash(opts.cell||1);
     let X=new Float64Array(0),Y=new Float64Array(0),RAD=new Float64Array(0),REG=new Int32Array(0),MEM=new Int32Array(0),PX=new Float64Array(0),PY=new Float64Array(0),NX=new Float64Array(0),NY=new Float64Array(0),SIDE=new Int32Array(0);
     const sideIds=new Map();const sideOf=r=>{let k=sideIds.get(r.side);if(k===undefined){k=sideIds.size;sideIds.set(r.side,k)}return k};
-    let flatN=0,tickCount=0,dtNow=.05;
+    let flatN=0,tickCount=0,dtNow=.05,serialCounter=0,movedAny=false;
+    const tp0={x:0,y:0,reg:null},aim0={x:0,y:0};
     const stats={routeRequests:0,blockedMoves:0,separationPairs:0,clearanceSamples:0};
     const tmp={x:0,y:0},tmp2={x:0,y:0};
     const MORALE_MAX=opts.maxBrain||150;
@@ -347,6 +348,7 @@
     // sampled on the whole frontage (not only the centre).
     function clearHalfWidth(x,y,h,maxHalf,step){
       if(world.clearHalfWidth)return world.clearHalfWidth(x,y,h,maxHalf);
+      if(!world.blocked)return maxHalf;
       const rx=-Math.sin(h),ry=Math.cos(h);
       stats.clearanceSamples++;
       if(blocked(x,y,.05))return -1;   // centre itself blocked: no information about the corridor
@@ -363,7 +365,7 @@
 
     function addRegiment(o){
       if(!o||!Array.isArray(o.members)||!o.members.length)throw new Error('regiment needs members');
-      const r=new Regiment(o);
+      const r=new Regiment(o,++serialCounter);
       if(byId.has(r.id))throw new Error('duplicate regiment id '+r.id);
       r.serialOffset=regiments.length%5;r.sideKey=sideOf(r);
       regiments.push(r);byId.set(r.id,r);ensureFlat();
@@ -397,14 +399,14 @@
         r.ax=tmp.x+Math.cos(r.h)*r.slots.depth/2;r.ay=tmp.y+Math.sin(r.h)*r.slots.depth/2;
         r.assign(true);
       }
-      const dist=Math.hypot(target.x-r.ax,target.y-r.ay);
+      const dist=len2(target.x-r.ax,target.y-r.ay);
       if(dist<.05){if(goalH!==null)queueTurn(r,goalH,o.mode);r.state=r.phaseCount?'turning':'idle';return{ok:true,path:[{x:r.ax,y:r.ay}]}}
       // one shared route for the regiment: first with the full frontage as clearance (keeps
       // formation around obstacles), else narrow (the regiment will squeeze into a column)
       const from={x:r.ax,y:r.ay},to={x:target.x,y:target.y};
       const wide=r.slots.width/2+r.radius,narrow=Math.max(r.radius,r.sx*.5);
-      const reaches=q=>q&&q.length>1&&Math.hypot(q[q.length-1].x-to.x,q[q.length-1].y-to.y)<=.5;
-      const euclid=Math.hypot(to.x-from.x,to.y-from.y);
+      const reaches=q=>q&&q.length>1&&len2(q[q.length-1].x-to.x,q[q.length-1].y-to.y)<=.5;
+      const euclid=len2(to.x-from.x,to.y-from.y);
       let p=wide>narrow+.1?route(from,to,wide,r):null;
       if(!reaches(p)||polyLength(p)>euclid*1.3+4){
         // a wide detour must not be much longer than squeezing through
@@ -417,7 +419,7 @@
       }
       setPath(r,p);
       const last=p[p.length-1];
-      if(Math.hypot(last.x-target.x,last.y-target.y)>.5)r.unreachable=true;   // partial route
+      if(len2(last.x-target.x,last.y-target.y)>.5)r.unreachable=true;   // partial route
       const d0=Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x),delta=Math.abs(angDiff(r.h,d0));
       const back=o.mode==='backstep';
       if(!back){
@@ -485,7 +487,7 @@
       }
       return out;
     }
-    function polyLength(p){let l=0;for(let i=1;i<p.length;i++)l+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return l}
+    function polyLength(p){let l=0;for(let i=1;i<p.length;i++)l+=len2(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return l}
     function setPath(r,p){
       while(r.path.length<p.length)r.path.push({x:0,y:0});
       for(let i=0;i<p.length;i++){r.path[i].x=p[i].x;r.path[i].y=p[i].y}
@@ -495,12 +497,12 @@
     // ---- regiment step -----------------------------------------------------------
     function maxRadiusFrom(r,px,py){
       let m=.3;const n=r.alive;
-      for(let k=0;k<n;k++){r.slotWorld(k,tmp2);const d=Math.hypot(tmp2.x-px,tmp2.y-py);if(d>m)m=d}
+      for(let k=0;k<n;k++){r.slotWorld(k,tmp2);const d=len2(tmp2.x-px,tmp2.y-py);if(d>m)m=d}
       return m;
     }
     function lagOf(r){
       let s=0,c=0;const n=r.members.length;
-      for(let i=0;i<n;i++){const k=r.slotOf[i],m=r.members[i];if(k<0||!r.living(m)||m.engaged)continue;r.slotWorld(k,tmp2);s+=Math.hypot(tmp2.x-m.x,tmp2.y-m.y);c++}
+      for(let i=0;i<n;i++){const k=r.slotOf[i],m=r.members[i];if(k<0||!r.living(m)||m.engaged)continue;r.slotWorld(k,tmp2);s+=len2(tmp2.x-m.x,tmp2.y-m.y);c++}
       return c?s/c:0;
     }
     function rotateAbout(r,px,py,dth){
@@ -542,7 +544,7 @@
         return;
       }
       if(ph.kind===PHASE_SHIFT){
-        const dx=ph.px-r.ax,dy=ph.py-r.ay,d=Math.hypot(dx,dy);
+        const dx=ph.px-r.ax,dy=ph.py-r.ay,d=len2(dx,dy);
         const vWant=Math.min(r.walk*lagK,Math.sqrt(2*r.accel*d));
         r.v+=clamp(vWant-r.v,-r.accel*dt,r.accel*dt);
         const step=Math.max(0,r.v)*dt;
@@ -553,9 +555,9 @@
       if(ph.kind===PHASE_MARCH){
         r.state=r.charging?'charging':r.retreating?'retreating':'marching';
         if(r.pathIndex>=r.pathLen){r.v=0;r.omega=0;r.popPhase();r.pathLen=0;if(!r.phase()){r.state='idle';r.retreating=false}return}
-        const tgt=r.path[r.pathIndex],dx=tgt.x-r.ax,dy=tgt.y-r.ay,d=Math.hypot(dx,dy);
+        const tgt=r.path[r.pathIndex],dx=tgt.x-r.ax,dy=tgt.y-r.ay,d=len2(dx,dy);
         if(d<1e-6){r.pathIndex++;return}
-        let rem=d;for(let i=r.pathIndex+1;i<r.pathLen;i++)rem+=Math.hypot(r.path[i].x-r.path[i-1].x,r.path[i].y-r.path[i-1].y);
+        let rem=d;for(let i=r.pathIndex+1;i<r.pathLen;i++)rem+=len2(r.path[i].x-r.path[i-1].x,r.path[i].y-r.path[i-1].y);
         const travelH=Math.atan2(dy,dx),want=ph.dir<0?travelH+Math.PI:travelH;
         const halfW=Math.max(r.slots.width/2,.3);
         const wCap=.5*r.walk/halfW;
@@ -571,7 +573,7 @@
         const dth=r.omega*dt;
         if(Math.abs(dth)>1e-9){r.centre(tmp);rotateAbout(r,tmp.x,tmp.y,dth)}
         // the rotation about the centre moved the anchor: re-aim at the waypoint
-        const ex=tgt.x-r.ax,ey=tgt.y-r.ay,e=Math.hypot(ex,ey),step=r.v*dt;
+        const ex=tgt.x-r.ax,ey=tgt.y-r.ay,e=len2(ex,ey),step=r.v*dt;
         if(step>=e){r.ax=tgt.x;r.ay=tgt.y;r.pathIndex++}else if(e>1e-9){r.ax+=ex/e*step;r.ay+=ey/e*step}
         adaptFrontage(r,true);
       }
@@ -614,7 +616,8 @@
       const fx=Math.cos(r.h),fy=Math.sin(r.h),probe=Math.max(1,r.sy*1.5);
       const qx=r.ax+fx*probe,qy=r.ay+fy*probe,halfW=r.slots.width/2+r.radius;
       let k=1;
-      for(const o of regiments){
+      for(let oi=0;oi<regiments.length;oi++){
+        const o=regiments[oi];
         if(o===r||o.routed||o.alive===0||o.side!==r.side)continue;
         const ox=Math.cos(o.h),oy=Math.sin(o.h),dx=qx-o.ax,dy=qy-o.ay;
         const along=-(dx*ox+dy*oy),lat=-dx*oy+dy*ox;
@@ -623,7 +626,7 @@
         if(!oMoving){k=Math.min(k,.4);continue}
         // two moving regiments: the one whose anchor is further from the conflict point, or
         // the higher id on a tie, gives way
-        if(String(o.id)<String(r.id)&&o.waitT<=r.waitT){
+        if(o.serial<r.serial&&o.waitT<=r.waitT){
           r.waitT+=dtNow;
           if(r.waitT>TRAFFIC_WAIT_MAX){r.deadlockBreaks++;r.waitT=0;return .5}
           return 0;
@@ -651,16 +654,16 @@
     }
     function targetPoint(t){
       if(t==null)return null;
-      if(typeof t==='string'||typeof t==='number'){const o=get(t);return o&&o.alive&&!o.routed?{x:meanX(o),y:meanY(o),reg:o}:null}
-      return{x:t.x,y:t.y,reg:null};
+      if(typeof t==='string'||typeof t==='number'){const o=get(t);if(!o||!o.alive||o.routed)return null;tp0.x=meanX(o);tp0.y=meanY(o);tp0.reg=o;return tp0}
+      tp0.x=t.x;tp0.y=t.y;tp0.reg=null;return tp0;
     }
     // Charge: run at the target (regiment id or point); on contact the front men engage
     // individually and the anchor stops. Re-aimed every 10 ticks while the target moves.
     function chargeAim(r,tp){
-      const dx=tp.x-r.ax,dy=tp.y-r.ay,d=Math.hypot(dx,dy)||1e-9;
+      const dx=tp.x-r.ax,dy=tp.y-r.ay,d=len2(dx,dy)||1e-9;
       const edge=tp.reg?tp.reg.slots.depth/2+tp.reg.radius:0;
       const k=Math.max(0,d-edge-r.radius-.2)/d;
-      return{x:r.ax+dx*k,y:r.ay+dy*k};
+      aim0.x=r.ax+dx*k;aim0.y=r.ay+dy*k;return aim0;
     }
     function orderCharge(id,target,o={}){
       const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
@@ -675,12 +678,12 @@
       const tp=targetPoint(r.charging);
       if(!tp){r.charging=null;return}
       let contact=0;
-      for(let i=0;i<r.members.length;i++){const f=r.foe[i],m=r.members[i];if(f&&r.living(m)&&Math.hypot(f.x-m.x,f.y-m.y)<r.reach+.35)contact++}
+      for(let i=0;i<r.members.length;i++){const f=r.foe[i],m=r.members[i];if(f&&r.living(m)&&len2(f.x-m.x,f.y-m.y)<r.reach+.35)contact++}
       if(contact){if(r.phaseCount){r.clearPhases();r.pathLen=0;r.v=0}r.state='engaged';return}
       if(!r.phaseCount||tickCount-r.chargeAimAt>=10){
         r.chargeAimAt=tickCount;
         const aim=chargeAim(r,tp);
-        if(!r.phaseCount||!r.pathLen||Math.hypot(aim.x-r.path[r.pathLen-1].x,aim.y-r.path[r.pathLen-1].y)>1){
+        if(!r.phaseCount||!r.pathLen||len2(aim.x-r.path[r.pathLen-1].x,aim.y-r.path[r.pathLen-1].y)>1){
           const keep=r.charging;orderMove(r.id,aim,{run:true});r.charging=keep;r.state='charging';
         }
       }
@@ -705,12 +708,12 @@
       const P=r.path,n=r.trailLen;let best=Infinity,bi=0,bt=0;
       for(let i=1;i<n;i++){
         const ax=P[i-1].x,ay=P[i-1].y,bx=P[i].x,by=P[i].y,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy||1e-9;
-        const t=clamp(((m.x-ax)*dx+(m.y-ay)*dy)/L2,0,1),px=ax+dx*t,py=ay+dy*t,d=Math.hypot(m.x-px,m.y-py);
+        const t=clamp(((m.x-ax)*dx+(m.y-ay)*dy)/L2,0,1),px=ax+dx*t,py=ay+dy*t,d=len2(m.x-px,m.y-py);
         if(d<best){best=d;bi=i;bt=t}
       }
       let left=1.5,i=bi,t=bt;
       while(i<n){
-        const ax=P[i-1].x,ay=P[i-1].y,bx=P[i].x,by=P[i].y,L=Math.hypot(bx-ax,by-ay),rest=L*(1-t);
+        const ax=P[i-1].x,ay=P[i-1].y,bx=P[i].x,by=P[i].y,L=len2(bx-ax,by-ay),rest=L*(1-t);
         if(rest>=left){const k=t+left/(L||1e-9);out.x=ax+(bx-ax)*k;out.y=ay+(by-ay)*k;return out}
         left-=rest;i++;t=0;
       }
@@ -743,12 +746,12 @@
           if((tickCount+i)%5===0||!r.foe[i])r.foe[i]=findFoe(q,m,r);
           const f=r.foe[i];
           if(f&&!f.defeated&&!(f.stats&&f.stats.hp<=0)){
-            const fx=f.x-m.x,fy=f.y-m.y,fd=Math.hypot(fx,fy)||1e-9;
-            if(Math.hypot(f.x-tmp.x,f.y-tmp.y)<=r.leash+r.engageR){tmp.x=f.x-fx/fd*r.reach;tmp.y=f.y-fy/fd*r.reach;fighting=true}
+            const fx=f.x-m.x,fy=f.y-m.y,fd=len2(fx,fy)||1e-9;
+            if(len2(f.x-tmp.x,f.y-tmp.y)<=r.leash+r.engageR){tmp.x=f.x-fx/fd*r.reach;tmp.y=f.y-fy/fd*r.reach;fighting=true}
           }else r.foe[i]=null;
         }
         if(r.detourT[i]>0){r.detourT[i]-=dt;detourTarget(r,m,tmp)}
-        const dx=tmp.x-m.x,dy=tmp.y-m.y,d=Math.hypot(dx,dy);
+        const dx=tmp.x-m.x,dy=tmp.y-m.y,d=len2(dx,dy);
         let vx=0,vy=0;
         if(d>.02){
           // arrive: catch up faster than the anchor, never above running pace, no overshoot
@@ -757,7 +760,7 @@
         }
         const acc=r.accel*2*dt;
         r.vx[i]+=clamp(vx-r.vx[i],-acc,acc);r.vy[i]+=clamp(vy-r.vy[i],-acc,acc);
-        const sp=Math.hypot(r.vx[i],r.vy[i]);
+        const sp=len2(r.vx[i],r.vy[i]);
         if(sp>r.run){r.vx[i]*=r.run/sp;r.vy[i]*=r.run/sp}
         PX[q]=r.vx[i]*dt;PY[q]=r.vy[i]*dt;
       }
@@ -781,7 +784,7 @@
         }
         // the whole displacement (steering + separation) never exceeds running pace: no teleport
         const r=regiments[REG[q]],lim=r.run*dt;
-        let tx=xi+sxp-X[q],ty=yi+syp-Y[q];const tl=Math.hypot(tx,ty);
+        let tx=xi+sxp-X[q],ty=yi+syp-Y[q];const tl=len2(tx,ty);
         if(tl>lim){tx*=lim/tl;ty*=lim/tl}
         NX[q]=X[q]+tx;NY[q]=Y[q]+ty;
       }
@@ -792,6 +795,7 @@
         const nx=NX[q],ny=NY[q],ox=m.x,oy=m.y;
         if(nx!==m.x||ny!==m.y){
           let hit=true;
+          movedAny=true;
           if(!blocked(nx,ny,r.radius)){m.x=nx;m.y=ny;hit=false}
           else if(!blocked(nx,m.y,r.radius)){m.x=nx;r.vy[i]*=.5}
           else if(!blocked(m.x,ny,r.radius)){m.y=ny;r.vx[i]*=.5}
@@ -800,14 +804,14 @@
           // while (slot temporarily unreachable) instead of pressing against the wall
           if(hit){stats.blockedMoves++;if(r.trailLen>1)r.detourT[i]=1.5}
         }
-        const movedNow=Math.hypot(m.x-ox,m.y-oy);
-        const sp=Math.hypot(r.vx[i],r.vy[i]);
+        const movedNow=len2(m.x-ox,m.y-oy);
+        const sp=len2(r.vx[i],r.vy[i]);
         const want=sp>r.walk*.35?Math.atan2(r.vy[i],r.vx[i]):(m.routing?m.facing:r.h);
         const t=r.cls.turn*dt*2;
         m.facing=angDiff(0,m.facing+clamp(angDiff(m.facing,want),-t,t));
         const k=r.slotOf[i];
         if(k>=0&&!m.routing){
-          r.slotWorld(k,tmp);const err=Math.hypot(tmp.x-m.x,tmp.y-m.y);
+          r.slotWorld(k,tmp);const err=len2(tmp.x-m.x,tmp.y-m.y);
           if(err>Math.max(1.2,r.sx*2)&&movedNow<r.walk*dt*.1)r.stuckT[i]+=dt;else r.stuckT[i]=0;
         }
       }
@@ -823,22 +827,22 @@
     // except through the optional world.restoreMorale hook on rally.
     function moraleOf(r){
       let s=0,c=0,routing=0;
-      for(const m of r.members){if(!r.living(m))continue;c++;if(m.routing)routing++;s+=m.stats&&Number.isFinite(m.stats.brain)?clamp(m.stats.brain/MORALE_MAX,0,1):1}
-      return{morale:c?s/c:0,routingShare:c?routing/c:1,count:c};
+      for(let i=0;i<r.members.length;i++){const m=r.members[i];if(!r.living(m))continue;c++;if(m.routing)routing++;s+=m.stats&&Number.isFinite(m.stats.brain)?clamp(m.stats.brain/MORALE_MAX,0,1):1}
+      r.morale=c?s/c:0;r.routingShare=c?routing/c:1;r.livingCount=c;
     }
     function nearestEnemy(r){
       let best=null,bd=Infinity;
-      for(const o of regiments){if(o.side===r.side||o.alive===0||o.routed)continue;const d=Math.hypot(o.centreX()-r.centreX(),o.centreY()-r.centreY());if(d<bd){bd=d;best=o}}
-      if(world.nearestThreat){const t=world.nearestThreat(r.centreX(),r.centreY(),r.side);if(t&&(!best||Math.hypot(t.x-r.centreX(),t.y-r.centreY())<bd))return{centreX:()=>t.x,centreY:()=>t.y}}
+      for(const o of regiments){if(o.side===r.side||o.alive===0||o.routed)continue;const d=len2(o.centreX()-r.centreX(),o.centreY()-r.centreY());if(d<bd){bd=d;best=o}}
+      if(world.nearestThreat){const t=world.nearestThreat(r.centreX(),r.centreY(),r.side);if(t&&(!best||len2(t.x-r.centreX(),t.y-r.centreY())<bd))return{centreX:()=>t.x,centreY:()=>t.y}}
       return best;
     }
     function stepCombatState(r,dt){
       r.routT+=r.routed?dt:0;
       if((tickCount+r.serialOffset)%5!==0)return;
-      const mo=moraleOf(r);r.morale=mo.morale;
-      let engaged=0;for(const m of r.members)if(r.living(m)&&m.engaged)engaged++;
+      moraleOf(r);
+      let engaged=0;for(let i=0;i<r.members.length;i++){const m=r.members[i];if(r.living(m)&&m.engaged)engaged++}
       r.engagedCount=engaged;
-      if(!r.routed&&mo.count>0&&mo.routingShare>=.5){
+      if(!r.routed&&r.livingCount>0&&r.routingShare>=.5){
         r.routed=true;r.routT=0;r.state='routing';r.clearPhases();r.pathLen=0;
         const foe=nearestEnemy(r);
         r.fleeDir=foe?Math.atan2(r.centreY()-foe.centreY(),r.centreX()-foe.centreX()):r.h+Math.PI;
@@ -846,7 +850,7 @@
         return;
       }
       if(r.routed){
-        const foe=nearestEnemy(r),far=!foe||Math.hypot(foe.centreX()-meanX(r),foe.centreY()-meanY(r))>(world.rallyDistance||18);
+        const foe=nearestEnemy(r),far=!foe||len2(foe.centreX()-meanX(r),foe.centreY()-meanY(r))>(world.rallyDistance||18);
         if(far&&r.routT>(world.rallyDelay||8))rally(r);
         return;
       }
@@ -856,7 +860,11 @@
     function meanY(r){let s=0,c=0;for(const m of r.members)if(r.living(m)){s+=m.y;c++}return c?s/c:r.ay}
     function rally(r){
       const cx=meanX(r),cy=meanY(r);
-      let c=0;for(const m of r.members)if(r.living(m)){c++;m.routing=false;if(world.restoreMorale)world.restoreMorale(m)}
+      // `routing` and morale belong to the Combat Engine rules: the adapter's restoreMorale
+      // decides whether a man is fit to rally (and clears his routing flag). Without that hook
+      // a routed regiment never rallies.
+      if(!world.restoreMorale)return false;
+      let c=0;for(const m of r.members)if(r.living(m)){world.restoreMorale(m);if(!m.routing)c++}
       if(!c)return false;
       r.routed=false;r.routT=0;r.state='rallying';
       r.h=angDiff(0,(r.fleeDir??r.h)+Math.PI);r.fleeDir=null;
@@ -874,14 +882,16 @@
       dt=Math.min(dt,.25);dtNow=dt;tickCount++;
       api.events.length=0;
       ensureFlat();
-      for(const r of regiments){stepCombatState(r,dt);stepCharge(r);stepRegiment(r,dt)}
+      movedAny=false;
+      for(let ri=0;ri<regiments.length;ri++){const r=regiments[ri];stepCombatState(r,dt);stepCharge(r);stepRegiment(r,dt)}
       stepMembers(dt);
-      for(const r of regiments){
-        const moved=Math.hypot(r.ax-r.lastAx,r.ay-r.lastAy);
+      for(let ri=0;ri<regiments.length;ri++){const r=regiments[ri];
+        const moved=len2(r.ax-r.lastAx,r.ay-r.lastAy);
         const marching=r.phaseCount>0&&r.phase().kind===PHASE_MARCH;
         if(marching&&moved<1e-4)r.noProgressT+=dt;else r.noProgressT=0;
         r.lastAx=r.ax;r.lastAy=r.ay;
       }
+      return movedAny;
     }
 
     // ---- metrics -------------------------------------------------------------------
@@ -890,7 +900,7 @@
       let errSum=0,errMax=0,c=0,stuck=0;
       for(const r of list)for(let i=0;i<r.members.length;i++){
         const m=r.members[i],k=r.slotOf[i];if(!r.living(m)||k<0||m.routing||m.engaged)continue;
-        r.slotWorld(k,tmp);const e=Math.hypot(tmp.x-m.x,tmp.y-m.y);errSum+=e;if(e>errMax)errMax=e;c++;
+        r.slotWorld(k,tmp);const e=len2(tmp.x-m.x,tmp.y-m.y);errSum+=e;if(e>errMax)errMax=e;c++;
         if(r.stuckT[i]>2)stuck++;
       }
       return{slotErrorMean:c?errSum/c:0,slotErrorMax:errMax,members:c,stuck,overlaps:overlaps(list),
@@ -927,7 +937,7 @@
     // normal of the drag (drag left->right on screen faces up), frontage = length/spacing.
     function frontFromDrag(id,a,b){
       const r=get(id);if(!r)return null;
-      const len=Math.hypot(b.x-a.x,b.y-a.y),frontage=clamp(Math.round(len/r.sx)+1,1,Math.max(1,r.alive));
+      const len=len2(b.x-a.x,b.y-a.y),frontage=clamp(Math.round(len/r.sx)+1,1,Math.max(1,r.alive));
       const h=angDiff(0,Math.atan2(b.y-a.y,b.x-a.x)-Math.PI/2);
       return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,heading:h,frontage};
     }
@@ -939,7 +949,7 @@
     function deployAlongLine(ids,points,o={}){
       const list=ids.map(get).filter(Boolean);if(!list.length||!points||points.length<2)return[];
       const seg=[];let total=0;
-      for(let i=1;i<points.length;i++){const l=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);seg.push(l);total+=l}
+      for(let i=1;i<points.length;i++){const l=len2(points[i].x-points[i-1].x,points[i].y-points[i-1].y);seg.push(l);total+=l}
       const widths=list.map(r=>r.slots.width+r.sx),sum=widths.reduce((a,b)=>a+b,0);
       const scale=total>=sum?1:total/sum,gap=total>=sum?(total-sum)/Math.max(1,list.length-1):0;
       const at=dist=>{let d=dist;for(let i=0;i<seg.length;i++){if(d<=seg[i]||i===seg.length-1){const k=seg[i]?Math.min(1,d/seg[i]):0,a=points[i],b=points[i+1];return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,h:Math.atan2(b.y-a.y,b.x-a.x)}}d-=seg[i]}return null};

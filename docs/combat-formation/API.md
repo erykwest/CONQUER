@@ -22,12 +22,12 @@ const engine = ConquerFormation.createEngine({ world, seed, maxBrain });
 | Member | Contract |
 |---|---|
 | `blocked(x, y, r)` | `true` if a man of radius `r` cannot stand at (x, y). Used for soldier collision (axis slide) and corridor sampling. |
-| `route(from, to, clearance, regiment)` | Array of `{x,y}` from `from` to `to` (or to the nearest reachable point: partial route), or `null`. Called **once per regiment order** (twice at most: wide clearance, then narrow). |
+| `route(from, to, clearance, regiment)` | Array of `{x,y}` from `from` to `to` (or to the nearest reachable point: partial route), or `null`. Called **once per regiment order** (twice at most: wide clearance, then narrow). The game adapter maps any clearance > 0.45 to the squad footprint (±0.55 U): it cannot honour wider clearances. |
 | `clearHalfWidth(x, y, h, maxHalf)` | Free half-width across heading `h`; default samples `blocked`. Return `-1` when the centre is blocked. |
 | `speedAt(x, y)` | Terrain speed multiplier for the anchor. |
 | `nearestFoe(x, y, R, side, member)` | Nearest hostile not in a regiment (game: `combat.enemy`). |
 | `nearestThreat(x, y, side)` | Used for flight direction and rally distance. |
-| `restoreMorale(member)` | Called on rally; the engine never writes morale itself. |
+| `restoreMorale(member)` | Called on rally for each living man. It must clear `routing` for men fit to rally. The engine never writes morale or `routing` itself; without this hook a routed regiment never rallies. |
 | `rallyDistance`, `rallyDelay` | Rally rule (default 18 U, 8 s). |
 | `squeeze: false` | Disables frontage squeeze. |
 
@@ -82,7 +82,7 @@ States: `idle`, `turning`, `wheeling`, `marching`, `dressing`, `reforming`, `cha
 | `formRegiment(unitIds, {id, formation, frontage, heading})` | Single-figure `infantry`/`archer`/`knight` units on the ground. Squads (one entity drawn as 5), patrols, captains, mixed classes and men on walls are refused. |
 | `disband(id)` | Members return to normal Combat Engine control. |
 | `owns(unit)` | Used by the hooks. |
-| `tick(dt)` | Returns `true` if any regiment ticked. Drops regiments whose men are all dead or whose units were replaced by a restore. |
+| `tick(dt)` | Returns `true` only if a soldier moved (drives the fog refresh). Drops regiments whose men are all dead or whose units were replaced by a restore. |
 | `handleGroupMove(units, target)` | Input hook. Returns `null` unless every selected unit is a regiment member. |
 | `move/face/wheel/charge/retreat/stop/setFormation/setFrontage/drag/deploy/group/preview` | Thin wrappers over the engine. |
 | `world` | The adapter (`blocked` = `pointBlockedForPeasant` + cliff; `route` = `ConquerCombat.groundLegs` → `infantryRoute`; foes = `ConquerCombat.enemy()`). |

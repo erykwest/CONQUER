@@ -103,7 +103,7 @@ test('T15 orderly retreat: backs off facing the enemy, breaks contact, stays for
 });
 test('T16 rout and rally: morale read from the rules, flight, rally and rejoining',()=>{
   const world=makeWorld();
-  world.restoreMorale=m=>{m.stats.brain=Math.max(m.stats.brain,60)};
+  world.restoreMorale=m=>{m.stats.brain=Math.max(m.stats.brain,60);m.routing=false};
   world.rallyDelay=6;world.rallyDistance=16;
   const e=F.createEngine({world,seed:3});
   const a=spawnRegiment(e,{id:'a',n:30,frontage:10,x:0,y:0});

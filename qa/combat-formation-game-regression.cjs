@@ -39,6 +39,23 @@ test('right-click order on the selection: one shared route, Combat Engine paths 
   const m=FG().engine().metrics('R1');assert.ok(m.slotErrorMean<.15,'formed '+m.slotErrorMean);assert.equal(m.overlaps,0);
   assert.ok(C().units().every(u=>!u.path&&!u.target),'the per-unit path/target branch was never used');
 });
+test('real structures on the way: one game route, nobody inside a house, arrives formed',()=>{
+  const houses=[0,1,2,3].map(i=>({id:'h'+i,type:'house',x:128,y:116.5+i*2.3,w:1.5,h:1}));
+  sandbox.qaH=houses;
+  reset(block('i',18,120,120),[]);
+  run("State.structures.push(...qaH);invalidateNavigation()");
+  const W=FG().world;
+  assert.ok(houses.some(h=>W.blocked(h.x,h.y)),'houses block the ground');
+  FG().formRegiment(block('i',18,0,0).map(u=>u.id),{id:'R1',frontage:6,heading:0});
+  const res=FG().move('R1',{x:137,y:120});assert.ok(res.ok,JSON.stringify(res));
+  let inside=0,maxErr=0;
+  for(let k=0;k<700;k++){tick(1);for(const u of C().units())if(W.blocked(u.x,u.y))inside++;if(k%20===0)maxErr=Math.max(maxErr,FG().engine().metrics('R1').slotErrorMean)}
+  const st=FG().regiments()[0],m=FG().engine().metrics('R1');
+  assert.equal(inside,0,'nobody stood inside a structure');
+  assert.ok(Math.hypot(st.x-137,st.y-120)<.1,'arrived: '+st.x.toFixed(2)+','+st.y.toFixed(2)+' '+st.state);
+  assert.ok(m.slotErrorMean<.15&&m.stuck===0,'formed: '+m.slotErrorMean.toFixed(3));
+  console.log('  route requests',FG().engine().stats.routeRequests,'frontage changes',st.frontageChanges,'max mean slot error en route',maxErr.toFixed(2));
+});
 test('engagement and damage stay with ConquerCombatRules; defenderThink does not hijack members',()=>{
   reset(block('i',12,120,120),[{id:'a1',kind:'infantry',combatKind:'infantry',faction:'dev_hostile',x:128,y:120,digging:'qa'}]);
   FG().formRegiment(block('i',12,0,0).map(u=>u.id),{id:'R1',frontage:6,heading:0});

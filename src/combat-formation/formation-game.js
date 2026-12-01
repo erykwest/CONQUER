@@ -13,8 +13,13 @@
 
   function Core(){return W.ConquerFormation||globalThis.ConquerFormation}
   function combat(){return W.ConquerCombat}
+  // The peasant obstacle snapshot derives every house footprint: rebuild it only when the
+  // navigation topology changes (invalidateNavigation counter / structure count), or every
+  // 200 ticks as a safety net.
+  let snapshotKey='';
   function obstacles(){
-    if(snapshotTick!==ticks){snapshotTick=ticks;snapshot=typeof peasantObstacleSnapshot==='function'?peasantObstacleSnapshot():null}
+    const key=(typeof navPerf!=='undefined'?navPerf.navInvalidations||0:0)+':'+(typeof State!=='undefined'?State.structures?.length||0:0);
+    if(!snapshot||key!==snapshotKey||ticks-snapshotTick>200){snapshotKey=key;snapshotTick=ticks;snapshot=typeof peasantObstacleSnapshot==='function'?peasantObstacleSnapshot():null}
     return snapshot;
   }
   function livingFoe(e){return!!e&&!e.defeated&&!e.neutral&&!e.routing&&!(e.stats&&e.stats.hp<=0)}
@@ -41,7 +46,9 @@
       return best;
     },
     nearestThreat(x,y){return world.nearestFoe(x,y,60)},
-    restoreMorale(m){const max=W.ConquerCombatRules?.MAX_B||150;if(m.stats)m.stats.brain=Math.max(m.stats.brain||0,max*.4)},
+    // Rally (product decision pending): a routed man regains 40% morale and stops routing.
+    // This is the one place the formation layer writes rules-owned state.
+    restoreMorale(m){const max=W.ConquerCombatRules?.MAX_B||150;if(m.stats)m.stats.brain=Math.max(m.stats.brain||0,max*.4);m.routing=false},
     rallyDistance:18,rallyDelay:8
   };
   function ensure(){
@@ -78,12 +85,15 @@
     const E=engine;if(!E||!E.regiments.length)return false;
     ticks++;
     // a member climbing or on a wall stays under the Combat Engine's legs until he is down
-    for(const r of E.regiments)for(const m of r.members)m.formationHold=!!(m.wall||m.climbing||m.legs?.length);
-    for(const r of E.regiments.slice())if(!r.members.some(m=>!m.defeated))E.removeRegiment(r.id);
-    // a restored or reset combat session replaces the unit objects: drop stale regiments
-    if(ticks%20===0){const units=combat()?.units?.()||[];for(const r of E.regiments.slice())if(!units.includes(r.members[0]))E.removeRegiment(r.id)}
-    E.tick(dt);
-    return E.regiments.length>0;
+    const regs=E.regiments,units=ticks%20===0?combat()?.units?.()||[]:null;
+    for(let k=regs.length-1;k>=0;k--){
+      const r=regs[k];let alive=false;
+      for(let i=0;i<r.members.length;i++){const m=r.members[i];m.formationHold=!!(m.wall||m.climbing||m.legs?.length);if(!m.defeated)alive=true}
+      // all dead, or a restored/reset session replaced the unit objects: drop the regiment
+      if(!alive||units&&!units.includes(r.members[0]))E.removeRegiment(r.id);
+    }
+    // true only when a soldier actually moved (keeps fog/visibility refresh as before)
+    return E.tick(dt)===true;
   }
   function regimentsOf(units){
     const ids=new Set();if(!engine)return null;
