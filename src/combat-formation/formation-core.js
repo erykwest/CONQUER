@@ -1,0 +1,848 @@
+'use strict';
+// CONQUER — Formation Movement Engine (simulation only: no DOM, no renderer, runs in Node).
+// A regiment is a logical entity; each soldier stays an individual Combat Engine unit
+// ({id,x,y,...}). The engine only writes x/y/facing of soldiers it owns; damage, morale,
+// LOS and targeting stay in settlement-combat-rules.js. Terrain, routes and collisions
+// come from an injected `world` adapter (see docs/combat-formation/API.md).
+// Ported algorithms (MIT) are listed in docs/combat-formation/PROVENANCE.md.
+//
+// Frame: x east, y south. Heading h: forward f=(cos h, sin h), right r=(-sin h, cos h).
+// Slot local coords: lat (right +), back (>=0 behind the front rank). The anchor is the
+// centre of the front rank.
+(function(root){
+  const TAU=Math.PI*2;
+  const clamp=(v,lo,hi)=>v<lo?lo:v>hi?hi:v;
+  const angDiff=(a,b)=>{let d=(b-a)%TAU;if(d>Math.PI)d-=TAU;else if(d<-Math.PI)d+=TAU;return d};
+
+  // PROVENANCE #1 — war-host src/sim/rng.js makeRng (mulberry32), MIT.
+  function makeRng(seed){
+    let a=(seed>>>0)||0x9e3779b9;
+    const next=()=>{a=(a+0x6d2b79f5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296};
+    next.int=n=>Math.floor(next()*n);
+    return next;
+  }
+
+  // Unit-class defaults in CONQUER world units (U). Speeds match settlement-combat.js tick()
+  // (infantry .8 U/s, knight 1.5 U/s); spacing follows the 5-figure squad footprint (.55 U).
+  // PROVENANCE #7 — depth/spacing presets after war-host data/styles.json.
+  const CLASSES=Object.freeze({
+    infantry:Object.freeze({walk:.8,run:1.15,accel:1.6,radius:.22,sx:.6,sy:.7,turn:2.2}),
+    archer:Object.freeze({walk:.8,run:1.15,accel:1.6,radius:.22,sx:.75,sy:.8,turn:2.2}),
+    cavalry:Object.freeze({walk:1.5,run:2.2,accel:1.1,radius:.42,sx:1.05,sy:1.6,turn:1.2})
+  });
+  const PRESETS=Object.freeze({
+    shieldWall:Object.freeze({type:'block',depth:8,spacing:1.0}),
+    allOutCharge:Object.freeze({type:'block',depth:4,spacing:1.35}),
+    arrowStorm:Object.freeze({type:'line',depth:2,spacing:1.1}),
+    cavalryFlank:Object.freeze({type:'wedge',depth:6,spacing:1.15})
+  });
+  const TYPES=Object.freeze(['line','block','column','wedge','square','loose']);
+
+  // ------------------------------------------------------------------ slot geometry
+  // PROVENANCE #2/#10/#11 — rank/file frame from war-host _slotPos, centred last rank from
+  // TotalWarSimulator GetFormationAtPos, wedge/square after Unity-Formation-Movement CreateFormation.
+  function defaultFrontage(type,n){
+    if(n<=1)return 1;
+    switch(type){
+      case 'line':return Math.ceil(n/2);
+      case 'column':return Math.min(n,n>=12?4:2);
+      default:return Math.max(2,Math.ceil(Math.sqrt(n*2.5)));
+    }
+  }
+  // Fills out.lat/back/rank/file for n slots; slots are rank-major with ascending lateral.
+  function buildSlots(type,n,frontage,sx,sy,out){
+    if(type==='loose'){sx*=1.9;sy*=1.7}
+    const F=Math.max(1,Math.min(n,Math.round(frontage)||defaultFrontage(type,n)));
+    if(type==='wedge'){
+      // Ranks of 1,3,5,... men; the point leads.
+      let k=0,r=0;
+      while(k<n){
+        const w=Math.min(2*r+1,n-k);
+        for(let j=0;j<w;j++,k++){out.lat[k]=(j-(w-1)/2)*sx;out.back[k]=r*sy;out.rank[k]=r;out.file[k]=j}
+        r++;
+      }
+      return finish(out,n,2*r-1,r);
+    }
+    if(type==='square'&&n>=8){
+      // Hollow square, rings from the outside in; each ring is laid out rank-major so the
+      // table stays sorted by (back, lateral).
+      const side0=Math.max(3,Math.ceil(n/4)+1);
+      let k=0,ring=0;
+      while(k<n){
+        const side=side0-2*ring;
+        if(side<2){for(;k<n;k++){out.lat[k]=0;out.back[k]=((side0-1)/2)*sy;out.rank[k]=side0;out.file[k]=0}break}
+        const half=(side-1)/2;
+        for(let b=0;b<side&&k<n;b++){
+          const edge=b===0||b===side-1;
+          for(let j=0;j<side&&k<n;j++){
+            if(!edge&&j!==0&&j!==side-1)continue;
+            out.lat[k]=(j-half)*sx;out.back[k]=(b+ring)*sy;out.rank[k]=b+ring;out.file[k]=j+ring;k++;
+          }
+        }
+        ring++;
+      }
+      sortTable(out,n);
+      return finish(out,n,side0,side0);
+    }
+    const ranks=Math.ceil(n/F);
+    let k=0;
+    for(let r=0;r<ranks;r++){
+      const w=Math.min(F,n-k);
+      for(let j=0;j<w;j++,k++){out.lat[k]=(j-(w-1)/2)*sx;out.back[k]=r*sy;out.rank[k]=r;out.file[k]=j+((F-w)>>1)}
+    }
+    return finish(out,n,F,ranks);
+  }
+  // square rings interleave ranks: restore rank-major order (insertion sort, n small)
+  function sortTable(t,n){
+    for(let i=1;i<n;i++){
+      const l=t.lat[i],b=t.back[i],r=t.rank[i],f=t.file[i];let j=i-1;
+      while(j>=0&&(t.back[j]>b+1e-9||Math.abs(t.back[j]-b)<1e-9&&t.lat[j]>l)){t.lat[j+1]=t.lat[j];t.back[j+1]=t.back[j];t.rank[j+1]=t.rank[j];t.file[j+1]=t.file[j];j--}
+      t.lat[j+1]=l;t.back[j+1]=b;t.rank[j+1]=r;t.file[j+1]=f;
+    }
+  }
+  function finish(out,n,F,R){
+    let minL=Infinity,maxL=-Infinity,maxB=0;
+    for(let k=0;k<n;k++){if(out.lat[k]<minL)minL=out.lat[k];if(out.lat[k]>maxL)maxL=out.lat[k];if(out.back[k]>maxB)maxB=out.back[k]}
+    out.frontage=F;out.ranks=R;out.width=n?maxL-minL:0;out.depth=maxB;out.minLat=n?minL:0;out.maxLat=n?maxL:0;
+    return out;
+  }
+  function slotTable(cap){
+    return{lat:new Float64Array(cap),back:new Float64Array(cap),rank:new Int16Array(cap),file:new Int16Array(cap),frontage:1,ranks:1,width:0,depth:0,minLat:0,maxLat:0};
+  }
+
+  // ------------------------------------------------------------------ slot assignment
+  // Independent implementation (TotalWarSimulator's bundled solver was not ported).
+  // Hungarian algorithm with potentials, O(n^3), for small regiments; with Euclidean cost the
+  // optimum never has two crossing paths (triangle inequality).
+  const HUNGARIAN_MAX=48;
+  function hungarian(n,cost,out){
+    const INF=1e18,u=new Float64Array(n+1),v=new Float64Array(n+1),p=new Int32Array(n+1),way=new Int32Array(n+1);
+    const minv=new Float64Array(n+1),used=new Uint8Array(n+1);
+    for(let i=1;i<=n;i++){
+      p[0]=i;let j0=0;minv.fill(INF);used.fill(0);
+      do{
+        used[j0]=1;const i0=p[j0];let delta=INF,j1=0;
+        for(let j=1;j<=n;j++)if(!used[j]){
+          const cur=cost[(i0-1)*n+(j-1)]-u[i0]-v[j];
+          if(cur<minv[j]){minv[j]=cur;way[j]=j0}
+          if(minv[j]<delta){delta=minv[j];j1=j}
+        }
+        for(let j=0;j<=n;j++)if(used[j]){u[p[j]]+=delta;v[j]-=delta}else minv[j]-=delta;
+        j0=j1;
+      }while(p[j0]!==0);
+      do{const j1=way[j0];p[j0]=p[j1];j0=j1}while(j0);
+    }
+    for(let j=1;j<=n;j++)out[p[j]-1]=j-1;
+    return out;
+  }
+
+  // ------------------------------------------------------------------ spatial hash
+  // PROVENANCE #6 — counting-sort grid after war-host _initGrids/_separateAndMove.
+  function SpatialHash(cell){this.cell=cell;this.cap=0;this.mask=0;this.start=null;this.fill=null;this.items=null;this.cellOf=null}
+  SpatialHash.prototype.ensure=function(n){
+    if(n<=this.cap)return;
+    let p=16;while(p<n*2)p<<=1;
+    this.cap=n;this.mask=p-1;this.start=new Int32Array(p+1);this.fill=new Int32Array(p);
+    this.items=new Int32Array(n);this.cellOf=new Int32Array(n);
+  };
+  SpatialHash.prototype.key=function(cx,cy){return(Math.imul(cx,73856093)^Math.imul(cy,19349663))&this.mask};
+  SpatialHash.prototype.build=function(n,X,Y){
+    const s=this.start,f=this.fill,inv=1/this.cell;s.fill(0);
+    for(let i=0;i<n;i++){const c=this.key(Math.floor(X[i]*inv),Math.floor(Y[i]*inv));this.cellOf[i]=c;s[c+1]++}
+    for(let c=0;c<=this.mask;c++)s[c+1]+=s[c];
+    f.set(s.subarray(0,this.mask+1));
+    for(let i=0;i<n;i++)this.items[f[this.cellOf[i]]++]=i;
+  };
+
+  // ------------------------------------------------------------------ regiment
+  const PHASE_NONE=0,PHASE_ROTATE=1,PHASE_WHEEL=2,PHASE_MARCH=3,PHASE_ABOUT=4,PHASE_SHIFT=5;
+  let nextRegimentSerial=1;
+
+  function Regiment(opts){
+    const cls=CLASSES[opts.unitClass]||CLASSES.infantry;
+    this.id=opts.id??('regiment-'+(nextRegimentSerial++));
+    this.side=opts.side||'realm';
+    this.unitClass=CLASSES[opts.unitClass]?opts.unitClass:'infantry';
+    this.cls=cls;
+    this.walk=opts.walk??cls.walk;this.run=opts.run??cls.run;this.accel=opts.accel??cls.accel;
+    this.radius=opts.radius??cls.radius;
+    this.sx=opts.spacing?.x??cls.sx;this.sy=opts.spacing?.y??cls.sy;
+    this.type=TYPES.includes(opts.formation)?opts.formation:'block';
+    const n=opts.members.length;
+    this.members=opts.members.slice();
+    this.slots=slotTable(n);
+    this.slotOf=new Int32Array(n);        // member index -> slot index (-1 none)
+    this.memberAt=new Int32Array(n);      // slot index -> member index
+    this.vx=new Float64Array(n);this.vy=new Float64Array(n);
+    this.stuckT=new Float64Array(n);
+    this.order=new Int32Array(n);this.keyA=new Float64Array(n);this.keyB=new Float64Array(n);this.altSlotOf=new Int32Array(n);this.slotIdx=new Int32Array(n);
+    this.alive=0;for(const m of this.members)if(this.living(m))this.alive++;
+    this.requestedFrontage=opts.frontage||0;
+    this.h=opts.heading??0;
+    let cx=0,cy=0;for(const m of this.members){cx+=m.x;cy+=m.y}cx/=n||1;cy/=n||1;
+    buildSlots(this.type,this.alive,this.requestedFrontage,this.sx,this.sy,this.slots);
+    // the anchor is placed so the current centroid becomes the formation centre
+    this.ax=opts.anchor?.x??cx+Math.cos(this.h)*this.slots.depth/2;
+    this.ay=opts.anchor?.y??cy+Math.sin(this.h)*this.slots.depth/2;
+    this.v=0;this.omega=0;
+    this.phases=[];for(let i=0;i<6;i++)this.phases.push({kind:PHASE_NONE,h:0,px:0,py:0,dir:1});
+    this.phaseHead=0;this.phaseCount=0;
+    this.path=[];this.pathLen=0;this.pathIndex=1;this.goalH=null;this.runOrder=false;
+    this.state='idle';this.routed=false;this.routT=0;this.fleeDir=null;this.morale=null;
+    this.squeeze=0;this.widenT=0;this.frontageChanges=0;
+    this.waitT=0;this.noProgressT=0;this.lastAx=this.ax;this.lastAy=this.ay;this.deadlockBreaks=0;
+    this.unreachable=false;this.engagedCount=0;this.ralliedAt=-1;this.lag=0;this.serialOffset=0;
+    for(const m of this.members){m.regimentId=this.id;if(!Number.isFinite(m.facing))m.facing=this.h}
+    this.assign(true);
+  }
+  const RP=Regiment.prototype;
+  RP.living=function(m){return!!m&&!m.defeated&&!(m.stats&&m.stats.hp<=0)&&!m.detached};
+  RP.slotWorld=function(k,out){
+    const c=Math.cos(this.h),s=Math.sin(this.h),l=this.slots.lat[k],b=this.slots.back[k];
+    out.x=this.ax-s*l-c*b;out.y=this.ay+c*l-s*b;return out;
+  };
+  RP.centre=function(out){const d=this.slots.depth/2;out.x=this.ax-Math.cos(this.h)*d;out.y=this.ay-Math.sin(this.h)*d;return out};
+  RP.centreX=function(){return this.ax-Math.cos(this.h)*this.slots.depth/2};
+  RP.centreY=function(){return this.ay-Math.sin(this.h)*this.slots.depth/2};
+  RP.pivotFor=function(side,out){
+    const c=Math.cos(this.h),s=Math.sin(this.h),l=side<0?this.slots.minLat:this.slots.maxLat;
+    out.x=this.ax-s*l;out.y=this.ay+c*l;return out;
+  };
+
+  // Assign living members to the slots of the current table.
+  // useHungarian (n<=HUNGARIAN_MAX): optimal, crossing-free. Otherwise: project members into
+  // the formation frame, sort by (rank, lateral) and match rank by rank (O(n log n)).
+  RP.assign=function(useHungarian){
+    const n=this.members.length,S=this.slots,c=Math.cos(this.h),s=Math.sin(this.h);
+    let m=0;
+    for(let i=0;i<n;i++){this.slotOf[i]=-1;if(this.living(this.members[i]))this.order[m++]=i}
+    if(useHungarian&&m>1&&m<=HUNGARIAN_MAX){
+      const cost=new Float64Array(m*m),res=new Int32Array(m),p={x:0,y:0};
+      for(let a=0;a<m;a++){const mem=this.members[this.order[a]];for(let b=0;b<m;b++){this.slotWorld(b,p);const dx=p.x-mem.x,dy=p.y-mem.y;cost[a*m+b]=Math.sqrt(dx*dx+dy*dy)}}
+      hungarian(m,cost,res);
+      for(let a=0;a<m;a++){this.slotOf[this.order[a]]=res[a];this.memberAt[res[a]]=this.order[a]}
+      return;
+    }
+    const KA=this.keyA,KB=this.keyB;
+    for(let a=0;a<m;a++){
+      const i=this.order[a],mem=this.members[i],dx=mem.x-this.ax,dy=mem.y-this.ay;
+      KA[i]=-(dx*c+dy*s);           // distance behind the front
+      KB[i]=-dx*s+dy*c;             // lateral, right +
+    }
+    // Two O(n log n) matchings; keep the one with the shorter total walk.
+    // rank-first: sort by depth, deal ranks front to back, each rank sorted by lateral
+    // (moves, about-face). file-first: sort by lateral, deal files left to right, each file
+    // sorted by depth (frontage changes: a wide front folds into files without crossing).
+    const idx=this.order.subarray(0,m),alt=this.altSlotOf;
+    idx.sort((p,q)=>KA[p]-KA[q]||KB[p]-KB[q]||p-q);
+    for(let slot=0,a=0;slot<m;){
+      const b0=S.back[slot];let w=0;while(slot+w<m&&Math.abs(S.back[slot+w]-b0)<1e-9)w++;
+      const part=idx.subarray(a,a+w);part.sort((p,q)=>KB[p]-KB[q]||p-q);
+      for(let j=0;j<w;j++)this.slotOf[part[j]]=slot+j;
+      a+=w;slot+=w;
+    }
+    const costOf=arr=>{let t=0;const P=this._p||(this._p={x:0,y:0});for(let a=0;a<m;a++){const i=idx[a],mem=this.members[i];this.slotWorld(arr[i],P);t+=Math.hypot(P.x-mem.x,P.y-mem.y)}return t};
+    if(this.type!=='wedge'&&this.type!=='square'){
+      // slots grouped by file, each file front to back
+      const sIdx=this.slotIdx;for(let k=0;k<m;k++)sIdx[k]=k;
+      const sorted=sIdx.subarray(0,m);sorted.sort((p,q)=>S.lat[p]-S.lat[q]||S.back[p]-S.back[q]);
+      idx.sort((p,q)=>KB[p]-KB[q]||KA[p]-KA[q]||p-q);
+      for(let a=0;a<m;){
+        const l0=S.lat[sorted[a]];let w=0;while(a+w<m&&Math.abs(S.lat[sorted[a+w]]-l0)<1e-9)w++;
+        const part=idx.subarray(a,a+w);part.sort((p,q)=>KA[p]-KA[q]||p-q);
+        for(let j=0;j<w;j++)alt[part[j]]=sorted[a+j];
+        a+=w;
+      }
+      if(costOf(alt)<costOf(this.slotOf)-1e-9)for(let a=0;a<m;a++)this.slotOf[idx[a]]=alt[idx[a]];
+    }
+    if(m<=UNCROSS_MAX)this.uncross(idx);
+    for(let a=0;a<m;a++)this.memberAt[this.slotOf[idx[a]]]=idx[a];
+  };
+  // 2-opt: swapping the slots of two men whose paths cross always shortens the total walk
+  // (triangle inequality). Bounded passes, order events only.
+  const UNCROSS_MAX=256;
+  RP.uncross=function(idx){
+    const m=idx.length,P=this._p||(this._p={x:0,y:0}),Q=this._q||(this._q={x:0,y:0});
+    const sx=this._ux&&this._ux.length>=m?this._ux:(this._ux=new Float64Array(this.members.length)),sy=this._uy&&this._uy.length>=m?this._uy:(this._uy=new Float64Array(this.members.length));
+    const cross=(ax,ay,bx,by,cx,cy,dx,dy)=>{
+      const o=(px,py,qx,qy,rx,ry)=>(qx-px)*(ry-py)-(qy-py)*(rx-px);
+      const d1=o(cx,cy,dx,dy,ax,ay),d2=o(cx,cy,dx,dy,bx,by),d3=o(ax,ay,bx,by,cx,cy),d4=o(ax,ay,bx,by,dx,dy);
+      return(d1>1e-9&&d2<-1e-9||d1<-1e-9&&d2>1e-9)&&(d3>1e-9&&d4<-1e-9||d3<-1e-9&&d4>1e-9);
+    };
+    for(let a=0;a<m;a++){this.slotWorld(this.slotOf[idx[a]],P);sx[a]=P.x;sy[a]=P.y}
+    for(let pass=0;pass<6;pass++){
+      let swaps=0;
+      for(let a=0;a<m;a++){
+        const A=this.members[idx[a]];
+        for(let b=a+1;b<m;b++){
+          const B=this.members[idx[b]];
+          if(!cross(A.x,A.y,sx[a],sy[a],B.x,B.y,sx[b],sy[b]))continue;
+          const i=idx[a],j=idx[b],t=this.slotOf[i];this.slotOf[i]=this.slotOf[j];this.slotOf[j]=t;
+          let u=sx[a];sx[a]=sx[b];sx[b]=u;u=sy[a];sy[a]=sy[b];sy[b]=u;swaps++;
+        }
+      }
+      if(!swaps)break;
+    }
+  };
+  RP.rebuild=function(useHungarian){
+    let n=0;for(const m of this.members)if(this.living(m))n++;
+    this.alive=n;
+    buildSlots(this.type,n,this.squeeze||this.requestedFrontage,this.sx,this.sy,this.slots);
+    this.assign(useHungarian);
+  };
+  // Casualties: the man behind in the same file steps up (PROVENANCE #3, war-host
+  // _compactSlots, reworked so a hole is filled from its own file instead of shifting the line).
+  RP.refillRanks=function(){
+    const S=this.slots,n=this.members.length;
+    let living=0;for(let i=0;i<n;i++)if(this.living(this.members[i]))living++;
+    if(living===this.alive)return false;
+    this.losses=(this.losses||0)+(this.alive-living);
+    if(this.type==='wedge'||this.type==='square'||living<2){this.rebuild(false);return true}
+    const F=S.frontage,R=S.ranks,grid=new Int32Array(F*R).fill(-1);
+    for(let i=0;i<n;i++){const k=this.slotOf[i];if(k>=0&&this.living(this.members[i]))grid[S.rank[k]*F+S.file[k]]=i}
+    for(let f=0;f<F;f++){let w=0;for(let r=0;r<R;r++){const i=grid[r*F+f];if(i>=0){grid[r*F+f]=-1;grid[w*F+f]=i;w++}}}
+    const oldRank=this.keyA,oldFile=this.keyB;
+    for(let r=0;r<R;r++)for(let f=0;f<F;f++){const i=grid[r*F+f];if(i>=0){oldRank[i]=r;oldFile[i]=f}}
+    this.alive=living;
+    buildSlots(this.type,living,this.squeeze||this.requestedFrontage||F,this.sx,this.sy,this.slots);
+    let k=0;for(let i=0;i<n;i++){this.slotOf[i]=-1;if(this.living(this.members[i]))this.order[k++]=i}
+    const idx=this.order.subarray(0,k);
+    idx.sort((p,q)=>oldRank[p]-oldRank[q]||oldFile[p]-oldFile[q]||p-q);
+    for(let j=0;j<k;j++){this.slotOf[idx[j]]=j;this.memberAt[j]=idx[j]}
+    return true;
+  };
+  RP.clearPhases=function(){this.phaseHead=0;this.phaseCount=0};
+  RP.pushPhase=function(kind,h,px,py,dir){
+    if(this.phaseCount>=this.phases.length)return;
+    const ph=this.phases[(this.phaseHead+this.phaseCount++)%this.phases.length];
+    ph.kind=kind;ph.h=h;ph.px=px||0;ph.py=py||0;ph.dir=dir||1;
+  };
+  RP.phase=function(){return this.phaseCount?this.phases[this.phaseHead]:null};
+  RP.popPhase=function(){if(this.phaseCount){this.phaseHead=(this.phaseHead+1)%this.phases.length;this.phaseCount--}};
+
+  // ------------------------------------------------------------------ engine
+  function createEngine(opts={}){
+    const world=opts.world||{};
+    const rng=makeRng(opts.seed??1);
+    const regiments=[],byId=new Map();
+    const hash=new SpatialHash(opts.cell||1);
+    let X=new Float64Array(0),Y=new Float64Array(0),RAD=new Float64Array(0),REG=new Int32Array(0),MEM=new Int32Array(0),PX=new Float64Array(0),PY=new Float64Array(0),NX=new Float64Array(0),NY=new Float64Array(0);
+    let flatN=0,tickCount=0,dtNow=.05;
+    const stats={routeRequests:0,blockedMoves:0,separationPairs:0,clearanceSamples:0};
+    const tmp={x:0,y:0},tmp2={x:0,y:0};
+    const MORALE_MAX=opts.maxBrain||150;
+
+    const blocked=(x,y,r)=>world.blocked?!!world.blocked(x,y,r):false;
+    function route(a,b,clear,reg){
+      stats.routeRequests++;
+      if(world.route)return world.route(a,b,clear,reg);
+      return[{x:a.x,y:a.y},{x:b.x,y:b.y}];
+    }
+    // Free half-width of the corridor across a line through (x,y) perpendicular to h,
+    // sampled on the whole frontage (not only the centre).
+    function clearHalfWidth(x,y,h,maxHalf,step){
+      if(world.clearHalfWidth)return world.clearHalfWidth(x,y,h,maxHalf);
+      const rx=-Math.sin(h),ry=Math.cos(h);
+      stats.clearanceSamples++;
+      if(blocked(x,y,.05))return 0;
+      let left=0,right=0;
+      for(let d=step;d<=maxHalf+1e-9;d+=step){stats.clearanceSamples++;if(blocked(x+rx*d,y+ry*d,.05))break;right=d}
+      for(let d=step;d<=maxHalf+1e-9;d+=step){stats.clearanceSamples++;if(blocked(x-rx*d,y-ry*d,.05))break;left=d}
+      return Math.min(left,right);
+    }
+    function ensureFlat(){
+      let n=0;for(const r of regiments)n+=r.members.length;
+      if(n>X.length){X=new Float64Array(n);Y=new Float64Array(n);RAD=new Float64Array(n);REG=new Int32Array(n);MEM=new Int32Array(n);PX=new Float64Array(n);PY=new Float64Array(n);NX=new Float64Array(n);NY=new Float64Array(n)}
+      hash.ensure(n);
+    }
+
+    function addRegiment(o){
+      if(!o||!Array.isArray(o.members)||!o.members.length)throw new Error('regiment needs members');
+      const r=new Regiment(o);
+      if(byId.has(r.id))throw new Error('duplicate regiment id '+r.id);
+      r.serialOffset=regiments.length%5;
+      regiments.push(r);byId.set(r.id,r);ensureFlat();
+      return r;
+    }
+    function removeRegiment(id){
+      const r=byId.get(id);if(!r)return false;
+      for(const m of r.members)if(m.regimentId===r.id)delete m.regimentId;
+      regiments.splice(regiments.indexOf(r),1);byId.delete(id);return true;
+    }
+    const get=id=>byId.get(id)||null;
+
+    // ---- orders ----------------------------------------------------------------
+    function queueTurn(r,h,mode){
+      if(mode==='wheel'||mode==='wheel-left'||mode==='wheel-right'){
+        const d=angDiff(r.h,h);
+        // pivot on the inner flank: a clockwise turn (d>0, y south) pivots on the right flank
+        const side=mode==='wheel-left'?-1:mode==='wheel-right'?1:(d>0?1:-1);
+        r.pivotFor(side,tmp);r.pushPhase(PHASE_WHEEL,h,tmp.x,tmp.y,side);
+      }else r.pushPhase(PHASE_ROTATE,h);
+    }
+    // move: the anchor (front-rank centre) goes to target; o.heading = final facing.
+    // o.mode: 'rotate' (default turn on the centre), 'wheel' (pivot flank), 'backstep'.
+    function orderMove(id,target,o={}){
+      const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
+      r.unreachable=false;r.clearPhases();r.pathLen=0;r.waitT=0;r.noProgressT=0;r.runOrder=!!o.run;
+      const goalH=Number.isFinite(o.heading)?o.heading:null;
+      if(Number.isFinite(o.frontage)&&o.frontage>0&&(o.frontage|0)!==r.requestedFrontage){
+        r.centre(tmp);r.requestedFrontage=o.frontage|0;r.squeeze=0;
+        buildSlots(r.type,r.alive,r.requestedFrontage,r.sx,r.sy,r.slots);
+        r.ax=tmp.x+Math.cos(r.h)*r.slots.depth/2;r.ay=tmp.y+Math.sin(r.h)*r.slots.depth/2;
+        r.assign(true);
+      }
+      const dist=Math.hypot(target.x-r.ax,target.y-r.ay);
+      if(dist<.05){if(goalH!==null)queueTurn(r,goalH,o.mode);r.state=r.phaseCount?'turning':'idle';return{ok:true,path:[{x:r.ax,y:r.ay}]}}
+      const p=route({x:r.ax,y:r.ay},{x:target.x,y:target.y},Math.max(r.radius,r.sx*.5),r);
+      if(!p||p.length<2){
+        r.unreachable=true;if(goalH!==null)queueTurn(r,goalH,o.mode);
+        r.state=r.phaseCount?'turning':'idle';return{ok:false,reason:'unreachable'};
+      }
+      setPath(r,p);
+      const last=p[p.length-1];
+      if(Math.hypot(last.x-target.x,last.y-target.y)>.5)r.unreachable=true;   // partial route
+      const d0=Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x),delta=Math.abs(angDiff(r.h,d0));
+      const back=o.mode==='backstep';
+      if(!back){
+        if(delta>Math.PI*.75)r.pushPhase(PHASE_ABOUT,r.h+Math.PI);
+        else if(delta>Math.PI/6)queueTurn(r,d0,o.mode);
+      }
+      r.pushPhase(PHASE_MARCH,0,0,0,back?-1:1);
+      r.goalH=goalH;
+      if(goalH!==null){
+        // final orientation on the centre, then a short sidestep so the front-rank centre
+        // ends exactly on the ordered point
+        r.pushPhase(PHASE_ROTATE,goalH);
+        r.pushPhase(PHASE_SHIFT,goalH,target.x,target.y);
+      }
+      r.state=r.phase().kind===PHASE_MARCH?'marching':'turning';
+      return{ok:true,path:p,partial:r.unreachable};
+    }
+    function orderFace(id,h,mode){
+      const r=get(id);if(!r||r.routed)return false;
+      r.clearPhases();r.pathLen=0;
+      if(Math.abs(angDiff(r.h,h))>Math.PI*.75&&mode!=='wheel'&&mode!=='rotate'){
+        r.pushPhase(PHASE_ABOUT,r.h+Math.PI);
+        if(Math.abs(angDiff(r.h+Math.PI,h))>1e-3)r.pushPhase(PHASE_ROTATE,h);
+      }else queueTurn(r,h,mode);
+      r.state='turning';return true;
+    }
+    function orderWheel(id,angle,side){
+      const r=get(id);if(!r||r.routed)return false;
+      r.clearPhases();r.pathLen=0;
+      const s=side==='left'?-1:side==='right'?1:(angle>0?1:-1);
+      r.pivotFor(s,tmp);r.pushPhase(PHASE_WHEEL,r.h+angle,tmp.x,tmp.y,s);
+      r.state='wheeling';return true;
+    }
+    function orderHalt(id){const r=get(id);if(!r)return false;r.clearPhases();r.pathLen=0;r.state='halting';return true}
+    function reshape(r,type,frontage,useHungarian){
+      r.centre(tmp);                 // the formation centre stays put
+      r.type=type;r.requestedFrontage=frontage;r.squeeze=0;
+      buildSlots(r.type,r.alive,r.requestedFrontage,r.sx,r.sy,r.slots);
+      r.ax=tmp.x+Math.cos(r.h)*r.slots.depth/2;r.ay=tmp.y+Math.sin(r.h)*r.slots.depth/2;
+      r.assign(useHungarian);
+    }
+    function setFormation(id,type,o={}){
+      const r=get(id);if(!r||!TYPES.includes(type))return false;
+      reshape(r,type,Number.isFinite(o.frontage)?Math.max(1,o.frontage|0):0,true);return true;
+    }
+    function setFrontage(id,frontage){
+      const r=get(id);if(!r)return false;
+      reshape(r,r.type,Math.max(1,frontage|0),true);return true;
+    }
+    // Several regiments keep their relative placement (PROVENANCE #8, godot group_move).
+    function orderGroup(ids,target,o={}){
+      const list=ids.map(get).filter(Boolean);if(!list.length)return[];
+      let cx=0,cy=0;for(const r of list){cx+=r.ax;cy+=r.ay}cx/=list.length;cy/=list.length;
+      const ref=list[0].h,h=Number.isFinite(o.heading)?o.heading:ref;
+      const rot=angDiff(ref,h),c=Math.cos(rot),s=Math.sin(rot);
+      return list.map(r=>{
+        const ox=r.ax-cx,oy=r.ay-cy;
+        return{id:r.id,...orderMove(r.id,{x:target.x+ox*c-oy*s,y:target.y+ox*s+oy*c},{...o,heading:angDiff(0,r.h+rot)})};
+      });
+    }
+    function setPath(r,p){
+      while(r.path.length<p.length)r.path.push({x:0,y:0});
+      for(let i=0;i<p.length;i++){r.path[i].x=p[i].x;r.path[i].y=p[i].y}
+      r.pathLen=p.length;r.pathIndex=1;
+    }
+
+    // ---- regiment step -----------------------------------------------------------
+    function maxRadiusFrom(r,px,py){
+      let m=.3;const n=r.alive;
+      for(let k=0;k<n;k++){r.slotWorld(k,tmp2);const d=Math.hypot(tmp2.x-px,tmp2.y-py);if(d>m)m=d}
+      return m;
+    }
+    function lagOf(r){
+      let s=0,c=0;const n=r.members.length;
+      for(let i=0;i<n;i++){const k=r.slotOf[i],m=r.members[i];if(k<0||!r.living(m)||m.engaged)continue;r.slotWorld(k,tmp2);s+=Math.hypot(tmp2.x-m.x,tmp2.y-m.y);c++}
+      return c?s/c:0;
+    }
+    function rotateAbout(r,px,py,dth){
+      const c=Math.cos(dth),s=Math.sin(dth),dx=r.ax-px,dy=r.ay-py;
+      r.ax=px+dx*c-dy*s;r.ay=py+dx*s+dy*c;r.h=angDiff(0,r.h+dth);
+    }
+    // PROVENANCE #4 — war-host _moveAnchors (anchor advance, lag slow-down, rate-limited turn).
+    function stepRegiment(r,dt){
+      if(r.refillRanks()&&r.state==='idle')r.state='reforming';
+      if(r.routed||r.alive===0)return;
+      const lag=r.lag=lagOf(r);
+      // a formation that has come apart waits for its men instead of running ahead
+      const lagK=lag>2.5?.15:lag>1.2?.55:1;
+      const ph=r.phase();
+      if(!ph){r.v=Math.max(0,r.v-r.accel*dt);r.omega=0;if(r.state!=='engaged')r.state=lag>.35?'reforming':'idle';return}
+      if(ph.kind===PHASE_ABOUT){
+        // About-face: every man turns where he stands; the rear rank becomes the front.
+        r.ax-=Math.cos(r.h)*r.slots.depth;r.ay-=Math.sin(r.h)*r.slots.depth;r.h=angDiff(0,ph.h);
+        r.assign(false);r.popPhase();
+        r.aboutFaces=(r.aboutFaces||0)+1;
+        return;
+      }
+      if(ph.kind===PHASE_ROTATE||ph.kind===PHASE_WHEEL){
+        let px,py;
+        if(ph.kind===PHASE_ROTATE){r.centre(tmp);px=tmp.x;py=tmp.y}else{px=ph.px;py=ph.py}
+        // angular speed capped so the farthest man never exceeds walking pace
+        const R=maxRadiusFrom(r,px,py),wMax=r.walk/R*lagK,aMax=r.accel/R;
+        const left=angDiff(r.h,ph.h);
+        const want=Math.sign(left)*Math.min(wMax,Math.sqrt(2*aMax*Math.abs(left)));
+        r.omega+=clamp(want-r.omega,-aMax*dt,aMax*dt);
+        const dth=r.omega*dt;
+        r.state=ph.kind===PHASE_WHEEL?'wheeling':'turning';
+        if(Math.abs(left)<1e-4||(Math.sign(dth)===Math.sign(left)&&Math.abs(dth)>=Math.abs(left))){
+          rotateAbout(r,px,py,left);r.h=angDiff(0,ph.h);r.omega=0;r.popPhase();
+          const nx=r.phase();r.state=!nx?'idle':nx.kind===PHASE_MARCH?'marching':r.state;
+          return;
+        }
+        rotateAbout(r,px,py,dth);
+        return;
+      }
+      if(ph.kind===PHASE_SHIFT){
+        const dx=ph.px-r.ax,dy=ph.py-r.ay,d=Math.hypot(dx,dy);
+        const vWant=Math.min(r.walk*lagK,Math.sqrt(2*r.accel*d));
+        r.v+=clamp(vWant-r.v,-r.accel*dt,r.accel*dt);
+        const step=Math.max(0,r.v)*dt;
+        if(d<1e-4||step>=d){r.ax=ph.px;r.ay=ph.py;r.v=0;r.popPhase();if(!r.phase())r.state='idle';return}
+        r.ax+=dx/d*step;r.ay+=dy/d*step;r.state='dressing';
+        return;
+      }
+      if(ph.kind===PHASE_MARCH){
+        r.state='marching';
+        if(r.pathIndex>=r.pathLen){r.v=0;r.omega=0;r.popPhase();r.pathLen=0;if(!r.phase())r.state='idle';return}
+        const tgt=r.path[r.pathIndex],dx=tgt.x-r.ax,dy=tgt.y-r.ay,d=Math.hypot(dx,dy);
+        if(d<1e-6){r.pathIndex++;return}
+        let rem=d;for(let i=r.pathIndex+1;i<r.pathLen;i++)rem+=Math.hypot(r.path[i].x-r.path[i-1].x,r.path[i].y-r.path[i-1].y);
+        const travelH=Math.atan2(dy,dx),want=ph.dir<0?travelH+Math.PI:travelH;
+        const halfW=Math.max(r.slots.width/2,.3);
+        const wCap=.5*r.walk/halfW;
+        const turn=angDiff(r.h,want);
+        // curve: heading slews about the centre and the anchor slows so the outer flank
+        // never exceeds walking pace — outer files cover more ground than inner ones.
+        const wWant=clamp(turn*2,-wCap,wCap),wAcc=r.accel/halfW*dt;
+        r.omega+=clamp(wWant-r.omega,-wAcc,wAcc);
+        const vTop=(r.runOrder?r.run:r.walk)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
+        let vWant=Math.max(0,Math.min(vTop-Math.abs(r.omega)*halfW,Math.sqrt(2*r.accel*rem)));
+        if(Math.abs(turn)>Math.PI/3)vWant=Math.min(vWant,.15*r.walk);   // sharp corner: pivot nearly at a halt
+        r.v+=clamp(vWant-r.v,-r.accel*dt,r.accel*dt);if(r.v<0)r.v=0;
+        const dth=r.omega*dt;
+        if(Math.abs(dth)>1e-9){r.centre(tmp);rotateAbout(r,tmp.x,tmp.y,dth)}
+        // the rotation about the centre moved the anchor: re-aim at the waypoint
+        const ex=tgt.x-r.ax,ey=tgt.y-r.ay,e=Math.hypot(ex,ey),step=r.v*dt;
+        if(step>=e){r.ax=tgt.x;r.ay=tgt.y;r.pathIndex++}else if(e>1e-9){r.ax+=ex/e*step;r.ay+=ey/e*step}
+        adaptFrontage(r);
+      }
+    }
+    // M2: fit the frontage to the free width ahead (block -> column -> block); the rear must
+    // also be clear before the regiment widens again.
+    function adaptFrontage(r){
+      if(r.type==='wedge'||r.type==='square'||world.squeeze===false)return;
+      if((tickCount+r.serialOffset)%3!==0)return;
+      const base=Math.min(r.alive,r.requestedFrontage||defaultFrontage(r.type,r.alive));
+      const fx=Math.cos(r.h),fy=Math.sin(r.h),wantHalf=((base-1)*r.sx)/2+r.radius*1.5,step=r.sx*.5;
+      const look=Math.max(1.2,r.sy*2);
+      let free=Infinity;
+      for(let k=0;k<=2;k++)free=Math.min(free,clearHalfWidth(r.ax+fx*look*k*.5,r.ay+fy*look*k*.5,r.h,wantHalf+r.sx,step));
+      for(let k=1;k<=2;k++)free=Math.min(free,clearHalfWidth(r.ax-fx*r.slots.depth*k*.5,r.ay-fy*r.slots.depth*k*.5,r.h,wantHalf+r.sx,step));
+      const fit=Math.min(base,Math.max(1,Math.floor(((free-r.radius)*2)/r.sx)+1));
+      const target=fit>=base?0:fit;
+      if(target===r.squeeze){r.widenT=0;return}
+      if(target===0||target>r.squeeze){r.widenT++;if(r.widenT<4)return}   // widen with hysteresis, narrow at once
+      r.widenT=0;
+      const old=r.slots.frontage;r.squeeze=target;
+      buildSlots(r.type,r.alive,target||base,r.sx,r.sy,r.slots);
+      r.assign(false);
+      if(old!==r.slots.frontage)r.frontageChanges++;
+    }
+    // Traffic: a regiment whose next stretch holds another moving friendly regiment yields to
+    // the lower id (deterministic); a halted one is passed slowly (separation slides men
+    // aside); a wait never lasts more than TRAFFIC_WAIT_MAX seconds (deadlock breaker).
+    const TRAFFIC_WAIT_MAX=6;
+    function trafficFactor(r){
+      if(regiments.length<2)return 1;
+      const fx=Math.cos(r.h),fy=Math.sin(r.h),probe=Math.max(1,r.sy*1.5);
+      const qx=r.ax+fx*probe,qy=r.ay+fy*probe,halfW=r.slots.width/2+r.radius;
+      let k=1;
+      for(const o of regiments){
+        if(o===r||o.routed||o.alive===0||o.side!==r.side)continue;
+        const ox=Math.cos(o.h),oy=Math.sin(o.h),dx=qx-o.ax,dy=qy-o.ay;
+        const along=-(dx*ox+dy*oy),lat=-dx*oy+dy*ox;
+        if(!(along>-probe&&along<o.slots.depth+o.radius+.3&&Math.abs(lat)<o.slots.width/2+halfW+o.radius))continue;
+        const oMoving=o.phaseCount>0&&o.v>.05;
+        if(!oMoving){k=Math.min(k,.4);continue}
+        // two moving regiments: the one whose anchor is further from the conflict point, or
+        // the higher id on a tie, gives way
+        if(String(o.id)<String(r.id)&&o.waitT<=r.waitT){
+          r.waitT+=dtNow;
+          if(r.waitT>TRAFFIC_WAIT_MAX){r.deadlockBreaks++;r.waitT=0;return .5}
+          return 0;
+        }
+      }
+      if(k===1)r.waitT=0;
+      return k;
+    }
+
+    // ---- soldiers ----------------------------------------------------------------
+    // PROVENANCE #5/#9 — slot following: seek + arrive (godot seek, war-host _steer).
+    function stepMembers(dt){
+      let n=0;
+      for(let ri=0;ri<regiments.length;ri++){
+        const r=regiments[ri];
+        for(let i=0;i<r.members.length;i++){
+          const m=r.members[i];
+          if(!r.living(m))continue;
+          X[n]=m.x;Y[n]=m.y;RAD[n]=r.radius;REG[n]=ri;MEM[n]=i;n++;
+        }
+      }
+      flatN=n;
+      hash.build(n,X,Y);
+      for(let q=0;q<n;q++){
+        const r=regiments[REG[q]],i=MEM[q],m=r.members[i],k=r.slotOf[i];
+        PX[q]=0;PY[q]=0;
+        if(m.routing||r.routed){fleeStep(r,i,dt,q);continue}
+        if(m.engaged||m.formationHold||k<0){r.vx[i]=0;r.vy[i]=0;continue}
+        r.slotWorld(k,tmp);
+        const dx=tmp.x-m.x,dy=tmp.y-m.y,d=Math.hypot(dx,dy);
+        let vx=0,vy=0;
+        if(d>.02){
+          // arrive: catch up faster than the anchor, never above running pace, no overshoot
+          const sp=Math.min(r.run,r.v+d*1.4,d/dt);
+          vx=dx/d*sp;vy=dy/d*sp;
+        }
+        const acc=r.accel*2*dt;
+        r.vx[i]+=clamp(vx-r.vx[i],-acc,acc);r.vy[i]+=clamp(vy-r.vy[i],-acc,acc);
+        const sp=Math.hypot(r.vx[i],r.vy[i]);
+        if(sp>r.run){r.vx[i]*=r.run/sp;r.vy[i]*=r.run/sp}
+        PX[q]=r.vx[i]*dt;PY[q]=r.vy[i]*dt;
+      }
+      // separation between all soldiers (friends and foes) — PROVENANCE #6
+      const inv=1/hash.cell,start=hash.start,items=hash.items;
+      for(let q=0;q<n;q++){
+        const xi=X[q]+PX[q],yi=Y[q]+PY[q],ri=RAD[q];
+        const cx=Math.floor(X[q]*inv),cy=Math.floor(Y[q]*inv);
+        let sxp=0,syp=0;
+        for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+          const c=hash.key(cx+ox,cy+oy);
+          for(let e=start[c],end=start[c+1];e<end;e++){
+            const j=items[e];if(j===q)continue;
+            const dx=xi-(X[j]+PX[j]),dy=yi-(Y[j]+PY[j]),mm=ri+RAD[j],d2=dx*dx+dy*dy;
+            if(d2>=mm*mm)continue;
+            stats.separationPairs++;
+            if(d2<1e-10){sxp+=((q*7)%3-1)*.01;syp+=((q*13)%3-1)*.01;continue}
+            const d=Math.sqrt(d2),push=(mm-d)/d*.5;
+            sxp+=dx*push;syp+=dy*push;
+          }
+        }
+        // the whole displacement (steering + separation) never exceeds running pace: no teleport
+        const r=regiments[REG[q]],lim=r.run*dt;
+        let tx=xi+sxp-X[q],ty=yi+syp-Y[q];const tl=Math.hypot(tx,ty);
+        if(tl>lim){tx*=lim/tl;ty*=lim/tl}
+        NX[q]=X[q]+tx;NY[q]=Y[q]+ty;
+      }
+      // commit with world collision (axis slide), facing and stuck detection
+      for(let q=0;q<n;q++){
+        const r=regiments[REG[q]],i=MEM[q],m=r.members[i];
+        if((m.engaged||m.formationHold)&&!m.routing)continue;
+        const nx=NX[q],ny=NY[q];
+        if(nx!==m.x||ny!==m.y){
+          if(!blocked(nx,ny,r.radius)){m.x=nx;m.y=ny}
+          else if(!blocked(nx,m.y,r.radius)){m.x=nx;r.vy[i]*=.5;stats.blockedMoves++}
+          else if(!blocked(m.x,ny,r.radius)){m.y=ny;r.vx[i]*=.5;stats.blockedMoves++}
+          else{r.vx[i]*=.3;r.vy[i]*=.3;stats.blockedMoves++}
+        }
+        const sp=Math.hypot(r.vx[i],r.vy[i]);
+        const want=sp>r.walk*.35?Math.atan2(r.vy[i],r.vx[i]):(m.routing?m.facing:r.h);
+        const t=r.cls.turn*dt*2;
+        m.facing=angDiff(0,m.facing+clamp(angDiff(m.facing,want),-t,t));
+        const k=r.slotOf[i];
+        if(k>=0&&!m.routing){
+          r.slotWorld(k,tmp);const err=Math.hypot(tmp.x-m.x,tmp.y-m.y);
+          if(err>Math.max(1.2,r.sx*2)&&sp<.05)r.stuckT[i]+=dt;else r.stuckT[i]=0;
+        }
+      }
+    }
+    function fleeStep(r,i,dt,q){
+      const away=r.fleeDir??(r.h+Math.PI),acc=r.accel*2*dt;
+      r.vx[i]+=clamp(Math.cos(away)*r.run-r.vx[i],-acc,acc);r.vy[i]+=clamp(Math.sin(away)*r.run-r.vy[i],-acc,acc);
+      PX[q]=r.vx[i]*dt;PY[q]=r.vy[i]*dt;
+    }
+
+    // ---- morale & combat state (M3) ------------------------------------------------
+    // Morale is read from the Combat Engine (stats.brain/MORALE_MAX, routing); never written,
+    // except through the optional world.restoreMorale hook on rally.
+    function moraleOf(r){
+      let s=0,c=0,routing=0;
+      for(const m of r.members){if(!r.living(m))continue;c++;if(m.routing)routing++;s+=m.stats&&Number.isFinite(m.stats.brain)?clamp(m.stats.brain/MORALE_MAX,0,1):1}
+      return{morale:c?s/c:0,routingShare:c?routing/c:1,count:c};
+    }
+    function nearestEnemy(r){
+      let best=null,bd=Infinity;
+      for(const o of regiments){if(o.side===r.side||o.alive===0||o.routed)continue;const d=Math.hypot(o.centreX()-r.centreX(),o.centreY()-r.centreY());if(d<bd){bd=d;best=o}}
+      if(world.nearestThreat){const t=world.nearestThreat(r.centreX(),r.centreY(),r.side);if(t&&(!best||Math.hypot(t.x-r.centreX(),t.y-r.centreY())<bd))return{centreX:()=>t.x,centreY:()=>t.y}}
+      return best;
+    }
+    function stepCombatState(r,dt){
+      r.routT+=r.routed?dt:0;
+      if((tickCount+r.serialOffset)%5!==0)return;
+      const mo=moraleOf(r);r.morale=mo.morale;
+      let engaged=0;for(const m of r.members)if(r.living(m)&&m.engaged)engaged++;
+      r.engagedCount=engaged;
+      if(!r.routed&&mo.count>0&&mo.routingShare>=.5){
+        r.routed=true;r.routT=0;r.state='routing';r.clearPhases();r.pathLen=0;
+        const foe=nearestEnemy(r);
+        r.fleeDir=foe?Math.atan2(r.centreY()-foe.centreY(),r.centreX()-foe.centreX()):r.h+Math.PI;
+        api.events.push({type:'rout',id:r.id,tick:tickCount});
+        return;
+      }
+      if(r.routed){
+        const foe=nearestEnemy(r),far=!foe||Math.hypot(foe.centreX()-meanX(r),foe.centreY()-meanY(r))>(world.rallyDistance||18);
+        if(far&&r.routT>(world.rallyDelay||8))rally(r);
+        return;
+      }
+      if(engaged&&!r.phaseCount)r.state='engaged';
+    }
+    function meanX(r){let s=0,c=0;for(const m of r.members)if(r.living(m)){s+=m.x;c++}return c?s/c:r.ax}
+    function meanY(r){let s=0,c=0;for(const m of r.members)if(r.living(m)){s+=m.y;c++}return c?s/c:r.ay}
+    function rally(r){
+      const cx=meanX(r),cy=meanY(r);
+      let c=0;for(const m of r.members)if(r.living(m)){c++;m.routing=false;if(world.restoreMorale)world.restoreMorale(m)}
+      if(!c)return false;
+      r.routed=false;r.routT=0;r.state='rallying';
+      r.h=angDiff(0,(r.fleeDir??r.h)+Math.PI);r.fleeDir=null;
+      buildSlots(r.type,c,r.squeeze||r.requestedFrontage,r.sx,r.sy,r.slots);
+      r.ax=cx+Math.cos(r.h)*r.slots.depth/2;r.ay=cy+Math.sin(r.h)*r.slots.depth/2;
+      r.rebuild(r.alive<=HUNGARIAN_MAX);r.ralliedAt=tickCount;
+      for(let i=0;i<r.members.length;i++){r.vx[i]=0;r.vy[i]=0}
+      api.events.push({type:'rally',id:r.id,tick:tickCount});
+      return true;
+    }
+
+    // ---- tick ----------------------------------------------------------------------
+    function tick(dt){
+      if(!(dt>0))return;
+      dt=Math.min(dt,.25);dtNow=dt;tickCount++;
+      api.events.length=0;
+      ensureFlat();
+      for(const r of regiments){stepCombatState(r,dt);stepRegiment(r,dt)}
+      stepMembers(dt);
+      for(const r of regiments){
+        const moved=Math.hypot(r.ax-r.lastAx,r.ay-r.lastAy);
+        const marching=r.phaseCount>0&&r.phase().kind===PHASE_MARCH;
+        if(marching&&moved<1e-4)r.noProgressT+=dt;else r.noProgressT=0;
+        r.lastAx=r.ax;r.lastAy=r.ay;
+      }
+    }
+
+    // ---- metrics -------------------------------------------------------------------
+    function metrics(id){
+      const list=id?[get(id)].filter(Boolean):regiments;
+      let errSum=0,errMax=0,c=0,stuck=0;
+      for(const r of list)for(let i=0;i<r.members.length;i++){
+        const m=r.members[i],k=r.slotOf[i];if(!r.living(m)||k<0||m.routing||m.engaged)continue;
+        r.slotWorld(k,tmp);const e=Math.hypot(tmp.x-m.x,tmp.y-m.y);errSum+=e;if(e>errMax)errMax=e;c++;
+        if(r.stuckT[i]>2)stuck++;
+      }
+      return{slotErrorMean:c?errSum/c:0,slotErrorMax:errMax,members:c,stuck,overlaps:overlaps(list),
+        deadlocked:list.filter(r=>r.noProgressT>5).map(r=>r.id)};
+    }
+    // Pairs of soldiers closer than 70% of the sum of their radii (they may brush, not stack).
+    function overlaps(list){
+      let n=0;
+      for(let a=0;a<list.length;a++)for(let b=a;b<list.length;b++){
+        const A=list[a],B=list[b],mm=(A.radius+B.radius)*.7,m2=mm*mm;
+        for(let i=0;i<A.members.length;i++){
+          const p=A.members[i];if(!A.living(p))continue;
+          for(let j=a===b?i+1:0;j<B.members.length;j++){
+            const q=B.members[j];if(!B.living(q))continue;
+            const dx=p.x-q.x,dy=p.y-q.y;if(dx*dx+dy*dy<m2)n++;
+          }
+        }
+      }
+      return n;
+    }
+    // Footprint/slot preview for the input layer (allocates: call on input, not per tick).
+    function preview(id,target,o={}){
+      const r=get(id);if(!r)return null;
+      const h=Number.isFinite(o.heading)?o.heading:r.h,n=r.alive;
+      const t=slotTable(n);buildSlots(o.formation||r.type,n,o.frontage||r.requestedFrontage,r.sx,r.sy,t);
+      const c=Math.cos(h),s=Math.sin(h),slots=[];
+      for(let k=0;k<n;k++){const l=t.lat[k],b=t.back[k];slots.push({x:target.x-s*l-c*b,y:target.y+c*l-s*b})}
+      const corners=[[t.minLat-r.radius,-r.radius],[t.maxLat+r.radius,-r.radius],[t.maxLat+r.radius,t.depth+r.radius],[t.minLat-r.radius,t.depth+r.radius]]
+        .map(([l,b])=>({x:target.x-s*l-c*b,y:target.y+c*l-s*b}));
+      const blockedSlots=slots.filter(p=>blocked(p.x,p.y,r.radius)).length;
+      return{slots,corners,frontage:t.frontage,ranks:t.ranks,width:t.width,depth:t.depth,heading:h,blockedSlots};
+    }
+    // Drag a front line from a to b (Total War drag): the regiment faces the right-hand
+    // normal of the drag (drag left->right on screen faces up), frontage = length/spacing.
+    function frontFromDrag(id,a,b){
+      const r=get(id);if(!r)return null;
+      const len=Math.hypot(b.x-a.x,b.y-a.y),frontage=clamp(Math.round(len/r.sx)+1,1,Math.max(1,r.alive));
+      const h=angDiff(0,Math.atan2(b.y-a.y,b.x-a.x)-Math.PI/2);
+      return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,heading:h,frontage};
+    }
+    function orderDrag(id,a,b,o={}){
+      const f=frontFromDrag(id,a,b);if(!f)return{ok:false};
+      return orderMove(id,{x:f.x,y:f.y},{...o,heading:f.heading,frontage:f.frontage});
+    }
+    // Deploy several regiments along a drawn polyline, in order, each on its own stretch.
+    function deployAlongLine(ids,points,o={}){
+      const list=ids.map(get).filter(Boolean);if(!list.length||!points||points.length<2)return[];
+      const seg=[];let total=0;
+      for(let i=1;i<points.length;i++){const l=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);seg.push(l);total+=l}
+      const widths=list.map(r=>r.slots.width+r.sx),sum=widths.reduce((a,b)=>a+b,0);
+      const scale=total>=sum?1:total/sum,gap=total>=sum?(total-sum)/Math.max(1,list.length-1):0;
+      const at=dist=>{let d=dist;for(let i=0;i<seg.length;i++){if(d<=seg[i]||i===seg.length-1){const k=seg[i]?Math.min(1,d/seg[i]):0,a=points[i],b=points[i+1];return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,h:Math.atan2(b.y-a.y,b.x-a.x)}}d-=seg[i]}return null};
+      let cursor=0;const out=[];
+      list.forEach((r,ix)=>{
+        const w=widths[ix]*scale,mid=at(cursor+w/2);
+        const frontage=clamp(Math.round(w/r.sx),1,r.alive);
+        out.push({id:r.id,...orderMove(r.id,{x:mid.x,y:mid.y},{...o,heading:angDiff(0,mid.h-Math.PI/2),frontage})});
+        cursor+=w+gap;
+      });
+      return out;
+    }
+    function slotOfMember(member,out={x:0,y:0}){
+      const r=get(member.regimentId);if(!r)return null;
+      const i=r.members.indexOf(member),k=i>=0?r.slotOf[i]:-1;
+      return k>=0?r.slotWorld(k,out):null;
+    }
+
+    const api={
+      world,rng,regiments,stats,events:[],
+      addRegiment,removeRegiment,get,
+      orderMove,orderFace,orderWheel,orderHalt,orderGroup,orderDrag,setFormation,setFrontage,
+      frontFromDrag,deployAlongLine,preview,slotOfMember,
+      tick,metrics,rally:id=>{const r=get(id);return!!r&&r.routed&&rally(r)},
+      get tickCount(){return tickCount},
+      owns:u=>!!u&&u.regimentId!=null&&byId.has(u.regimentId),
+      state:id=>{const r=get(id);return r?{id:r.id,state:r.state,x:r.ax,y:r.ay,heading:r.h,frontage:r.slots.frontage,ranks:r.slots.ranks,
+        width:r.slots.width,depth:r.slots.depth,alive:r.alive,type:r.type,squeeze:r.squeeze,unreachable:r.unreachable,routed:r.routed,
+        morale:r.morale,lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
+        deadlockBreaks:r.deadlockBreaks,phases:r.phaseCount}:null}
+    };
+    return api;
+  }
+
+  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,HUNGARIAN_MAX,version:1};
+  if(typeof module!=='undefined'&&module.exports)module.exports=ConquerFormation;
+  if(root){root.ConquerFormation=ConquerFormation;if(root.window&&root.window!==root)root.window.ConquerFormation=ConquerFormation}
+})(typeof globalThis!=='undefined'?globalThis:this);

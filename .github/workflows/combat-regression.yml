@@ -18,6 +18,8 @@ on:
       - 'src/settlement-mounted2d.js'
       - 'qa/*combat*'
       - 'qa/*battle*'
+      - 'qa/*formation*'
+      - 'src/combat-formation/**'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -69,6 +71,8 @@ on:
       - 'src/settlement-wall*.js'
       - 'qa/*combat*'
       - 'qa/*battle*'
+      - 'qa/*formation*'
+      - 'src/combat-formation/**'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -108,6 +112,7 @@ jobs:
           node --check src/settlement-outlaws.js
           node --check src/settlement-threats.js
           node --check src/settlement-gore.js
+          node --check src/combat-formation/formation-core.js
       - name: Rendering boundaries and combat behavior
         run: |
           node qa/combat-render-regression.cjs
@@ -142,3 +147,6 @@ jobs:
           node qa/caserma-avamposto-regression.cjs
           node qa/wall-patrol-regression.cjs
           node qa/palisade-patrol-regression.cjs
+      - name: Formation engine (simulation only)
+        run: |
+          node qa/combat-formation-movement-regression.cjs
