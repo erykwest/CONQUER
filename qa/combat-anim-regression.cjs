@@ -28,6 +28,11 @@ at(10+STRIKE*.55);assert.ok(Math.abs(anim.pose(a).attack-1)<1e-9,'a new exchange
 at(10+STRIKE+.01);assert.equal(anim.pose(a).attack,0,'guard restored after the swing');
 at(10+STRIKE*.55);assert.notEqual(anim.pose(a,4).attack,anim.pose(a,0).attack,'squad figures are staggered');
 console.log('PASS strike wind-up, thrust, no mid-swing restart and squad stagger');
+at(15);
+const delayed={id:'delayed'};
+anim.strike(delayed,a,.15);
+at(15.1);assert.equal(anim.pose(delayed).attack,0,'personal delay waits before wind-up');
+at(15.15+STRIKE*.55);assert.ok(Math.abs(anim.pose(delayed).attack-1)<1e-8,'delayed thrust reaches its own impact');
 
 at(20);anim.hurt(b,.1);
 assert.equal(anim.pose(b).flash,0,'hit flash waits for the blow to land');
