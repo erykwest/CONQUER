@@ -113,6 +113,7 @@ jobs:
           node --check src/settlement-threats.js
           node --check src/settlement-gore.js
           node --check src/combat-formation/formation-core.js
+          node --check src/combat-formation/formation-game.js
       - name: Rendering boundaries and combat behavior
         run: |
           node qa/combat-render-regression.cjs
@@ -151,3 +152,5 @@ jobs:
         run: |
           node qa/combat-formation-movement-regression.cjs
           node qa/combat-formation-navigation-regression.cjs
+          node qa/combat-formation-combat-regression.cjs
+          node qa/combat-formation-game-regression.cjs

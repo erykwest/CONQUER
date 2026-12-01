@@ -174,7 +174,7 @@
     this.slotOf=new Int32Array(n);        // member index -> slot index (-1 none)
     this.memberAt=new Int32Array(n);      // slot index -> member index
     this.vx=new Float64Array(n);this.vy=new Float64Array(n);
-    this.stuckT=new Float64Array(n);this.detourT=new Float64Array(n);
+    this.stuckT=new Float64Array(n);this.detourT=new Float64Array(n);this.foe=new Array(n).fill(null);
     this.order=new Int32Array(n);this.keyA=new Float64Array(n);this.keyB=new Float64Array(n);this.altSlotOf=new Int32Array(n);this.slotIdx=new Int32Array(n);
     this.alive=0;for(const m of this.members)if(this.living(m))this.alive++;
     this.requestedFrontage=opts.frontage||0;
@@ -192,6 +192,7 @@
     this.squeeze=0;this.widenT=0;this.frontageChanges=0;
     this.waitT=0;this.noProgressT=0;this.lastAx=this.ax;this.lastAy=this.ay;this.deadlockBreaks=0;
     this.unreachable=false;this.engagedCount=0;this.ralliedAt=-1;this.lag=0;this.serialOffset=0;
+    this.charging=null;this.retreating=false;this.speedCap=Infinity;this.engageR=opts.engageRange??(cls===CLASSES.cavalry?2.6:2);this.leash=opts.leash??2.2;this.reach=opts.reach??.55;
     for(const m of this.members){m.regimentId=this.id;if(!Number.isFinite(m.facing))m.facing=this.h}
     this.assign(true);
   }
@@ -326,7 +327,8 @@
     const rng=makeRng(opts.seed??1);
     const regiments=[],byId=new Map();
     const hash=new SpatialHash(opts.cell||1);
-    let X=new Float64Array(0),Y=new Float64Array(0),RAD=new Float64Array(0),REG=new Int32Array(0),MEM=new Int32Array(0),PX=new Float64Array(0),PY=new Float64Array(0),NX=new Float64Array(0),NY=new Float64Array(0);
+    let X=new Float64Array(0),Y=new Float64Array(0),RAD=new Float64Array(0),REG=new Int32Array(0),MEM=new Int32Array(0),PX=new Float64Array(0),PY=new Float64Array(0),NX=new Float64Array(0),NY=new Float64Array(0),SIDE=new Int32Array(0);
+    const sideIds=new Map();const sideOf=r=>{let k=sideIds.get(r.side);if(k===undefined){k=sideIds.size;sideIds.set(r.side,k)}return k};
     let flatN=0,tickCount=0,dtNow=.05;
     const stats={routeRequests:0,blockedMoves:0,separationPairs:0,clearanceSamples:0};
     const tmp={x:0,y:0},tmp2={x:0,y:0};
@@ -352,7 +354,7 @@
     }
     function ensureFlat(){
       let n=0;for(const r of regiments)n+=r.members.length;
-      if(n>X.length){X=new Float64Array(n);Y=new Float64Array(n);RAD=new Float64Array(n);REG=new Int32Array(n);MEM=new Int32Array(n);PX=new Float64Array(n);PY=new Float64Array(n);NX=new Float64Array(n);NY=new Float64Array(n)}
+      if(n>X.length){X=new Float64Array(n);Y=new Float64Array(n);RAD=new Float64Array(n);REG=new Int32Array(n);MEM=new Int32Array(n);PX=new Float64Array(n);PY=new Float64Array(n);NX=new Float64Array(n);NY=new Float64Array(n);SIDE=new Int32Array(n)}
       hash.ensure(n);
     }
 
@@ -360,7 +362,7 @@
       if(!o||!Array.isArray(o.members)||!o.members.length)throw new Error('regiment needs members');
       const r=new Regiment(o);
       if(byId.has(r.id))throw new Error('duplicate regiment id '+r.id);
-      r.serialOffset=regiments.length%5;
+      r.serialOffset=regiments.length%5;r.sideKey=sideOf(r);
       regiments.push(r);byId.set(r.id,r);ensureFlat();
       return r;
     }
@@ -384,7 +386,7 @@
     // o.mode: 'rotate' (default turn on the centre), 'wheel' (pivot flank), 'backstep'.
     function orderMove(id,target,o={}){
       const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
-      r.unreachable=false;r.clearPhases();r.pathLen=0;r.waitT=0;r.noProgressT=0;r.runOrder=!!o.run;
+      r.unreachable=false;r.clearPhases();r.pathLen=0;r.waitT=0;r.noProgressT=0;r.runOrder=!!o.run;r.charging=null;r.retreating=false;r.speedCap=Infinity;
       const goalH=Number.isFinite(o.heading)?o.heading:null;
       if(Number.isFinite(o.frontage)&&o.frontage>0&&(o.frontage|0)!==r.requestedFrontage){
         r.centre(tmp);r.requestedFrontage=o.frontage|0;r.squeeze=0;
@@ -468,10 +470,17 @@
       let cx=0,cy=0;for(const r of list){cx+=r.ax;cy+=r.ay}cx/=list.length;cy/=list.length;
       const ref=list[0].h,h=Number.isFinite(o.heading)?o.heading:ref;
       const rot=angDiff(ref,h),c=Math.cos(rot),s=Math.sin(rot);
-      return list.map(r=>{
+      const out=list.map(r=>{
         const ox=r.ax-cx,oy=r.ay-cy;
         return{id:r.id,...orderMove(r.id,{x:target.x+ox*c-oy*s,y:target.y+ox*s+oy*c},{...o,heading:angDiff(0,r.h+rot)})};
       });
+      // sync (default): each regiment marches at the pace that brings all of them in together
+      if(o.sync!==false&&list.length>1){
+        const lens=list.map(r=>r.pathLen?polyLength(r.path.slice(0,r.pathLen)):0);
+        const T=Math.max(...list.map((r,k)=>lens[k]/r.walk));
+        list.forEach((r,k)=>{r.speedCap=lens[k]>0&&T>0?Math.max(r.walk*.3,Math.min(r.walk,lens[k]/T)):Infinity});
+      }
+      return out;
     }
     function polyLength(p){let l=0;for(let i=1;i<p.length;i++)l+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return l}
     function setPath(r,p){
@@ -539,8 +548,8 @@
         return;
       }
       if(ph.kind===PHASE_MARCH){
-        r.state='marching';
-        if(r.pathIndex>=r.pathLen){r.v=0;r.omega=0;r.popPhase();r.pathLen=0;if(!r.phase())r.state='idle';return}
+        r.state=r.charging?'charging':r.retreating?'retreating':'marching';
+        if(r.pathIndex>=r.pathLen){r.v=0;r.omega=0;r.popPhase();r.pathLen=0;if(!r.phase()){r.state='idle';r.retreating=false}return}
         const tgt=r.path[r.pathIndex],dx=tgt.x-r.ax,dy=tgt.y-r.ay,d=Math.hypot(dx,dy);
         if(d<1e-6){r.pathIndex++;return}
         let rem=d;for(let i=r.pathIndex+1;i<r.pathLen;i++)rem+=Math.hypot(r.path[i].x-r.path[i-1].x,r.path[i].y-r.path[i-1].y);
@@ -550,11 +559,11 @@
         const turn=angDiff(r.h,want);
         // curve: heading slews about the centre and the anchor slows so the outer flank
         // never exceeds walking pace — outer files cover more ground than inner ones.
-        const wWant=clamp(turn*2,-wCap,wCap),wAcc=r.accel/halfW*dt;
+        const wWant=r.retreating?0:clamp(turn*2,-wCap,wCap),wAcc=r.accel/halfW*dt;
         r.omega+=clamp(wWant-r.omega,-wAcc,wAcc);
-        const vTop=(r.runOrder?r.run:r.walk)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
+        const vTop=Math.min(r.speedCap,(r.runOrder?r.run:r.walk))*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
         let vWant=Math.max(0,Math.min(vTop-Math.abs(r.omega)*halfW,Math.sqrt(2*r.accel*rem)));
-        if(Math.abs(turn)>Math.PI/3)vWant=Math.min(vWant,.15*r.walk);   // sharp corner: pivot nearly at a halt
+        if(!r.retreating&&Math.abs(turn)>Math.PI/3)vWant=Math.min(vWant,.15*r.walk);   // sharp corner: pivot nearly at a halt
         r.v+=clamp(vWant-r.v,-r.accel*dt,r.accel*dt);if(r.v<0)r.v=0;
         const dth=r.omega*dt;
         if(Math.abs(dth)>1e-9){r.centre(tmp);rotateAbout(r,tmp.x,tmp.y,dth)}
@@ -621,6 +630,72 @@
       return k;
     }
 
+    // Nearest living foe within engageR of the man: enemy regiment soldiers from the hash, and
+    // other hostiles from the world adapter (in game: combat.enemy).
+    function findFoe(q,m,r){
+      let best=null,bd=r.engageR*r.engageR;
+      const inv=1/hash.cell,cx=Math.floor(X[q]*inv),cy=Math.floor(Y[q]*inv),span=Math.ceil(r.engageR*inv);
+      for(let oy=-span;oy<=span;oy++)for(let ox=-span;ox<=span;ox++){
+        const c=hash.key(cx+ox,cy+oy);
+        for(let e=hash.start[c],end=hash.start[c+1];e<end;e++){
+          const j=hash.items[e];if(SIDE[j]===SIDE[q])continue;
+          const o=regiments[REG[j]],fm=o.members[MEM[j]];if(fm.routing&&!r.pursue)continue;
+          const dx=fm.x-m.x,dy=fm.y-m.y,d2=dx*dx+dy*dy;if(d2<bd){bd=d2;best=fm}
+        }
+      }
+      if(world.nearestFoe){const f=world.nearestFoe(m.x,m.y,r.engageR,r.side,m);if(f){const d2=(f.x-m.x)**2+(f.y-m.y)**2;if(d2<bd)best=f}}
+      return best;
+    }
+    function targetPoint(t){
+      if(t==null)return null;
+      if(typeof t==='string'||typeof t==='number'){const o=get(t);return o&&o.alive&&!o.routed?{x:meanX(o),y:meanY(o),reg:o}:null}
+      return{x:t.x,y:t.y,reg:null};
+    }
+    // Charge: run at the target (regiment id or point); on contact the front men engage
+    // individually and the anchor stops. Re-aimed every 10 ticks while the target moves.
+    function chargeAim(r,tp){
+      const dx=tp.x-r.ax,dy=tp.y-r.ay,d=Math.hypot(dx,dy)||1e-9;
+      const edge=tp.reg?tp.reg.slots.depth/2+tp.reg.radius:0;
+      const k=Math.max(0,d-edge-r.radius-.2)/d;
+      return{x:r.ax+dx*k,y:r.ay+dy*k};
+    }
+    function orderCharge(id,target,o={}){
+      const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
+      const tp=targetPoint(target);if(!tp)return{ok:false,reason:'no-target'};
+      const res=orderMove(id,chargeAim(r,tp),{run:true,mode:o.mode});
+      r.charging=target;r.chargeAimAt=tickCount;
+      if(res.ok)r.state='charging';
+      return res;
+    }
+    function stepCharge(r){
+      if(!r.charging||r.routed)return;
+      const tp=targetPoint(r.charging);
+      if(!tp){r.charging=null;return}
+      let contact=0;
+      for(let i=0;i<r.members.length;i++){const f=r.foe[i],m=r.members[i];if(f&&r.living(m)&&Math.hypot(f.x-m.x,f.y-m.y)<r.reach+.35)contact++}
+      if(contact){if(r.phaseCount){r.clearPhases();r.pathLen=0;r.v=0}r.state='engaged';return}
+      if(!r.phaseCount||tickCount-r.chargeAimAt>=10){
+        r.chargeAimAt=tickCount;
+        const aim=chargeAim(r,tp);
+        if(!r.phaseCount||!r.pathLen||Math.hypot(aim.x-r.path[r.pathLen-1].x,aim.y-r.path[r.pathLen-1].y)>1){
+          const keep=r.charging;orderMove(r.id,aim,{run:true});r.charging=keep;r.state='charging';
+        }
+      }
+    }
+    // Ordered retreat: walk backwards facing the enemy (no about-face), slower; men break
+    // contact and keep their slots. Morale is untouched (a rout is the rules' business).
+    function orderRetreat(id,target){
+      const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
+      const h=r.h;
+      const res=orderMove(id,target,{mode:'backstep'});
+      if(res.ok){r.retreating=true;r.goalH=null;r.state='retreating';r.foe.fill(null)}
+      r.h=h;return res;
+    }
+    function orderStop(id){
+      const r=get(id);if(!r)return false;
+      r.charging=null;r.retreating=false;r.clearPhases();r.pathLen=0;r.state=r.engagedCount?'engaged':'halting';return true;
+    }
+
     // Detour: nearest point on the regiment's path, advanced 1.5 U towards its end; past the
     // end of the path the slot itself is the target.
     function detourTarget(r,m,out){
@@ -648,7 +723,7 @@
         for(let i=0;i<r.members.length;i++){
           const m=r.members[i];
           if(!r.living(m))continue;
-          X[n]=m.x;Y[n]=m.y;RAD[n]=r.radius;REG[n]=ri;MEM[n]=i;n++;
+          X[n]=m.x;Y[n]=m.y;RAD[n]=r.radius;REG[n]=ri;MEM[n]=i;SIDE[n]=r.sideKey;n++;
         }
       }
       flatN=n;
@@ -657,14 +732,24 @@
         const r=regiments[REG[q]],i=MEM[q],m=r.members[i],k=r.slotOf[i];
         PX[q]=0;PY[q]=0;
         if(m.routing||r.routed){fleeStep(r,i,dt,q);continue}
-        if(m.engaged||m.formationHold||k<0){r.vx[i]=0;r.vy[i]=0;continue}
+        if((m.engaged&&!r.retreating)||m.formationHold||k<0){r.vx[i]=0;r.vy[i]=0;continue}
         r.slotWorld(k,tmp);
+        // individual engagement: a man with a foe within reach of his slot (leash) closes in
+        let fighting=false;
+        if((r.charging||r.state==='engaged')&&!r.retreating){
+          if((tickCount+i)%5===0||!r.foe[i])r.foe[i]=findFoe(q,m,r);
+          const f=r.foe[i];
+          if(f&&!f.defeated&&!(f.stats&&f.stats.hp<=0)){
+            const fx=f.x-m.x,fy=f.y-m.y,fd=Math.hypot(fx,fy)||1e-9;
+            if(Math.hypot(f.x-tmp.x,f.y-tmp.y)<=r.leash+r.engageR){tmp.x=f.x-fx/fd*r.reach;tmp.y=f.y-fy/fd*r.reach;fighting=true}
+          }else r.foe[i]=null;
+        }
         if(r.detourT[i]>0){r.detourT[i]-=dt;detourTarget(r,m,tmp)}
         const dx=tmp.x-m.x,dy=tmp.y-m.y,d=Math.hypot(dx,dy);
         let vx=0,vy=0;
         if(d>.02){
           // arrive: catch up faster than the anchor, never above running pace, no overshoot
-          const sp=Math.min(r.run,r.v+d*1.4,d/dt);
+          const sp=Math.min(r.run,fighting?r.run:r.v+d*1.4,d/dt);
           vx=dx/d*sp;vy=dy/d*sp;
         }
         const acc=r.accel*2*dt;
@@ -700,7 +785,7 @@
       // commit with world collision (axis slide), facing and stuck detection
       for(let q=0;q<n;q++){
         const r=regiments[REG[q]],i=MEM[q],m=r.members[i];
-        if((m.engaged||m.formationHold)&&!m.routing)continue;
+        if(((m.engaged&&!r.retreating)||m.formationHold)&&!m.routing)continue;
         const nx=NX[q],ny=NY[q],ox=m.x,oy=m.y;
         if(nx!==m.x||ny!==m.y){
           let hit=true;
@@ -762,7 +847,7 @@
         if(far&&r.routT>(world.rallyDelay||8))rally(r);
         return;
       }
-      if(engaged&&!r.phaseCount)r.state='engaged';
+      if(engaged&&!r.phaseCount&&!r.retreating)r.state='engaged';
     }
     function meanX(r){let s=0,c=0;for(const m of r.members)if(r.living(m)){s+=m.x;c++}return c?s/c:r.ax}
     function meanY(r){let s=0,c=0;for(const m of r.members)if(r.living(m)){s+=m.y;c++}return c?s/c:r.ay}
@@ -786,7 +871,7 @@
       dt=Math.min(dt,.25);dtNow=dt;tickCount++;
       api.events.length=0;
       ensureFlat();
-      for(const r of regiments){stepCombatState(r,dt);stepRegiment(r,dt)}
+      for(const r of regiments){stepCombatState(r,dt);stepCharge(r);stepRegiment(r,dt)}
       stepMembers(dt);
       for(const r of regiments){
         const moved=Math.hypot(r.ax-r.lastAx,r.ay-r.lastAy);
@@ -873,7 +958,7 @@
     const api={
       world,rng,regiments,stats,events:[],
       addRegiment,removeRegiment,get,
-      orderMove,orderFace,orderWheel,orderHalt,orderGroup,orderDrag,setFormation,setFrontage,
+      orderMove,orderFace,orderWheel,orderHalt,orderGroup,orderDrag,orderCharge,orderRetreat,orderStop,setFormation,setFrontage,
       frontFromDrag,deployAlongLine,preview,slotOfMember,
       tick,metrics,rally:id=>{const r=get(id);return!!r&&r.routed&&rally(r)},
       get tickCount(){return tickCount},
