@@ -15,12 +15,12 @@
     return s;
   }
   const mark=end=>{if(end>lastEventEnd)lastEventEnd=end};
-  function strike(u,foe){
+  function strike(u,foe,delay=0){
     const s=entry(u),t=now();
     if(foe)s.foe=foe;
     // At ×16 exchanges arrive faster than a swing: never restart mid-swing.
     if(t-s.strikeAt<STRIKE)return;
-    s.strikeAt=t;mark(t+STRIKE+STAGGER*5);
+    s.strikeAt=t+Math.max(0,delay);mark(s.strikeAt+STRIKE+STAGGER*5);
   }
   function hurt(u,delay=0){const s=entry(u),t=now()+delay;s.hurtAt=t;mark(t+HURT)}
   function fall(u,delay=0,foe=null){

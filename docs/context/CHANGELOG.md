@@ -1,5 +1,11 @@
 # Livello 5 — Diario delle variazioni del contesto
 
+## 2026-12-01 — Cadenze autonome delle mischie
+
+Branch `fix/combat-individual-attack-timing`, basato su `fix/infantry-frontage-render` (`ed8c48c7`, PR #323). Rimosso il battito globale che risolveva tutte le mischie insieme. Ogni ingaggio usa un conto alla rovescia con fase iniziale deterministica per ID e cadenza 0,85–1,15 s. Le animazioni dei due soldati hanno offset personali fino a 0,18 s, con flash, sangue e caduta allineati al colpo opposto. Dadi contrapposti, danni e costo energetico dello scambio restano quelli esistenti. I timer sono transitori, si azzerano con il reset e al disingaggio, e non accumulano raffiche durante gli intervalli senza bersaglio. Un eventuale frame lento esegue al massimo uno scambio per timer.
+
+QA — nuovi controlli con 100 ingaggi verificano distribuzione temporale, cooldown, offset, reset e riacquisizione. Nuova verifica animazione con partenza ritardata. Regressioni su bilanciamento lupi/orso/briganti e superiorità numerica PASS. Benchmark FPS e controllo visivo browser non ripetuti in questo intervento. ROADMAP e DECISIONS invariate, modifica della cadenza nello scope del combattimento esistente. Stato di branch.
+
 ## 2026-12-01 — File di fanti più serrate
 
 Su richiesta dell'utente, distanza minima fra centri ridotta da 0,60 a 0,30 U (-50%). I controlli verificano che gli uomini arrivino sotto 0,40 U conservando almeno 0,30 U e continuino a infliggere danni. Test combat-engage 11/11 e mass-battle 7/7 PASS, sintassi e diff check PASS. Le misure FPS e distanze pubblicate nella sezione precedente riguardano la configurazione da 0,60 U. Benchmark browser completo non ripetuto per questa regolazione. ROADMAP e DECISIONS invariate.

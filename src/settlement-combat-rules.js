@@ -33,7 +33,21 @@
     outlaw:{livery:{main:'#4a5233',alt:'#7a6446',mainDark:'#2c3120',altDark:'#4c3e2b'}}
   };
   const shots=[],meleeFlashes=[],stones=[];
-  let elapsed=0,combatClock=0,meleeRound=0;
+  let elapsed=0;
+  let attackTimers=new WeakMap();
+  function attackPhase(u,sequence=0){
+    let h=2166136261;
+    for(const c of String(u.id||profileKind(u))+'|'+sequence){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}
+    return (h>>>0)/4294967296;
+  }
+  function attackReady(u,dt){
+    let timer=attackTimers.get(u);
+    if(!timer){timer={remaining:.15+.8*attackPhase(u),sequence:0};attackTimers.set(u,timer)}
+    timer.remaining-=dt;
+    if(timer.remaining>1e-8)return false;
+    timer.remaining=.85+.3*attackPhase(u,++timer.sequence);
+    return true;
+  }
   const roll=()=>D12[Math.floor(Math.random()*D12.length)];
   function configureFactions(data){
     for(const [id,entry] of Object.entries(data||{})){
@@ -310,25 +324,27 @@
   // One melee exchange between a defender a and an enemy b (dice, damage, animation).
   function exchange(a,b){
     const frontage=Math.min(PROFILES[profileKind(a)].front,PROFILES[profileKind(b)].front);
-    const {hitA,hitB}=meleePair(a,b,Math.max(1,frontage),meleeRound);
+    const {hitA,hitB}=meleePair(a,b,Math.max(1,frontage),Math.floor(elapsed));
     const anim=window.ConquerCombatAnim,gore=window.ConquerGore;
-    // Damage lands on the thrust, not on the wind-up.
+    // Both sides retain the opposed-dice exchange. Each figure starts its
+    // swing with a personal offset and shows the hit at the opposing thrust.
     const impact=anim?anim.TIMING.IMPACT:0;
+    const delayA=anim ? .18*attackPhase(a) : 0,delayB=anim ? .18*attackPhase(b) : 0;
     if(anim){
-      anim.strike(a,b);anim.strike(b,a);
-      if(hitA)anim.hurt(a,impact);
-      if(hitB)anim.hurt(b,impact);
+      anim.strike(a,b,delayA);anim.strike(b,a,delayB);
+      if(hitA)anim.hurt(a,impact+delayB);
+      if(hitB)anim.hurt(b,impact+delayA);
     }
-    if(hitA)gore?.hit(a,'melee',b,impact);
-    if(hitB)gore?.hit(b,'melee',a,impact);
-    if(a.defeated)fallen(a,impact,b);
-    if(b.defeated)fallen(b,impact,a);
+    if(hitA)gore?.hit(a,'melee',b,impact+delayB);
+    if(hitB)gore?.hit(b,'melee',a,impact+delayA);
+    if(a.defeated)fallen(a,impact+delayB,b);
+    if(b.defeated)fallen(b,impact+delayA,a);
     if(meleeFlashes.length>50)meleeFlashes.shift();
     meleeFlashes.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,at:elapsed});
   }
   function update(dt,friendly,enemy,shooters,visibleFn,canContact=()=>true,enemyShooters=[],enemyVisibleFn=visibleFn){
     if(!Number.isFinite(dt)||dt<=0)return;
-    dt=Math.min(dt,.25);elapsed+=dt;combatClock+=dt;
+    dt=Math.min(dt,.25);elapsed+=dt;
     for(const u of friendly.concat(enemy)){
       if(!living(u))continue;
       if(!u.engaged) {
@@ -337,6 +353,7 @@
         if(!u.routing)s.brain=Math.min(MAX_B,s.brain+dt);
       }
       u.engaged=false;
+      if(u.routing||u.neutral)attackTimers.delete(u);
     }
     for(const a of friendly){
       if(!living(a)||a.routing)continue;
@@ -346,14 +363,13 @@
         const distance=Math.hypot(a.x-b.x,a.y-b.y);
         if(distance<gap&&canContact(a,b)){nearest=b;gap=distance}
       }
-      if(!nearest)continue;
+      if(!nearest){attackTimers.delete(a);continue}
       a.engaged=nearest.engaged=true;
       a.target=null;
-      if(combatClock>=1)exchange(a,nearest);
+      if(attackReady(a,dt))exchange(a,nearest);
     }
-    // Enemies in contact that no defender picked (a wolf pack round one squad,
-    // a band round a lone patrol) strike too: previously they stood idle and
-    // only one foe at a time fought, so outnumbered fights barely moved.
+    // Unselected enemies also keep their own exchange clock, so a group
+    // surrounding one fighter continues to participate.
     for(const b of enemy){
       if(!living(b)||b.routing||b.neutral||b.engaged)continue;
       let nearest=null,gap=1;
@@ -362,11 +378,10 @@
         const distance=Math.hypot(a.x-b.x,a.y-b.y);
         if(distance<gap&&canContact(a,b)){nearest=a;gap=distance}
       }
-      if(!nearest)continue;
+      if(!nearest){attackTimers.delete(b);continue}
       nearest.engaged=b.engaged=true;
-      if(combatClock>=1)exchange(nearest,b);
+      if(attackReady(b,dt))exchange(nearest,b);
     }
-    if(combatClock>=1){combatClock%=1;meleeRound++}
     shoot(dt,shooters,enemy,visibleFn);
     // Staffed tower posts are targets too: the hostiles shoot at the archers behind the slits.
     shoot(dt,enemyShooters,friendly.concat(shooters.filter(s=>s.post)),enemyVisibleFn);
@@ -377,5 +392,5 @@
   window.ConquerCombatRules={PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
-    get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;combatClock=0;window.ConquerCombatAnim?.reset()}};
+    get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};
 })();
