@@ -111,6 +111,7 @@ jobs:
       - name: Rendering boundaries and combat behavior
         run: |
           node qa/combat-render-regression.cjs
+          node qa/combat-engage-regression.cjs
           node qa/combat-anim-regression.cjs
           node qa/combat-figures-roles-regression.cjs
           node qa/gore-regression.cjs

@@ -357,6 +357,25 @@
     }
     ctx.restore();
   }
+  const corpseTiles=new WeakMap();
+  function drawCachedCorpse(c,p,z,base,side,alpha){
+    const scale=militaryScale(),density=Math.max(2,Math.min(devicePixelRatio||1,3));
+    const key=[scale,density,side,window.__conquerHeraldryCanvas?.signature?.(),
+      helmetFor(c),window.ConquerLOD?.militaryTier?.(),c.mut,c.arrows.length].join('|');
+    let cached=corpseTiles.get(c);
+    if(!cached||cached.key!==key){
+      const tile=document.createElement('canvas'),pad=Math.ceil((40*scale+12)*density);
+      tile.width=tile.height=pad*2;
+      const g=tile.getContext('2d');
+      g.setTransform(density,0,0,density,pad-density*base.x,pad-density*base.y);
+      withRenderContext(g,()=>drawCorpseAt(c,p,z,base,side,1));
+      cached={key,tile};corpseTiles.set(c,cached);
+    }
+    const width=cached.tile.width/density;
+    ctx.save();ctx.globalAlpha*=alpha;
+    ctx.drawImage(cached.tile,base.x-width/2,base.y-width/2,width,width);
+    ctx.restore();
+  }
   function drawCorpse(c,day,now,bounds,pass='body'){
     if(typeof drawSoldierFigureUnmasked!=='function')return;
     const age=Math.max(0,day-c.day);
@@ -369,7 +388,7 @@
       if(bounds&&(base.x<-80||base.y<-80||base.x>bounds.w+50||base.y>bounds.h+50))return;
       const a=w2sRaw(p,0),f=w2sRaw({x:p.x+c.fx,y:p.y+c.fy},0),side=f.x-a.x>0?-1:1;
       if(pass==='pool')drawCorpsePool(c,base,side,age,now);
-      else if(alpha>0)drawCorpseAt(c,p,z,base,side,alpha);
+      else if(alpha>0)drawCachedCorpse(c,p,z,base,side,alpha);
     });
   }
   function draw(){

@@ -66,6 +66,29 @@
     return out;
   }
   const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  // The foot soldier's torso, legs and helmet are identical across a livery
+  // and view. Clip and rasterize the heraldic artwork once, while hands,
+  // weapons, hit flashes and falls still follow the live pose.
+  const infantryBodies=new Map();
+  function drawInfantryBody(p,z,id,phase,livery,view,base,scale){
+    const realm=window.__conquerHeraldryCanvas;
+    const colors=livery||soldierLivery(id),density=Math.max(2,Math.min(devicePixelRatio||1,3));
+    const key=[scale,density,view,colors.main,colors.alt,colors.mainDark,colors.altDark,
+      livery?'hostile':realm?.signature?.(),livery?'cap':soldierHelmetStyle(),window.ConquerLOD?.militaryTier()].join('|');
+    let tile=infantryBodies.get(key);
+    if(!tile){
+      tile=document.createElement('canvas');
+      const pad=Math.ceil((20*scale+4)*density);
+      tile.width=tile.height=2*pad;
+      const g=tile.getContext('2d');
+      g.setTransform(density,0,0,density,pad-density*base.x,pad-density*base.y);
+      withRenderContext(g,()=>drawSoldierFigureUnmasked(p,z,'unarmed',id,phase,livery,true,view));
+      if(infantryBodies.size>=128)infantryBodies.clear();
+      infantryBodies.set(key,tile);
+    }
+    const width=tile.width/density;
+    ctx.drawImage(tile,base.x-width/2,base.y-width/2,width,width);
+  }
 
   // Same silhouette as drawSoldierFigure; the body comes from the shared
   // 'unarmed' drawing so realm heraldry stays authoritative, weapons are posed here.
@@ -112,7 +135,8 @@
       drawGear(false);
       // Knights keep their cloak and crest on the posed body ('knightUnarmed'); posed=true: the
       // weapon hands are drawn here, with the weapons (FIG-HANDS-261117).
-      drawSoldierFigureUnmasked(p,z,armed?(type==='knight'?'knightUnarmed':'unarmed'):type,id,phase,livery,true,view);
+      if(type==='spearman')drawInfantryBody(p,z,id,phase,livery,view,base,scale);
+      else drawSoldierFigureUnmasked(p,z,armed?(type==='knight'?'knightUnarmed':'unarmed'):type,id,phase,livery,true,view);
       drawGear(true);
       if(pose.flash>0){
         ctx.fillStyle='rgba(255,246,228,'+(.8*pose.flash).toFixed(3)+')';

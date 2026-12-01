@@ -99,5 +99,24 @@ test('old saves keep their share of health on the new scale',()=>{
   assert.equal(u.stats.maxHp,8);assert.equal(u.stats.hp,4);
   const dead={kind:'knight',combatKind:'knight',stats:{hp:0,maxHp:30}};R.ensure(dead,'knight');assert.equal(dead.stats.hp,0);
 });
+test('foot soldiers keep personal space and still reach melee',()=>{
+  reset([],Array.from({length:8},(_,i)=>D('d'+i,'infantry',90-Math.floor(i/2),99+i%2)),
+    Array.from({length:8},(_,i)=>A('a'+i,'infantry',95+Math.floor(i/2),99+i%2)));
+  let minimum=Infinity;
+  for(let i=0;i<180;i++){
+    tick(1);
+    const live=run("State.combat.units.concat(State.combat.enemy).filter(u=>!u.defeated)");
+    for(let j=0;j<live.length;j++)for(let k=j+1;k<live.length;k++)
+      minimum=Math.min(minimum,Math.hypot(live[j].x-live[k].x,live[j].y-live[k].y));
+  }
+  assert.ok(minimum>=.299,'ranks retain space: '+minimum);
+  assert.ok(minimum<.4,'ranks close to the reduced spacing: '+minimum);
+  assert.ok(run("State.combat.units.concat(State.combat.enemy).some(u=>u.damageDealt>0)"),'front ranks exchange blows');
+});
+test('overlapping legacy footmen separate without an order',()=>{
+  reset([],[D('d0','infantry',90,100),D('d1','infantry',90,100)],[]);
+  tick(20);
+  assert.ok(Math.hypot(U('d0').x-U('d1').x,U('d0').y-U('d1').y)>=.299);
+});
 console.log(passed+' combat engage checks passed; '+failed+' failed.');if(failed)process.exitCode=1;
 `)(require,__dirname);

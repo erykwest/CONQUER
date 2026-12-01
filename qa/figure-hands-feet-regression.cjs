@@ -8,13 +8,15 @@ const path=require('node:path');
 const vm=require('node:vm');
 const HAND='#e8a58f',FOOT='#5a3c25';
 let fills=[];
-function recorder(){
+function recorder(colors=null){
   const o={fillStyle:'#000',strokeStyle:'#000',lineWidth:1,globalAlpha:1,lineCap:'butt',lineJoin:'miter',globalCompositeOperation:'source-over'};
-  return new Proxy(o,{get:(t,k)=>k==='fill'?()=>fills.push(t.fillStyle):k==='fillRect'?()=>fills.push('rect:'+t.fillStyle):k in t?t[k]:()=>{},set:(t,k,v)=>{t[k]=v;return true}});
+  return new Proxy(o,{get:(t,k)=>k==='fill'?()=>(colors||fills).push(t.fillStyle):k==='fillRect'?()=>(colors||fills).push('rect:'+t.fillStyle):k==='drawImage'?(tile)=>(colors||fills).push(...(tile.colors||[])):k in t?t[k]:()=>{},set:(t,k,v)=>{t[k]=v;return true}});
 }
 const State={view:{scale:4},heraldry:{},policies:{}};
 const window={};
-const sandbox={window,State,Math,Number,String,Object,Array,Map,Set,JSON,performance:{now:()=>0},console,
+const sandbox={window,State,Math,Number,String,Object,Array,Map,Set,JSON,performance:{now:()=>0},console,devicePixelRatio:1,
+  document:{createElement:()=>{const colors=[];return{colors,getContext:()=>recorder(colors)}}},
+  withRenderContext:(g,fn)=>{const prev=sandbox.ctx;sandbox.ctx=g;try{return fn()}finally{sandbox.ctx=prev}},
   ctx:recorder(),VILLAGER_SKIN:'#d99a83',HAIR_COLORS:{brown:'#65452f'},REIGN_COLOR_1:'#b53636',REIGN_COLOR_2:'#355fb8',
   REIGN_COLOR_1_DARK:'#7f2323',REIGN_COLOR_2_DARK:'#243f79',
   w2s:p=>({x:p.x,y:p.y}),w2sRaw:p=>({x:p.x,y:p.y}),terrainElevation:()=>0,withProjectionGroundZ:(z,fn)=>fn(),
