@@ -174,7 +174,7 @@
     this.slotOf=new Int32Array(n);        // member index -> slot index (-1 none)
     this.memberAt=new Int32Array(n);      // slot index -> member index
     this.vx=new Float64Array(n);this.vy=new Float64Array(n);
-    this.stuckT=new Float64Array(n);
+    this.stuckT=new Float64Array(n);this.detourT=new Float64Array(n);
     this.order=new Int32Array(n);this.keyA=new Float64Array(n);this.keyB=new Float64Array(n);this.altSlotOf=new Int32Array(n);this.slotIdx=new Int32Array(n);
     this.alive=0;for(const m of this.members)if(this.living(m))this.alive++;
     this.requestedFrontage=opts.frontage||0;
@@ -187,7 +187,7 @@
     this.v=0;this.omega=0;
     this.phases=[];for(let i=0;i<6;i++)this.phases.push({kind:PHASE_NONE,h:0,px:0,py:0,dir:1});
     this.phaseHead=0;this.phaseCount=0;
-    this.path=[];this.pathLen=0;this.pathIndex=1;this.goalH=null;this.runOrder=false;
+    this.path=[];this.pathLen=0;this.pathIndex=1;this.trailLen=0;this.goalH=null;this.runOrder=false;
     this.state='idle';this.routed=false;this.routT=0;this.fleeDir=null;this.morale=null;
     this.squeeze=0;this.widenT=0;this.frontageChanges=0;
     this.waitT=0;this.noProgressT=0;this.lastAx=this.ax;this.lastAy=this.ay;this.deadlockBreaks=0;
@@ -394,7 +394,18 @@
       }
       const dist=Math.hypot(target.x-r.ax,target.y-r.ay);
       if(dist<.05){if(goalH!==null)queueTurn(r,goalH,o.mode);r.state=r.phaseCount?'turning':'idle';return{ok:true,path:[{x:r.ax,y:r.ay}]}}
-      const p=route({x:r.ax,y:r.ay},{x:target.x,y:target.y},Math.max(r.radius,r.sx*.5),r);
+      // one shared route for the regiment: first with the full frontage as clearance (keeps
+      // formation around obstacles), else narrow (the regiment will squeeze into a column)
+      const from={x:r.ax,y:r.ay},to={x:target.x,y:target.y};
+      const wide=r.slots.width/2+r.radius,narrow=Math.max(r.radius,r.sx*.5);
+      const reaches=q=>q&&q.length>1&&Math.hypot(q[q.length-1].x-to.x,q[q.length-1].y-to.y)<=.5;
+      const euclid=Math.hypot(to.x-from.x,to.y-from.y);
+      let p=wide>narrow+.1?route(from,to,wide,r):null;
+      if(!reaches(p)||polyLength(p)>euclid*1.3+4){
+        // a wide detour must not be much longer than squeezing through
+        const q=route(from,to,narrow,r);
+        if(!reaches(p)||reaches(q)&&polyLength(q)<polyLength(p)*.85)p=q;
+      }
       if(!p||p.length<2){
         r.unreachable=true;if(goalH!==null)queueTurn(r,goalH,o.mode);
         r.state=r.phaseCount?'turning':'idle';return{ok:false,reason:'unreachable'};
@@ -462,10 +473,11 @@
         return{id:r.id,...orderMove(r.id,{x:target.x+ox*c-oy*s,y:target.y+ox*s+oy*c},{...o,heading:angDiff(0,r.h+rot)})};
       });
     }
+    function polyLength(p){let l=0;for(let i=1;i<p.length;i++)l+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return l}
     function setPath(r,p){
       while(r.path.length<p.length)r.path.push({x:0,y:0});
       for(let i=0;i<p.length;i++){r.path[i].x=p[i].x;r.path[i].y=p[i].y}
-      r.pathLen=p.length;r.pathIndex=1;
+      r.pathLen=p.length;r.trailLen=p.length;r.pathIndex=1;
     }
 
     // ---- regiment step -----------------------------------------------------------
@@ -491,7 +503,7 @@
       // a formation that has come apart waits for its men instead of running ahead
       const lagK=lag>2.5?.15:lag>1.2?.55:1;
       const ph=r.phase();
-      if(!ph){r.v=Math.max(0,r.v-r.accel*dt);r.omega=0;if(r.state!=='engaged')r.state=lag>.35?'reforming':'idle';return}
+      if(!ph){r.v=Math.max(0,r.v-r.accel*dt);r.omega=0;adaptFrontage(r,false);if(r.state!=='engaged')r.state=lag>.35?'reforming':'idle';return}
       if(ph.kind===PHASE_ABOUT){
         // About-face: every man turns where he stands; the rear rank becomes the front.
         r.ax-=Math.cos(r.h)*r.slots.depth;r.ay-=Math.sin(r.h)*r.slots.depth;r.h=angDiff(0,ph.h);
@@ -549,24 +561,32 @@
         // the rotation about the centre moved the anchor: re-aim at the waypoint
         const ex=tgt.x-r.ax,ey=tgt.y-r.ay,e=Math.hypot(ex,ey),step=r.v*dt;
         if(step>=e){r.ax=tgt.x;r.ay=tgt.y;r.pathIndex++}else if(e>1e-9){r.ax+=ex/e*step;r.ay+=ey/e*step}
-        adaptFrontage(r);
+        adaptFrontage(r,true);
       }
     }
-    // M2: fit the frontage to the free width ahead (block -> column -> block); the rear must
-    // also be clear before the regiment widens again.
-    function adaptFrontage(r){
+    // M2: fit the frontage to the free width ahead (block -> column -> block). Narrowing is
+    // immediate; widening needs the full-width formation's own footprint at the anchor (and
+    // the stretch ahead while marching) to be clear for a few consecutive checks.
+    function fitFrontage(free,base,r){return Math.min(base,Math.max(1,Math.floor(((free-r.radius)*2)/r.sx)+1))}
+    function adaptFrontage(r,marching){
       if(r.type==='wedge'||r.type==='square'||world.squeeze===false)return;
       if((tickCount+r.serialOffset)%3!==0)return;
+      if(!marching&&!r.squeeze)return;
       const base=Math.min(r.alive,r.requestedFrontage||defaultFrontage(r.type,r.alive));
-      const fx=Math.cos(r.h),fy=Math.sin(r.h),wantHalf=((base-1)*r.sx)/2+r.radius*1.5,step=r.sx*.5;
-      const look=Math.max(1.2,r.sy*2);
+      const fx=Math.cos(r.h),fy=Math.sin(r.h),wantHalf=((base-1)*r.sx)/2+r.radius*1.5,step=r.sx*.5,maxHalf=wantHalf+r.sx;
       let free=Infinity;
-      for(let k=0;k<=2;k++)free=Math.min(free,clearHalfWidth(r.ax+fx*look*k*.5,r.ay+fy*look*k*.5,r.h,wantHalf+r.sx,step));
-      for(let k=1;k<=2;k++)free=Math.min(free,clearHalfWidth(r.ax-fx*r.slots.depth*k*.5,r.ay-fy*r.slots.depth*k*.5,r.h,wantHalf+r.sx,step));
-      const fit=Math.min(base,Math.max(1,Math.floor(((free-r.radius)*2)/r.sx)+1));
-      const target=fit>=base?0:fit;
+      if(marching){const look=Math.max(1.2,r.sy*2);for(let k=0;k<=2;k++)free=Math.min(free,clearHalfWidth(r.ax+fx*look*k*.5,r.ay+fy*look*k*.5,r.h,maxHalf,step))}
+      let target=fitFrontage(free,base,r);target=target>=base?0:target;
+      if(target===0&&r.squeeze){
+        // the wide formation must fit where it would stand
+        const wideDepth=(Math.ceil(r.alive/base)-1)*r.sy;
+        let wfree=Infinity;
+        for(let d=0;d<=wideDepth+1e-9&&wfree>0;d+=.5)wfree=Math.min(wfree,clearHalfWidth(r.ax-fx*d,r.ay-fy*d,r.h,maxHalf,step));
+        const wfit=fitFrontage(wfree,base,r);
+        target=wfit>=base?0:Math.max(r.squeeze,wfit);
+      }
       if(target===r.squeeze){r.widenT=0;return}
-      if(target===0||target>r.squeeze){r.widenT++;if(r.widenT<4)return}   // widen with hysteresis, narrow at once
+      if(target===0||target>r.squeeze){r.widenT++;if(r.widenT<4)return}
       r.widenT=0;
       const old=r.slots.frontage;r.squeeze=target;
       buildSlots(r.type,r.alive,target||base,r.sx,r.sy,r.slots);
@@ -601,6 +621,24 @@
       return k;
     }
 
+    // Detour: nearest point on the regiment's path, advanced 1.5 U towards its end; past the
+    // end of the path the slot itself is the target.
+    function detourTarget(r,m,out){
+      const P=r.path,n=r.trailLen;let best=Infinity,bi=0,bt=0;
+      for(let i=1;i<n;i++){
+        const ax=P[i-1].x,ay=P[i-1].y,bx=P[i].x,by=P[i].y,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy||1e-9;
+        const t=clamp(((m.x-ax)*dx+(m.y-ay)*dy)/L2,0,1),px=ax+dx*t,py=ay+dy*t,d=Math.hypot(m.x-px,m.y-py);
+        if(d<best){best=d;bi=i;bt=t}
+      }
+      let left=1.5,i=bi,t=bt;
+      while(i<n){
+        const ax=P[i-1].x,ay=P[i-1].y,bx=P[i].x,by=P[i].y,L=Math.hypot(bx-ax,by-ay),rest=L*(1-t);
+        if(rest>=left){const k=t+left/(L||1e-9);out.x=ax+(bx-ax)*k;out.y=ay+(by-ay)*k;return out}
+        left-=rest;i++;t=0;
+      }
+      return out;   // beyond the end: keep the slot
+    }
+
     // ---- soldiers ----------------------------------------------------------------
     // PROVENANCE #5/#9 — slot following: seek + arrive (godot seek, war-host _steer).
     function stepMembers(dt){
@@ -621,6 +659,7 @@
         if(m.routing||r.routed){fleeStep(r,i,dt,q);continue}
         if(m.engaged||m.formationHold||k<0){r.vx[i]=0;r.vy[i]=0;continue}
         r.slotWorld(k,tmp);
+        if(r.detourT[i]>0){r.detourT[i]-=dt;detourTarget(r,m,tmp)}
         const dx=tmp.x-m.x,dy=tmp.y-m.y,d=Math.hypot(dx,dy);
         let vx=0,vy=0;
         if(d>.02){
@@ -662,13 +701,18 @@
       for(let q=0;q<n;q++){
         const r=regiments[REG[q]],i=MEM[q],m=r.members[i];
         if((m.engaged||m.formationHold)&&!m.routing)continue;
-        const nx=NX[q],ny=NY[q];
+        const nx=NX[q],ny=NY[q],ox=m.x,oy=m.y;
         if(nx!==m.x||ny!==m.y){
-          if(!blocked(nx,ny,r.radius)){m.x=nx;m.y=ny}
-          else if(!blocked(nx,m.y,r.radius)){m.x=nx;r.vy[i]*=.5;stats.blockedMoves++}
-          else if(!blocked(m.x,ny,r.radius)){m.y=ny;r.vx[i]*=.5;stats.blockedMoves++}
-          else{r.vx[i]*=.3;r.vy[i]*=.3;stats.blockedMoves++}
+          let hit=true;
+          if(!blocked(nx,ny,r.radius)){m.x=nx;m.y=ny;hit=false}
+          else if(!blocked(nx,m.y,r.radius)){m.x=nx;r.vy[i]*=.5}
+          else if(!blocked(m.x,ny,r.radius)){m.y=ny;r.vx[i]*=.5}
+          else{r.vx[i]*=.3;r.vy[i]*=.3}
+          // an obstacle between the man and his slot: follow the regiment's own path for a
+          // while (slot temporarily unreachable) instead of pressing against the wall
+          if(hit){stats.blockedMoves++;if(r.trailLen>1)r.detourT[i]=1.5}
         }
+        const movedNow=Math.hypot(m.x-ox,m.y-oy);
         const sp=Math.hypot(r.vx[i],r.vy[i]);
         const want=sp>r.walk*.35?Math.atan2(r.vy[i],r.vx[i]):(m.routing?m.facing:r.h);
         const t=r.cls.turn*dt*2;
@@ -676,7 +720,7 @@
         const k=r.slotOf[i];
         if(k>=0&&!m.routing){
           r.slotWorld(k,tmp);const err=Math.hypot(tmp.x-m.x,tmp.y-m.y);
-          if(err>Math.max(1.2,r.sx*2)&&sp<.05)r.stuckT[i]+=dt;else r.stuckT[i]=0;
+          if(err>Math.max(1.2,r.sx*2)&&movedNow<r.walk*dt*.1)r.stuckT[i]+=dt;else r.stuckT[i]=0;
         }
       }
     }
