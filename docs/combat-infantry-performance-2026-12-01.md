@@ -20,3 +20,5 @@ QA eseguita — 32 suite del workflow combat-regression PASS, 11 controlli comba
 Dati grezzi, metadati con hash dei sorgenti, screenshot e runner sono salvati nella cartella locale `misure` accanto agli artefatti del lavoro. Gli FPS misurano intervalli fra draw reali, il 1% low usa la media degli intervalli peggiori. I tempi CPU sono inclusivi. Il campionamento delle coppie fotografa la scena una volta al secondo e la regressione di movimento controlla invece ogni tick.
 
 La cache aggiuntiva conserva la rasterizzazione di ogni caduto, con invalidazione su scala, vista, stemma e dettagli del corpo. La dissolvenza viene applicata al disegno della tile. Restano variabilità e carico della macchina, per cui queste prove non certificano fluidità costante. ROADMAP e DECISIONS invariate. Modifica sul branch, integrazione in main soggetta ad autorizzazione.
+
+Regolazione successiva richiesta dall'utente — distanza ridotta a 0,30 U. Le misure sopra si riferiscono a 0,60 U. Verifiche aggiornate combat-engage 11/11 e mass-battle 7/7 PASS. Nessuna nuova misura FPS per questa regolazione.

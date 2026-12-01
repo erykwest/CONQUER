@@ -109,13 +109,14 @@ test('foot soldiers keep personal space and still reach melee',()=>{
     for(let j=0;j<live.length;j++)for(let k=j+1;k<live.length;k++)
       minimum=Math.min(minimum,Math.hypot(live[j].x-live[k].x,live[j].y-live[k].y));
   }
-  assert.ok(minimum>=.599,'ranks retain space: '+minimum);
+  assert.ok(minimum>=.299,'ranks retain space: '+minimum);
+  assert.ok(minimum<.4,'ranks close to the reduced spacing: '+minimum);
   assert.ok(run("State.combat.units.concat(State.combat.enemy).some(u=>u.damageDealt>0)"),'front ranks exchange blows');
 });
 test('overlapping legacy footmen separate without an order',()=>{
   reset([],[D('d0','infantry',90,100),D('d1','infantry',90,100)],[]);
   tick(20);
-  assert.ok(Math.hypot(U('d0').x-U('d1').x,U('d0').y-U('d1').y)>=.599);
+  assert.ok(Math.hypot(U('d0').x-U('d1').x,U('d0').y-U('d1').y)>=.299);
 });
 console.log(passed+' combat engage checks passed; '+failed+' failed.');if(failed)process.exitCode=1;
 `)(require,__dirname);

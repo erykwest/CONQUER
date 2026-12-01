@@ -1278,7 +1278,7 @@
   const levelOf=u=>u.climbing?'climb':u.onKeep?'keep:'+u.onKeep:unitWall(u)?'wall:'+WW().component(u.wall):'ground';
   // Personal space on open ground includes a footman's equipment. Keep it
   // smaller than the 1U melee reach so facing ranks can exchange blows.
-  const FOOT_SPACING=.60;
+  const FOOT_SPACING=.30;
   const footCells=new Map(),footCellOf=new Map();
   const occupiesFootSpace=u=>livingUnit(u)&&!u.wall&&!u.climbing&&!u.onKeep&&
     u.campState!=='camped'&&u.campState!=='barracks'&&!u.atRam&&!u.digging&&!u.assault&&!u.neutral&&
