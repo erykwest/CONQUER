@@ -21,7 +21,6 @@ function sandbox(read){
   const State={view:{scale:4},heraldry:{},policies:{},clock:{day:0,speed:1}};
   const box={window:{},State,Math,Number,String,Object,Array,Map,Set,JSON,performance:{now:()=>0},console,ctx,devicePixelRatio:1,
     document:{createElement:()=>({getContext:()=>ctx})},
-    withRenderContext:(g,fn)=>fn(),
     VILLAGER_SKIN:'#d99a83',HAIR_COLORS:{brown:'#65452f'},REIGN_COLOR_1:'#b53636',REIGN_COLOR_2:'#355fb8',
     REIGN_COLOR_1_DARK:'#7f2323',REIGN_COLOR_2_DARK:'#243f79',
     w2s:p=>({x:p.x,y:p.y}),w2sRaw:p=>({x:p.x,y:p.y}),terrainElevation:()=>0,withProjectionGroundZ:(z,fn)=>fn(),

@@ -98,7 +98,11 @@
       tile.width=tile.height=2*pad;
       const g=tile.getContext('2d');
       g.setTransform(density,0,0,density,pad-density*base.x,pad-density*base.y);
-      withRenderContext(g,()=>drawSoldierFigureUnmasked(p,z,'unarmed',id,phase,livery,true,view));
+      const previousContext=ctx;
+      try{
+        ctx=g;
+        drawSoldierFigureUnmasked(p,z,'unarmed',id,phase,livery,true,view);
+      }finally{ctx=previousContext}
       if(infantryBodies.size>=128)infantryBodies.clear();
       infantryBodies.set(key,tile);
     }
