@@ -358,10 +358,6 @@
         if(soldier.hostile){
           const e=soldier.unit;
           if(e.torch)window.ConquerFire?.drawTorch(g,w2s(e,soldier.z),State.view.scale,e.id);
-          const p=w2s(e,soldier.z),markerScale=State.view.scale/1.65;
-          const markerAlpha=clamp((State.view.scale-.25)/.55,0,1);
-          g.strokeStyle='rgba(228,81,81,'+markerAlpha+')';g.lineWidth=2*Math.min(1,markerScale);
-          g.beginPath();g.arc(p.x,p.y-8*markerScale,11*markerScale,0,Math.PI*2);g.stroke();
           continue;
         }
         // Without the combat animations, a spear thrust line still shows engagement.
