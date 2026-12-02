@@ -412,8 +412,9 @@
     if(!C||typeof document==='undefined'||!main.getTransform){for(const m of list)paint(m,day,now,bounds);return}
     const v=S()?.view||{};
     const key=C.width+'|'+C.height+'|'+v.x+'|'+v.y+'|'+v.scale+'|'+v.rotation+'|'+v.plan+'|'+v.tilt+'|'+Math.floor(day/.05);
-    let present=0;for(const m of list)if(layer.baked.has(m))present++;
-    if(key!==layer.key||present!==layer.count){
+    // Trimmed marks leave the layer at the next rebuild (at most 0.05 days later): rebuilding on
+    // every trim re-issued the whole layer several times a second in a long battle.
+    if(key!==layer.key){
       if(!layer.canvas){layer.canvas=document.createElement('canvas');layer.g=layer.canvas.getContext('2d')}
       if(layer.canvas.width!==C.width||layer.canvas.height!==C.height){layer.canvas.width=C.width;layer.canvas.height=C.height}
       else{layer.g.setTransform(1,0,0,1,0,0);layer.g.clearRect(0,0,C.width,C.height)}

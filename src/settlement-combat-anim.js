@@ -68,7 +68,7 @@
   const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
   // Shared complete animation tiles are independent of zoom and entity ID.
   // World3D paints them at its fixed atlas resolution and scales the card.
-  const completePoses=new Map(),COMPLETE_POSES_MAX=2048;
+  const completePoses=new Map(),COMPLETE_POSES_MAX=4096;
   // Per-individual looks (levies, men-at-arms: PR #326) are part of the tile key; the signature
   // is computed once per appearance object.
   const appearanceSig=new WeakMap();
@@ -78,7 +78,7 @@
     if(!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return null;
     if(!TILE_TYPES.has(type))return null;
     const direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));
-    const attack=Math.round(pose.attack*8)/8,ready=pose.ready?1:0;
+    const attack=Math.round(pose.attack*4)/4,ready=pose.ready?1:0;
     const angle=direction*Math.PI/4;
     const tilePose={...pose,dirX:Math.cos(angle),dirY:Math.sin(angle),attack,ready,flash:0,bob:0};
     const key=['combat',type,view,direction,attack,ready,JSON.stringify(livery),
@@ -98,21 +98,60 @@
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
     return world.figure(p,z+bobZ,tile.key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash});
   }
+  // In a large melee most tiles are per-individual (levy looks), so the cache is built for churn:
+  // - every tile is a 64x64 slot of ONE atlas canvas (hundreds of small canvases each became a
+  //   separate texture for the GPU raster: CAMPAL-BATTLE profile);
+  // - LRU: a hit moves the key to the back, an eviction hands its slot to the new tile;
+  // - flash variants are tinted copies of the plain slot;
+  // - at most TILE_BUILDS_PER_FRAME new figures are painted per frame; past that the figure is
+  //   drawn live, so a burst of misses cannot evict the tiles the next frame needs.
+  const SLOT=64,ATLAS_ROW=64,TILE_BUILDS_PER_FRAME=40;
+  let atlas=null,atlasG=null,nextSlot=0,tileBuilds=0,tileBudgetReset=false;
+  function slotFor(key){
+    const slot=completePoses.get(key);if(slot===undefined)return undefined;
+    completePoses.delete(key);completePoses.set(key,slot);return slot;
+  }
+  function claimSlot(key){
+    if(!atlas){atlas=document.createElement('canvas');atlas.width=atlas.height=SLOT*ATLAS_ROW;atlasG=atlas.getContext('2d')}
+    let slot;
+    if(nextSlot<COMPLETE_POSES_MAX)slot=nextSlot++;
+    else{const oldest=completePoses.keys().next().value;slot=completePoses.get(oldest);completePoses.delete(oldest)}
+    completePoses.set(key,slot);
+    const x=(slot%ATLAS_ROW)*SLOT,y=Math.floor(slot/ATLAS_ROW)*SLOT;
+    atlasG.setTransform(1,0,0,1,0,0);atlasG.globalCompositeOperation='source-over';atlasG.globalAlpha=1;
+    atlasG.clearRect(x,y,SLOT,SLOT);
+    return{slot,x,y};
+  }
+  function plainPose(tile){
+    const cached=slotFor(tile.key);if(cached!==undefined)return cached;
+    if(tileBuilds>=TILE_BUILDS_PER_FRAME)return undefined;
+    tileBuilds++;
+    if(!tileBudgetReset&&typeof requestAnimationFrame==='function'){tileBudgetReset=true;requestAnimationFrame(()=>{tileBuilds=0;tileBudgetReset=false})}
+    const {slot,x,y}=claimSlot(tile.key),previous=ctx,previousView=State.view,previousW2s=w2s;
+    atlasG.save();
+    try{
+      atlasG.beginPath();atlasG.rect(x,y,SLOT,SLOT);atlasG.clip();atlasG.translate(x,y);
+      ctx=atlasG;State.view={...previousView,scale:2};w2s=()=>({x:32,y:48});tile.paint();
+    }finally{ctx=previous;State.view=previousView;w2s=previousW2s;atlasG.restore()}
+    return slot;
+  }
   function drawCachedPose(p,z,tile,pose){
     const flash=Math.round(Math.max(0,Math.min(1,pose.flash))*3)/3,key=tile.key+'|flash'+flash;
-    let image=completePoses.get(key);
-    if(!image){
-      image=document.createElement('canvas');image.width=image.height=64;
-      const g=image.getContext('2d'),previous=ctx,previousView=State.view,previousW2s=w2s;
-      try{
-        ctx=g;State.view={...previousView,scale:2};w2s=()=>({x:32,y:48});tile.paint();
-        if(flash){g.globalCompositeOperation='source-atop';g.fillStyle='rgba(255,246,228,'+(.8*flash)+')';g.fillRect(0,0,64,64)}
-      }finally{ctx=previous;State.view=previousView;w2s=previousW2s}
-      if(completePoses.size>=COMPLETE_POSES_MAX)completePoses.delete(completePoses.keys().next().value);
-      completePoses.set(key,image);
+    let slot=flash?slotFor(key):undefined;
+    if(slot===undefined){
+      const plain=plainPose(tile);if(plain===undefined)return false;
+      slot=plain;
+      if(flash){
+        const sx=(plain%ATLAS_ROW)*SLOT,sy=Math.floor(plain/ATLAS_ROW)*SLOT,dst=claimSlot(key);
+        atlasG.drawImage(atlas,sx,sy,SLOT,SLOT,dst.x,dst.y,SLOT,SLOT);
+        atlasG.globalCompositeOperation='source-atop';atlasG.fillStyle='rgba(255,246,228,'+(.8*flash)+')';
+        atlasG.fillRect(dst.x,dst.y,SLOT,SLOT);atlasG.globalCompositeOperation='source-over';
+        slot=dst.slot;
+      }
     }
+    const sx=(slot%ATLAS_ROW)*SLOT,sy=Math.floor(slot/ATLAS_ROW)*SLOT;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
-    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(image,base.x-width/2,base.y-width*.75,width,width));
+    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(atlas,sx,sy,SLOT,SLOT,base.x-width/2,base.y-width*.75,width,width));
   }
   // The foot soldier's torso, legs and helmet are identical across a livery
   // and view. Clip and rasterize the heraldic artwork once, while hands,
@@ -151,7 +190,7 @@
     if(pose.alpha<=0)return;
     if(!unmasked&&window.ConquerWorld3D?.figureReady){
       const tile=poseTile(type,livery,pose,view);
-      if(tile)return drawCachedPose(p,z,tile,pose);
+      if(tile&&drawCachedPose(p,z,tile,pose)!==false)return;
     }
     // Sample terrain once: every w2s below (and in the shared body) reuses it.
     const ground=terrainElevation(p);

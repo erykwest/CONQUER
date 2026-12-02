@@ -1,7 +1,7 @@
 # Livello 5 — Diario delle variazioni del contesto
 ### 2026-12-02 — CAMPAL-BATTLE · Scenario DEV e battaglia 3,4× più fluida (`feature/combat-formation`)
 
-Integrata la PR #326; lo scenario simmetrico diventa il pulsante DEV «Campal battle». Profilata la battaglia: il collo di bottiglia era la rasterizzazione Canvas 2D nel processo GPU. Gore e frecce a terra in layer cotti, cache delle pose per i nuovi ruoli, avvistamenti indicizzati, controllo errori WebGL meno sincrono: 1,37 → 4,66 FPS. ROADMAP e DECISIONS invariate.
+Integrata la PR #326; lo scenario simmetrico diventa il pulsante DEV «Campal battle». Profilata la battaglia: il collo di bottiglia era la rasterizzazione Canvas 2D nel processo GPU. Gore e frecce a terra in layer cotti, cache delle pose per i nuovi ruoli, avvistamenti indicizzati, controllo errori WebGL meno sincrono: 1,37 → 4,66 FPS. Secondo passo: cavalieri montati e cartelli da tile, atlante LRU delle pose a piedi, layer gore senza ricostruzioni a ogni rimozione (A/B mischia 2,45 → 3,05 FPS). ROADMAP e DECISIONS invariate.
 
 
 Esito verificato (2026-12-02): preflight browser PASS con 28 reggimenti, 28 alfieri e tutti i 490 uomini/guardaroba; 38 suite locali PASS, audit Lab mirato 16 elementi senza errori o avvisi. Prova sul codice 7e610ec5: 1,38 FPS medi, 0,63 FPS 1% low, 30 s simulati / 87,38 s reali attivi, arresto al primo aggiornamento oltre il 50% di caduti (128 superstiti D, 118 A). 1.050 frecce per esercito e partecipazione in mischia di armigeri/cavalieri su entrambi i lati. Restano sincronizzazione degli arcieri, rilascio del tiro non collegato e discontinuita LOD/pose: registrate, non ottimizzate. Report e dati: pacchetto locale eserciti-corretti-20261202.

@@ -36,3 +36,15 @@ Profilo (Chrome trace + CPU profile, Intel Iris Xe): il thread principale era in
 | Chiamate Canvas 2D per frame | ~100 000 | ~42 000 |
 
 Una prova per stato, laptop non controllato.
+
+### Secondo passo: cavalieri, cartelli, atlante delle pose
+
+Nel campione di mischia le tile 64×64 delle pose ricevevano ~17 000 chiamate 2D per frame: con gli aspetti individuali delle leve la cache a inserimento andava in thrashing e quasi ogni figura veniva ridisegnata a vettori in un canvas nuovo (una texture in più per la GPU). Correzioni: atlante unico 4096² con slot LRU, varianti flash copiate dallo slot, massimo 40 nuove tile per frame (oltre si disegna dal vivo), attacco quantizzato a 1/4; cavalieri montati da tile raster (`drawRiderTile`, `settlement-combat-render.js`); cartelli stradali cotti per vista; layer del gore ricostruito solo al cambio di camera o di fascia 0,05 giorni.
+
+| A/B nello stesso momento | Base d65b8d15 | Dopo |
+|---|---|---|
+| Mischia FPS / 1% low | 2,45 / 1,36 | 3,05 / 1,62 |
+| Schieramento FPS | 4,72 | 14–48 (tre prove) |
+| Draw CPU p95 ms | 114 | 89 |
+
+In mischia la CPU resta inattiva ~57%: il limite è ancora la rasterizzazione GPU. Il laptop in questa sessione è più lento della prova precedente (base 2,45 contro 3,39), quindi conta il confronto A/B, non il valore assoluto.

@@ -206,6 +206,30 @@
   // path, then the foe (the figure faces left or right on screen); the gait follows
   // movement (a charge when moving engaged).
   const riders=new WeakMap(),HORSE_COATS=['brown','black','grey','white'];
+  // Mounted knights are ~1.5k canvas calls each when drawn as vectors (CAMPAL-BATTLE profile): at
+  // battle zoom they come from a raster tile per view, stride phase and quantised pose, drawn once
+  // at a reference size. Falls, fades and close zoom (size above the reference) stay live.
+  const riderTiles=new Map(),RIDER_REF=40,RIDER_TILES_MAX=512;
+  function drawRiderTile(M2,s,size,opts,view,r,pose){
+    const density=Math.max(1,Math.min(devicePixelRatio||1,2));
+    if(size*density>RIDER_REF||(pose&&(pose.fall>0||(pose.alpha??1)<1)))return false;
+    const phase=r.mode==='idle'?null:M2.phaseOf(r.t,r.mode);
+    const attack=Math.round((pose?.attack||0)*4)/4,ready=pose&&pose.ready>.05?1:0,flash=Math.round(Math.max(0,Math.min(1,pose?.flash||0))*3)/3;
+    const key=[view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
+      opts.crest,opts.helmet,opts.shield,attack,ready,flash].join('|');
+    let tile=riderTiles.get(key);
+    if(tile){riderTiles.delete(key);riderTiles.set(key,tile)}   // LRU
+    else{
+      const S=RIDER_REF;tile=document.createElement('canvas');tile.width=5*S;tile.height=3*S;
+      const tilePose=pose?{...pose,attack,ready,flash,alpha:1,fall:0}:pose;
+      M2.drawView(tile.getContext("2d"),2.5*S,2.2*S,S,{...opts,pose:tilePose,view,phase});
+      if(riderTiles.size>=RIDER_TILES_MAX)riderTiles.delete(riderTiles.keys().next().value);
+      riderTiles.set(key,tile);
+    }
+    const k=size/RIDER_REF;
+    ctx.drawImage(tile,s.x-2.5*RIDER_REF*k,s.y-2.2*RIDER_REF*k,5*RIDER_REF*k,3*RIDER_REF*k);
+    return true;
+  }
   function drawMountedKnight(p,id,livery,unit,pose,foe,z=.08){
     const M2=window.ConquerMounted2D;
     if(!M2||!window.ConquerAnimals||window.ConquerLOD?.militaryTier()==='dot')return false;
@@ -237,6 +261,7 @@
     const action=pose&&(pose.ready>.05||Math.abs(pose.attack||0)>.05||pose.flash>.05||pose.fall>0||(pose.alpha??1)<1);
     withUrbanFigureOcclusion(p,z,()=>{
       const s=w2s(p,z),size=Math.max(1.5,State.view.scale*5.75);
+      if(M2.drawView&&drawRiderTile(M2,s,size,opts,action?(opts.facing>0?'E':'W'):view,r,pose))return;
       if(!action&&view!=='E'&&view!=='W'&&M2.drawView)
         M2.drawView(ctx,s.x,s.y,size,{...opts,view,phase:r.mode==='idle'?null:M2.phaseOf(r.t,r.mode)});
       else M2.draw(ctx,s.x,s.y,size,opts);
