@@ -1,4 +1,13 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-02 — CAMPAL-BATTLE · Scenario DEV e prestazioni
+
+**FATTO sul branch `feature/combat-formation`, NON MERGE.**
+
+- [x] Pulsante DEV «Campal battle» (245 contro 245, 28 reggimenti) condiviso con il benchmark della PR #326.
+- [x] Gore/frecce a terra in layer cotti; cache pose per leve e armigeri; `sighted` indicizzato; `getError` meno sincrono (1,37 → 4,66 FPS).
+- [ ] Cavalieri montati e insegne dell'overlay ancora a vettori ogni frame; pozze dei cadaveri; punti della minimappa.
+- [ ] Regole di mischia O(amici×nemici) (28 ms mediana a 490 uomini).
+
 
 Esito verificato (2026-12-02): preflight browser PASS con 28 reggimenti, 28 alfieri e tutti i 490 uomini/guardaroba; 38 suite locali PASS, audit Lab mirato 16 elementi senza errori o avvisi. Prova sul codice 7e610ec5: 1,38 FPS medi, 0,63 FPS 1% low, 30 s simulati / 87,38 s reali attivi, arresto al primo aggiornamento oltre il 50% di caduti (128 superstiti D, 118 A). 1.050 frecce per esercito e partecipazione in mischia di armigeri/cavalieri su entrambi i lati. Restano sincronizzazione degli arcieri, rilascio del tiro non collegato e discontinuita LOD/pose: registrate, non ottimizzate. Report e dati: pacchetto locale eserciti-corretti-20261202.
 

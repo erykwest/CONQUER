@@ -20,6 +20,7 @@ on:
       - 'qa/*battle*'
       - 'qa/*formation*'
       - 'src/combat-formation/**'
+      - 'src/dev-campal-battle.js'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -73,6 +74,7 @@ on:
       - 'qa/*battle*'
       - 'qa/*formation*'
       - 'src/combat-formation/**'
+      - 'src/dev-campal-battle.js'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -114,6 +116,8 @@ jobs:
           node --check src/settlement-gore.js
           node --check src/combat-formation/formation-core.js
           node --check src/combat-formation/formation-game.js
+          node --check src/dev-campal-battle.js
+          node qa/webgl-error-poll-regression.cjs
       - name: Rendering boundaries and combat behavior
         run: |
           node qa/combat-render-regression.cjs

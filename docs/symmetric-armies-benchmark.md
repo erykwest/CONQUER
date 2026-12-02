@@ -19,3 +19,20 @@ Limiti: la UI e il salvataggio dei reggimenti della PR #322 restano fuori da que
 Esito verificato (2026-12-02): preflight browser PASS con 28 reggimenti, 28 alfieri e tutti i 490 uomini/guardaroba; 38 suite locali PASS, audit Lab mirato 16 elementi senza errori o avvisi. Prova sul codice 7e610ec5: 1,38 FPS medi, 0,63 FPS 1% low, 30 s simulati / 87,38 s reali attivi, arresto al primo aggiornamento oltre il 50% di caduti (128 superstiti D, 118 A). 1.050 frecce per esercito e partecipazione in mischia di armigeri/cavalieri su entrambi i lati. Restano sincronizzazione degli arcieri, rilascio del tiro non collegato e discontinuita LOD/pose: registrate, non ottimizzate. Report e dati: pacchetto locale eserciti-corretti-20261202.
 
 Il report locale completo comprende screenshot dello schieramento, provini di ogni guardaroba/cadavere, JSON grezzi, CSV e metadati degli hash. La prova precedente da 4,31 FPS e classificata come scenario generico errato e non costituisce un confronto prima/dopo.
+
+## Scenario DEV e prestazioni (2026-12-02)
+
+La costruzione della battaglia vive ora in `src/dev-campal-battle.js` ed è il pulsante DEV «Campal battle»; il benchmark la richiama (`ConquerCampalBattle.build()`/`orders()`).
+
+Profilo (Chrome trace + CPU profile, Intel Iris Xe): il thread principale era inattivo/fermo su `gl.getError` per ~70%; il processo GPU impiegava ~9,2 s su 10 a rasterizzare il Canvas 2D (`RasterCHROMIUM`) e 0,7 s per il WebGL. Circa 100 000 chiamate 2D per frame: macchie di sangue ~21k, frecce a terra ~11k, figure a vettori ~40k (i ruoli `levySpear`/`levyArcher`/`manAtArms` non entravano nella cache delle pose).
+
+| Misura | Prima (0bfb5af0) | Dopo |
+|---|---|---|
+| FPS medi | 1,37 | 4,66 |
+| Mischia FPS / 1% low | 1,25 / 0,75 | 3,39 / 1,40 |
+| Schieramento FPS | 1,96 | 9,97 |
+| Draw CPU mediana / p95 ms | 131 / 1 033 | 42 / 93 |
+| Tick combattimento mediana / p95 ms | 53 / 132 | 31 / 80 |
+| Chiamate Canvas 2D per frame | ~100 000 | ~42 000 |
+
+Una prova per stato, laptop non controllato.

@@ -400,6 +400,38 @@
       else if(alpha>0)drawCachedCorpse(c,p,z,base,side,alpha);
     });
   }
+  // Stains and ground arrows are static once shown (and pools once grown): they are baked into
+  // screen-sized layers and blitted, instead of re-issuing ~30k vector calls every frame that
+  // the GPU re-rasterizes (PR #326 profile: Canvas 2D raster was ~90% of the GPU process).
+  // A layer is rebuilt on camera/size change, every 0.05 game days (fade), or when marks are
+  // trimmed; new marks are added incrementally; marks still appearing are drawn live.
+  const stainLayer={canvas:null,g:null,key:'',baked:new WeakSet(),count:0},arrowLayer={canvas:null,g:null,key:'',baked:new WeakSet(),count:0};
+  const settled=(m,now)=>now>=m.showAt&&(m.kind!=='pool'||now-m.showAt>=2.5);
+  function groundMarks(list,paint,layer,day,now,bounds){
+    const main=ctx,C=main&&main.canvas;
+    if(!C||typeof document==='undefined'||!main.getTransform){for(const m of list)paint(m,day,now,bounds);return}
+    const v=S()?.view||{};
+    const key=C.width+'|'+C.height+'|'+v.x+'|'+v.y+'|'+v.scale+'|'+v.rotation+'|'+v.plan+'|'+v.tilt+'|'+Math.floor(day/.05);
+    let present=0;for(const m of list)if(layer.baked.has(m))present++;
+    if(key!==layer.key||present!==layer.count){
+      if(!layer.canvas){layer.canvas=document.createElement('canvas');layer.g=layer.canvas.getContext('2d')}
+      if(layer.canvas.width!==C.width||layer.canvas.height!==C.height){layer.canvas.width=C.width;layer.canvas.height=C.height}
+      else{layer.g.setTransform(1,0,0,1,0,0);layer.g.clearRect(0,0,C.width,C.height)}
+      layer.key=key;layer.baked=new WeakSet();layer.count=0;
+    }
+    let bake=null,live=null;
+    for(const m of list){
+      if(layer.baked.has(m))continue;
+      if(settled(m,now))(bake||(bake=[])).push(m);else(live||(live=[])).push(m);
+    }
+    if(bake){
+      const t=main.getTransform();
+      try{ctx=layer.g;ctx.setTransform(t);for(const m of bake){paint(m,day,now,bounds);layer.baked.add(m);layer.count++}}
+      finally{ctx=main}
+    }
+    main.save();main.setTransform(1,0,0,1,0,0);main.drawImage(layer.canvas,0,0);main.restore();
+    if(live)for(const m of live)paint(m,day,now,bounds);   // still appearing: drawn live on top
+  }
   function draw(){
     if(!enabled||(!stains.length&&!arrows.length&&!corpses.length))return;
     const day=today();
@@ -408,8 +440,8 @@
     const now=realNow(),rect=typeof wrap!=='undefined'?wrap.getBoundingClientRect():{width:1e5,height:1e5};
     const bounds={w:rect.width+40,h:rect.height+40};
     ctx.save();
-    for(const s of stains)drawSplat(s,day,now,bounds);
-    for(const a of arrows)drawGroundArrow(a,day,now,bounds);
+    groundMarks(stains,drawSplat,stainLayer,day,now,bounds);
+    groundMarks(arrows,drawGroundArrow,arrowLayer,day,now,bounds);
     const order=typeof viewDepthPoint==='function'?corpses.slice().sort((a,b)=>viewDepthPoint(a)-viewDepthPoint(b)):corpses;
     for(const c of order)drawCorpse(c,day,now,bounds,'pool');
     for(const c of order)drawCorpse(c,day,now,bounds,'body');

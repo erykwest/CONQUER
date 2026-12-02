@@ -166,16 +166,17 @@
   function pollRendererError(gl){
     if(gl.isContextLost())throw new Error('WebGL2 renderer failure');
     if(!S.errorFence)return;
-    // Poll without waiting, but bound the grace period so a constantly busy
-    // queue cannot indefinitely postpone error detection.
+    // Poll without waiting, but bound the grace period so a constantly busy queue cannot
+    // indefinitely postpone error detection. The bound is 10 s: at 1 s a heavy battle with
+    // ~1 s frames forced a full GPU sync almost every frame (PR #326 profile: getError 18%).
     const ready=gl.clientWaitSync(S.errorFence,0,0);
-    if(ready===gl.TIMEOUT_EXPIRED&&performance.now()-S.errorFenceAt<1000)return;
+    if(ready===gl.TIMEOUT_EXPIRED&&performance.now()-S.errorFenceAt<10000)return;
     gl.deleteSync(S.errorFence);S.errorFence=null;
     if(ready===gl.WAIT_FAILED||gl.getError()!==gl.NO_ERROR)throw new Error('WebGL2 renderer failure');
     // Even a signalled fence does not make the browser's error query free:
     // getError can synchronise its command decoder. Keep it off the hot path;
     // context loss is still checked every frame above.
-    S.errorCheckAfter=performance.now()+1000;
+    S.errorCheckAfter=performance.now()+5000;
   }
   function deferRendererError(gl){
     if(performance.now()<(S.errorCheckAfter||0))return;

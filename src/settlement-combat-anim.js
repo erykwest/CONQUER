@@ -68,17 +68,22 @@
   const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
   // Shared complete animation tiles are independent of zoom and entity ID.
   // World3D paints them at its fixed atlas resolution and scales the card.
-  const completePoses=new Map();
+  const completePoses=new Map(),COMPLETE_POSES_MAX=2048;
+  // Per-individual looks (levies, men-at-arms: PR #326) are part of the tile key; the signature
+  // is computed once per appearance object.
+  const appearanceSig=new WeakMap();
+  const lookKey=a=>{if(!a||typeof a!=='object')return '';let k=appearanceSig.get(a);if(k===undefined){k=JSON.stringify(a);appearanceSig.set(a,k)}return k};
+  const TILE_TYPES=new Set(['spearman','pikeman','herald','archer','axeman','levySpear','levyArcher','manAtArms']);
   function poseTile(type,livery,pose,view){
     if(!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return null;
-    if(!['spearman','pikeman','herald','archer','axeman'].includes(type))return null;
+    if(!TILE_TYPES.has(type))return null;
     const direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));
     const attack=Math.round(pose.attack*8)/8,ready=pose.ready?1:0;
     const angle=direction*Math.PI/4;
     const tilePose={...pose,dirX:Math.cos(angle),dirY:Math.sin(angle),attack,ready,flash:0,bob:0};
     const key=['combat',type,view,direction,attack,ready,JSON.stringify(livery),
       window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
-      typeof soldierShieldStyle==='function'?soldierShieldStyle():''].join('|');
+      typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|');
     const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
     return{key,paint};
   }
@@ -103,7 +108,7 @@
         ctx=g;State.view={...previousView,scale:2};w2s=()=>({x:32,y:48});tile.paint();
         if(flash){g.globalCompositeOperation='source-atop';g.fillStyle='rgba(255,246,228,'+(.8*flash)+')';g.fillRect(0,0,64,64)}
       }finally{ctx=previous;State.view=previousView;w2s=previousW2s}
-      if(completePoses.size>=512)completePoses.delete(completePoses.keys().next().value);
+      if(completePoses.size>=COMPLETE_POSES_MAX)completePoses.delete(completePoses.keys().next().value);
       completePoses.set(key,image);
     }
     const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;

@@ -250,6 +250,8 @@ function setDevBuildMode(key){
 }
 function ensureDevControls(){
   document.querySelectorAll('[data-dev-build]').forEach(b=>b.onclick=()=>setDevBuildMode(b.dataset.devBuild));
+  const campal=document.getElementById('campalBattleBtn');
+  if(campal)campal.onclick=()=>{try{window.ConquerCampalBattle?.start()}catch(e){status('Campal battle: '+e.message)}};
   document.querySelectorAll('[data-private-masonry]').forEach(b=>b.onclick=()=>setPrivateMasonryMaterial(b.dataset.privateMasonry));
   document.querySelectorAll('[data-visual-palette]').forEach(b=>b.onclick=()=>setDevVisualPalette(b.dataset.visualPalette));
   document.querySelectorAll('[data-season]').forEach(b=>b.onclick=()=>setSeason(b.dataset.season));

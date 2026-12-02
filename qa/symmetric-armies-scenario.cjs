@@ -13,67 +13,9 @@ exports.install = function install() {
 };
 
 exports.setup = function setup(options = {}) {
-  State.clock.speed = 0;
-  State.clock.day = 20.45;
-  State.daylightOverride = 'day';
-  State.seasonOverride = 'summer';
-  State.weatherOverride = 'sun';
-  State.biome = 'test';
-  State.environment = [];
-  State.relief = {hills: [], seed: 12345};
-  clearReliefBandCache();
-  State.fire = State.siege = null;
-  State.village = {...State.village, founded: true, wellId: 'battle-well', nextGrowthDay: 1e9};
-  State.structures = [{id: 'battle-well', type: 'well', x: 130, y: 130}];
-  ConquerSiege.restore(null);
-  const groups=[
-    {label:'fanti_leva',role:'levySpear',kind:'infantry',blocks:5,size:20,cols:4,depth:2,centers:[-4.4,-2.2,0,2.2,4.4]},
-    {label:'fanti',role:'infantry',kind:'infantry',blocks:3,size:15,cols:5,depth:5,centers:[-3,0,3]},
-    {label:'arcieri_leva',role:'levyArcher',kind:'archer',blocks:2,size:20,cols:5,depth:9.5,centers:[-3,3]},
-    {label:'arcieri',role:'archer',kind:'archer',blocks:2,size:15,cols:5,depth:12,centers:[-3,3]},
-    {label:'armigeri',role:'manAtArms',kind:'infantry',blocks:1,size:20,cols:4,depth:7.5,centers:[0]},
-    {label:'cavalieri',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:4,centers:[11]}
-  ];
-  function team(prefix, faction, sign) {
-    const result=[];
-    for(const group of groups)for(let block=0;block<group.blocks;block++)for(let i=0;i<group.size;i++){
-      const knight=group.kind==='knight',sx=knight?1.1:.38,sy=knight?1.6:.4;
-      const lookId=group.role+'-'+block+'-'+i;
-      const u={id:prefix+group.label+'-'+block+'-'+i,faction,kind:group.kind,combatKind:group.kind,troopRole:group.role,lookId,
-        benchmarkGroup:group.label,benchmarkBlock:block,x:100+sign*(group.depth+Math.floor(i/group.cols)*sy),
-        y:100+group.centers[block]+(i%group.cols-(group.cols-1)/2)*sx,target:null,facing:sign<0?0:Math.PI};
-      if(group.role==='levySpear'||group.role==='levyArcher'){
-        const type=group.role==='levySpear'?'peasant':'artisan',pal=ConquerWardrobe.classPalette(type),h=peasantHash(lookId);
-        u.wardrobeColors=[pal[h%pal.length],pal[(h+2)%pal.length]];
-        u.wardrobeOutfit=levyOutfit({id:lookId,kind:type,sex:'male',age:'adult',colors:u.wardrobeColors});
-      }
-      if(group.role==='manAtArms')u.manAtArmsKit=manAtArmsKit(lookId);
-      if(knight)u.equipment={helmet:'greathelm',shield:'kite',crest:knightCrestKind(lookId)};
-      result.push(u);
-    }
-    return result;
-  }
-  State.policies={...State.policies,unitHelmet:'cap',unitShield:'oval'};
-  ConquerFormationGame.reset();
-  ConquerCombat.restore({version: 2, units: team('D-', undefined, -1), enemy: team('A-', 'dev_hostile', 1),
-    fog: false, zones: false, strokes: [], storms: [],
-    wolvesSpawnedFor: State.seed + ':battle-well:packs-v3'});
-  // An empty open-field fixture with no random waves during this match.
-  ConquerCombat.threatState().lastDay = 1e9;
-  ConquerWallWalk.invalidate();
-  invalidateNavigation();
-  invalidateSceneCache();
-  const sides = [State.combat.units, State.combat.enemy], soldiers = sides.flat();
-  const regiments=[];
-  for(const [side,prefix,sign] of [[sides[0],'D-',-1],[sides[1],'A-',1]])for(const group of groups)for(let block=0;block<group.blocks;block++){
-    const members=side.filter(u=>u.benchmarkGroup===group.label&&u.benchmarkBlock===block),id=prefix+group.label+'-'+block;
-    const result=ConquerFormationGame.formRegiment(members.map(u=>u.id),{id,formation:'block',frontage:group.cols,heading:sign<0?0:Math.PI,
-      anchor:{x:100+sign*group.depth,y:100+group.centers[block]},spacing:{x:group.kind==='knight'?1.1:.38,y:group.kind==='knight'?1.6:.4},
-      radius:group.kind==='knight'?.42:.15,reach:group.kind==='knight'?.6:.32,standardBearerId:members[Math.floor((group.cols-1)/2)].id});
-    if(!result.ok||result.size!==group.size)throw Error('Regiment construction '+id+JSON.stringify(result));
-    regiments.push({id,role:group.role,side:sign<0?'D':'A',members:members.map(u=>u.id),size:members.length,standardBearerId:members.find(u=>u.standardBearer)?.id});
-  }
-  if(regiments.length!==28||regiments.some(r=>!r.standardBearerId)||soldiers.some(u=>!ConquerFormationGame.owns(u)))throw Error('Incomplete regiment roster');
+  // The battle itself is the DEV scenario «Campal battle» (src/dev-campal-battle.js).
+  const {groups,regiments,soldiers,sides}=ConquerCampalBattle.build();
+  draw();
   const initial = soldiers.map(u => {
     const stats = ConquerCombatRules.ensure(u, u.kind);
     return {id:u.id, kind:u.kind, faction:u.faction, x:u.x, y:u.y, group:u.benchmarkGroup,block:u.benchmarkBlock,troopRole:u.troopRole,regimentId:u.regimentId,standardBearer:!!u.standardBearer,appearance:ConquerCombatAppearance.lookOf(u),renderType:ConquerCombatAppearance.typeOf(u),stats:{...stats}};
@@ -179,15 +121,7 @@ exports.setup = function setup(options = {}) {
     if (!m.active) return before.call(this,dt);
     const p=m.phase;
     if(!m.ordersIssued){
-      const orders=[];
-      for(const r of regiments){const opposite=(r.side==='D'?'A-':'D-')+r.id.slice(2);
-        if(r.role==='archer'||r.role==='levyArcher'){
-          const core=ConquerFormationGame.engine().get(r.id),point={x:100+(r.side==='D'?-1:1)*(r.role==='archer'?10:8),y:core.ay};
-          orders.push({id:r.id,mode:'move-to-bow-range',result:ConquerFormationGame.move(r.id,point)});
-        }else orders.push({id:r.id,mode:'charge',target:opposite,result:ConquerFormationGame.charge(r.id,opposite)});
-      }
-      m.orders=orders;m.ordersIssued=true;
-      if(orders.some(o=>!o.result?.ok))throw Error('Invalid regiment orders');
+      m.orders=ConquerCampalBattle.orders(regiments);m.ordersIssued=true;
     }
     Math.random=combatRandom;
     const t=now();
