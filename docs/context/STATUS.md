@@ -1,5 +1,10 @@
 # Livello 2 — Stato tecnico e prove
 
+## 2026-12-02 — Scenario simmetrico con reggimenti e identita delle truppe
+
+Branch bench/symmetric-armies: integrazione locale delle PR #322 e #325, senza merge in main. Scenario versionato qa/symmetric-armies-scenario.cjs: 245 persone, 14 reggimenti e 14 alfieri per lato; composizione 5x20 leve, 3x15 fanti, 2x20 arcieri di leva, 2x15 arcieri, 20 armigeri e 10 cavalieri. Il Formation Engine possiede entrambi gli eserciti, usa ordini condivisi e sottrae i membri alla ricerca bersagli/movimento individuale. Gli alfieri sono membri esistenti, con trasferimento dello stendardo se cadono. Ruolo esplicito, guardaroba civile delle leve, kit degli armigeri e dei cavalieri condivisi fra renderer e cadavere; colori di fazione su cappucci e stendardi. Riutilizzate le figure gia presenti nel Lab. Nessuna ottimizzazione, modifica delle statistiche o nuova regola di danno. Nuovi test di appartenenza ostile, stendardi e identita dei corpi. Validazione browser e misura separate; risultati nel report dello scenario. ROADMAP e DECISIONS invariate: collegamento di capacita esistenti per lo scenario richiesto.
+
+
 ### 2026-12-01 — COMBAT-FORMATION: motore di movimento in formazione (`feature/combat-formation`, base `main`, NON MERGE)
 
 - **CODICE:** `src/combat-formation/formation-core.js` (`ConquerFormation`, solo simulazione, gira in Node) e `formation-game.js` (`ConquerFormationGame`, adattatore). Reggimento = entità logica; ogni soldato resta una `combat.units` singola (`infantry`/`archer`/`knight`). Slot linea/blocco/colonna/cuneo/quadrato/dispersa, assegnazione senza incroci, rotazione sul baricentro, wheeling sul perno, dietro-front, curve, orientamento finale, strettoie blocco→colonna→blocco sull'ingombro intero, traffico con attesa limitata, carica con ingaggio individuale al guinzaglio, ritirata ordinata, rotta/raduno letti dal morale delle regole, rimpiazzo dalla stessa fila. Algoritmi portati da war-host, godot-rts-entity-controller, Unity-Formation-Movement2.0, TotalWarSimulator (MIT): `docs/combat-formation/PROVENANCE.md`, `THIRD_PARTY_NOTICES.md`.

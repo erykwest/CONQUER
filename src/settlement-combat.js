@@ -1948,6 +1948,7 @@
     u.target=goal;u.path=route.map(p=>({x:p.x,y:p.y}));u.pathIndex=1;u.autoFoe=foe.id;
   }
   function raidThink(e,now){
+    if(window.ConquerFormationGame?.owns(e))return;
     if((e.engaged&&!occupiesFootSpace(e))||e.climbing||unitWall(e)||now<(e.nextThink||0))return;
     const foes=combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&!u.climbing&&u.campState!=='barracks'&&Math.hypot(u.x-e.x,u.y-e.y)<=RAID_R);
     const foe=foes.length?best(foes.filter(u=>sameArea(u,e)),u=>Math.hypot(u.x-e.x,u.y-e.y)):null;

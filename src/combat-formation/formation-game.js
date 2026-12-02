@@ -42,10 +42,11 @@
     },
     nearestFoe(x,y,R,side){
       let best=null,bd=R*R;
-      for(const e of combat()?.enemy?.()||[]){if(!livingFoe(e)||e.regimentId)continue;const d=(e.x-x)**2+(e.y-y)**2;if(d<bd){bd=d;best=e}}
+      const C=combat(),all=(C?.units?.()||[]).concat(C?.enemy?.()||[]);
+      for(const e of all){if(!livingFoe(e)||e.regimentId||(e.faction||'realm')===(side||'realm'))continue;const d=(e.x-x)**2+(e.y-y)**2;if(d<bd){bd=d;best=e}}
       return best;
     },
-    nearestThreat(x,y){return world.nearestFoe(x,y,60)},
+    nearestThreat(x,y,side){return world.nearestFoe(x,y,60,side)},
     // Rally (product decision pending): a routed man regains 40% morale and stops routing.
     // This is the one place the formation layer writes rules-owned state.
     restoreMorale(m){const max=W.ConquerCombatRules?.MAX_B||150;if(m.stats)m.stats.brain=Math.max(m.stats.brain||0,max*.4);m.routing=false},
@@ -56,7 +57,7 @@
     return engine;
   }
   function unitsByIds(ids){
-    const set=new Set(ids),all=combat()?.units?.()||[];
+    const C=combat(),set=new Set(ids),all=(C?.units?.()||[]).concat(C?.enemy?.()||[]);
     return all.filter(u=>set.has(u.id));
   }
   // Turn selected single-figure soldiers into a regiment. Squads (one entity, 5 figures),
@@ -68,16 +69,19 @@
     if(!units.length)return{ok:false,reason:'no-eligible-units'};
     const kinds=new Set(units.map(u=>CLASS_BY_KIND[u.kind]));
     if(kinds.size>1)return{ok:false,reason:'mixed-unit-classes'};
+    if(new Set(units.map(u=>u.faction||'realm')).size>1)return{ok:false,reason:'mixed-sides'};
     for(const u of units){u.target=null;u.path=null;u.autoFoe=null}
     let cx=0,cy=0;for(const u of units){cx+=u.x;cy+=u.y}cx/=units.length;cy/=units.length;
     const h=Number.isFinite(o.heading)?o.heading:(units[0].facing??0);
-    const r=E.addRegiment({id:o.id||('reg-'+(serial++)),members:units,unitClass:[...kinds][0],formation:o.formation||'block',frontage:o.frontage||0,heading:h,side:units[0].faction||'realm'});
+    const r=E.addRegiment({...o,id:o.id||('reg-'+(serial++)),members:units,unitClass:[...kinds][0],formation:o.formation||'block',frontage:o.frontage||0,heading:h,side:units[0].faction||'realm'});
+    r.standardBearerId=o.standardBearerId||units[0].id;
+    for(const u of units)u.standardBearer=u.id===r.standardBearerId;
     return{ok:true,id:r.id,size:units.length};
   }
   function disband(id){
     const E=engine;if(!E)return false;
     const r=E.get(id);if(!r)return false;
-    for(const m of r.members){m.formationHold=false}
+    for(const m of r.members){m.formationHold=false;m.standardBearer=false;m.formationMoving=false}
     return E.removeRegiment(id);
   }
   function owns(u){return!!engine&&engine.owns(u)}
@@ -85,7 +89,7 @@
     const E=engine;if(!E||!E.regiments.length)return false;
     ticks++;
     // a member climbing or on a wall stays under the Combat Engine's legs until he is down
-    const regs=E.regiments,units=ticks%20===0?combat()?.units?.()||[]:null;
+    const C=combat(),regs=E.regiments,units=ticks%20===0?(C?.units?.()||[]).concat(C?.enemy?.()||[]):null;
     for(let k=regs.length-1;k>=0;k--){
       const r=regs[k];let alive=false;
       for(let i=0;i<r.members.length;i++){const m=r.members[i];m.formationHold=!!(m.wall||m.climbing||m.legs?.length);if(!m.defeated)alive=true}
@@ -93,7 +97,17 @@
       if(!alive||units&&!units.includes(r.members[0]))E.removeRegiment(r.id);
     }
     // true only when a soldier actually moved (keeps fog/visibility refresh as before)
-    return E.tick(dt)===true;
+    const moved=E.tick(dt)===true;
+    for(const r of E.regiments){
+      let bearer=r.members.find(m=>m.id===r.standardBearerId&&!m.defeated&&!(m.stats&&m.stats.hp<=0));
+      if(!bearer)bearer=r.members.find(m=>!m.defeated&&!(m.stats&&m.stats.hp<=0));
+      r.standardBearerId=bearer?.id||null;
+      for(let i=0;i<r.members.length;i++){
+        const m=r.members[i];m.standardBearer=m===bearer;
+        m.formationMoving=!m.defeated&&!m.engaged&&(Math.abs(r.vx[i])+Math.abs(r.vy[i])>.02);
+      }
+    }
+    return moved;
   }
   function regimentsOf(units){
     const ids=new Set();if(!engine)return null;

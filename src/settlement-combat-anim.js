@@ -154,7 +154,7 @@
       const base=w2s(p,z),scale=militaryScale();
       const bodyW=5.4*scale,bodyH=8.0*scale,headR=2.2*scale;
       const bodyY=base.y-bodyH*.16,top=bodyY-bodyH/2,headY=top-headR*.72;
-      const armed=type!=='archer'&&type!=='unarmed';
+      const armed=type!=='archer'&&type!=='levyArcher'&&type!=='unarmed';
       const reach=(Math.max(0,pose.attack)*3.4-Math.max(0,-pose.attack)*1.2+pose.ready*.8-pose.flash*1.6)*scale;
       ctx.save();
       ctx.globalAlpha*=pose.alpha;
@@ -166,17 +166,25 @@
         ctx.translate(base.x,base.y);ctx.rotate((pose.dirX>0?-1:1)*pose.fall*1.45);ctx.translate(-base.x,-base.y);
       }
       // The man-at-arms draws whole (gambeson, armour, two-handed weapon): no separate posed weapon.
-      if(type==='manAtArms'){drawSoldierFigureUnmasked(p,z,type,id,phase,livery,false,view);ctx.restore();return}
+      if(type==='manAtArms'){
+        const look=pose.appearance,kit=window.ConquerCombatAppearance?.kitOf(look);
+        drawManAtArmsUnmasked(base,scale,look?.lookId||id,livery,kit?{...kit,unarmed:look?.standardBearer}:undefined,footTurn(view));
+        ctx.restore();return;
+      }
+      if(type==='levyArcher'){
+        window.ConquerCombatAppearance.drawLevy(p,z,type,id,livery,pose.appearance,view,pose.appearance?.standardBearer);
+        ctx.restore();return;
+      }
       const t=typeof footTurn==='function'?footTurn(view):null;
       // Gear by side: the shield arm (screen right in S) and the weapon hand (screen left).
       const gear=[];
-      if(type==='spearman'||type==='herald'){
+      if(type==='spearman'||type==='herald'||type==='levySpear'){
         const lx=type==='spearman'?bodyW*.52:-bodyW*.55;
-        gear.push([lx,bodyW*.12,()=>drawSoldierFixedHands(type,base,bodyW,bodyH,bodyY,scale)]);
+        gear.push([lx,bodyW*.12,()=>drawSoldierFixedHands(type==='levySpear'?(pose.appearance?.standardBearer?'herald':'spearman'):type,base,bodyW,bodyH,bodyY,scale)]);
       }
-      if(type==='pikeman'||type==='herald')gear.push([bodyW*.62,bodyW*.12,()=>drawSpearShield(base,scale,bodyW,bodyH,bodyY,id,livery,pose,t)]);
-      if(type==='herald'){/* standard instead of the spear: drawn by the combat overlay */}
-      else if(type==='spearman'||type==='pikeman')gear.push([-bodyW*.55,bodyW*.1,()=>drawSpear(base,scale,bodyW,bodyH,bodyY,headY,pose)]);
+      if(type==='pikeman'||type==='herald'||type==='levySpear')gear.push([bodyW*.62,bodyW*.12,()=>drawSpearShield(base,scale,bodyW,bodyH,bodyY,id,livery,pose,t)]);
+      if(type==='herald'||(type==='levySpear'&&pose.appearance?.standardBearer)){/* standard instead of the spear: drawn by the combat overlay */}
+      else if(type==='spearman'||type==='pikeman'||(type==='levySpear'&&!pose.appearance?.standardBearer))gear.push([-bodyW*.55,bodyW*.1,()=>drawSpear(base,scale,bodyW,bodyH,bodyY,headY,pose)]);
       else if(type==='axeman'&&typeof drawAxeAndRoundShield==='function')gear.push([0,bodyW*.1,()=>drawAxeAndRoundShield(base,scale,bodyW,bodyH,bodyY,top,pose)]);
       else if(armed){
         gear.push([bodyW*.62,bodyW*.12,()=>drawSwordShield(base,scale,bodyW,bodyH,bodyY,id,livery,pose,t)]);
@@ -186,7 +194,8 @@
       drawGear(false);
       // Knights keep their cloak and crest on the posed body ('knightUnarmed'); posed=true: the
       // weapon hands are drawn here, with the weapons (FIG-HANDS-261117).
-      if(type==='spearman')drawInfantryBody(p,z,id,phase,livery,view,base,scale);
+      if(type==='levySpear')window.ConquerCombatAppearance.drawLevy(p,z,type,id,livery,pose.appearance,view,true);
+      else if(type==='spearman')drawInfantryBody(p,z,id,phase,livery,view,base,scale);
       else drawSoldierFigureUnmasked(p,z,armed?(type==='knight'?'knightUnarmed':'unarmed'):type,id,phase,livery,true,view);
       drawGear(true);
       if(pose.flash>0){

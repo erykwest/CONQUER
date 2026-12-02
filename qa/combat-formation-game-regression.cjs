@@ -81,6 +81,21 @@ test('a restored session drops stale regiments',()=>{
   tick(25);
   assert.equal(FG().regiments().length,0);
 });
+
+test('regiments on both sides survive roster refresh and bypass individual raid orders',()=>{
+  const a=block('D',6,120,120),b=block('A',6,128,120).map(u=>({...u,faction:'dev_hostile',facing:Math.PI}));
+  reset(a,b);
+  assert.ok(FG().formRegiment(a.map(u=>u.id),{id:'D',frontage:3}).ok);
+  assert.ok(FG().formRegiment(b.map(u=>u.id),{id:'A',frontage:3,heading:Math.PI}).ok);
+  assert.equal(FG().formRegiment(['D0','A0'],{id:'mixed'}).ok,false);
+  tick(30);
+  assert.equal(FG().regiments().length,2,'hostile regiment is retained by the periodic roster check');
+  assert.ok(C().enemy().every(u=>!u.legs&&!u.raidFoe),'raid AI must not take members away from their formation');
+  assert.equal(C().units().filter(u=>u.standardBearer).length,1);
+  assert.equal(C().enemy().filter(u=>u.standardBearer).length,1);
+  C().enemy().find(u=>u.standardBearer).defeated=true;tick(1);
+  assert.equal(C().enemy().filter(u=>u.standardBearer&&!u.defeated).length,1,'a living member takes the standard');
+});
 console.log('combat-formation-game: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
 `)(require,__dirname);
