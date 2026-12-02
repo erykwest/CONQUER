@@ -97,7 +97,7 @@ assert.equal(now.run("footViewOf({x:0,y:0},'NE')"),'NE');
 // 6. Wiring: combat units, the standard, wall patrols and the World3D tiles carry the view.
 const src=f=>fs.readFileSync(path.join(ROOT,'src',f),'utf8');
 assert.match(src('settlement-combat-render.js'),/anim\.drawFigure\(p,z,type,id,State\.clock\.day,livery,pose,view\)/,'combat units turn');
-assert.match(src('settlement-combat-render.js'),/drawSquadStandard\(soldier\.p,soldier\.unit\.id,soldier\.z,view\|\|'S'\)/,'standard turns with the herald');
+assert.match(src('settlement-combat-render.js'),/drawSquadStandard\(soldier\.p,soldier\.unit\.id,soldier\.z[^\n]*view\|\|'S'/,'standard turns with the herald');
 assert.match(src('settlement-wall-patrols.js'),/drawSoldierFigure\(\{x:p\.x,y:p\.y\},p\.z,'spearman',p\.id,p\.phase,null,p\.heading\)/,'wall patrols face their walk');
 assert.match(src('settlement-world3d.js'),/\|'\+view\);/,'one World3D tile per view');
 console.log('PASS foot views: S unchanged, eight views for every foot soldier, back of shield and helmet, depth order, wiring');

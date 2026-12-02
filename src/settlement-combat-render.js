@@ -151,15 +151,17 @@
   }
   // The regiment's standard (drawHeraldStandard, settlement-population-figures.js), waving with the day.
   // view (FOOT-VIEWS): the herald's view; the standard is a card in his right hand.
-  function drawSquadStandard(p,id,z=.08,view='S'){
+  function drawSquadStandard(p,id,z=.08,view='S',livery=null,regiment=false){
     const base=w2s(p,z),t=typeof footTurn==='function'?footTurn(view):null;
-    const draw=()=>drawHeraldStandard(g,base,id,visualCycleDay()*18);
+    const draw=()=>drawHeraldStandard(g,base,id,visualCycleDay()*18,livery,regiment);
     if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
   }
   // Foot soldiers' view (FOOT-VIEWS, settlement-population-figures.js): along the path while moving,
   // toward the foe while engaged, else facing the viewer (S, the approved art).
   function footView(p,unit,foe){
     if(typeof footViewOf!=='function'||!unit||unit.defeated)return'S';
+    if(unit.regimentId&&Number.isFinite(unit.facing)&&!unit.engaged)
+      return footViewOf(p,{x:Math.cos(unit.facing),y:Math.sin(unit.facing)});
     const next=unit.path?.[unit.pathIndex],moving=!!next&&State.clock.speed>0;
     const aim=moving?next:foe&&!foe.defeated&&unit.engaged?foe:null;
     if(!aim||!Number.isFinite(unit.x)||Math.hypot(aim.x-unit.x,aim.y-unit.y)<=.05)return'S';
@@ -191,6 +193,7 @@
     // Facing only needs the flat projection; terrain-aware w2s is costly per figure.
     const foe=anim.foeOf(unit);
     const pose=anim.pose(unit,index||0,w2sRaw(p,0),foe?w2sRaw(foe,0):null);
+    pose.appearance=window.ConquerCombatAppearance?.lookOf(unit);
     if(type==='knight'&&drawMountedKnight(p,id,livery,unit,pose,foe,z))return'S';
     const view=footView(p,unit,foe);
     // The captain commands on foot, drawn as the knight figure.
@@ -210,8 +213,9 @@
     // Start in a three-quarter view rather than facing the camera head-on.
     if(!r){r={heading:Math.PI/4+1.05,t:0,last:performance.now()/1000};riders.set(unit,r)}
     const now=performance.now()/1000,dt=Math.min(.1,Math.max(0,now-r.last));r.last=now;
-    const next=unit.path?.[unit.pathIndex],moving=!!next&&!unit.defeated&&State.clock.speed>0;
+    const next=unit.path?.[unit.pathIndex],moving=(!!next||unit.formationMoving)&&!unit.defeated&&State.clock.speed>0;
     const aim=moving?next:foe&&!foe.defeated?foe:null;
+    if(unit.regimentId&&Number.isFinite(unit.facing))r.heading=unit.facing;
     if(aim&&Math.hypot(aim.x-unit.x,aim.y-unit.y)>.05){
       const want=Math.atan2(aim.y-unit.y,aim.x-unit.x),d=Math.atan2(Math.sin(want-r.heading),Math.cos(want-r.heading));
       r.heading+=d*Math.min(1,dt*6);
@@ -219,14 +223,14 @@
     const mode=moving?(unit.engaged?'run':'walk'):'idle';
     if(mode!==r.mode){r.from=r.mode||mode;r.mode=mode;r.blend=0}
     r.blend=Math.min(1,(r.blend??1)+dt/.45);r.t+=dt*(moving?Math.min(2,.6+State.clock.speed*.1):1);
-    const paint=livery?null:window.__conquerHeraldryCanvas?.paint;
+    const paint=livery?null:window.__conquerHeraldryCanvas?.paint,lookId=unit.lookId||id;
     const a=w2sRaw(p,0),b=w2sRaw({x:p.x+Math.cos(r.heading),y:p.y+Math.sin(r.heading)},0);
     const opts={kind:'knight',facing:b.x>=a.x?1:-1,
-      mode:r.mode,from:r.from,blend:r.blend,t:r.t,seed:peasantHash(id)%7,coat:HORSE_COATS[peasantHash(id)%7%4],
-      pose,livery:livery||soldierLivery(id),paint,crest:typeof knightCrestKind==='function'?knightCrestKind(id):null,
+      mode:r.mode,from:r.from,blend:r.blend,t:r.t,seed:peasantHash(lookId)%7,coat:HORSE_COATS[peasantHash(lookId)%7%4],
+      pose,livery:livery||soldierLivery(id),paint,crest:unit.equipment?.crest||(typeof knightCrestKind==='function'?knightCrestKind(lookId):null),
       // The realm's own knights wear the feudal equipment once one is chosen (until then, and for
       // foes with a livery override, the original great helm and pointed shield).
-      helmet:livery?null:State.policies?.unitHelmet||null,shield:livery?null:State.policies?.unitShield||null};
+      helmet:unit.equipment?.helmet||(livery?null:State.policies?.unitHelmet||null),shield:unit.equipment?.shield||(livery?null:State.policies?.unitShield||null)};
     // Eight views (settlement-mounted2d.js drawView): the profile is the 2D art itself; the other six
     // come from the same art built in 3D. Short actions (guard, blow, flash, fall) keep the profile.
     const view=M2.viewAt?M2.viewAt(p,{x:Math.cos(r.heading),y:Math.sin(r.heading)}):'E';
@@ -258,7 +262,7 @@
         continue;
       }
       if(u.kind==='knight'||u.kind==='captain')characters.push({p:u,type:u.kind,id:u.id,unit:u,z});
-      else if(u.kind==='archer'||u.kind==='infantry')characters.push({p:u,type:u.kind==='archer'?'archer':'spearman',id:u.id,unit:u,z});
+      else if(u.kind==='archer'||u.kind==='infantry')characters.push({p:u,type:window.ConquerCombatAppearance?.typeOf(u,u.kind==='archer'?'archer':'spearman')||(u.kind==='archer'?'archer':'spearman'),id:u.id,unit:u,z});
       else{
         const count=u.kind==='patrol'?2:5;
         // On a wall walk the men stand in file along the wall.
@@ -289,9 +293,14 @@
         continue;
       }
       if(!spotted(e,sightSources))continue;
-      const type=e.atRam?'unarmed':e.kind==='knight'||e.combatKind==='knight'?'knight':e.kind==='archer'||e.combatKind==='archer'?'archer':e.weapon==='axe'?'axeman':'spearman';
+      const baseType=e.atRam?'unarmed':e.kind==='knight'||e.combatKind==='knight'?'knight':e.kind==='archer'||e.combatKind==='archer'?'archer':e.weapon==='axe'?'axeman':'spearman';
+      const type=window.ConquerCombatAppearance?.typeOf(e,baseType)||baseType;
       characters.push({p:e,type,id:e.id,unit:e,z:.08+(e.z||0),hostile:true,
         livery:window.ConquerCombatRules?.liveryOf(e.faction||'dev_hostile')});
+    }
+    for(const c of characters)if(c.unit?.standardBearer){
+      c.flag=true;
+      if(c.type==='pikeman')c.type='herald';
     }
     // Both armies share the painter's order. Compute depth once per figure,
     // including wall height, instead of reprojecting on each sort comparison.
@@ -311,6 +320,7 @@
       if(c.wildlife||c.type==='knight'||c.type==='captain')continue;
       const foe=anim.foeOf(c.unit);
       const pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
+      pose.appearance=window.ConquerCombatAppearance?.lookOf(c.unit);
       const view=footView(c.p,c.unit,foe);
       foot.push({c,pose,view});
       if(!c.unit.defeated&&!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view,true))ready=false;
@@ -355,6 +365,8 @@
         if(soldier.wildlife){window.ConquerWolves?.draw(g,soldier.p);continue}
         const view=queuedFigures.has(soldier.id)?footView(soldier.p,soldier.unit,anim.foeOf(soldier.unit)):drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
         if(soldier.unit.defeated||soldier.unit.stats?.hp<=0)continue;
+        if(soldier.flag)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
+          drawSquadStandard(soldier.p,soldier.unit.id,soldier.z+(soldier.type==='knight'?.45:0),view||'S',soldier.livery||null,!!soldier.unit.regimentId));
         if(soldier.hostile){
           const e=soldier.unit;
           if(e.torch)window.ConquerFire?.drawTorch(g,w2s(e,soldier.z),State.view.scale,e.id);
@@ -372,8 +384,6 @@
             g.lineTo(base.x+(end.x-base.x)*(.25+.7*pulse),base.y-8+(end.y-base.y-8)*(.25+.7*pulse));g.stroke();
           }
         }
-        if(soldier.flag)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
-          drawSquadStandard(soldier.p,soldier.unit.id,soldier.z,view||'S'));
         if(soldier.torch)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
           drawPatrolTorch(soldier.p,soldier.id,soldier.z));
       }

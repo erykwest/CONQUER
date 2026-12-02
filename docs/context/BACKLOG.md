@@ -1,5 +1,26 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
 
+Esito verificato (2026-12-02): preflight browser PASS con 28 reggimenti, 28 alfieri e tutti i 490 uomini/guardaroba; 38 suite locali PASS, audit Lab mirato 16 elementi senza errori o avvisi. Prova sul codice 7e610ec5: 1,38 FPS medi, 0,63 FPS 1% low, 30 s simulati / 87,38 s reali attivi, arresto al primo aggiornamento oltre il 50% di caduti (128 superstiti D, 118 A). 1.050 frecce per esercito e partecipazione in mischia di armigeri/cavalieri su entrambi i lati. Restano sincronizzazione degli arcieri, rilascio del tiro non collegato e discontinuita LOD/pose: registrate, non ottimizzate. Report e dati: pacchetto locale eserciti-corretti-20261202.
+
+
+## 2026-12-02 — Scenario simmetrico con reggimenti e identita delle truppe
+
+Branch bench/symmetric-armies: integrazione locale delle PR #322 e #325, senza merge in main. Scenario versionato qa/symmetric-armies-scenario.cjs: 245 persone, 14 reggimenti e 14 alfieri per lato; composizione 5x20 leve, 3x15 fanti, 2x20 arcieri di leva, 2x15 arcieri, 20 armigeri e 10 cavalieri. Il Formation Engine possiede entrambi gli eserciti, usa ordini condivisi e sottrae i membri alla ricerca bersagli/movimento individuale. Gli alfieri sono membri esistenti, con trasferimento dello stendardo se cadono. Ruolo esplicito, guardaroba civile delle leve, kit degli armigeri e dei cavalieri condivisi fra renderer e cadavere; colori di fazione su cappucci e stendardi. Riutilizzate le figure gia presenti nel Lab. Nessuna ottimizzazione, modifica delle statistiche o nuova regola di danno. Nuovi test di appartenenza ostile, stendardi e identita dei corpi. Validazione browser e misura separate; risultati nel report dello scenario. ROADMAP e DECISIONS invariate: collegamento di capacita esistenti per lo scenario richiesto.
+
+
+## 2026-12-01 — COMBAT-FORMATION · Movimento in formazione
+
+**FATTO sul branch `feature/combat-formation`, NON MERGE.** Dettagli in [docs/combat-formation/STATUS.md](../combat-formation/STATUS.md).
+
+- [x] Core formazioni e movimento (T01–T05, T12, T17).
+- [x] Navigazione dinamica: strettoie, ponti, ostacoli, traffico, irraggiungibile (T06–T10, T18, T19).
+- [x] Formazione in combattimento: rimpiazzo, carica, ritirata, rotta/raduno, ordini a più reggimenti (T11, T13–T16).
+- [x] Benchmark simulazione T20 (100–10 000 soldati).
+- [ ] UI: creare reggimenti, trascinare il fronte, schieramento su linea disegnata, anteprima disegnata.
+- [ ] Precedenza laterale nell'incrocio frontale; porte/ponti levatoi/brecce specifici.
+- [ ] Salvataggio dei reggimenti; ranghi nelle regole di mischia; verifica in partita.
+
+
 2026-12-02 — Rimossi su richiesta i cerchi rossi permanenti attorno ai nemici dal Canvas tattico. Figure, torce, collider e indicatori di selezione restano gestiti dai percorsi esistenti. Modifica sul branch perf/combat-gpu-animation, PR #325.
 
 

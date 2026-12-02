@@ -67,7 +67,7 @@
   function addCorpse(p,o={}){
     if(!enabled||!onLand(p))return null;
     const c={x:p.x,y:p.y,z:o.z||0,day:o.day??today(),showAt:o.showAt??realNow(),fadeIn:o.fadeIn??0,
-      figure:o.figure||'spearman',id:o.id||('corpse'+(++serial)),livery:o.livery||null,enemy:!!o.enemy,
+      figure:o.figure||'spearman',id:o.id||('corpse'+(++serial)),livery:o.livery||null,enemy:!!o.enemy,appearance:o.appearance||null,
       fx:o.fx??1,fy:o.fy??0,mut:o.mut||'none',arrows:o.arrows||[],seed:o.seed||('cp'+serial),
       pool:o.pool??1,poolAt:o.poolAt??(o.showAt??realNow())};
     corpses.push(c);trim(c.day);return c;
@@ -96,6 +96,7 @@
   }
   // How each soldier type is drawn: same mapping as settlement-combat-render.js.
   function figureOf(u){
+    if(u.troopRole&&window.ConquerCombatAppearance)return window.ConquerCombatAppearance.typeOf(u,'spearman');
     if(u.faction){
       return u.kind==='knight'||u.combatKind==='knight'?'knight':u.kind==='archer'||u.combatKind==='archer'?'archer'
         :u.weapon==='axe'?'axeman':'spearman';
@@ -146,7 +147,7 @@
       const stuck=[];
       for(let k=0;k<n;k++)stuck.push({u:(r()-.5)*.8,v:.15+r()*.75,phi:Math.PI*(.28+r()*.44)});
       const jitter={x:p.x+(r()-.5)*.12,y:p.y+(r()-.5)*.12};
-      const c=addCorpse(jitter,{z:u.z||0,showAt:showAt+i*.04,fadeIn,figure,id:(u.id||'u')+':'+i,livery,
+      const c=addCorpse(jitter,{z:u.z||0,showAt:showAt+i*.04,fadeIn,figure,id:(u.id||'u')+':'+i,livery,appearance:window.ConquerCombatAppearance?.lookOf(u),
         enemy:!!u.faction,fx,fy,mut,arrows:stuck});
       // The pool spreads from the moment of the blow, under the torso (drawn with the corpse).
       if(c){c.poolAt=realNow()+delay+.15;c.pool=mut==='decap'||mut==='cleave'?1.45:mut==='crushed'?1.3:1}
@@ -221,18 +222,18 @@
     drawArrowShaft(tip.x,tip.y,dx/len,dy/len,L,sc,.95*k);
     ctx.restore();
   }
-  function helmetFor(c){return c.enemy||c.livery?'cap':(typeof soldierHelmetStyle==='function'?soldierHelmetStyle():'cap')}
+  function helmetFor(c){return c.appearance?.equipment?.helmet||c.appearance?.kit?.helmet||(c.enemy||c.livery?'cap':(typeof soldierHelmetStyle==='function'?soldierHelmetStyle():'cap'))}
   function rotateAbout(px,py,ox,oy,a){const s=Math.sin(a),co=Math.cos(a),x=px-ox,y=py-oy;return{x:ox+x*co-y*s,y:oy+x*s+y*co}}
   function drawDroppedWeapon(c,base,scale,side,r){
     const y=base.y+2.4*scale,x0=base.x-side*1.5*scale;
     ctx.save();ctx.lineCap='round';
-    if(c.figure==='spearman'){
+    if(c.figure==='spearman'||c.figure==='pikeman'||c.figure==='levySpear'){
       const x1=base.x+side*14*scale,y1=y-1.5*scale;
       ctx.strokeStyle='#7a5937';ctx.lineWidth=Math.max(1,1.05*scale);
       ctx.beginPath();ctx.moveTo(x0,y+.6*scale);ctx.lineTo(x1,y1);ctx.stroke();
       ctx.fillStyle='#b8bcc0';ctx.beginPath();
       ctx.moveTo(x1+side*3*scale,y1-.5*scale);ctx.lineTo(x1,y1-1.4*scale);ctx.lineTo(x1,y1+1.1*scale);ctx.closePath();ctx.fill();
-    }else if(c.figure==='archer'){
+    }else if(c.figure==='archer'||c.figure==='levyArcher'){
       const bx=base.x-side*3*scale,by=y+1.6*scale,rr=5*scale;
       ctx.strokeStyle='#9b7243';ctx.lineWidth=Math.max(.8,.85*scale);
       ctx.beginPath();ctx.ellipse(bx,by,rr,rr*.35,0,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
@@ -255,7 +256,10 @@
     ctx.save();ctx.translate(hx,hy);ctx.rotate(rot);ctx.translate(-hx,-hy);
     ctx.fillStyle=typeof VILLAGER_SKIN==='string'?VILLAGER_SKIN:'#d99a83';
     ctx.beginPath();ctx.arc(hx,hy,headR,0,Math.PI*2);ctx.fill();
-    if(typeof drawSoldierHelmet==='function')drawSoldierHelmet(hx,hy,headR,helmetFor(c),scale);
+    if(c.figure==='levySpear'||c.figure==='levyArcher'){
+      const dot=window.ConquerCombatAppearance?.levyDot(c.appearance,{x:c.x,y:c.y},c.z,'S',c.livery);
+      if(dot)window.ConquerWardrobe?.drawHead(dot.outfit,hx,hy,headR);
+    }else if(typeof drawSoldierHelmet==='function')drawSoldierHelmet(hx,hy,headR,helmetFor(c),scale);
     ctx.fillStyle='#8a1410';ctx.beginPath();ctx.ellipse(hx,hy+headR*.92,headR*.62,headR*.28,0,0,Math.PI*2);ctx.fill();
     ctx.restore();
   }
@@ -294,7 +298,12 @@
     drawDroppedWeapon(c,base,scale,side,r());
     ctx.save();
     ctx.translate(base.x,base.y);ctx.rotate(theta);ctx.translate(-base.x,-base.y);
-    const body=()=>drawSoldierFigureUnmasked(p,z,'unarmed',c.id,0,c.livery);   // weapon lies on the ground
+    const body=()=>{
+      const A=window.ConquerCombatAppearance;
+      if(A&&(c.figure==='levySpear'||c.figure==='levyArcher'))return A.drawLevy(p,z,c.figure,c.id,c.livery,c.appearance,'S',true);
+      if(A&&c.figure==='manAtArms')return drawManAtArmsUnmasked(base,scale,c.appearance?.lookId||c.id,c.livery,{...A.kitOf(c.appearance),unarmed:true});
+      return drawSoldierFigureUnmasked(p,z,c.figure==='knight'?'knightUnarmed':'unarmed',c.id,0,c.livery);
+    };   // the wardrobe stays; the weapon lies on the ground
     if(c.mut==='decap'){
       ctx.save();ctx.beginPath();ctx.rect(base.x-bodyW*2,top+.35*scale,bodyW*4,bodyH*2);ctx.clip();body();ctx.restore();
       ctx.fillStyle='#8a1410';ctx.beginPath();ctx.ellipse(base.x,top+.5*scale,bodyW*.34,bodyW*.16,0,0,Math.PI*2);ctx.fill();

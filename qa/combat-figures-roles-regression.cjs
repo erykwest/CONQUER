@@ -40,7 +40,7 @@ assert.match(figures,/const KNIGHT_CRESTS=Object\.freeze\(\['wings','antlers','h
 assert.match(figures,/if\(knightly&&cloakBehind\)mantling\(\)[\s\S]{0,300}drawSoldierHelmet\([\s\S]{0,200}drawKnightCrest\(/,'mantling behind the helmet, crest above it');
 assert.match(mounted,/drawHeraldicMantling\(ctx,/,'mounted knight: same mantling');
 assert.match(mounted,/drawHeraldicCrest\(ctx,/,'mounted knight: same crest');
-assert.match(render,/crest:typeof knightCrestKind==='function'\?knightCrestKind\(id\):null/,'mounted knight keeps his own crest figure');
+assert.match(render,/crest:unit\.equipment\?\.crest.*knightCrestKind\(lookId\)/,'mounted knight keeps his own crest figure');
 assert.match(events,/drawSoldierFigureUnmasked\(p,g\+\.1,'knight',a\.id,a\.swing,liv\)/,'tournament fighters are dismounted knights');
 assert.match(garrisons,/drawSoldierFigure\(d\.p,d\.z,'knight',d\.id,d\.phase\)/,'training field: dismounted knights');
 assert.doesNotMatch(events,/'swordsman'/,'no generic swordsman left in the tournament');
@@ -66,8 +66,8 @@ assert.match(combat,/canFight\(house,resident\)\?'recruit':alarm/,'the alarm use
 // Squad: herald first (standard instead of the spear), then pikemen with shields; patrols keep 'spearman'.
 assert.match(render,/const squadType=i===0\?'herald':'pikeman'/,'squad = herald + pikemen');
 assert.match(render,/u\.kind==='squad'\?squadType:'spearman'/,'patrol guards stay spear only');
-assert.match(anim,/if\(type==='herald'\)\{[^}]*\}\s*else if\(type==='spearman'\|\|type==='pikeman'\)gear\.push\(\[[^\n]*drawSpear\(/,'the herald carries no spear');
-assert.match(anim,/type==='pikeman'\|\|type==='herald'\)gear\.push\(\[[^\n]*drawSpearShield\(/,'pikemen and herald carry the shield');
+assert.match(anim,/if\(type==='herald'\|\|[^\n]*standardBearer\)\)\{[^}]*\}\s*else if\([^\n]*type==='pikeman'[^\n]*drawSpear\(/,'the herald carries no spear');
+assert.match(anim,/type==='pikeman'\|\|type==='herald'\|\|type==='levySpear'\)gear\.push\(\[[^\n]*drawSpearShield\(/,'pikemen and herald carry the shield');
 assert.match(figures,/function soldierSpearHandX\(base,bodyW\)\{return base\.x-bodyW\*\.55\}/,'spear in the right hand: screen left');
 assert.match(figures,/const HERALD_STANDARD_SIZE=3;/,'standard three times the old squad flag');
 

@@ -1,5 +1,21 @@
 # Livello 2 — Stato tecnico e prove
 
+Esito verificato (2026-12-02): preflight browser PASS con 28 reggimenti, 28 alfieri e tutti i 490 uomini/guardaroba; 38 suite locali PASS, audit Lab mirato 16 elementi senza errori o avvisi. Prova sul codice 7e610ec5: 1,38 FPS medi, 0,63 FPS 1% low, 30 s simulati / 87,38 s reali attivi, arresto al primo aggiornamento oltre il 50% di caduti (128 superstiti D, 118 A). 1.050 frecce per esercito e partecipazione in mischia di armigeri/cavalieri su entrambi i lati. Restano sincronizzazione degli arcieri, rilascio del tiro non collegato e discontinuita LOD/pose: registrate, non ottimizzate. Report e dati: pacchetto locale eserciti-corretti-20261202.
+
+
+## 2026-12-02 — Scenario simmetrico con reggimenti e identita delle truppe
+
+Branch bench/symmetric-armies: integrazione locale delle PR #322 e #325, senza merge in main. Scenario versionato qa/symmetric-armies-scenario.cjs: 245 persone, 14 reggimenti e 14 alfieri per lato; composizione 5x20 leve, 3x15 fanti, 2x20 arcieri di leva, 2x15 arcieri, 20 armigeri e 10 cavalieri. Il Formation Engine possiede entrambi gli eserciti, usa ordini condivisi e sottrae i membri alla ricerca bersagli/movimento individuale. Gli alfieri sono membri esistenti, con trasferimento dello stendardo se cadono. Ruolo esplicito, guardaroba civile delle leve, kit degli armigeri e dei cavalieri condivisi fra renderer e cadavere; colori di fazione su cappucci e stendardi. Riutilizzate le figure gia presenti nel Lab. Nessuna ottimizzazione, modifica delle statistiche o nuova regola di danno. Nuovi test di appartenenza ostile, stendardi e identita dei corpi. Validazione browser e misura separate; risultati nel report dello scenario. ROADMAP e DECISIONS invariate: collegamento di capacita esistenti per lo scenario richiesto.
+
+
+### 2026-12-01 — COMBAT-FORMATION: motore di movimento in formazione (`feature/combat-formation`, base `main`, NON MERGE)
+
+- **CODICE:** `src/combat-formation/formation-core.js` (`ConquerFormation`, solo simulazione, gira in Node) e `formation-game.js` (`ConquerFormationGame`, adattatore). Reggimento = entità logica; ogni soldato resta una `combat.units` singola (`infantry`/`archer`/`knight`). Slot linea/blocco/colonna/cuneo/quadrato/dispersa, assegnazione senza incroci, rotazione sul baricentro, wheeling sul perno, dietro-front, curve, orientamento finale, strettoie blocco→colonna→blocco sull'ingombro intero, traffico con attesa limitata, carica con ingaggio individuale al guinzaglio, ritirata ordinata, rotta/raduno letti dal morale delle regole, rimpiazzo dalla stessa fila. Algoritmi portati da war-host, godot-rts-entity-controller, Unity-Formation-Movement2.0, TotalWarSimulator (MIT): `docs/combat-formation/PROVENANCE.md`, `THIRD_PARTY_NOTICES.md`.
+- **Aggancio:** `settlement-combat.js` con hook protetti (`defenderThink`, ciclo di movimento, `tick`, `issueGroupMove`); un solo percorso per reggimento da `ConquerCombat.groundLegs`. Script in `index.html` e `camp/index.html`. Renderer invariato.
+- **Prove:** `qa/combat-formation-{movement,navigation,combat,game}-regression.cjs` (T01–T19 + gioco), in `combat-regression.yml`; benchmark T20 `qa/combat-formation-benchmark.cjs` (solo simulazione, misure rumorose: 1 000 soldati P95 6–9 ms, 5 000 P95 46–47 ms, 10 000 P95 61–100 ms). Suite combattimento esistenti: PASS.
+- **Non verificato:** in partita nel browser. Nessuna UI per creare reggimenti, trascinare il fronte o disegnare l'anteprima; reggimenti non salvati. Dettagli: `docs/combat-formation/STATUS.md`.
+
+
 2026-12-02 — Rimossi su richiesta i cerchi rossi permanenti attorno ai nemici dal Canvas tattico. Figure, torce, collider e indicatori di selezione restano gestiti dai percorsi esistenti. Modifica sul branch perf/combat-gpu-animation, PR #325.
 
 

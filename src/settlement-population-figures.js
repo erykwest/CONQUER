@@ -140,7 +140,7 @@ function drawVillagerFigure(dot){
 // near one is drawn by the work animation at the tool), or 'none'.
 // view (CIVIL-VIEWS): one of FOOT_VIEW_NAMES; S, the approved art, by default.
 function drawVillagerFigureUnmasked(dot,hands='both',facing=1,view=dot.view||'S'){
-  const base=w2s(dot.p,.10),scale=State.view.scale*.5;
+  const base=w2s(dot.p,dot.z??.10),scale=State.view.scale*.5;
   const kind=villagerShape(dot),sizeFactor=dot.age==='child'?.5:1;
   const bodyW=6.0*scale*sizeFactor,bodyH=8.0*scale*sizeFactor,s=scale*sizeFactor;
   const headR=2.35*scale*sizeFactor,bodyY=base.y-bodyH*.16,headY=bodyY-bodyH/2-headR*.68;
@@ -204,7 +204,7 @@ function drawLevyFigure(dot){
 }
 function drawLevyFigureUnmasked(dot){
   if(dot.outfit===undefined)dot={...dot,outfit:levyOutfit(dot)};
-  const t=footTurn(dot.view),base=w2s(dot.p,.10),scale=State.view.scale*.5;
+  const t=footTurn(dot.view),base=w2s(dot.p,dot.z??.10),scale=State.view.scale*.5;
   const bodyW=6.0*scale,bodyH=8.0*scale,headR=2.35*scale,bodyY=base.y-bodyH*.16,headY=bodyY-bodyH/2-headR*.68;
   // Weapons as the soldiers' (FOOT-VIEWS): cards on their side, behind the body when turned away.
   const gear=levyArcher(dot)?[[bodyW*.62,bodyW*.15]]:[[bodyW*.62,bodyW*.12],[-bodyW*.55,bodyW*.1]];
@@ -613,8 +613,8 @@ function drawSoldierSpear(base,scale,bodyW,bodyH,bodyY,headY){
 // not a separately generated unit emblem. base: the herald's foot on screen; wavePhase: radians.
 // The standard is three times the old squad flag (product owner, 17/11/2026): mast, cloth and wave.
 const HERALD_STANDARD_SIZE=3;
-function drawHeraldStandard(g,base,id,wavePhase=0){
-  const scale=Math.min(1.45,Math.max(.55,State.view.scale))*HERALD_STANDARD_SIZE;
+function drawHeraldStandard(g,base,id,wavePhase=0,livery=null,regiment=false){
+  const scale=regiment?State.view.scale*.6:Math.min(1.45,Math.max(.55,State.view.scale))*HERALD_STANDARD_SIZE;
   const mastX=soldierSpearHandX(base,5.4*militaryScale()),mastTop=base.y-36*scale;
   const width=14*scale,height=19*scale;
   const wave=Math.sin(wavePhase+(peasantHash(id)%1000)*.00628)*1.1*scale;
@@ -628,8 +628,8 @@ function drawHeraldStandard(g,base,id,wavePhase=0){
   g.strokeStyle='#705038';g.lineWidth=Math.max(1,1.5*scale);
   g.beginPath();g.moveTo(mastX,base.y-2*scale);g.lineTo(mastX,mastTop);g.stroke();
   g.save();cloth();g.clip();
-  const herald=State.heraldry||{},clothTop=Math.min(topLeft.y,topRight.y),clothH=height+Math.abs(wave);
-  if(!window.__conquerHeraldryCanvas?.paint(g,topLeft.x,clothTop,width,clothH)){
+  const herald=livery?{c1:livery.main,c2:livery.alt}:State.heraldry||{},clothTop=Math.min(topLeft.y,topRight.y),clothH=height+Math.abs(wave);
+  if(livery||!window.__conquerHeraldryCanvas?.paint(g,topLeft.x,clothTop,width,clothH)){
     g.fillStyle=herald.c1||REIGN_COLOR_1;g.fillRect(topLeft.x,clothTop,width,clothH);
     g.fillStyle=herald.c2||REIGN_COLOR_2;g.fillRect(topLeft.x+width/2,clothTop,width/2,clothH);
   }
@@ -671,7 +671,7 @@ function drawManAtArmsUnmasked(base,scale,id,liveryOverride=null,kit=manAtArmsKi
   const iron=()=>{ctx.fillStyle='#a9adb0';ctx.strokeStyle='#3d4144';ctx.lineWidth=Math.max(.6,.6*scale);ctx.fill();ctx.stroke()};
   ctx.save();
   const weaponLx=-bodyW*.55,weaponLz=bodyW*.1,weaponBehind=footDepth(t,weaponLx,weaponLz)<0;
-  if(weaponBehind)withFootCard(ctx,t,base.x,weaponLz,weapon);
+  if(weaponBehind&&!kit.unarmed)withFootCard(ctx,t,base.x,weaponLz,weapon);
   withFootVolume(ctx,t,base.x,0,()=>{
   // Armoured legs and feet (greaves, sabatons) below the gambeson's skirt.
   for(const s of [-1,1]){
@@ -715,7 +715,7 @@ function drawManAtArmsUnmasked(base,scale,id,liveryOverride=null,kit=manAtArmsKi
   ctx.fillStyle=VILLAGER_SKIN;ctx.beginPath();ctx.arc(base.x,headY,headR,0,Math.PI*2);ctx.fill();
   drawFootViewHair(t,base.x,headY,headR);
   drawSoldierHelmet(base.x,headY,headR,kit.helmet,scale,t);
-  if(!weaponBehind)withFootCard(ctx,t,base.x,weaponLz,weapon);
+  if(!weaponBehind&&!kit.unarmed)withFootCard(ctx,t,base.x,weaponLz,weapon);
   ctx.restore();
   // Two-handed weapon in the right hand (screen left).
   function weapon(){

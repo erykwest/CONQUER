@@ -18,6 +18,8 @@ on:
       - 'src/settlement-mounted2d.js'
       - 'qa/*combat*'
       - 'qa/*battle*'
+      - 'qa/*formation*'
+      - 'src/combat-formation/**'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -69,6 +71,8 @@ on:
       - 'src/settlement-wall*.js'
       - 'qa/*combat*'
       - 'qa/*battle*'
+      - 'qa/*formation*'
+      - 'src/combat-formation/**'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -108,12 +112,15 @@ jobs:
           node --check src/settlement-outlaws.js
           node --check src/settlement-threats.js
           node --check src/settlement-gore.js
+          node --check src/combat-formation/formation-core.js
+          node --check src/combat-formation/formation-game.js
       - name: Rendering boundaries and combat behavior
         run: |
           node qa/combat-render-regression.cjs
           node qa/combat-engage-regression.cjs
           node qa/combat-anim-regression.cjs
           node qa/combat-figures-roles-regression.cjs
+          node qa/combat-appearance-regression.cjs
           node qa/gore-regression.cjs
           node qa/combat-selection-regression.cjs
           node qa/mass-battle-regression.cjs
@@ -143,3 +150,9 @@ jobs:
           node qa/caserma-avamposto-regression.cjs
           node qa/wall-patrol-regression.cjs
           node qa/palisade-patrol-regression.cjs
+      - name: Formation engine (simulation only)
+        run: |
+          node qa/combat-formation-movement-regression.cjs
+          node qa/combat-formation-navigation-regression.cjs
+          node qa/combat-formation-combat-regression.cjs
+          node qa/combat-formation-game-regression.cjs
