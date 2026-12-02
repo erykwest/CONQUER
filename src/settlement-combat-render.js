@@ -239,29 +239,9 @@
     });
     return true;
   }
-  function renderOverlay(){
-    ({combat,selected,selectedIds,selectionDrag}=readState());
-    if(!combat)return;
-    const overlayStart=performance.now();
-    const rect=wrap.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
-    if(canvasLayer.width!==Math.round(rect.width*d)||canvasLayer.height!==Math.round(rect.height*d)){
-      canvasLayer.width=Math.round(rect.width*d);canvasLayer.height=Math.round(rect.height*d);
-    }
-    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,rect.width,rect.height);
-    if(activeWell())refreshFog();
-    renderTacticalBackdrop(d);
-    if(!activeWell())return;
-    const captain=combat.units.find(u=>u.kind==='captain');
-    for(const u of combat.units){
-      if(!selectedIds.has(u.id)||u.defeated||u.campState)continue;
-      g.strokeStyle=u.kind==='captain'?'rgba(255,211,116,.86)':'#e3fcac';
-      g.lineWidth=1.5;g.setLineDash([5,4]);
-      drawMapCircle({...u,r:u.kind==='captain'?16:6,groundZ:terrainElevation(u)+(u.z||0)},true);
-      g.setLineDash([]);
-    }
-    window.ConquerCamp?.drawEncampments(g);
-    // Bandit lair tents and brigand roadblocks, under the figures.
-    window.ConquerOutlaws?.draw(g,{fog:!!combat.fog,seen:p=>spotted(p,observers())});
+  let worldCharacters=null;
+  const queuedFigures=new Set();
+  function collectCharacters(){
     const anim=window.ConquerCombatAnim;
     const characters=[];
     for(const u of combat.units){
@@ -317,16 +297,67 @@
     // including wall height, instead of reprojecting on each sort comparison.
     for(const c of characters)c.depth=viewDepthPoint(c.p)+.9*(c.z+terrainElevation(c.p));
     characters.sort((a,b)=>a.depth-b.depth);
+    return characters;
+  }
+  function drawWorldFigures(){
+    ({combat,selected,selectedIds,selectionDrag}=readState());
+    queuedFigures.clear();worldCharacters=null;
+    if(!combat||!activeWell())return;
+    const anim=window.ConquerCombatAnim;
+    if(!anim?.queueFigure)return;
+    worldCharacters=collectCharacters();
+    const foot=[];let ready=true;
+    for(const c of worldCharacters){
+      if(c.wildlife||c.type==='knight'||c.type==='captain')continue;
+      const foe=anim.foeOf(c.unit);
+      const pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
+      const view=footView(c.p,c.unit,foe);
+      foot.push({c,pose,view});
+      if(!c.unit.defeated&&!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view,true))ready=false;
+    }
+    // Keep both armies in the same painter while new tiles warm up. This
+    // avoids mixed CPU/GPU depth order and texture uploads on the hot frame.
+    for(const {c,pose,view} of foot){
+      if(!ready||!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view)){
+        anim.drawFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view);
+        if(!c.unit.defeated&&c.unit.stats?.hp!==0)window.ConquerWorld3D?.registerPerson?.(c.p,c.z,c.id,c.type);
+      }
+      queuedFigures.add(c.id);
+    }
+  }
+  function renderOverlay(){
+    ({combat,selected,selectedIds,selectionDrag}=readState());
+    if(!combat)return;
+    const overlayStart=performance.now();
+    const rect=wrap.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+    if(canvasLayer.width!==Math.round(rect.width*d)||canvasLayer.height!==Math.round(rect.height*d)){
+      canvasLayer.width=Math.round(rect.width*d);canvasLayer.height=Math.round(rect.height*d);
+    }
+    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,rect.width,rect.height);
+    if(activeWell())refreshFog();
+    renderTacticalBackdrop(d);
+    if(!activeWell())return;
+    const captain=combat.units.find(u=>u.kind==='captain');
+    for(const u of combat.units){
+      if(!selectedIds.has(u.id)||u.defeated||u.campState)continue;
+      g.strokeStyle=u.kind==='captain'?'rgba(255,211,116,.86)':'#e3fcac';
+      g.lineWidth=1.5;g.setLineDash([5,4]);
+      drawMapCircle({...u,r:u.kind==='captain'?16:6,groundZ:terrainElevation(u)+(u.z||0)},true);
+      g.setLineDash([]);
+    }
+    window.ConquerCamp?.drawEncampments(g);
+    // Bandit lair tents and brigand roadblocks, under the figures.
+    window.ConquerOutlaws?.draw(g,{fog:!!combat.fog,seen:p=>spotted(p,observers())});
+    const anim=window.ConquerCombatAnim;
+    const characters=worldCharacters||collectCharacters();worldCharacters=null;
     withRenderContext(g,()=>{
       for(const soldier of characters){
         if(soldier.wildlife){window.ConquerWolves?.draw(g,soldier.p);continue}
-        const view=drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
+        const view=queuedFigures.has(soldier.id)?footView(soldier.p,soldier.unit,anim.foeOf(soldier.unit)):drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
         if(soldier.unit.defeated||soldier.unit.stats?.hp<=0)continue;
         if(soldier.hostile){
           const e=soldier.unit;
           if(e.torch)window.ConquerFire?.drawTorch(g,w2s(e,soldier.z),State.view.scale,e.id);
-          const p=w2s(e,soldier.z);g.strokeStyle='#e45151';g.lineWidth=2;
-          g.beginPath();g.arc(p.x,p.y-8,11,0,Math.PI*2);g.stroke();
           continue;
         }
         // Without the combat animations, a spear thrust line still shows engagement.
@@ -384,8 +415,8 @@
     if(window.__conquerPerf)window.__conquerPerf.combatOverlayMs=overlayMs;
     if(overlayMs>25)window.__conquerAnalytics?.event('COMBAT_OVERLAY_SLOW',{ms:+overlayMs.toFixed(1),units:combat.units.length,enemies:combat.enemy.length},'warn',3000);
   }
-  function reset(){zoneSignature='';backdropSignature=''}
-  return{renderOverlay,paintFogBitmap,reset};
+  function reset(){worldCharacters=null;queuedFigures.clear();zoneSignature='';backdropSignature=''}
+  return{renderOverlay,drawWorldFigures,paintFogBitmap,reset};
   }
   window.ConquerCombatRenderer={create,drawEffects};
 })();

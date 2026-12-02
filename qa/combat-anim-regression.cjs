@@ -7,7 +7,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const window={};
-const context=vm.createContext({window,Math,Number,Object,WeakMap,performance:{now:()=>0}});
+const context=vm.createContext({window,Math,Number,Object,WeakMap,U:12,soldierHelmetStyle:()=>'cap',performance:{now:()=>0}});
 vm.runInContext(fs.readFileSync(path.join(root,'src','settlement-combat-anim.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(path.join(root,'src','settlement-combat-rules.js'),'utf8'),context);
 const anim=window.ConquerCombatAnim,rules=window.ConquerCombatRules;
@@ -70,3 +70,18 @@ assert.ok(enemy[0].defeated,'test setup defeats the hostile');
 assert.ok(anim.dying(enemy[0]),'defeat starts the fall animation');
 rules.reset();assert.ok(!anim.active(),'rules reset clears pending animation');
 console.log('PASS combat rules emit strike, hurt and fall events');
+{
+  const cards=[];
+  window.ConquerWorld3D={figure:(...args)=>{cards.push(args);return true}};
+  const still={dirX:1,dirY:0,attack:0,ready:0,flash:0,bob:0,fall:0,alpha:1,blood:0};
+  for(let i=0;i<100;i++)assert.equal(anim.queueFigure({x:i,y:0},.08,'spearman','id-'+i,0,null,still,'S'),true);
+  assert.equal(new Set(cards.map(c=>c[2])).size,1,'100 identical complete poses share one atlas tile');
+  assert.equal(new Set(cards.map(c=>c[4])).size,100,'cards retain individual IDs');
+  assert.ok(cards.every(c=>c[6].person),'GPU cards retain person colliders');
+  anim.queueFigure({x:0,y:0},.08,'spearman','hurt',0,null,{...still,flash:.7},'S');
+  assert.equal(cards.at(-1)[2],cards[0][2],'hit flashes reuse the same complete pose tile');
+  assert.equal(cards.at(-1)[6].flash,.7,'hit intensity travels as a per-card GPU attribute');
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','fall',0,null,{...still,fall:.2},'S'),false,'fall retains continuous procedural pose');
+  assert.equal(anim.queueFigure({x:0,y:0},0,'knight','mounted',0,null,still,'S'),false,'mounted renderer remains authoritative');
+  window.ConquerWorld3D=null;
+}

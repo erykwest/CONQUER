@@ -18,7 +18,7 @@
   function strike(u,foe,delay=0){
     const s=entry(u),t=now();
     if(foe)s.foe=foe;
-    // At ×16 exchanges arrive faster than a swing: never restart mid-swing.
+    // At Ã—16 exchanges arrive faster than a swing: never restart mid-swing.
     if(t-s.strikeAt<STRIKE)return;
     s.strikeAt=t+Math.max(0,delay);mark(s.strikeAt+STRIKE+STAGGER*5);
   }
@@ -66,6 +66,49 @@
     return out;
   }
   const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  // Shared complete animation tiles are independent of zoom and entity ID.
+  // World3D paints them at its fixed atlas resolution and scales the card.
+  const completePoses=new Map();
+  function poseTile(type,livery,pose,view){
+    if(!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return null;
+    if(!['spearman','pikeman','herald','archer','axeman'].includes(type))return null;
+    const direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));
+    const attack=Math.round(pose.attack*8)/8,ready=pose.ready?1:0;
+    const angle=direction*Math.PI/4;
+    const tilePose={...pose,dirX:Math.cos(angle),dirY:Math.sin(angle),attack,ready,flash:0,bob:0};
+    const key=['combat',type,view,direction,attack,ready,JSON.stringify(livery),
+      window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
+      typeof soldierShieldStyle==='function'?soldierShieldStyle():''].join('|');
+    const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
+    return{key,paint};
+  }
+  function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false){
+    const world=window.ConquerWorld3D;
+    if(!world?.figure)return false;
+    const tile=poseTile(type,livery,pose,view);if(!tile)return false;
+    if(world.figureReady&&!world.figureReady(tile.key)){
+      world.prewarmFigures([tile]);return false;
+    }
+    if(prepareOnly)return true;
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9);
+    return world.figure(p,z+bobZ,tile.key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash});
+  }
+  function drawCachedPose(p,z,tile,pose){
+    const flash=Math.round(Math.max(0,Math.min(1,pose.flash))*3)/3,key=tile.key+'|flash'+flash;
+    let image=completePoses.get(key);
+    if(!image){
+      image=document.createElement('canvas');image.width=image.height=64;
+      const g=image.getContext('2d'),previous=ctx,previousView=State.view,previousW2s=w2s;
+      try{
+        ctx=g;State.view={...previousView,scale:2};w2s=()=>({x:32,y:48});tile.paint();
+        if(flash){g.globalCompositeOperation='source-atop';g.fillStyle='rgba(255,246,228,'+(.8*flash)+')';g.fillRect(0,0,64,64)}
+      }finally{ctx=previous;State.view=previousView;w2s=previousW2s}
+      if(completePoses.size>=512)completePoses.delete(completePoses.keys().next().value);
+      completePoses.set(key,image);
+    }
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
+    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(image,base.x-width/2,base.y-width*.75,width,width));
+  }
   // The foot soldier's torso, legs and helmet are identical across a livery
   // and view. Clip and rasterize the heraldic artwork once, while hands,
   // weapons, hit flashes and falls still follow the live pose.
@@ -82,7 +125,11 @@
       tile.width=tile.height=2*pad;
       const g=tile.getContext('2d');
       g.setTransform(density,0,0,density,pad-density*base.x,pad-density*base.y);
-      withRenderContext(g,()=>drawSoldierFigureUnmasked(p,z,'unarmed',id,phase,livery,true,view));
+      const previousContext=ctx;
+      try{
+        ctx=g;
+        drawSoldierFigureUnmasked(p,z,'unarmed',id,phase,livery,true,view);
+      }finally{ctx=previousContext}
       if(infantryBodies.size>=128)infantryBodies.clear();
       infantryBodies.set(key,tile);
     }
@@ -94,12 +141,16 @@
   // 'unarmed' drawing so realm heraldry stays authoritative, weapons are posed here.
   // view (FOOT-VIEWS): one of the eight views (settlement-population-figures.js footViewOf); S, the
   // approved art facing the viewer, by default. Weapons and shields are cards on their side of the body.
-  function drawFigure(p,z,type,id,phase,livery,pose,view='S'){
+  function drawFigure(p,z,type,id,phase,livery,pose,view='S',unmasked=false){
     if(!pose)return drawSoldierFigure(p,z,type,id,phase,livery,view);
     if(pose.alpha<=0)return;
+    if(!unmasked&&window.ConquerWorld3D?.figureReady){
+      const tile=poseTile(type,livery,pose,view);
+      if(tile)return drawCachedPose(p,z,tile,pose);
+    }
     // Sample terrain once: every w2s below (and in the shared body) reuses it.
     const ground=terrainElevation(p);
-    return withUrbanFigureOcclusion(p,z,()=>withProjectionGroundZ(ground,()=>{
+    const paint=()=>withProjectionGroundZ(ground,()=>{
       const base=w2s(p,z),scale=militaryScale();
       const bodyW=5.4*scale,bodyH=8.0*scale,headR=2.2*scale;
       const bodyY=base.y-bodyH*.16,top=bodyY-bodyH/2,headY=top-headR*.72;
@@ -144,7 +195,10 @@
         ctx.beginPath();ctx.arc(base.x,headY,headR,0,Math.PI*2);ctx.fill();
       }
       ctx.restore();
-    }));
+    });
+    // The GPU tests the capsule against the actual scene depth. A shared
+    // tile must never bake one building's screen-space clipping into its art.
+    return unmasked?paint():withUrbanFigureOcclusion(p,z,paint);
   }
   function drawBlood(base,scale,bodyH,pose){
     const side=pose.dirX>0?-1:1,grow=Math.sqrt(pose.blood);
@@ -208,7 +262,7 @@
     ctx.restore();
   }
   function reset(){lastEventEnd=-1e9}
-  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,reset,
+  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
     setClock(t){clockOverride=Number.isFinite(t)?t:null},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
 })();

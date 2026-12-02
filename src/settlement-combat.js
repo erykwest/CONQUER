@@ -1396,7 +1396,7 @@
   }
   // Advance a unit along its legs; men stop to fight while engaged.
   function stepLegs(u,dt,speed){
-    if((u.engaged&&!u.retreatTo)||!u.legs?.length)return false;
+    if((u.engaged&&!u.retreatTo&&!footCellOf.has(u))||!u.legs?.length)return false;
     let budget=dt*speed,moved=false;
     while(budget>1e-6&&u.legs?.length){
       const leg=u.legs[0];
@@ -1915,7 +1915,7 @@
     const rings=circleData();
     if(rings&&livingUnit(u)&&!u.routing&&!u.climbing&&u.campState!=='camped'&&u.campState!=='barracks'&&
       !(u.target&&!u.autoFoe&&!u.retreatTo&&u.kind!=='patrol')&&fallbackThink(u,now,rings))return;
-    if(!livingUnit(u)||u.routing||u.engaged||u.climbing||u.legs?.length||unitWall(u)||now<(u.nextAutoAt||0))return;
+    if(!livingUnit(u)||u.routing||(u.engaged&&!occupiesFootSpace(u))||u.climbing||u.legs?.length||unitWall(u)||now<(u.nextAutoAt||0))return;
     if(u.campState==='camped'||u.campState==='barracks')return;
     // Marching on the player's order (a patrol's own loop target is not an order: it breaks off).
     if(u.target&&!u.autoFoe&&u.kind!=='patrol')return;
@@ -1924,7 +1924,7 @@
     const foe=near.length?best(near.filter(e=>sameArea(u,e)&&(u.kind!=='patrol'||routeAllowed([u,e]))),e=>Math.hypot(e.x-u.x,e.y-u.y)):null;
     if(!foe){u.nextAutoAt=now+THINK_S*1000;if(u.autoFoe){u.autoFoe=null;u.target=null;u.path=null}return}
     const d=Math.hypot(foe.x-u.x,foe.y-u.y);
-    if(d<.8){u.nextAutoAt=now+THINK_S*1000;u.target=null;u.path=null;u.autoFoe=foe.id;return}   // in contact: the rules fight it out
+    if(d<(occupiesFootSpace(u)?FOOT_SPACING+.02:.8)){u.nextAutoAt=now+THINK_S*1000;u.target=null;u.path=null;u.autoFoe=foe.id;return}
     const same=u.autoFoe===foe.id&&u.target&&Math.hypot(u.target.x-foe.x,u.target.y-foe.y)<1;
     if(same){u.nextAutoAt=now+THINK_S*1000;return}
     if(seekBudget<=0)return;                                          // no search left this tick: next tick
@@ -1943,14 +1943,15 @@
     u.target=goal;u.path=route.map(p=>({x:p.x,y:p.y}));u.pathIndex=1;u.autoFoe=foe.id;
   }
   function raidThink(e,now){
-    if(e.engaged||e.climbing||unitWall(e)||now<(e.nextThink||0))return;
+    if((e.engaged&&!occupiesFootSpace(e))||e.climbing||unitWall(e)||now<(e.nextThink||0))return;
     const foes=combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&!u.climbing&&u.campState!=='barracks'&&Math.hypot(u.x-e.x,u.y-e.y)<=RAID_R);
     const foe=foes.length?best(foes.filter(u=>sameArea(u,e)),u=>Math.hypot(u.x-e.x,u.y-e.y)):null;
     if(!foe){e.nextThink=now+THINK_S*1000;return}
     const d=Math.hypot(foe.x-e.x,foe.y-e.y),archer=(e.combatKind||e.kind)==='archer';
     // Archers keep to bow range; the others close to contact.
-    const stand=archer?10:.6;
-    if(d<=stand+.3){e.nextThink=now+THINK_S*1000;e.legs=null;return}
+    const stand=archer?10:occupiesFootSpace(e)?FOOT_SPACING+.02:.6;
+    const tolerance=occupiesFootSpace(e)&&!archer ? .04 : .3;
+    if(d<=stand+tolerance){e.nextThink=now+THINK_S*1000;e.legs=null;return}
     if(e.legs?.length&&e.raidFoe===foe.id&&Math.hypot(e.raidAt.x-foe.x,e.raidAt.y-foe.y)<1){e.nextThink=now+THINK_S*1000;return}
     if(seekBudget<=0)return;
     seekBudget--;e.nextThink=now+THINK_S*1000;
@@ -2189,7 +2190,6 @@
         continue;
       }
       if(!u.target||u.defeated||u.routing||u.campState==='camped'||u.campState==='barracks')continue;
-      if(u.engaged&&u.autoFoe&&!u.retreatTo&&footCellOf.has(u))continue;
       if(!u.path?.length){
         const route=u.kind==='patrol'?patrolRoute(u,u.target,u.id):infantryRoute(u,u.target,u.id,u.kind);
         u.path=route?.map(p=>({x:p.x,y:p.y}))||null;u.pathIndex=1;
@@ -2541,7 +2541,7 @@
   const priorDraw=draw;
   draw=function(){priorDraw();renderOverlay()};
   const initial=State.combat;restore(initial);
-  window.ConquerCombat={sheltered,tick,serialize,restore,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
+  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
     dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],
     recruitKnight,assignCirclePatrol,addPatrol,removePatrol,withdrawPatrols,townRoundPoints,knightRecruitment:()=>{

@@ -83,3 +83,15 @@ function fixture(rendererSource=source){
  assert.deepEqual(q.figures.map(f=>f.id),['far-enemy','near-friend'],'both armies share depth order');
 }
 module.exports={fixture};
+{
+ const q=fixture(),queued=[];
+ q.combat.units=[{id:'gpu-foot',kind:'infantry',x:10,y:15}];
+ q.combat.enemy=[{id:'gpu-enemy',kind:'infantry',x:10,y:14}];
+ q.sandbox.window.ConquerCombatAnim.queueFigure=(...args)=>{if(!args[8])queued.push(args[3]);return true};
+ q.renderer.drawWorldFigures();q.renderer.renderOverlay();
+ assert.deepEqual(queued.sort(),['gpu-enemy','gpu-foot']);
+ assert.equal(q.figures.length,0,'GPU figures are not painted a second time on the tactical canvas');
+ q.sandbox.window.ConquerCombatAnim.queueFigure=()=>false;
+ q.renderer.drawWorldFigures();q.renderer.renderOverlay();
+ assert.equal(q.figures.length,2,'a declined GPU card keeps the existing 2D painter');
+}
