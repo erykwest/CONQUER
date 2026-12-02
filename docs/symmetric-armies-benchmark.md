@@ -13,3 +13,9 @@ Prima di misurare, il runner richiede 28 reggimenti e 28 stendardi, 470 figure a
 I reparti da mischia ricevono cariche speculari, gli arcieri ordini di gruppo verso una posizione in portata. Queste sono disposizioni esplicite dello scenario, non una nuova IA. La logica di rotta del Formation Engine è per reggimento e legge il morale esistente; in assenza di rotta d'armata si termina a 123 morti su uno dei due lati. Le verifiche di LOD, animazioni, gore e cooldown sono separate dalla misura FPS.
 
 Limiti: la UI e il salvataggio dei reggimenti della PR #322 restano fuori da questa verifica; il corpo persistente del cavaliere è disarcionato, senza un nuovo modello di carcassa del cavallo. Non vengono corretti qui il timer sincronizzabile degli arcieri o altri difetti di animazione emersi durante il controllo.
+
+## Esito della prova
+
+Esito verificato (2026-12-02): preflight browser PASS con 28 reggimenti, 28 alfieri e tutti i 490 uomini/guardaroba; 38 suite locali PASS, audit Lab mirato 16 elementi senza errori o avvisi. Prova sul codice 7e610ec5: 1,38 FPS medi, 0,63 FPS 1% low, 30 s simulati / 87,38 s reali attivi, arresto al primo aggiornamento oltre il 50% di caduti (128 superstiti D, 118 A). 1.050 frecce per esercito e partecipazione in mischia di armigeri/cavalieri su entrambi i lati. Restano sincronizzazione degli arcieri, rilascio del tiro non collegato e discontinuita LOD/pose: registrate, non ottimizzate. Report e dati: pacchetto locale eserciti-corretti-20261202.
+
+Il report locale completo comprende screenshot dello schieramento, provini di ogni guardaroba/cadavere, JSON grezzi, CSV e metadati degli hash. La prova precedente da 4,31 FPS e classificata come scenario generico errato e non costituisce un confronto prima/dopo.
