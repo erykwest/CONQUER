@@ -1,6 +1,6 @@
 # CONQUER · Pose condivise, GPU e file ravvicinate
 
-Verifica del 2 dicembre 2026 sul branch `perf/combat-gpu-animation`, PR #325. Codice misurato corrispondente ai file runtime di `067a46c2652e2907cefafba573a10434dcde1188`. La PR dipende dalla #324 e dalla #323.
+Verifica del 2 dicembre 2026 sul branch `perf/combat-gpu-animation`, PR #325. Codice misurato corrispondente ai file runtime di `a1139ade93354fb97fca159072e7d47e2f1576bf`. La PR dipende dalla #324 e dalla #323.
 
 Nei due confronti brevi alternati, gli FPS medi aggregati passano da **19,97 a 21,52**, variazione **7,79%**. L'1% low passa da **7,78 a 10,28 FPS**. Le due singole ripetizioni mostrano entrambe un aumento degli FPS medi e dell'1% low. La variabilità rimane alta e questi campioni non certificano 30 FPS stabili.
 
@@ -47,4 +47,6 @@ Schermate conservate negli artefatti locali della consegna.
 
 Sono state scartate la composizione frontale come layer DOM e la modifica della fase dello scheduler visuale, perché i campioni non hanno dimostrato un vantaggio. Lo scheduler finale conserva il comportamento originale. Le prove preliminari con invio immediato delle tile GPU mostravano picchi di caricamento e hanno portato al preriscaldamento nei tempi liberi e alla cache Canvas completa. I loro risultati non vengono mescolati con la tabella finale.
 
-## Artefatti locali\n\nPacchetto consegna-gpu-20261202.zip. Include CSV, JSON grezzi, metadati con hash dei sorgenti, screenshot, verifiche e runner con scenari a durata fissa.\n
+## Artefatti locali
+
+Pacchetto consegna-gpu-20261202.zip. Include CSV, JSON grezzi, metadati con hash dei sorgenti, screenshot, verifiche e runner con scenari a durata fissa.
