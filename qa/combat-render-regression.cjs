@@ -65,7 +65,8 @@ function fixture(rendererSource=source){
  const window={};const math=Object.create(Math);math.random=()=>.99;
  vm.runInNewContext(rulesSource,{window,Math:math});const r=window.ConquerCombatRules;
  const unit={id:'target',kind:'infantry',x:2,y:0},shooter={id:'bow',x:0,y:0,h:3,visualZ:3,terrainAt:()=>0};
- for(let i=0;i<9;i++)r.update(.25,[],[unit],[shooter],()=>true);
+ // 3 s: covers the longest rolled reload (2.7 s, settlement-combat-rules.js reloadTime).
+ for(let i=0;i<12;i++)r.update(.25,[],[unit],[shooter],()=>true);
  r.dropStone({id:'gallery'},unit,{x:0,y:0,z:3});
  const q=fixture(),effects=r.visualEffects();assert.ok(effects.shots.length&&effects.stones.length);
  const before=JSON.stringify({effects,unit});

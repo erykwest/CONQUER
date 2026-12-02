@@ -6,6 +6,7 @@
 - [x] Pulsante DEV «Campal battle» (245 contro 245, 28 reggimenti) condiviso con il benchmark della PR #326.
 - [x] Gore/frecce a terra in layer cotti; cache pose per leve e armigeri; `sighted` indicizzato; `getError` meno sincrono (1,37 → 4,66 FPS).
 - [x] Cavalieri montati e cartelli stradali da tile; atlante unico LRU per le pose a piedi (mischia +25% nell'A/B).
+- [x] Ricarica casuale per arciere (1,3–2,7 s, media 2 s): niente più raffiche sincrone a ondate.
 - [ ] Pozze dei cadaveri; punti della minimappa; `shoot` delle regole.
 - [ ] Regole di mischia O(amici×nemici) (28 ms mediana a 490 uomini).
 

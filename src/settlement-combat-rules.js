@@ -288,6 +288,8 @@
     // negative uphill, exactly symmetrical when shooter and target swap.
     return Math.max(1,PROFILES.archer.range+shooter.h-targetH);
   }
+  const RELOAD_MEAN=2,RELOAD_SPREAD=.7;
+  const reloadTime=()=>RELOAD_MEAN*(1-RELOAD_SPREAD/2+RELOAD_SPREAD*Math.random());
   function shoot(dt,shooters,targets,visibleFn){
     for(const shooter of shooters){
       const owner=shooter.owner;
@@ -304,9 +306,14 @@
       // idle: seconds without a target (the garrison moves archers with nothing to shoot at).
       if(!target){shooter.clock=0;shooter.idle=(shooter.idle||0)+dt;continue}
       shooter.idle=0;
+      // Each archer draws, aims and nocks at his own pace: the reload is rolled per shot in
+      // [1.3, 2.7] s (mean 2 s, the profile's rate), so archers who find the target together
+      // drift apart instead of loosing in synchronous volleys.
+      if(!Number.isFinite(shooter.reload))shooter.reload=reloadTime();
       shooter.clock+=dt;
-      if(shooter.clock<2)continue;
-      shooter.clock%=2;
+      if(shooter.clock<shooter.reload)continue;
+      shooter.clock=Math.min(shooter.clock-shooter.reload,1);
+      shooter.reload=reloadTime();
       // Cover against arrows: a slit stops 90% of the hits, merlons on a wall walk 70%.
       // A covered ram's shed covers its crew at their posts (90%).
       const cover=target.post?target.post.cover??SLIT_COVER:target.underRoof?ROOF_COVER:target.wall?MERLON_COVER:0;

@@ -45,6 +45,7 @@ on:
       - 'src/settlement-gore.js'
       - 'qa/gore-regression.cjs'
       - 'qa/melee-outnumbered-regression.cjs'
+      - 'qa/archer-cadence-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -89,6 +90,7 @@ on:
       - 'src/settlement-gore.js'
       - 'qa/gore-regression.cjs'
       - 'qa/melee-outnumbered-regression.cjs'
+      - 'qa/archer-cadence-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -140,6 +142,7 @@ jobs:
           node qa/outlaws-regression.cjs
           node qa/threats-regression.cjs
           node qa/melee-outnumbered-regression.cjs
+          node qa/archer-cadence-regression.cjs
           node qa/diplomacy-regression.cjs
           node qa/messenger-card-regression.cjs
           node qa/foot-views-regression.cjs
