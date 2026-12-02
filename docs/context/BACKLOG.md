@@ -1,5 +1,18 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
 
+## 2026-12-01 — COMBAT-FORMATION · Movimento in formazione
+
+**FATTO sul branch `feature/combat-formation`, NON MERGE.** Dettagli in [docs/combat-formation/STATUS.md](../combat-formation/STATUS.md).
+
+- [x] Core formazioni e movimento (T01–T05, T12, T17).
+- [x] Navigazione dinamica: strettoie, ponti, ostacoli, traffico, irraggiungibile (T06–T10, T18, T19).
+- [x] Formazione in combattimento: rimpiazzo, carica, ritirata, rotta/raduno, ordini a più reggimenti (T11, T13–T16).
+- [x] Benchmark simulazione T20 (100–10 000 soldati).
+- [ ] UI: creare reggimenti, trascinare il fronte, schieramento su linea disegnata, anteprima disegnata.
+- [ ] Precedenza laterale nell'incrocio frontale; porte/ponti levatoi/brecce specifici.
+- [ ] Salvataggio dei reggimenti; ranghi nelle regole di mischia; verifica in partita.
+
+
 2026-12-02 — Rimossi su richiesta i cerchi rossi permanenti attorno ai nemici dal Canvas tattico. Figure, torce, collider e indicatori di selezione restano gestiti dai percorsi esistenti. Modifica sul branch perf/combat-gpu-animation, PR #325.
 
 

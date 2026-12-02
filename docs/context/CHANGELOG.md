@@ -1,5 +1,10 @@
 # Livello 5 — Diario delle variazioni del contesto
 
+### 2026-12-01 — COMBAT-FORMATION · Movimento in formazione a reggimenti (`feature/combat-formation`)
+
+Nuovo Formation Engine di sola simulazione (`src/combat-formation/`) agganciato al Combat Engine con hook protetti: reggimenti di soldati individuali, percorso condiviso, wheeling, strettoie, traffico, carica/ritirata/rotta. Codice portato da progetti MIT tracciato in PROVENANCE e THIRD_PARTY_NOTICES. ROADMAP e DECISIONS invariate: nuova capacità di simulazione senza UI, nessun contratto esistente cambiato.
+
+
 2026-12-02 — Rimossi su richiesta i cerchi rossi permanenti attorno ai nemici dal Canvas tattico. Figure, torce, collider e indicatori di selezione restano gestiti dai percorsi esistenti. Modifica sul branch perf/combat-gpu-animation, PR #325.
 
 

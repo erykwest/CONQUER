@@ -892,6 +892,9 @@
   function issueGroupMove(target){
     const units=combat.units.filter(u=>selectedIds.has(u.id)&&!u.defeated&&!u.routing);
     if(!units.length)return;
+    // A selection made only of regiment soldiers is ordered as formations (shared route).
+    const formed=window.ConquerFormationGame?.handleGroupMove(units,target);
+    if(formed){changed();status(formed.moved+'/'+formed.total+' reggimenti in marcia');return}
     const centroid={x:units.reduce((sum,u)=>sum+u.x,0)/units.length,y:units.reduce((sum,u)=>sum+u.y,0)/units.length};
     let moved=0,outsideCommand=0,unreachable=0;
     for(const unit of units){
@@ -1911,6 +1914,8 @@
   }
   const hostileFoes=()=>combat.enemy.filter(e=>livingUnit(e)&&!e.routing&&!e.neutral&&!unitWall(e)&&!e.climbing);
   function defenderThink(u,now,foes){
+    // Regiment members are moved and engaged by the Formation Engine (src/combat-formation).
+    if(window.ConquerFormationGame?.owns(u))return;
     // Concentric defence: falling back to the inner sector comes before any fight.
     const rings=circleData();
     if(rings&&livingUnit(u)&&!u.routing&&!u.climbing&&u.campState!=='camped'&&u.campState!=='barracks'&&
@@ -2190,6 +2195,7 @@
         continue;
       }
       if(!u.target||u.defeated||u.routing||u.campState==='camped'||u.campState==='barracks')continue;
+      if(window.ConquerFormationGame?.owns(u))continue;   // the regiment moves its own men
       if(!u.path?.length){
         const route=u.kind==='patrol'?patrolRoute(u,u.target,u.id):infantryRoute(u,u.target,u.id,u.kind);
         u.path=route?.map(p=>({x:p.x,y:p.y}))||null;u.pathIndex=1;
@@ -2220,6 +2226,9 @@
       // Record real military movement on snowy ground (knight = horse track).
       window.ConquerSnowTracks?.observe(u.id,u,State.clock.day,u.kind==='knight'?'horse':'person');
     }
+    // Formation Engine: regiments move their soldiers (one shared route each); damage, morale
+    // and engagement stay with ConquerCombatRules below.
+    if(window.ConquerFormationGame?.tick(dt))moved=true;
     // Attackers: assault AI at their storm points, then along the walls.
     const nowMs=performance.now();
     for(const e of combat.enemy){
