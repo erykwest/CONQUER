@@ -117,25 +117,25 @@
     // the body, so a horse half behind a wall or a cut-away floor is hidden by its real depth.
     card:[`#version 300 es
       ${CAMERA}
-      in vec3 aAnchor;in vec2 aCorner;in float aSize;in vec2 aUV;in vec3 aSeg0;in vec3 aSeg1;in float aRad;
-      out vec2 vUV;out vec2 vPx;out vec2 vS0;out vec2 vS1;out float vD0;out float vD1;out float vBias;
+      in vec3 aAnchor;in vec2 aCorner;in float aSize;in vec2 aUV;in vec3 aSeg0;in vec3 aSeg1;in float aRad;in float aFlash;
+      out vec2 vUV;out vec2 vPx;out vec2 vS0;out vec2 vS1;out float vD0;out float vD1;out float vBias;out float vFlash;
       vec3 sd(vec3 w){vec2 q=rotq(w.xy);
         if(uPlan>0.5)return vec3(uV+q*uS,w.z);
         return vec3(uV.x+(q.x-q.y)*uS*0.8660254,uV.y+(q.x+q.y)*uS*0.5-w.z*uS*0.9,q.x+q.y+0.9*w.z);}
       void main(){
         vec3 a=sd(aAnchor),b0=sd(aAnchor+aSeg0),b1=sd(aAnchor+aSeg1);
         vPx=aCorner*aSize*uS;vS0=b0.xy-a.xy;vS1=b1.xy-a.xy;vD0=b0.z;vD1=b1.z;
-        vBias=uPlan>0.5?aRad:aRad*1.2;
+        vBias=uPlan>0.5?aRad:aRad*1.2;vFlash=aFlash;
         gl_Position=cam(aAnchor,vPx);vUV=aUV;}`,
       `#version 300 es
-      precision highp float;in vec2 vUV;in vec2 vPx;in vec2 vS0;in vec2 vS1;in float vD0;in float vD1;in float vBias;
+      precision highp float;in vec2 vUV;in vec2 vPx;in vec2 vS0;in vec2 vS1;in float vD0;in float vD1;in float vBias;in float vFlash;
       uniform sampler2D uAtlas;uniform vec2 uDepth;out vec4 o;
       void main(){vec4 c=texture(uAtlas,vUV);if(c.a<0.45)discard;
         vec2 seg=vS1-vS0;float L=dot(seg,seg);
         float t=L>0.25?clamp(dot(vPx-vS0,seg)/L,0.0,1.0):0.5;
         float d=mix(vD0,vD1,t)+vBias;
         gl_FragDepth=clamp(1.0-(d-uDepth.x)/(uDepth.y-uDepth.x),0.0,1.0);
-        o=vec4(c.rgb/max(c.a,1e-3),1.0);}`]
+        o=vec4(mix(c.rgb/max(c.a,1e-3),vec3(1.0,0.965,0.894),clamp(vFlash*.8,0.0,1.0)),1.0);}`]
   };
 
   function ensureGL(){
@@ -2101,7 +2101,7 @@
     if(!collecting||!figuresOn)return false;
     const ground=Number.isFinite(structureProjectionGroundZ)?structureProjectionGroundZ:terrainElevation(p);
     const span=card&&card.span>0?card.span:1,ox=card&&Number.isFinite(card.ox)?card.ox:0;
-    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,mirror:!!mirror,span,ox,capsule:card?.capsule||null});
+    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,capsule:card?.capsule||null});
     return true;
   }
   // Prepare poses ahead ([{key,paint}]): painted in idle time, a few at a time, so a phase change
@@ -2155,7 +2155,7 @@
     const ax=c.axis?.x||0,ay=c.axis?.y||0,z=c.z||0;
     return{seg0:[-ax,-ay,z],seg1:[ax,ay,z],r:c.r||.1};
   }
-  const CARD_FLOATS=15;
+  const CARD_FLOATS=16;
   function buildSoldiers(list){
     const v=[],out=[];
     const herald=JSON.stringify(State.heraldry||null);
@@ -2166,7 +2166,7 @@
       let [u0,v0,u1,v1]=s.paint?atlasTile(s.key,s.paint,span):soldierTile(s.type,s.phase,s.livery,s.view);
       if(s.mirror)[u0,u1]=[u1,u0];
       const C=[[ox-.5,-SOLDIER_FEET,u0,v0],[ox+.5,-SOLDIER_FEET,u1,v0],[ox+.5,1-SOLDIER_FEET,u1,v1],[ox-.5,1-SOLDIER_FEET,u0,v1]];
-      for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r)}
+      for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0)}
       if(!s.paint||s.person)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
       else if(s.capsule){
         // Animal collider: the same horizontal capsule (segment from x-ax to x+ax at height z).
@@ -2185,6 +2185,7 @@
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,S.tex.soldierAtlas);gl.uniform1i(sp.loc.uAtlas,0);
     bindAttrib(gl,sp,'aAnchor',b,3,st,0);bindAttrib(gl,sp,'aCorner',b,2,st,12);bindAttrib(gl,sp,'aSize',b,1,st,20);bindAttrib(gl,sp,'aUV',b,2,st,24);
     bindAttrib(gl,sp,'aSeg0',b,3,st,32);bindAttrib(gl,sp,'aSeg1',b,3,st,44);bindAttrib(gl,sp,'aRad',b,1,st,56);
+    bindAttrib(gl,sp,'aFlash',b,1,st,60);
     gl.drawArrays(gl.TRIANGLES,0,floats/CARD_FLOATS);
   }
   // Ray through a screen point (CSS px of #c): world points P(z) = s2wAtElevation(sx, sy, z) are collinear.

@@ -73,14 +73,14 @@
     if(!world?.figure||!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return false;
     if(!['spearman','pikeman','herald','archer','axeman','captain'].includes(type))return false;
     const direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));
-    const attack=Math.round(pose.attack*8)/8,ready=pose.ready?1:0,flash=Math.round(pose.flash*3)/3;
+    const attack=Math.round(pose.attack*8)/8,ready=pose.ready?1:0;
     const angle=direction*Math.PI/4;
-    const tilePose={...pose,dirX:Math.cos(angle),dirY:Math.sin(angle),attack,ready,flash,bob:0};
-    const key=['combat',type,view,direction,attack,ready,flash,JSON.stringify(livery),
+    const tilePose={...pose,dirX:Math.cos(angle),dirY:Math.sin(angle),attack,ready,flash:0,bob:0};
+    const key=['combat',type,view,direction,attack,ready,JSON.stringify(livery),
       window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
       typeof soldierShieldStyle==='function'?soldierShieldStyle():''].join('|');
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
-    return world.figure(p,z+bobZ,key,()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true),id,false,{span:2,person:true,type});
+    return world.figure(p,z+bobZ,key,()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true),id,false,{span:2,person:true,type,flash:pose.flash});
   }
   // The foot soldier's torso, legs and helmet are identical across a livery
   // and view. Clip and rasterize the heraldic artwork once, while hands,
