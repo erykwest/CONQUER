@@ -234,7 +234,8 @@ function simulationFrame(now){
       simUiAt=now;
     }
 
-    if(now-simDrawAt>=adaptiveVisualFrameMs){
+    const drawInterval=adaptiveVisualFrameMs,drawElapsed=now-simDrawAt;
+    if(drawElapsed+.5>=drawInterval){
       const t0=performance.now();
       sceneDrawRequested=false;
       draw();
@@ -259,7 +260,9 @@ function simulationFrame(now){
         window.__conquerPerf.maxDrawMs=Math.max(window.__conquerPerf.maxDrawMs||0,drawMs);
         if(drawMs>50)window.__conquerPerf.longDraws=(window.__conquerPerf.longDraws||0)+1;
       }
-      simDrawAt=now;
+      // Retain the cadence's phase through RAF rounding and short stalls.
+      // Skip missed deadlines while drawing at most once in this RAF.
+      simDrawAt+=Math.max(1,Math.floor((drawElapsed+.5)/drawInterval))*drawInterval;
     }
 
     // JSON.stringify + localStorage are synchronous and remain off the hot path.
