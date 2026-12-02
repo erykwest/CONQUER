@@ -365,7 +365,9 @@
       }
       if(!nearest){attackTimers.delete(a);continue}
       a.engaged=nearest.engaged=true;
-      a.target=null;
+      // An autonomous footman may finish closing the gap while already
+      // exchanging spear blows. Ground collision still prevents overlap.
+      if(!a.autoFoe||!['infantry','archer','captain'].includes(a.kind))a.target=null;
       if(attackReady(a,dt))exchange(a,nearest);
     }
     // Unselected enemies also keep their own exchange clock, so a group

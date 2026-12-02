@@ -2101,7 +2101,7 @@
     if(!collecting||!figuresOn)return false;
     const ground=Number.isFinite(structureProjectionGroundZ)?structureProjectionGroundZ:terrainElevation(p);
     const span=card&&card.span>0?card.span:1,ox=card&&Number.isFinite(card.ox)?card.ox:0;
-    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:'civilian',mirror:!!mirror,span,ox,capsule:card?.capsule||null});
+    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,mirror:!!mirror,span,ox,capsule:card?.capsule||null});
     return true;
   }
   // Prepare poses ahead ([{key,paint}]): painted in idle time, a few at a time, so a phase change
@@ -2167,7 +2167,7 @@
       if(s.mirror)[u0,u1]=[u1,u0];
       const C=[[ox-.5,-SOLDIER_FEET,u0,v0],[ox+.5,-SOLDIER_FEET,u1,v0],[ox+.5,1-SOLDIER_FEET,u1,v1],[ox-.5,1-SOLDIER_FEET,u0,v1]];
       for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r)}
-      if(!s.paint)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
+      if(!s.paint||s.person)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
       else if(s.capsule){
         // Animal collider: the same horizontal capsule (segment from x-ax to x+ax at height z).
         // capsule.box: the same body as an oriented box (half-length along the axis, half-width r).
@@ -2308,6 +2308,9 @@
   }
   function drawNightLights3D(r){
     const nf=nightFactor();if(nf<=.01)return;
+    if(!S.buf['nightWindows#n']&&!S.buf['fireLights#n']){
+      drawFireFlamesOnly(nf);perf().world3dNightLightMs=0;return;
+    }
     const started=performance.now();
     renderNightLights(r,nf);
     ctx.drawImage(S.canvas,0,0,r.width,r.height);
@@ -2396,6 +2399,12 @@
     const settled=dynamicQueue.filter(m=>m.static===true),moving=dynamicQueue.filter(m=>m.static!==true);
     uploadSettledMeshes(S.gl,settled);
     const dyn=buildDynamic(moving);dynamicQueue=[];
+    if(!list.length&&!dyn.length&&!S.buf['settledRubble#n']&&!S.buf['castleFront#n']&&!S.buf['castleFrontLines#n']){
+      colliders=[];S.frameColliders=[];
+      perf().world3dFrontMs=performance.now()-t0;
+      perf().world3dEmptyFrontSkips=(perf().world3dEmptyFrontSkips||0)+1;
+      return;
+    }
     renderFront(r,buildSoldiers(list),dyn);S.frameColliders=colliders;ctx.drawImage(S.canvas,0,0,r.width,r.height);
     if(S.debugColliders)drawColliderDebug();
     perf().world3dFrontMs=performance.now()-t0;

@@ -118,5 +118,11 @@ test('overlapping legacy footmen separate without an order',()=>{
   tick(20);
   assert.ok(Math.hypot(U('d0').x-U('d1').x,U('d0').y-U('d1').y)>=.299);
 });
+test('opposing foot ranks close the visual gap while fighting',()=>{
+  reset([],[D('close-d','infantry',90,100)],[A('close-a','infantry',90.95,100)]);
+  tick(30);
+  const d=Math.hypot(U('close-d').x-E('close-a').x,U('close-d').y-E('close-a').y);
+  assert.ok(d>=.299&&d<.4,'tight opposing ranks without penetration: '+d);
+});
 console.log(passed+' combat engage checks passed; '+failed+' failed.');if(failed)process.exitCode=1;
 `)(require,__dirname);

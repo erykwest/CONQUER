@@ -66,6 +66,22 @@
     return out;
   }
   const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  // Shared complete animation tiles are independent of zoom and entity ID.
+  // World3D paints them at its fixed atlas resolution and scales the card.
+  function queueFigure(p,z,type,id,phase,livery,pose,view='S'){
+    const world=window.ConquerWorld3D;
+    if(!world?.figure||!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return false;
+    if(!['spearman','pikeman','herald','archer','axeman','captain'].includes(type))return false;
+    const direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));
+    const attack=Math.round(pose.attack*8)/8,ready=pose.ready?1:0,flash=Math.round(pose.flash*3)/3;
+    const angle=direction*Math.PI/4;
+    const tilePose={...pose,dirX:Math.cos(angle),dirY:Math.sin(angle),attack,ready,flash,bob:0};
+    const key=['combat',type,view,direction,attack,ready,flash,JSON.stringify(livery),
+      window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
+      typeof soldierShieldStyle==='function'?soldierShieldStyle():''].join('|');
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9);
+    return world.figure(p,z+bobZ,key,()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true),id,false,{span:2,person:true,type});
+  }
   // The foot soldier's torso, legs and helmet are identical across a livery
   // and view. Clip and rasterize the heraldic artwork once, while hands,
   // weapons, hit flashes and falls still follow the live pose.
@@ -94,12 +110,12 @@
   // 'unarmed' drawing so realm heraldry stays authoritative, weapons are posed here.
   // view (FOOT-VIEWS): one of the eight views (settlement-population-figures.js footViewOf); S, the
   // approved art facing the viewer, by default. Weapons and shields are cards on their side of the body.
-  function drawFigure(p,z,type,id,phase,livery,pose,view='S'){
+  function drawFigure(p,z,type,id,phase,livery,pose,view='S',unmasked=false){
     if(!pose)return drawSoldierFigure(p,z,type,id,phase,livery,view);
     if(pose.alpha<=0)return;
     // Sample terrain once: every w2s below (and in the shared body) reuses it.
     const ground=terrainElevation(p);
-    return withUrbanFigureOcclusion(p,z,()=>withProjectionGroundZ(ground,()=>{
+    const paint=()=>withProjectionGroundZ(ground,()=>{
       const base=w2s(p,z),scale=militaryScale();
       const bodyW=5.4*scale,bodyH=8.0*scale,headR=2.2*scale;
       const bodyY=base.y-bodyH*.16,top=bodyY-bodyH/2,headY=top-headR*.72;
@@ -144,7 +160,10 @@
         ctx.beginPath();ctx.arc(base.x,headY,headR,0,Math.PI*2);ctx.fill();
       }
       ctx.restore();
-    }));
+    });
+    // The GPU tests the capsule against the actual scene depth. A shared
+    // tile must never bake one building's screen-space clipping into its art.
+    return unmasked?paint():withUrbanFigureOcclusion(p,z,paint);
   }
   function drawBlood(base,scale,bodyH,pose){
     const side=pose.dirX>0?-1:1,grow=Math.sqrt(pose.blood);
@@ -208,7 +227,7 @@
     ctx.restore();
   }
   function reset(){lastEventEnd=-1e9}
-  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,reset,
+  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
     setClock(t){clockOverride=Number.isFinite(t)?t:null},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
 })();
