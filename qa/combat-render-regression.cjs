@@ -87,7 +87,7 @@ module.exports={fixture};
  const q=fixture(),queued=[];
  q.combat.units=[{id:'gpu-foot',kind:'infantry',x:10,y:15}];
  q.combat.enemy=[{id:'gpu-enemy',kind:'infantry',x:10,y:14}];
- q.sandbox.window.ConquerCombatAnim.queueFigure=(p,z,type,id)=>{queued.push(id);return true};
+ q.sandbox.window.ConquerCombatAnim.queueFigure=(...args)=>{if(!args[8])queued.push(args[3]);return true};
  q.renderer.drawWorldFigures();q.renderer.renderOverlay();
  assert.deepEqual(queued.sort(),['gpu-enemy','gpu-foot']);
  assert.equal(q.figures.length,0,'GPU figures are not painted a second time on the tactical canvas');

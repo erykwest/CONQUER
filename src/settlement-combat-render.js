@@ -306,12 +306,23 @@
     const anim=window.ConquerCombatAnim;
     if(!anim?.queueFigure)return;
     worldCharacters=collectCharacters();
+    const foot=[];let ready=true;
     for(const c of worldCharacters){
       if(c.wildlife||c.type==='knight'||c.type==='captain')continue;
       const foe=anim.foeOf(c.unit);
       const pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
       const view=footView(c.p,c.unit,foe);
-      if(anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view))queuedFigures.add(c.id);
+      foot.push({c,pose,view});
+      if(!c.unit.defeated&&!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view,true))ready=false;
+    }
+    // Keep both armies in the same painter while new tiles warm up. This
+    // avoids mixed CPU/GPU depth order and texture uploads on the hot frame.
+    for(const {c,pose,view} of foot){
+      if(!ready||!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view)){
+        anim.drawFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view);
+        if(!c.unit.defeated&&c.unit.stats?.hp!==0)window.ConquerWorld3D?.registerPerson?.(c.p,c.z,c.id,c.type);
+      }
+      queuedFigures.add(c.id);
     }
   }
   function renderOverlay(){

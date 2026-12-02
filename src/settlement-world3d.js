@@ -2106,21 +2106,29 @@
   }
   // Prepare poses ahead ([{key,paint}]): painted in idle time, a few at a time, so a phase change
   // later finds its tile ready instead of painting it inside a frame. Never evicts for this.
-  const prewarmQueue=[];let prewarmScheduled=false;
+  const prewarmQueue=[],prewarmKeys=new Set();let prewarmScheduled=false;
   function prewarmFigures(poses){
-    for(const d of poses||[])if(d&&d.key&&d.paint&&!soldierAtlas.map.has('civ|'+d.key))prewarmQueue.push(d);
+    for(const d of poses||[])if(d&&d.key&&d.paint&&!soldierAtlas.map.has('civ|'+d.key)&&!prewarmKeys.has(d.key)){
+      prewarmQueue.push(d);prewarmKeys.add(d.key);
+    }
     if(prewarmScheduled||!prewarmQueue.length)return;
     prewarmScheduled=true;
     const idle=window.requestIdleCallback||(f=>setTimeout(()=>f({timeRemaining:()=>8}),50));
     const run=deadline=>{
       while(prewarmQueue.length&&deadline.timeRemaining()>2&&soldierAtlas.next<FIG_COLS*FIG_COLS){
-        const d=prewarmQueue.shift();if(!soldierAtlas.map.has('civ|'+d.key))atlasTile('civ|'+d.key,d.paint);
+        const d=prewarmQueue.shift();prewarmKeys.delete(d.key);if(!soldierAtlas.map.has('civ|'+d.key))atlasTile('civ|'+d.key,d.paint);
       }
-      if(prewarmQueue.length&&soldierAtlas.next<FIG_COLS*FIG_COLS)idle(run);else{prewarmQueue.length=0;prewarmScheduled=false}
+      if(prewarmQueue.length&&soldierAtlas.next<FIG_COLS*FIG_COLS)idle(run);else{prewarmQueue.length=0;prewarmKeys.clear();prewarmScheduled=false}
     };
     idle(run);
   }
   let collecting=null,colliders=[];
+  const overlayColliders=[];
+  function registerPerson(p,z,id,type){
+    if(!collecting)return;
+    const height=z+terrainElevation(p);
+    overlayColliders.push({id,type,x:p.x,y:p.y,z0:height-CAPSULE.below,z1:height+CAPSULE.above,r:CAPSULE.r});
+  }
   if(typeof drawSoldierFigure==='function'){
     const original=drawSoldierFigure;
     drawSoldierFigure=function(p,z,type,id,phase=0,livery=null,facing=null){
@@ -2177,7 +2185,7 @@
           z0:s.z+cap.seg0[2]-(bx?cap.r:0),z1:s.z+cap.seg1[2]+(bx?cap.r:0),r:cap.r,box:bx});
       }
     }
-    colliders=out;
+    out.push(...overlayColliders);colliders=out;
     return new Float32Array(v);
   }
   function drawCards(gl,r,b,floats){
@@ -2280,6 +2288,7 @@
     try{
     pollRendererError(gl);
     collecting=[];                           // soldiers drawn this frame go to the 3D front pass
+    overlayColliders.length=0;
     ensureContent(gl);
     const t1=performance.now();renderBack(r);
     ctx.drawImage(S.canvas,0,0,r.width,r.height);
@@ -2401,7 +2410,7 @@
     uploadSettledMeshes(S.gl,settled);
     const dyn=buildDynamic(moving);dynamicQueue=[];
     if(!list.length&&!dyn.length&&!S.buf['settledRubble#n']&&!S.buf['castleFront#n']&&!S.buf['castleFrontLines#n']){
-      colliders=[];S.frameColliders=[];
+      colliders=overlayColliders.slice();S.frameColliders=colliders;
       perf().world3dFrontMs=performance.now()-t0;
       perf().world3dEmptyFrontSkips=(perf().world3dEmptyFrontSkips||0)+1;
       return;
@@ -2423,7 +2432,7 @@
     }
     draw();
   }
-  window.ConquerWorld3D={active,supported,drawBack,drawFront,
+  window.ConquerWorld3D={active,supported,drawBack,drawFront,registerPerson,figureReady:key=>soldierAtlas.map.has('civ|'+key),
     drawNightLights3D,drawEmissive,finishFrame,
     pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
     atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>({tiles:soldierAtlas.next,capacity:FIG_COLS*FIG_COLS,resets:soldierAtlas.resets,painted:soldierAtlas.painted}),

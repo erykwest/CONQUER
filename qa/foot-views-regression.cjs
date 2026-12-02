@@ -19,7 +19,7 @@ function sandbox(read){
     get:(t,k)=>k in t?t[k]:(...a)=>{log.push(k+'('+a.map(v=>typeof v==='number'?v.toFixed(3):typeof v==='object'?'obj':String(v)).join(',')+')|'+t.fillStyle+'|'+t.strokeStyle+'|'+(+t.lineWidth).toFixed(3))},
     set:(t,k,v)=>{t[k]=v;return true}});
   const State={view:{scale:4},heraldry:{},policies:{},clock:{day:0,speed:1}};
-  const box={window:{},State,Math,Number,String,Object,Array,Map,Set,JSON,performance:{now:()=>0},console,ctx,devicePixelRatio:1,
+  const box={window:{},State,Math,Number,String,Object,Array,Map,Set,JSON,U:12,performance:{now:()=>0},console,ctx,devicePixelRatio:1,
     document:{createElement:()=>({getContext:()=>ctx})},
     VILLAGER_SKIN:'#d99a83',HAIR_COLORS:{brown:'#65452f'},REIGN_COLOR_1:'#b53636',REIGN_COLOR_2:'#355fb8',
     REIGN_COLOR_1_DARK:'#7f2323',REIGN_COLOR_2_DARK:'#243f79',
@@ -101,3 +101,10 @@ assert.match(src('settlement-combat-render.js'),/drawSquadStandard\(soldier\.p,s
 assert.match(src('settlement-wall-patrols.js'),/drawSoldierFigure\(\{x:p\.x,y:p\.y\},p\.z,'spearman',p\.id,p\.phase,null,p\.heading\)/,'wall patrols face their walk');
 assert.match(src('settlement-world3d.js'),/\|'\+view\);/,'one World3D tile per view');
 console.log('PASS foot views: S unchanged, eight views for every foot soldier, back of shield and helmet, depth order, wiring');
+now.run("window.ConquerWorld3D={figureReady:()=>false};State.view.scale=1.5");
+const coldPose=now.take(()=>posed(now,'spearman','S',true));
+const warmPose=now.take(()=>posed(now,'spearman','S',true));
+assert.ok(coldPose.some(s=>s.startsWith('beginPath(')),'a complete pose is painted on first use');
+assert.equal(warmPose.filter(s=>s.startsWith('drawImage(')).length,1,'a repeated complete pose is one cached bitmap draw');
+assert.ok(!warmPose.some(s=>s.startsWith('beginPath(')),'repeated pose avoids all vector paths');
+assert.equal(now.run('State.view.scale'),1.5,'canonical tile painting restores the live zoom');

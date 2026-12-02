@@ -18,7 +18,7 @@
   function strike(u,foe,delay=0){
     const s=entry(u),t=now();
     if(foe)s.foe=foe;
-    // At ×16 exchanges arrive faster than a swing: never restart mid-swing.
+    // At Ã—16 exchanges arrive faster than a swing: never restart mid-swing.
     if(t-s.strikeAt<STRIKE)return;
     s.strikeAt=t+Math.max(0,delay);mark(s.strikeAt+STRIKE+STAGGER*5);
   }
@@ -68,10 +68,10 @@
   const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
   // Shared complete animation tiles are independent of zoom and entity ID.
   // World3D paints them at its fixed atlas resolution and scales the card.
-  function queueFigure(p,z,type,id,phase,livery,pose,view='S'){
-    const world=window.ConquerWorld3D;
-    if(!world?.figure||!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return false;
-    if(!['spearman','pikeman','herald','archer','axeman','captain'].includes(type))return false;
+  const completePoses=new Map();
+  function poseTile(type,livery,pose,view){
+    if(!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return null;
+    if(!['spearman','pikeman','herald','archer','axeman'].includes(type))return null;
     const direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));
     const attack=Math.round(pose.attack*8)/8,ready=pose.ready?1:0;
     const angle=direction*Math.PI/4;
@@ -79,8 +79,35 @@
     const key=['combat',type,view,direction,attack,ready,JSON.stringify(livery),
       window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
       typeof soldierShieldStyle==='function'?soldierShieldStyle():''].join('|');
+    const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
+    return{key,paint};
+  }
+  function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false){
+    const world=window.ConquerWorld3D;
+    if(!world?.figure)return false;
+    const tile=poseTile(type,livery,pose,view);if(!tile)return false;
+    if(world.figureReady&&!world.figureReady(tile.key)){
+      world.prewarmFigures([tile]);return false;
+    }
+    if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
-    return world.figure(p,z+bobZ,key,()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true),id,false,{span:2,person:true,type,flash:pose.flash});
+    return world.figure(p,z+bobZ,tile.key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash});
+  }
+  function drawCachedPose(p,z,tile,pose){
+    const flash=Math.round(Math.max(0,Math.min(1,pose.flash))*3)/3,key=tile.key+'|flash'+flash;
+    let image=completePoses.get(key);
+    if(!image){
+      image=document.createElement('canvas');image.width=image.height=64;
+      const g=image.getContext('2d'),previous=ctx,previousView=State.view,previousW2s=w2s;
+      try{
+        ctx=g;State.view={...previousView,scale:2};w2s=()=>({x:32,y:48});tile.paint();
+        if(flash){g.globalCompositeOperation='source-atop';g.fillStyle='rgba(255,246,228,'+(.8*flash)+')';g.fillRect(0,0,64,64)}
+      }finally{ctx=previous;State.view=previousView;w2s=previousW2s}
+      if(completePoses.size>=512)completePoses.delete(completePoses.keys().next().value);
+      completePoses.set(key,image);
+    }
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
+    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(image,base.x-width/2,base.y-width*.75,width,width));
   }
   // The foot soldier's torso, legs and helmet are identical across a livery
   // and view. Clip and rasterize the heraldic artwork once, while hands,
@@ -117,6 +144,10 @@
   function drawFigure(p,z,type,id,phase,livery,pose,view='S',unmasked=false){
     if(!pose)return drawSoldierFigure(p,z,type,id,phase,livery,view);
     if(pose.alpha<=0)return;
+    if(!unmasked&&window.ConquerWorld3D?.figureReady){
+      const tile=poseTile(type,livery,pose,view);
+      if(tile)return drawCachedPose(p,z,tile,pose);
+    }
     // Sample terrain once: every w2s below (and in the shared body) reuses it.
     const ground=terrainElevation(p);
     const paint=()=>withProjectionGroundZ(ground,()=>{
