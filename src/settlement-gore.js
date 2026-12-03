@@ -461,7 +461,7 @@
     const previous=ctx,oldScale=State.view.scale;
     try{
       ctx=g;State.view.scale=Math.min(w*.07,h*.12);
-      const hostile={main:'#171716',alt:'#e3bd31',mainDark:'#090909',altDark:'#95781a'};
+      const hostile={main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e'};
       const one=(x,y,v,id,side=1)=>{
         const o=LAB_VARIANTS[v]||LAB_VARIANTS.corpse,r=rng('lab'+id);
         const c={id:'lab-'+id,seed:'lab-'+id,figure:o.figure||'spearman',enemy:!!o.enemy,livery:o.enemy?hostile:null,mut:o.mut,arrows:[]};

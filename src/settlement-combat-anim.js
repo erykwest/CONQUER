@@ -116,6 +116,7 @@
   }
   function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
     const world=window.ConquerWorld3D;
+    if(zoomCache.pages.length&&tileSharp())releaseZoomCache();   // back to card zoom: free the pages
     if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp())return false;
     const tile=poseTile(type,livery,pose,view);if(!tile)return false;
     let key=tile.key;
@@ -186,6 +187,57 @@
     const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
     return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(atlas,sx,sy,SLOT,SLOT,base.x-width/2,base.y-width*.75,width,width));
   }
+  // Zoomed in past the pose tiles (tileSharp false) a figure is painted at the zoom's own resolution
+  // and kept: full detail, painted once per pose instead of every frame. Zoom tiers step by 2^(1/4)
+  // (a tile is at most ~19% larger than the screen needs, never smaller); one tier at a time, in up
+  // to ZOOM_PAGES_MAX pages of ZOOM_PAGE² (~16 MB each), the least recently used page recycled.
+  // Back at a zoom where the cards are sharp, the pages are released. At most ZOOM_BUILDS_PER_FRAME
+  // new poses per frame; past it, and for hit flashes, the figure is painted live (same detail).
+  const ZOOM_PAGE=2048,ZOOM_PAGES_MAX=4,ZOOM_BUILDS_PER_FRAME=16;
+  const zoomCache={tier:0,n:0,cols:0,pages:[],map:new Map(),builds:0,reset:false,frame:0};
+  function zoomTier(d){return TILE_VIEW_SCALE*Math.pow(2,Math.ceil(Math.log2(d/TILE_VIEW_SCALE)*4-1e-6)/4)}
+  function releaseZoomCache(){
+    for(const page of zoomCache.pages)page.canvas.width=page.canvas.height=0;
+    zoomCache.pages=[];zoomCache.map.clear();zoomCache.tier=0;
+  }
+  function zoomEntry(tile,tier){
+    const Z=zoomCache;
+    if(tier!==Z.tier){
+      releaseZoomCache();   // a new tier starts empty: the pages of the old one are freed
+      Z.tier=tier;Z.n=Math.ceil(32*tier);Z.cols=Math.max(1,Math.floor(ZOOM_PAGE/Z.n));
+    }
+    const hit=Z.map.get(tile.key);if(hit){hit.page.used=Z.frame;return hit}
+    if(Z.n>ZOOM_PAGE||Z.builds>=ZOOM_BUILDS_PER_FRAME||typeof document==='undefined')return null;
+    Z.builds++;
+    if(!Z.reset&&typeof requestAnimationFrame==='function'){Z.reset=true;requestAnimationFrame(()=>{Z.builds=0;Z.frame++;Z.reset=false})}
+    let page=Z.pages.find(pg=>pg.next<Z.cols*Z.cols);
+    if(!page){
+      if(Z.pages.length<ZOOM_PAGES_MAX){
+        const canvas=document.createElement('canvas');canvas.width=canvas.height=ZOOM_PAGE;
+        page={canvas,g:canvas.getContext('2d'),next:0,keys:[],used:Z.frame};Z.pages.push(page);
+      }else{
+        page=Z.pages.reduce((a,b)=>a.used<=b.used?a:b);
+        for(const key of page.keys)Z.map.delete(key);page.keys=[];page.next=0;
+      }
+    }
+    const i=page.next++,x=(i%Z.cols)*Z.n,y=Math.floor(i/Z.cols)*Z.n,n=Z.n,g=page.g;
+    const previous=ctx,previousView=State.view,previousW2s=w2s;
+    g.save();
+    try{
+      g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(x,y,n,n);
+      g.beginPath();g.rect(x,y,n,n);g.clip();g.translate(x,y);
+      ctx=g;State.view={...previousView,scale:tier};w2s=()=>({x:n/2,y:n*.75});tile.paint();
+    }finally{ctx=previous;State.view=previousView;w2s=previousW2s;g.restore()}
+    const entry={page,x,y,n};page.keys.push(tile.key);page.used=Z.frame;Z.map.set(tile.key,entry);
+    return entry;
+  }
+  function drawZoomPose(p,z,tile,pose){
+    if(pose.flash>.02)return false;
+    const dpr=Math.max(1,Math.min(window.devicePixelRatio||1,3));
+    const entry=zoomEntry(tile,zoomTier(State.view.scale*dpr));if(!entry)return false;
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
+    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(entry.page.canvas,entry.x,entry.y,entry.n,entry.n,base.x-width/2,base.y-width*.75,width,width));
+  }
   // The foot soldier's torso, legs and helmet are identical across a livery
   // and view. Clip and rasterize the heraldic artwork once, while hands,
   // weapons, hit flashes and falls still follow the live pose.
@@ -223,9 +275,9 @@
     if(pose.alpha<=0)return;
     // Far away a soldier is a dot (ConquerLOD.militaryTier), whatever his role.
     if(!unmasked&&window.ConquerLOD?.militaryTier()==='dot')return drawSoldierFigure(p,z,type,id,phase,livery,view);
-    if(!unmasked&&window.ConquerWorld3D?.figureReady&&tileSharp()){
+    if(!unmasked&&window.ConquerWorld3D?.figureReady){
       const tile=poseTile(type,livery,pose,view);
-      if(tile&&drawCachedPose(p,z,tile,pose)!==false)return;
+      if(tile&&(tileSharp()?drawCachedPose(p,z,tile,pose):drawZoomPose(p,z,tile,pose))!==false)return;
     }
     // Sample terrain once: every w2s below (and in the shared body) reuses it.
     const ground=terrainElevation(p);
@@ -349,8 +401,9 @@
     drawFigureHand(base.x-bodyW*.40,bodyY+bodyH*.13,scale);   // sword hand (right, screen left) swings with the blade
     ctx.restore();
   }
-  function reset(){lastEventEnd=-1e9;shownTile.clear()}
+  function reset(){lastEventEnd=-1e9;shownTile.clear();releaseZoomCache()}
   window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
+    zoomCacheStats:()=>({tier:zoomCache.tier,tile:zoomCache.n,pages:zoomCache.pages.length,poses:zoomCache.map.size}),
     setClock(t){clockOverride=Number.isFinite(t)?t:null},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
 })();

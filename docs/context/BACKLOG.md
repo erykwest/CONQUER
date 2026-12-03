@@ -13,7 +13,9 @@
 - [x] Contatore FPS accanto a Seleziona; cadenza di disegno corretta (20–24 → 28–30 FPS a parità di draw).
 - [ ] 30 FPS stabili: draw medio sotto 20 ms anche in mischia densa (oggi 11–25 ms).
 - [x] Bug LOD: le carte non vengono mai ingrandite oltre la loro risoluzione; da vicino figure dal vivo a pieno dettaglio; figure fuori schermo scartate.
-- [ ] Zoom alto: decidere come alleggerire (occlusione, cache dal vivo per zoom) senza mettere tetti al dettaglio.
+- [x] Zoom alto: cache nitida per livello di zoom (pagine liberate allontanandosi), nessun tetto al dettaglio.
+- [ ] Occlusione delle file coperte (proposta, non decisa).
+- [x] Araldica del nemico nero-blu.
 
 
 Esito verificato (2026-12-02): preflight browser PASS con 28 reggimenti, 28 alfieri e tutti i 490 uomini/guardaroba; 38 suite locali PASS, audit Lab mirato 16 elementi senza errori o avvisi. Prova sul codice 7e610ec5: 1,38 FPS medi, 0,63 FPS 1% low, 30 s simulati / 87,38 s reali attivi, arresto al primo aggiornamento oltre il 50% di caduti (128 superstiti D, 118 A). 1.050 frecce per esercito e partecipazione in mischia di armigeri/cavalieri su entrambi i lati. Restano sincronizzazione degli arcieri, rilascio del tiro non collegato e discontinuita LOD/pose: registrate, non ottimizzate. Report e dati: pacchetto locale eserciti-corretti-20261202.

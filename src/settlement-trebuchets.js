@@ -10,7 +10,7 @@
   const SE=()=>window.ConquerSiegeEngines3D;
   const RANGE=()=>SE()?.RANGE?.trebuchet||28,CYCLE=()=>SE()?.CYCLE?.trebuchet||6;
   const SETUP_S=6,RELEASE=.18,FORCE=.5,CREW=4;
-  const HOSTILE='#171716',HOSTILE_LIVERY={main:'#171716',alt:'#e3bd31',mainDark:'#090909',altDark:'#95781a'};
+  const HOSTILE='#171716',HOSTILE_LIVERY={main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e'};
   const list=[];
   const centre=s=>s.a&&s.b?{x:(s.a.x+s.b.x)/2,y:(s.a.y+s.b.y)/2}:{x:s.x,y:s.y};
   const standing=s=>s&&!s.destroyed&&!(typeof underConstruction==='function'&&underConstruction(s))&&
