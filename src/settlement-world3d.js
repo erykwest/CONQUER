@@ -668,15 +668,16 @@
     let t=S.tex[name];if(!t){t=gl.createTexture();S.tex[name]=t}
     uploadInto(gl,t,source);
   }
-  function uploadInto(gl,t,source){
+  // mips=false: bilinear only, as Canvas drawImage (corpse tiles: painted near the screen scale).
+  function uploadInto(gl,t,source,mips=true){
     gl.bindTexture(gl.TEXTURE_2D,t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    if(mips)gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    if(S.aniso)gl.texParameterf(gl.TEXTURE_2D,S.aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
+    if(S.aniso&&mips)gl.texParameterf(gl.TEXTURE_2D,S.aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
   }
 
   // ---------- incremental ground re-bake ----------
@@ -2059,7 +2060,7 @@
     const list=window.ConquerGore?.corpses3d?.();
     if(list){
       S.goreCorpsesDrawn=true;
-      let uploads=0;
+      let uploads=0,uploadMs=0;const t0=performance.now();
       if(list.length){
         if(!S.buf.corpseQuad){S.buf.corpseQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,S.buf.corpseQuad);gl.bufferData(gl.ARRAY_BUFFER,CORPSE_QUAD,gl.STATIC_DRAW)}
         const cp=S.prog.corpse,L=cp.loc;useProgram(gl,cp);setCamera(gl,cp,r);
@@ -2068,7 +2069,7 @@
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
         for(const k of list){
           let e=tex.get(k.tile);
-          if(!e){e={tex:gl.createTexture(),frame};uploadInto(gl,e.tex,k.tile);tex.set(k.tile,e);uploads++}
+          if(!e){const u0=performance.now();e={tex:gl.createTexture(),frame};uploadInto(gl,e.tex,k.tile,false);tex.set(k.tile,e);uploads++;uploadMs+=performance.now()-u0}
           e.frame=frame;gl.bindTexture(gl.TEXTURE_2D,e.tex);
           gl.uniform3f(L.uAnchor,k.x,k.y,k.z);gl.uniform1f(L.uSize,k.size);gl.uniform1f(L.uAlpha,k.alpha);
           // Opaque corpses write depth (soldiers behind them sort against them); fading ones only blend.
@@ -2077,7 +2078,10 @@
         }
         gl.depthMask(true);gl.disable(gl.BLEND);
       }
-      const p=perf();p.goreCorpseCards=list.length;p.goreCorpseUploads=uploads;
+      // Per frame and running totals (QA: what the cards cost while the camera moves).
+      const p=perf(),ms=performance.now()-t0;p.goreCorpseCards=list.length;p.goreCorpseUploads=uploads;
+      p.goreCorpseUploadsTotal=(p.goreCorpseUploadsTotal||0)+uploads;p.goreCorpseUploadMsTotal=(p.goreCorpseUploadMsTotal||0)+uploadMs;
+      p.goreCorpseDrawMsTotal=(p.goreCorpseDrawMsTotal||0)+ms-uploadMs;p.goreCorpseFrames=(p.goreCorpseFrames||0)+1;
     }
     if(frame%30===0)for(const [t,e] of tex)if(frame-e.frame>CORPSE_TEX_STALE){gl.deleteTexture(e.tex);tex.delete(t)}
     perf().goreCorpseTextures=tex.size;
@@ -2258,6 +2262,7 @@
   // Prepare poses ahead ([{key,paint}]): painted in idle time, a few at a time, so a phase change
   // later finds its tile ready instead of painting it inside a frame. Never evicts for this.
   const prewarmQueue=[],prewarmKeys=new Set();let prewarmScheduled=false;
+  const PREWARM_SLICE=8;
   function prewarmFigures(poses){
     for(const d of poses||[])if(d&&d.key&&d.paint&&!soldierAtlas.map.has('civ|'+d.key)&&!prewarmKeys.has(d.key)){
       prewarmQueue.push(d);prewarmKeys.add(d.key);
@@ -2265,10 +2270,15 @@
     if(prewarmScheduled||!prewarmQueue.length)return;
     prewarmScheduled=true;
     const idle=window.requestIdleCallback||(f=>setTimeout(()=>f({timeRemaining:()=>8}),50));
+    // Canvas 2D rasterizes lazily: the poses painted here would be rasterized by the next frame's
+    // uploadAtlas (getImageData). A few per idle slice, then uploaded here, so the raster and the
+    // upload happen in idle time too.
     const run=deadline=>{
-      while(prewarmQueue.length&&deadline.timeRemaining()>2&&soldierAtlas.next<FIG_COLS*FIG_COLS){
-        const d=prewarmQueue.shift();prewarmKeys.delete(d.key);if(!soldierAtlas.map.has('civ|'+d.key))atlasTile('civ|'+d.key,d.paint);
+      let n=0;
+      while(prewarmQueue.length&&n<PREWARM_SLICE&&deadline.timeRemaining()>2&&soldierAtlas.next<FIG_COLS*FIG_COLS){
+        const d=prewarmQueue.shift();prewarmKeys.delete(d.key);if(!soldierAtlas.map.has('civ|'+d.key)){atlasTile('civ|'+d.key,d.paint);n++}
       }
+      if(n&&S.gl&&enabled)try{uploadAtlas(S.gl)}catch(err){console.warn('World 3D: idle atlas upload failed',err)}
       if(prewarmQueue.length&&soldierAtlas.next<FIG_COLS*FIG_COLS)idle(run);else{prewarmQueue.length=0;prewarmKeys.clear();prewarmScheduled=false}
     };
     idle(run);

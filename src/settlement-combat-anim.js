@@ -132,7 +132,9 @@
     if(world.figureReady&&!world.figureReady(key)){
       const last=shownTile.get(id),standIn=last!==undefined&&world.figureReady(last);
       if(prepareOnly)return standIn;
-      if(budget&&budget.left>0)budget.left--;
+      // budget.standInLeft (camera moving): a figure that can keep its last card waits for idle time
+      // past it; one with no card at all still takes the frame budget (else it is painted live in 2D).
+      if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)){budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--}
       else{world.prewarmFigures([tile]);if(!standIn)return false;key=last}
     }
     if(prepareOnly)return true;

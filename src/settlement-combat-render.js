@@ -297,7 +297,7 @@
     return true;
   }
   let worldCharacters=null;
-  const FIGURE_TILE_BUDGET=24;
+  const FIGURE_TILE_BUDGET=24,FIGURE_TILE_BUDGET_MOVING=4;
   const queuedFigures=new Set();
   function collectCharacters(){
     const anim=window.ConquerCombatAnim;
@@ -404,7 +404,12 @@
       foot.push({c,pose,view});
       if(!c.unit.defeated&&!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view,true))missing++;
     }
+    // While the camera moves (rotation turns every soldier's view at once) only a few new poses of
+    // figures that can keep their last card are painted per frame; the others wait for idle time
+    // (profile 03/12: rotating, the atlas raster of ~24 new poses per frame was 26% of the main
+    // thread). Figures with no card at all keep the full budget: past it they are painted live in 2D.
     const budget={left:missing>3*FIGURE_TILE_BUDGET?Infinity:FIGURE_TILE_BUDGET};
+    if(window.ConquerLOD?.cameraMoving?.())budget.standInLeft=FIGURE_TILE_BUDGET_MOVING;
     for(const {c,pose,view} of foot){
       if(!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view,false,budget)){
         anim.drawFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view);

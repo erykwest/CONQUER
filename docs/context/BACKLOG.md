@@ -19,7 +19,9 @@
 - [x] Livello di zoom successivo preparato nei tempi morti, solo con camera ferma e scena leggera (draw medio < 16 ms).
 - [x] Sangue, pozze e frecce a terra come decal WebGL nella passata di fondo: coperti da edifici e mura, nitidi a ogni zoom.
 - [x] Cadaveri come card WebGL con profondità: coperti da edifici e mura, coprono le gambe di chi sta dietro (stesse tile del 2D; restano 2D solo al livello «punto»).
-- [ ] Card dei cadaveri in un atlante (oggi una texture e un draw per cadavere).
+- [ ] Card dei cadaveri in un atlante (oggi una texture e un draw per cadavere; costo misurato basso, non prioritario).
+- [x] Rotazione: al massimo 4 pose nuove per frame a camera in movimento, raster e invio delle altre nei tempi morti.
+- [ ] Rotazione: preparare in anticipo le viste vicine delle pose visibili (a camera ferma e scena leggera).
 - [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
 - [x] Araldica del nemico nero-blu.
 
