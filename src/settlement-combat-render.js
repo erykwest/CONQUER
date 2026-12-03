@@ -350,6 +350,21 @@
       c.flag=true;
       if(c.type==='pikeman')c.type='herald';
     }
+    // Off-screen figures are neither posed nor painted. Zoomed in, the figures are painted live at
+    // full detail (ConquerCombatAnim tileSharp), and before this every one of the ~490 men was,
+    // though a few dozen were on screen (143 ms per draw at scale 10).
+    const view=typeof canvas!=='undefined'?canvas:null,W=view?.clientWidth,H=view?.clientHeight;
+    if(W>0&&H>0){
+      // A figure stands above its feet: up to ~60 px per view scale (standard on its pole), ~40
+      // sideways (a rider, a levelled spear), ~12 below (shadow, blood).
+      const k=Math.max(.5,State.view.scale),side=40*k+20,up=60*k+20,down=12*k+20;
+      let kept=0;
+      for(const c of characters){
+        const s=w2s(c.p,c.z);
+        if(s.x>=-side&&s.x<=W+side&&s.y>=-down&&s.y<=H+up)characters[kept++]=c;
+      }
+      characters.length=kept;
+    }
     // Both armies share the painter's order. Compute depth once per figure,
     // including wall height, instead of reprojecting on each sort comparison.
     for(const c of characters)c.depth=viewDepthPoint(c.p)+.9*(c.z+terrainElevation(c.p));

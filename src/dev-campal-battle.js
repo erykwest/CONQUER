@@ -60,7 +60,9 @@
     }
     if(regiments.length!==28||regiments.some(r=>!r.standardBearerId)||soldiers.some(u=>!ConquerFormationGame.owns(u)))throw Error('Incomplete regiment roster');
     const rect=wrap.getBoundingClientRect();
-    State.view.scale=1.65;
+    // 1.6: the pose cards (64 px at scale 2) stay at screen resolution up to a 125% display;
+    // closer zoom paints the figures live (ConquerCombatAnim tileSharp).
+    State.view.scale=1.6;
     for(let i=0;i<4;i++){const p=w2s({x:CX,y:CY},0);State.view.x+=rect.width/2-p.x;State.view.y+=rect.height/2-p.y}
     draw();
     return{groups:GROUPS,regiments,soldiers,sides};

@@ -99,11 +99,24 @@
   // atlas; past it the tile is prewarmed in idle time and the figure keeps, for those frames, the
   // last card it showed (stand-in: one pose late, never a 2D repaint); with no card yet the caller
   // paints it in 2D. prepareOnly answers "can it be a card this frame?" (ready or stand-in).
-  // At the 'dot' tier the figure is a dot, never a card (ConquerLOD).
+  // At the 'dot' tier the figure is a dot, never a card (ConquerLOD); zoomed in past the tiles'
+  // resolution (tileSharp) it is painted live, never an enlarged card.
   const shownTile=new Map();   // figure id -> last tile key drawn as a card
+  // Pose tiles (World3D card and the 2D pose atlas alike) are 64 px painted at view scale 2: on
+  // screen a tile pixel spans scale*dpr/2 device pixels. A tile is a level of detail, never a cap on
+  // it: it is used only while it is at least as sharp as the screen (no enlargement); closer, the
+  // figure is painted live at full detail. Before, zoomed in the cards were enlarged into blurred
+  // blobs (user report: "once the low LOD is loaded it never goes back to high").
+  const TILE_VIEW_SCALE=2;
+  function tileSharp(){
+    const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
+    if(!Number.isFinite(scale))return true;
+    const dpr=Math.max(1,Math.min(window.devicePixelRatio||1,3));
+    return scale*dpr<=TILE_VIEW_SCALE+1e-6;
+  }
   function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
     const world=window.ConquerWorld3D;
-    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot')return false;
+    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp())return false;
     const tile=poseTile(type,livery,pose,view);if(!tile)return false;
     let key=tile.key;
     if(world.figureReady&&!world.figureReady(key)){
@@ -210,7 +223,7 @@
     if(pose.alpha<=0)return;
     // Far away a soldier is a dot (ConquerLOD.militaryTier), whatever his role.
     if(!unmasked&&window.ConquerLOD?.militaryTier()==='dot')return drawSoldierFigure(p,z,type,id,phase,livery,view);
-    if(!unmasked&&window.ConquerWorld3D?.figureReady){
+    if(!unmasked&&window.ConquerWorld3D?.figureReady&&tileSharp()){
       const tile=poseTile(type,livery,pose,view);
       if(tile&&drawCachedPose(p,z,tile,pose)!==false)return;
     }
