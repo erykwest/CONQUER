@@ -189,47 +189,56 @@
   }
   // Zoomed in past the pose tiles (tileSharp false) a figure is painted at the zoom's own resolution
   // and kept: full detail, painted once per pose instead of every frame. Zoom tiers step by 2^(1/4)
-  // (a tile is at most ~19% larger than the screen needs, never smaller); one tier at a time, in up
-  // to ZOOM_PAGES_MAX pages of ZOOM_PAGE² (~16 MB each), the least recently used page recycled.
-  // Back at a zoom where the cards are sharp, the pages are released. At most ZOOM_BUILDS_PER_FRAME
-  // new poses per frame; past it, and for hit flashes, the figure is painted live (same detail).
-  const ZOOM_PAGE=2048,ZOOM_PAGES_MAX=4,ZOOM_BUILDS_PER_FRAME=16;
-  const zoomCache={tier:0,n:0,cols:0,pages:[],map:new Map(),builds:0,reset:false,frame:0};
+  // (a tile is at most ~19% larger than the screen needs, never smaller). Pages of ZOOM_PAGE²
+  // (~16 MB each, at most ZOOM_PAGES_MAX) hold one tier each; tiers stay cached side by side, so
+  // zooming back and forth reuses them, and the least recently used page is recycled. While a
+  // pose is missing at the exact tier, the same pose at up to two tiers higher stands in (drawn
+  // smaller, never enlarged). Back at a zoom where the cards are sharp, the pages are released.
+  // At most ZOOM_BUILDS_PER_FRAME new poses per frame; past it, and for hit flashes, the figure is
+  // painted live (same detail).
+  const ZOOM_PAGE=2048,ZOOM_PAGES_MAX=4,ZOOM_BUILDS_PER_FRAME=16,ZOOM_STANDIN_TIERS=2;
+  const zoomCache={pages:[],poses:new Map(),builds:0,reset:false,frame:0};
   function zoomTier(d){return TILE_VIEW_SCALE*Math.pow(2,Math.ceil(Math.log2(d/TILE_VIEW_SCALE)*4-1e-6)/4)}
   function releaseZoomCache(){
     for(const page of zoomCache.pages)page.canvas.width=page.canvas.height=0;
-    zoomCache.pages=[];zoomCache.map.clear();zoomCache.tier=0;
+    zoomCache.pages=[];zoomCache.poses.clear();
+  }
+  function forgetPage(page){
+    for(const [poseKey,tier] of page.keys){const tiers=zoomCache.poses.get(poseKey);if(tiers){tiers.delete(tier);if(!tiers.size)zoomCache.poses.delete(poseKey)}}
+    page.keys=[];page.next=0;
   }
   function zoomEntry(tile,tier){
-    const Z=zoomCache;
-    if(tier!==Z.tier){
-      releaseZoomCache();   // a new tier starts empty: the pages of the old one are freed
-      Z.tier=tier;Z.n=Math.ceil(32*tier);Z.cols=Math.max(1,Math.floor(ZOOM_PAGE/Z.n));
-    }
-    const hit=Z.map.get(tile.key);if(hit){hit.page.used=Z.frame;return hit}
-    if(Z.n>ZOOM_PAGE||Z.builds>=ZOOM_BUILDS_PER_FRAME||typeof document==='undefined')return null;
-    Z.builds++;
-    if(!Z.reset&&typeof requestAnimationFrame==='function'){Z.reset=true;requestAnimationFrame(()=>{Z.builds=0;Z.frame++;Z.reset=false})}
-    let page=Z.pages.find(pg=>pg.next<Z.cols*Z.cols);
-    if(!page){
-      if(Z.pages.length<ZOOM_PAGES_MAX){
-        const canvas=document.createElement('canvas');canvas.width=canvas.height=ZOOM_PAGE;
-        page={canvas,g:canvas.getContext('2d'),next:0,keys:[],used:Z.frame};Z.pages.push(page);
-      }else{
-        page=Z.pages.reduce((a,b)=>a.used<=b.used?a:b);
-        for(const key of page.keys)Z.map.delete(key);page.keys=[];page.next=0;
+    const Z=zoomCache,tiers=Z.poses.get(tile.key);
+    const hit=tiers?.get(tier);if(hit){hit.page.used=Z.frame;return hit}
+    const n=Math.ceil(32*tier),cols=Math.max(1,Math.floor(ZOOM_PAGE/n));
+    if(n<=ZOOM_PAGE&&Z.builds<ZOOM_BUILDS_PER_FRAME&&typeof document!=='undefined'){
+      Z.builds++;
+      if(!Z.reset&&typeof requestAnimationFrame==='function'){Z.reset=true;requestAnimationFrame(()=>{Z.builds=0;Z.frame++;Z.reset=false})}
+      let page=Z.pages.find(pg=>pg.tier===tier&&pg.next<cols*cols);
+      if(!page){
+        if(Z.pages.length<ZOOM_PAGES_MAX){
+          const canvas=document.createElement('canvas');canvas.width=canvas.height=ZOOM_PAGE;
+          page={canvas,g:canvas.getContext('2d'),next:0,keys:[],used:Z.frame,tier};Z.pages.push(page);
+        }else{page=Z.pages.reduce((a,b)=>a.used<=b.used?a:b);forgetPage(page);page.tier=tier}
       }
+      const i=page.next++,x=(i%cols)*n,y=Math.floor(i/cols)*n,g=page.g;
+      const previous=ctx,previousView=State.view,previousW2s=w2s;
+      g.save();
+      try{
+        g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(x,y,n,n);
+        g.beginPath();g.rect(x,y,n,n);g.clip();g.translate(x,y);
+        ctx=g;State.view={...previousView,scale:tier};w2s=()=>({x:n/2,y:n*.75});tile.paint();
+      }finally{ctx=previous;State.view=previousView;w2s=previousW2s;g.restore()}
+      const entry={page,x,y,n};page.keys.push([tile.key,tier]);page.used=Z.frame;
+      let poseTiers=Z.poses.get(tile.key);if(!poseTiers){poseTiers=new Map();Z.poses.set(tile.key,poseTiers)}
+      poseTiers.set(tier,entry);
+      return entry;
     }
-    const i=page.next++,x=(i%Z.cols)*Z.n,y=Math.floor(i/Z.cols)*Z.n,n=Z.n,g=page.g;
-    const previous=ctx,previousView=State.view,previousW2s=w2s;
-    g.save();
-    try{
-      g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(x,y,n,n);
-      g.beginPath();g.rect(x,y,n,n);g.clip();g.translate(x,y);
-      ctx=g;State.view={...previousView,scale:tier};w2s=()=>({x:n/2,y:n*.75});tile.paint();
-    }finally{ctx=previous;State.view=previousView;w2s=previousW2s;g.restore()}
-    const entry={page,x,y,n};page.keys.push(tile.key);page.used=Z.frame;Z.map.set(tile.key,entry);
-    return entry;
+    // Over the budget: the closest higher tier already painted, up to ZOOM_STANDIN_TIERS steps.
+    let best=null,bestTier=Infinity;
+    if(tiers)for(const [t,e] of tiers)if(t>tier&&t<bestTier&&t<=tier*Math.pow(2,ZOOM_STANDIN_TIERS/4)+1e-6){best=e;bestTier=t}
+    if(best)best.page.used=Z.frame;
+    return best;
   }
   function drawZoomPose(p,z,tile,pose){
     if(pose.flash>.02)return false;
@@ -403,7 +412,7 @@
   }
   function reset(){lastEventEnd=-1e9;shownTile.clear();releaseZoomCache()}
   window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
-    zoomCacheStats:()=>({tier:zoomCache.tier,tile:zoomCache.n,pages:zoomCache.pages.length,poses:zoomCache.map.size}),
+    zoomCacheStats:()=>({pages:zoomCache.pages.length,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size}),
     setClock(t){clockOverride=Number.isFinite(t)?t:null},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
 })();

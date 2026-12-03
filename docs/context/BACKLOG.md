@@ -15,6 +15,7 @@
 - [x] Bug LOD: le carte non vengono mai ingrandite oltre la loro risoluzione; da vicino figure dal vivo a pieno dettaglio; figure fuori schermo scartate.
 - [x] Zoom alto: cache nitida per livello di zoom (pagine liberate allontanandosi), nessun tetto al dettaglio.
 - [ ] Occlusione delle file coperte (proposta, non decisa).
+- [ ] Zoom e rotazione fluidi: rigoroso oggi ~6,5 (zoom) e ~15 (rotazione) disegni/s; decisione utente sul raffinamento progressivo durante il movimento.
 - [x] Araldica del nemico nero-blu.
 
 

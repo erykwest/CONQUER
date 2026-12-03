@@ -153,12 +153,15 @@
   // view (FOOT-VIEWS): the herald's view; the standard is a card in his right hand.
   // The cloth and its arms (heraldry canvas, clipped) cost ~20 canvas calls a standard, re-rasterised
   // every frame (CAMPAL-BATTLE profile: 28 standards were the costliest overlay item). The sway is
-  // quantised to STANDARD_SWAYS steps and each step drawn once per livery, arms and zoom.
+  // quantised to STANDARD_SWAYS steps and each step drawn once per livery, arms and zoom tier
+  // (steps of 2^(1/4), rounded up: drawn at most ~19% smaller, never enlarged; keyed on the exact
+  // zoom, all 28 standards were repainted at every wheel step).
   const standardTiles=new Map(),STANDARD_SWAYS=4,STANDARD_TILES_MAX=256;
+  const zoomTier=s=>Math.pow(2,Math.ceil(Math.log2(Math.max(s,.05))*4-1e-6)/4);
   function standardTile(id,livery,regiment){
     if(typeof heraldStandardWave!=='function'||typeof document==='undefined')return null;
     const sway=Math.round(heraldStandardWave(id,visualCycleDay()*18)*STANDARD_SWAYS)/STANDARD_SWAYS;
-    const density=Math.max(1,Math.min(devicePixelRatio||1,2)),s=Math.max(State.view.scale,.2);
+    const density=Math.max(1,Math.min(devicePixelRatio||1,2)),s=zoomTier(Math.max(State.view.scale,.2));
     const key=[sway,JSON.stringify(livery),regiment,livery?'':window.__conquerHeraldryCanvas?.signature?.(),s,density].join('|');
     let tile=standardTiles.get(key);
     if(tile){standardTiles.delete(key);standardTiles.set(key,tile);return tile}
@@ -166,15 +169,18 @@
     const ox=Math.ceil(30*s+12),oy=Math.ceil(46*s+12),w=Math.ceil(50*s+24),h=oy+8;
     const canvas=document.createElement('canvas');canvas.width=Math.ceil(w*density);canvas.height=Math.ceil(h*density);
     const tg=canvas.getContext('2d');tg.scale(density,density);
-    drawHeraldStandard(tg,{x:ox,y:oy},id,0,livery,regiment,sway);
-    tile={canvas,ox,oy,w,h};
+    const view=State.view;
+    try{State.view={...view,scale:s};drawHeraldStandard(tg,{x:ox,y:oy},id,0,livery,regiment,sway)}
+    finally{State.view=view}
+    tile={canvas,ox,oy,w,h,s};
     if(standardTiles.size>=STANDARD_TILES_MAX)standardTiles.delete(standardTiles.keys().next().value);
     standardTiles.set(key,tile);return tile;
   }
   function drawSquadStandard(p,id,z=.08,view='S',livery=null,regiment=false){
     const base=w2s(p,z),t=typeof footTurn==='function'?footTurn(view):null;
     const tile=standardTile(id,livery,regiment);
-    const draw=tile?()=>g.drawImage(tile.canvas,base.x-tile.ox,base.y-tile.oy,tile.w,tile.h)
+    const k=tile?State.view.scale/tile.s:1;
+    const draw=tile?()=>g.drawImage(tile.canvas,base.x-tile.ox*k,base.y-tile.oy*k,tile.w*k,tile.h*k)
       :()=>drawHeraldStandard(g,base,id,visualCycleDay()*18,livery,regiment);
     if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
   }

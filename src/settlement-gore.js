@@ -41,7 +41,7 @@
     if(window.__conquerPerf)window.__conquerPerf.goreMarks=stains.length+arrows.length+corpses.length;
   }
   // Baked ground layers (groundMarks) are dropped too: they would keep the old marks' pixels.
-  function reset(){stains.length=0;arrows.length=0;corpses.length=0;serial=0;for(const l of [stainLayer,arrowLayer,poolLayer])l.key=''}
+  function reset(){stains.length=0;arrows.length=0;corpses.length=0;serial=0;for(const l of [stainLayer,arrowLayer,poolLayer]){l.key='';l.view=null}}
   function setEnabled(on){
     enabled=!!on;
     try{localStorage.setItem(STORE_KEY,enabled?'1':'0')}catch{}
@@ -367,23 +367,33 @@
     }
     ctx.restore();
   }
+  // A corpse tile is painted at a zoom tier (steps of 2^(1/4), rounded up: drawn at most ~19%
+  // smaller, never enlarged) and each corpse keeps its last two tiers. Keyed on the exact zoom,
+  // every corpse was repainted at every wheel step (zoom profile: ~25% of the draw).
   const corpseTiles=new WeakMap();
+  const zoomTier=s=>Math.pow(2,Math.ceil(Math.log2(Math.max(s,.05))*4-1e-6)/4);
   function drawCachedCorpse(c,p,z,base,side,alpha){
-    const scale=militaryScale(),density=Math.max(2,Math.min(devicePixelRatio||1,3));
-    const key=[scale,density,side,window.__conquerHeraldryCanvas?.signature?.(),
-      helmetFor(c),window.ConquerLOD?.militaryTier?.(),c.mut,c.arrows.length].join('|');
-    let cached=corpseTiles.get(c);
-    if(!cached||cached.key!==key){
-      const tile=document.createElement('canvas'),pad=Math.ceil((40*scale+12)*density);
+    if(window.ConquerLOD?.militaryTier?.()==='dot')return drawCorpseAt(c,p,z,base,side,alpha);
+    const view=State.view,tier=zoomTier(view.scale),density=Math.max(2,Math.min(devicePixelRatio||1,3));
+    const key=[tier,density,side,window.__conquerHeraldryCanvas?.signature?.(),
+      helmetFor(c),c.mut,c.arrows.length].join('|');
+    let cached=corpseTiles.get(c);if(!cached){cached=new Map();corpseTiles.set(c,cached)}
+    let tile=cached.get(key);
+    if(tile){cached.delete(key);cached.set(key,tile)}
+    else{
+      tile=document.createElement('canvas');
+      const pad=Math.ceil((40*tier*.5+12)*density);
       tile.width=tile.height=pad*2;
       const g=tile.getContext('2d');
       g.setTransform(density,0,0,density,pad-density*base.x,pad-density*base.y);
-      withRenderContext(g,()=>drawCorpseAt(c,p,z,base,side,1));
-      cached={key,tile};corpseTiles.set(c,cached);
+      try{State.view={...view,scale:tier};withRenderContext(g,()=>drawCorpseAt(c,p,z,base,side,1))}
+      finally{State.view=view}
+      if(cached.size>=2)cached.delete(cached.keys().next().value);
+      cached.set(key,tile);
     }
-    const width=cached.tile.width/density;
+    const width=tile.width/density*(view.scale/tier);
     ctx.save();ctx.globalAlpha*=alpha;
-    ctx.drawImage(cached.tile,base.x-width/2,base.y-width/2,width,width);
+    ctx.drawImage(tile,base.x-width/2,base.y-width/2,width,width);
     ctx.restore();
   }
   function drawCorpse(c,day,now,bounds,pass='body'){
@@ -411,18 +421,59 @@
   const poolLayer={canvas:null,g:null,key:'',baked:new WeakSet(),count:0};
   const poolSettled=(c,now)=>now>=c.poolAt+2.5;
   const settled=(m,now)=>now>=m.showAt&&(m.kind!=='pool'||now-m.showAt>=2.5);
+  // While the camera moves (zoom, pan, rotation) a layer is not rebuilt every frame: the baked
+  // bitmap is carried through the view change by the affine map between the two ground projections
+  // (flat ground: exact; on relief, close) as long as that does not enlarge it (MOTION_MAX_MAGNIFY:
+  // no transient blur unless the user authorizes it); MOTION_SETTLE_MS after the camera stops it is
+  // rebuilt at full resolution (a draw is requested for it when the game is paused).
+  // Zoom/rotation profile: the three layers were rebuilt every frame, ~15% of the draw.
+  const MOTION_SETTLE_MS=160,MOTION_MAX_MAGNIFY=1.0001;
+  function viewProjection(view,p){
+    const keep=State.view;State.view=view;
+    try{return w2sRaw(p,0)}finally{State.view=keep}
+  }
+  // Old screen -> new screen (CSS px) for ground points, or null when degenerate.
+  function layerCarry(from,to){
+    if(typeof w2sRaw!=='function'||typeof s2w!=='function')return null;
+    const c=s2w(innerWidth/2,innerHeight/2),pts=[c,{x:c.x+1,y:c.y},{x:c.x,y:c.y+1}];
+    const o=pts.map(p=>viewProjection(from,p)),n=pts.map(p=>viewProjection(to,p));
+    const ax=o[1].x-o[0].x,ay=o[1].y-o[0].y,bx=o[2].x-o[0].x,by=o[2].y-o[0].y,det=ax*by-bx*ay;
+    if(!Number.isFinite(det)||Math.abs(det)<1e-9)return null;
+    const ux=n[1].x-n[0].x,uy=n[1].y-n[0].y,wx=n[2].x-n[0].x,wy=n[2].y-n[0].y;
+    // L = [u w] * inverse([a b])
+    const l11=(ux*by-wx*ay)/det,l12=(wx*ax-ux*bx)/det,l21=(uy*by-wy*ay)/det,l22=(wy*ax-uy*bx)/det;
+    const P=l11*l11+l21*l21,Q=l12*l12+l22*l22,R=l11*l12+l21*l22;
+    const magnify=Math.sqrt((P+Q)/2+Math.sqrt(((P-Q)/2)**2+R*R));
+    const e=n[0].x-(l11*o[0].x+l12*o[0].y),f=n[0].y-(l21*o[0].x+l22*o[0].y);
+    return{a:l11,b:l21,c:l12,d:l22,e,f,magnify};
+  }
   function groundMarks(list,paint,layer,day,now,bounds,isSettled=settled){
     const main=ctx,C=main&&main.canvas;
     if(!C||typeof document==='undefined'||!main.getTransform){for(const m of list)paint(m,day,now,bounds);return}
     const v=S()?.view||{};
-    const key=C.width+'|'+C.height+'|'+v.x+'|'+v.y+'|'+v.scale+'|'+v.rotation+'|'+v.plan+'|'+v.tilt+'|'+Math.floor(day/.05);
+    const frame=C.width+'|'+C.height+'|'+Math.floor(day/.05);
+    const key=frame+'|'+v.x+'|'+v.y+'|'+v.scale+'|'+v.rotation+'|'+v.plan+'|'+v.tilt;
+    const clock=performance.now();
+    if(key!==layer.seen){layer.seen=key;layer.movedAt=clock}
+    if(key!==layer.key&&layer.frame===frame&&layer.view&&layer.canvas&&clock-layer.movedAt<MOTION_SETTLE_MS){
+      const carry=layerCarry(layer.view,v);
+      if(carry&&carry.magnify<=MOTION_MAX_MAGNIFY){
+        const t=main.getTransform(),k=t.a||1;
+        main.save();main.setTransform(carry.a,carry.b,carry.c,carry.d,carry.e*k,carry.f*k);main.drawImage(layer.canvas,0,0);main.restore();
+        for(const m of list)if(!layer.baked.has(m))paint(m,day,now,bounds);   // not in the bitmap: live
+        if(!layer.settleTimer&&typeof setTimeout==='function')layer.settleTimer=setTimeout(()=>{
+          layer.settleTimer=0;if(typeof requestSceneDraw==='function')requestSceneDraw();
+        },MOTION_SETTLE_MS+20);
+        return;
+      }
+    }
     // Trimmed marks leave the layer at the next rebuild (at most 0.05 days later): rebuilding on
     // every trim re-issued the whole layer several times a second in a long battle.
     if(key!==layer.key){
       if(!layer.canvas){layer.canvas=document.createElement('canvas');layer.g=layer.canvas.getContext('2d')}
       if(layer.canvas.width!==C.width||layer.canvas.height!==C.height){layer.canvas.width=C.width;layer.canvas.height=C.height}
       else{layer.g.setTransform(1,0,0,1,0,0);layer.g.clearRect(0,0,C.width,C.height)}
-      layer.key=key;layer.baked=new WeakSet();layer.count=0;
+      layer.key=key;layer.frame=frame;layer.view={...v};layer.baked=new WeakSet();layer.count=0;
     }
     let bake=null,live=null;
     for(const m of list){
