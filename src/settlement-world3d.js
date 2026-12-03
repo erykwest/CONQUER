@@ -2187,7 +2187,11 @@
   // each look and animation phase is painted once into a tile, then every figure is a 6-vertex
   // depth-tested card, so a hull, a sail or a wall in front of it hides it.
   const SOLDIER_TILE=64,SOLDIER_SR=4,SOLDIER_FEET=.75;           // sprite px, sprite view scale, feet row
-  const FIG_ATLAS=2048,FIG_COLS=Math.floor(FIG_ATLAS/SOLDIER_TILE);     // 32x32 = 1024 tiles
+  // 4096^2 = 4096 tiles (64x64): in the CAMPAL melee 740-850 poses are live and a 2048^2 atlas (1024)
+  // evicted and repainted ~3-8 per frame even with the camera still; 4096: none, +24% drawn frames
+  // still (03/12, user OK for the memory: ~64 MB canvas, ~85 MB GPU with mips). Capped by the GPU's
+  // MAX_TEXTURE_SIZE (WebGL2 guarantees only 2048) when the atlas is created.
+  let FIG_ATLAS=4096,FIG_COLS=Math.floor(FIG_ATLAS/SOLDIER_TILE);
   const SOLDIER_SIZE_U=SOLDIER_TILE/(U*SOLDIER_SR);               // 1.333U card
   const CAPSULE={r:.12,below:.11,above:.38};                       // figure body + head around the feet point
   // map: key -> {uv,slot,used}. Slots of tiles unused for a while are reused when the FIG_ATLAS is full;
@@ -2208,7 +2212,7 @@
   // span > 1: a wider card (vehicles) painted at SOLDIER_SR/span into the same 64px tile.
   function atlasTile(key,paint,span=1){
     const hit=soldierAtlas.map.get(key);if(hit){hit.used=soldierAtlas.frame;return hit.uv}
-    if(!soldierAtlas.canvas){soldierAtlas.canvas=document.createElement('canvas');soldierAtlas.canvas.width=soldierAtlas.canvas.height=FIG_ATLAS;soldierAtlas.g=soldierAtlas.canvas.getContext('2d',{willReadFrequently:true})}
+    if(!soldierAtlas.canvas){FIG_ATLAS=Math.min(4096,Number(S.gl?.getParameter(S.gl.MAX_TEXTURE_SIZE))||2048);FIG_COLS=Math.floor(FIG_ATLAS/SOLDIER_TILE);soldierAtlas.canvas=document.createElement('canvas');soldierAtlas.canvas.width=soldierAtlas.canvas.height=FIG_ATLAS;soldierAtlas.g=soldierAtlas.canvas.getContext('2d',{willReadFrequently:true})}
     const i=takeSlot(),x=(i%FIG_COLS)*SOLDIER_TILE,y=Math.floor(i/FIG_COLS)*SOLDIER_TILE;
     const g=soldierAtlas.g;g.clearRect(x,y,SOLDIER_TILE,SOLDIER_TILE);   // CPU canvas: tile readback is cheap
     const keepView=State.view,keepW2s=w2s;

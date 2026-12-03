@@ -22,7 +22,7 @@
 - [ ] Card dei cadaveri in un atlante (oggi una texture e un draw per cadavere; costo misurato basso, non prioritario).
 - [x] Rotazione: al massimo 4 pose nuove per frame a camera in movimento, raster e invio delle altre nei tempi morti.
 - [ ] Rotazione: preparare in anticipo le viste vicine delle pose visibili (a camera ferma e scena leggera) — solo dopo aver aumentato la capacità dell'atlante.
-- [ ] Atlante delle pose pieno (1.024 pose, ~800 vive in mischia): 4096² misurato meglio a camera ferma (+24% frame), +85 MB GPU; serve decisione.
+- [x] Atlante delle pose 4096² (4.096 pose, prima 1.024 sempre piene): zero espulsioni, +24% frame a camera ferma; +85 MB GPU, approvato dall'utente.
 - [ ] Atlante delle pose su canvas GPU, invio del solo pezzo dal canvas (niente `getImageData`); mipmap una volta a camera ferma.
 - [ ] Livree e araldica nello shader (meno varianti di posa).
 - [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
