@@ -33,7 +33,7 @@
     // Lists are not strictly day-ordered (time travel in DEV, staged marks): filter all of them.
     for(const list of [stains,arrows,corpses]){
       if(!list.some(m=>m.day<day-KEEP_DAYS))continue;
-      let w=0;for(const m of list)if(m.day>=day-KEEP_DAYS)list[w++]=m;list.length=w;
+      let w=0;for(const m of list)if(m.day>=day-KEEP_DAYS)list[w++]=m;list.length=w;markVersion++;
     }
     if(stains.length>MAX_STAINS)stains.splice(0,stains.length-MAX_STAINS);
     if(arrows.length>MAX_ARROWS)arrows.splice(0,arrows.length-MAX_ARROWS);
@@ -41,7 +41,7 @@
     if(window.__conquerPerf)window.__conquerPerf.goreMarks=stains.length+arrows.length+corpses.length;
   }
   // Baked ground layers (groundMarks) are dropped too: they would keep the old marks' pixels.
-  function reset(){stains.length=0;arrows.length=0;corpses.length=0;serial=0;for(const l of [stainLayer,arrowLayer,poolLayer]){l.key='';l.view=null}}
+  function reset(){stains.length=0;arrows.length=0;corpses.length=0;serial=0;markVersion++;shownCorpses.clear();for(const l of [stainLayer,arrowLayer,poolLayer]){l.key='';l.view=null}}
   function setEnabled(on){
     enabled=!!on;
     try{localStorage.setItem(STORE_KEY,enabled?'1':'0')}catch{}
@@ -57,13 +57,13 @@
     if(!enabled||!onLand(p))return null;
     const s={kind:o.kind||'splat',x:p.x,y:p.y,z:o.z||0,day:o.day??today(),showAt:o.showAt??realNow(),
       size:o.size||1,dx:o.dx||0,dy:o.dy||0,seed:o.seed||('st'+(++serial))};
-    stains.push(s);trim(s.day);return s;
+    stains.push(s);markVersion++;trim(s.day);return s;
   }
   function addArrow(p,o={}){
     if(!enabled||!onLand(p))return null;
     const a={x:p.x,y:p.y,z:o.z||0,ux:o.ux??1,uy:o.uy??0,day:o.day??today(),showAt:o.showAt??realNow(),
       tilt:o.tilt??.62,seed:o.seed||('ar'+(++serial))};
-    arrows.push(a);trim(a.day);return a;
+    arrows.push(a);markVersion++;trim(a.day);return a;
   }
   function addCorpse(p,o={}){
     if(!enabled||!onLand(p))return null;
@@ -71,7 +71,7 @@
       figure:o.figure||'spearman',id:o.id||('corpse'+(++serial)),livery:o.livery||null,enemy:!!o.enemy,appearance:o.appearance||null,
       fx:o.fx??1,fy:o.fy??0,mut:o.mut||'none',arrows:o.arrows||[],seed:o.seed||('cp'+serial),
       pool:o.pool??1,poolAt:o.poolAt??(o.showAt??realNow())};
-    corpses.push(c);trim(c.day);return c;
+    corpses.push(c);markVersion++;trim(c.day);return c;
   }
   function hit(target,cause,source,delay=0){
     if(!enabled||!target||!Number.isFinite(target.x))return;
@@ -368,30 +368,81 @@
     ctx.restore();
   }
   // A corpse tile is painted at a zoom tier (steps of 2^(1/4), rounded up: drawn at most ~19%
-  // smaller, never enlarged) and each corpse keeps its last two tiers. Keyed on the exact zoom,
-  // every corpse was repainted at every wheel step (zoom profile: ~25% of the draw).
-  const corpseTiles=new WeakMap();
+  // smaller, never enlarged) and each corpse keeps its last CORPSE_TIERS tiers (current + next). Keyed on the exact
+  // zoom, every corpse was repainted at every wheel step (zoom profile: ~25% of the draw).
+  // While the camera moves (ConquerLOD.cameraMoving) a missing tier is stood in by the closest one
+  // already painted, enlarged at most ConquerLOD.motionMaxMagnify; once it stops, the exact tier.
+  // Idle time paints the next tier in (prefetchCorpses), so zooming in finds it ready.
+  const corpseTiles=new WeakMap(),CORPSE_TIERS=2;   // 3 held ~220 MB in a zoomed CAMPAL battle
   const zoomTier=s=>Math.pow(2,Math.ceil(Math.log2(Math.max(s,.05))*4-1e-6)/4);
+  const corpseKey=(c,tier,density,side)=>[tier,density,side,window.__conquerHeraldryCanvas?.signature?.(),
+    helmetFor(c),c.mut,c.arrows.length].join('|');
+  // Counters (QA/perf): tiles painted by the draw and by the prefetch, prefetched tiles later drawn,
+  // stand-ins while moving, ground layer rebuilds.
+  const tileStats={drawPaints:0,prefetchPaints:0,prefetchHits:0,standIns:0,layerRebuilds:0};
+  function paintCorpseTile(c,p,z,base,side,tier,density,cached,key,prefetch=false){
+    const view=State.view,tile=document.createElement('canvas');
+    const pad=Math.ceil((40*tier*.5+12)*density);
+    tile.width=tile.height=pad*2;tile.tier=tier;tile.prefetched=prefetch;
+    tileStats[prefetch?'prefetchPaints':'drawPaints']++;
+    const g=tile.getContext('2d');
+    g.setTransform(density,0,0,density,pad-density*base.x,pad-density*base.y);
+    try{State.view={...view,scale:tier};withRenderContext(g,()=>drawCorpseAt(c,p,z,base,side,1))}
+    finally{State.view=view}
+    if(cached.size>=CORPSE_TIERS)cached.delete(cached.keys().next().value);
+    cached.set(key,tile);
+    return tile;
+  }
+  // Corpses drawn in the last frame, with what painting them needs (for the idle prefetch).
+  let shownCorpses=new Map(),prefetchHandle=0;
+  const PREFETCH_BYTES=48*1024*1024,PREFETCH_TILE_BYTES=1024*1024;
+  // Prefetch (strict, no blur): when the camera is still, idle time paints the visible corpses at
+  // the next tier in (one 2^(1/4) step closer), a few per idle slice, so the next wheel step in
+  // finds them ready instead of repainting them all in one frame.
+  // No idle scheduler (headless tests): no prefetch.
+  const idle=fn=>typeof requestIdleCallback==='function'?requestIdleCallback(fn,{timeout:500}):typeof setTimeout==='function'?setTimeout(()=>fn({timeRemaining:()=>8}),60):0;
+  function prefetchCorpses(){
+    if(prefetchHandle||!shownCorpses.size||typeof document==='undefined')return;
+    const queue=[...shownCorpses];shownCorpses=new Map();
+    let bytes=0;   // at most PREFETCH_BYTES of new tiles per pass (a tier-8 tile is ~3 MB)
+    const step=deadline=>{
+      prefetchHandle=0;
+      if(!window.ConquerLOD?.prefetchAllowed?.())return;   // camera moved (stale list) or scene heavy
+      while(queue.length&&deadline.timeRemaining()>2&&bytes<PREFETCH_BYTES){
+        const [c,a]=queue.pop(),next=zoomTier(a.tier*Math.pow(2,1/4));
+        const cached=corpseTiles.get(c),key=corpseKey(c,next,a.density,a.side);
+        // Very close (tile over 1 MB) few corpses are on screen and memory would grow fast: no prefetch.
+        if(!cached||cached.has(key)||(Math.ceil((40*next*.5+12)*a.density)*2)**2*4>PREFETCH_TILE_BYTES)continue;
+        // LRU of CORPSE_TIERS: the exact tier (just drawn, newest) stays, the older one makes room.
+        const tile=withProjectionGroundZ(terrainElevation(a.p),()=>paintCorpseTile(c,a.p,a.z,a.base,a.side,next,a.density,cached,key,true));
+        bytes+=tile?tile.width*tile.height*4:0;
+      }
+      if(queue.length&&bytes<PREFETCH_BYTES)prefetchHandle=idle(step);
+    };
+    prefetchHandle=idle(step);
+  }
   function drawCachedCorpse(c,p,z,base,side,alpha){
     if(window.ConquerLOD?.militaryTier?.()==='dot')return drawCorpseAt(c,p,z,base,side,alpha);
     const view=State.view,tier=zoomTier(view.scale),density=Math.max(2,Math.min(devicePixelRatio||1,3));
-    const key=[tier,density,side,window.__conquerHeraldryCanvas?.signature?.(),
-      helmetFor(c),c.mut,c.arrows.length].join('|');
+    const key=corpseKey(c,tier,density,side);
     let cached=corpseTiles.get(c);if(!cached){cached=new Map();corpseTiles.set(c,cached)}
     let tile=cached.get(key);
-    if(tile){cached.delete(key);cached.set(key,tile)}
-    else{
-      tile=document.createElement('canvas');
-      const pad=Math.ceil((40*tier*.5+12)*density);
-      tile.width=tile.height=pad*2;
-      const g=tile.getContext('2d');
-      g.setTransform(density,0,0,density,pad-density*base.x,pad-density*base.y);
-      try{State.view={...view,scale:tier};withRenderContext(g,()=>drawCorpseAt(c,p,z,base,side,1))}
-      finally{State.view=view}
-      if(cached.size>=2)cached.delete(cached.keys().next().value);
-      cached.set(key,tile);
+    if(!tile&&window.ConquerLOD?.cameraMoving?.()){
+      const rest=key.slice(key.indexOf('|')),limit=motionMaxMagnify();let best=null,gap=Infinity;
+      for(const [k,t] of cached){
+        if(k.slice(k.indexOf('|'))!==rest)continue;
+        const g=Math.abs(Math.log(view.scale/t.tier));
+        if(view.scale/t.tier<=limit+1e-6&&g<gap){best=t;gap=g}
+      }
+      tile=best;if(tile)tileStats.standIns++;
     }
-    const width=tile.width/density*(view.scale/tier);
+    shownCorpses.set(c,{p,z,base,side,tier,density});
+    if(tile){
+      if(tile.tier===tier){cached.delete(key);cached.set(key,tile)}
+      if(tile.prefetched){tile.prefetched=false;tileStats.prefetchHits++}
+    }
+    else tile=paintCorpseTile(c,p,z,base,side,tier,density,cached,key);
+    const width=tile.width/density*(view.scale/tile.tier);
     ctx.save();ctx.globalAlpha*=alpha;
     ctx.drawImage(tile,base.x-width/2,base.y-width/2,width,width);
     ctx.restore();
@@ -427,7 +478,9 @@
   // no transient blur unless the user authorizes it); MOTION_SETTLE_MS after the camera stops it is
   // rebuilt at full resolution (a draw is requested for it when the game is paused).
   // Zoom/rotation profile: the three layers were rebuilt every frame, ~15% of the draw.
-  const MOTION_SETTLE_MS=160,MOTION_MAX_MAGNIFY=1.0001;
+  // Up to ConquerLOD.motionMaxMagnify (2x) while moving: transient enlargement authorized by the
+  // user ("raffinamento progressivo durante il gesto", 2026-12-03).
+  const MOTION_SETTLE_MS=160,motionMaxMagnify=()=>window.ConquerLOD?.motionMaxMagnify||1.0001;
   function viewProjection(view,p){
     const keep=State.view;State.view=view;
     try{return w2sRaw(p,0)}finally{State.view=keep}
@@ -457,7 +510,7 @@
     if(key!==layer.seen){layer.seen=key;layer.movedAt=clock}
     if(key!==layer.key&&layer.frame===frame&&layer.view&&layer.canvas&&clock-layer.movedAt<MOTION_SETTLE_MS){
       const carry=layerCarry(layer.view,v);
-      if(carry&&carry.magnify<=MOTION_MAX_MAGNIFY){
+      if(carry&&carry.magnify<=motionMaxMagnify()){
         const t=main.getTransform(),k=t.a||1;
         main.save();main.setTransform(carry.a,carry.b,carry.c,carry.d,carry.e*k,carry.f*k);main.drawImage(layer.canvas,0,0);main.restore();
         for(const m of list)if(!layer.baked.has(m))paint(m,day,now,bounds);   // not in the bitmap: live
@@ -473,7 +526,7 @@
       if(!layer.canvas){layer.canvas=document.createElement('canvas');layer.g=layer.canvas.getContext('2d')}
       if(layer.canvas.width!==C.width||layer.canvas.height!==C.height){layer.canvas.width=C.width;layer.canvas.height=C.height}
       else{layer.g.setTransform(1,0,0,1,0,0);layer.g.clearRect(0,0,C.width,C.height)}
-      layer.key=key;layer.frame=frame;layer.view={...v};layer.baked=new WeakSet();layer.count=0;
+      layer.key=key;layer.frame=frame;layer.view={...v};layer.baked=new WeakSet();layer.count=0;tileStats.layerRebuilds++;
     }
     let bake=null,live=null;
     for(const m of list){
@@ -488,6 +541,104 @@
     main.save();main.setTransform(1,0,0,1,0,0);main.drawImage(layer.canvas,0,0);main.restore();
     if(live)for(const m of live)paint(m,day,now,bounds);   // still appearing: drawn live on top
   }
+  // --- 3D ground decals (settlement-world3d.js drawGoreDecals) -----------------------------
+  // In the 3D world, stains, ground arrows and corpse pools are not painted on the 2D canvas over
+  // the back pass (where they showed through walls and houses): each mark becomes a few instances
+  // drawn inside the back pass, depth-tested, so buildings in front hide them. The instances are
+  // computed once per mark from the same seeded numbers as drawSplat / drawGroundArrow /
+  // drawCorpsePool, in ground units (sizes that were px at view scale vs are px/(1.2247*U*vs) along
+  // the screen's x, the projection of a ground unit). Each mark owns a block of DECAL_BLOCK
+  // instances; the GPU buffer is updated only in the changed range.
+  const DECAL_FLOATS=18,DECAL_BLOCK=8;
+  const KX=1/(1.2247449*(typeof U==='number'?U:12)),KY=1/(.7071068*(typeof U==='number'?U:12));
+  const decals={data:null,free:[],next:0,cap:0,dirty:[Infinity,0],version:-1,live:new Set(),block:new WeakMap()};
+  let markVersion=0;   // bumped by every add / trim / reset
+  function decalWrite(block,list){
+    const D=decals.data,base=block*DECAL_BLOCK*DECAL_FLOATS;
+    for(let i=0;i<DECAL_BLOCK;i++){
+      const o=base+i*DECAL_FLOATS,v=list[i];
+      if(!v){D.fill(0,o,o+DECAL_FLOATS);D[o]=-1;continue}
+      for(let k=0;k<DECAL_FLOATS;k++)D[o+k]=v[k]||0;
+    }
+    decals.dirty[0]=Math.min(decals.dirty[0],base);decals.dirty[1]=Math.max(decals.dirty[1],base+DECAL_BLOCK*DECAL_FLOATS);
+  }
+  // [type, A.xyz, B.xyz, C.xyzw, T(day, alpha, showAt, growSeconds), rgb]
+  const inst=(type,A,B,C,T,col=[0,0,0])=>[type,A[0],A[1],A[2],B[0],B[1],B[2],C[0],C[1],C[2],C[3],T[0],T[1],T[2],T[3],col[0],col[1],col[2]];
+  const groundZ=m=>(typeof terrainElevation==='function'?terrainElevation(m):0)+(m.z||0);
+  function splatInstances(s){
+    const out=[],r=rng(s.seed),A=[s.x,s.y,groundZ(s)+.02],T=[s.day,s.kind==='pool'?.78:.8,s.showAt,s.kind==='pool'?2.5:0];
+    if(s.kind==='pool'){
+      // drawSplat pool: rx=3.2*vs*size; four blobs at (cos a, sin a*.44)*d on screen.
+      const R=3.2*s.size*KX;
+      out.push(inst(1,A,[0,0,R],[0,0,0,0],T));
+      for(let i=0;i<4;i++){
+        const a=r()*Math.PI*2,d=R*(.55+r()*.45),rr=R*(.22+r()*.25);
+        out.push(inst(1,A,[0,0,rr],[Math.cos(a)*d,Math.sin(a)*d*.44*(KY/KX),0,0],T));
+      }
+      return out;
+    }
+    // drawSplat splatter: blot of 1.5*vs*size, seven droplets thrown along the blow (dx,dy).
+    const base=1.5*s.size*KX,dl=Math.hypot(s.dx,s.dy),ux=dl>1e-9?s.dx/dl:0,uy=dl>1e-9?s.dy/dl:0;
+    out.push(inst(0,A,[0,0,base],[0,0,0,0],T));
+    for(let i=0;i<7;i++){
+      const d=base*(.8+r()*3.2),spread=(r()-.5)*base*1.6,rr=base*(.12+r()*.28);
+      out.push(inst(0,A,[ux*d-uy*spread*.5,uy*d+ux*spread*.5,rr],[0,0,0,0],T));
+    }
+    return out;
+  }
+  function arrowInstances(a){
+    // drawGroundArrow: a dark hole at the tip, the shaft towards the projected tail, two feathers.
+    const z=groundZ(a),A=[a.x,a.y,z],B=[a.x-a.ux*.22,a.y-a.uy*.22,z+.22*a.tilt+.08];
+    return[
+      inst(2,A,[0,0,.6*KX],[0,0,0,0],[a.day,.35,a.showAt,0],[60/255,44/255,30/255]),
+      inst(3,A,B,[0,0,0,0],[a.day,.95,a.showAt,0],[102/255,78/255,50/255]),
+      inst(4,A,B,[1,0,0,0],[a.day,.95,a.showAt,0],[226/255,220/255,204/255]),
+      inst(4,A,B,[-1,0,0,0],[a.day,.95,a.showAt,0],[226/255,220/255,204/255])];
+  }
+  function poolInstances(c){
+    // drawCorpsePool (militaryScale = vs/2, bodyH = 4*vs): pool centre side*1.68*vs right and
+    // .7*vs down of the feet, rx = 2.9*vs*pool; the side follows the view (the corpse card's).
+    if(!Number.isFinite(c.poolAt))return[];
+    const r=rng(c.seed+'pool'),A=[c.x,c.y,groundZ(c)+.1],T=[c.day,.8,c.poolAt,2.5],F=[c.fx||0,c.fy||0];
+    const R=2.9*(c.pool||1)*KX,cx=1.68*KX,cy=.7*KY,out=[inst(1,A,[cx,cy,R],[0,0,F[0],F[1]],T)];
+    for(let i=0;i<4;i++){
+      const a=r()*Math.PI*2,d=R*(.5+r()*.45),rr=R*(.22+r()*.22);
+      out.push(inst(1,A,[cx,cy,rr],[Math.cos(a)*d,Math.sin(a)*d*.42*(KY/KX),F[0],F[1]],T));
+    }
+    if(c.mut==='decap'||c.mut==='cleave')out.push(inst(1,A,[4*(c.mut==='decap'?.7:.3)*KX,.5*KY,R*.62],[0,0,F[0],F[1]],T));
+    return out;
+  }
+  function decalAdd(m,list){
+    if(!decals.free.length&&decals.next>=decals.cap)return;   // never: the lists are capped (trim)
+    const block=decals.free.length?decals.free.pop():decals.next++;
+    decals.block.set(m,block);decals.live.add(m);decalWrite(block,list);
+  }
+  function decalDrop(m){
+    const block=decals.block.get(m);if(block===undefined)return;
+    decalWrite(block,[]);decals.free.push(block);decals.block.delete(m);decals.live.delete(m);
+  }
+  // Called by the 3D renderer every frame: syncs the blocks with the mark lists (only when they
+  // changed) and returns the buffer and the uniforms. null when gore is off.
+  function decals3d(){
+    if(!enabled)return null;
+    if(!decals.data){
+      const cap=decals.cap=MAX_STAINS+MAX_ARROWS+MAX_CORPSES+64;
+      decals.data=new Float32Array(cap*DECAL_BLOCK*DECAL_FLOATS);
+      for(let i=0;i<cap*DECAL_BLOCK;i++)decals.data[i*DECAL_FLOATS]=-1;
+      decals.dirty=[0,decals.data.length];
+    }
+    if(decals.version!==markVersion){
+      decals.version=markVersion;
+      const now=new Set();
+      for(const s of stains)now.add(s);for(const a of arrows)now.add(a);for(const c of corpses)now.add(c);
+      for(const m of [...decals.live])if(!now.has(m))decalDrop(m);
+      for(const s of stains)if(!decals.block.has(s))decalAdd(s,splatInstances(s));
+      for(const a of arrows)if(!decals.block.has(a))decalAdd(a,arrowInstances(a));
+      for(const c of corpses)if(!decals.block.has(c))decalAdd(c,poolInstances(c));
+    }
+    return{data:decals.data,count:decals.next*DECAL_BLOCK,dirty:decals.dirty,
+      clean:()=>{decals.dirty=[Infinity,0]},day:today(),now:realNow(),keep:KEEP_DAYS,minFade:MIN_FADE};
+  }
   function draw(){
     if(!enabled||(!stains.length&&!arrows.length&&!corpses.length))return;
     const day=today();
@@ -496,12 +647,18 @@
     const now=realNow(),rect=typeof wrap!=='undefined'?wrap.getBoundingClientRect():{width:1e5,height:1e5};
     const bounds={w:rect.width+40,h:rect.height+40};
     ctx.save();
-    groundMarks(stains,drawSplat,stainLayer,day,now,bounds);
-    groundMarks(arrows,drawGroundArrow,arrowLayer,day,now,bounds);
+    // 3D world: stains, ground arrows and pools are decals of the back pass (decals3d), occluded
+    // by the buildings in front; the 2D layers remain for the Lab and headless rendering.
+    const gpu=!!window.ConquerWorld3D?.goreDecalsDrawn?.();
+    if(!gpu){
+      groundMarks(stains,drawSplat,stainLayer,day,now,bounds);
+      groundMarks(arrows,drawGroundArrow,arrowLayer,day,now,bounds);
+    }
     const order=typeof viewDepthPoint==='function'?corpses.slice().sort((a,b)=>viewDepthPoint(a)-viewDepthPoint(b)):corpses;
-    groundMarks(order,(c,d,n,b)=>drawCorpse(c,d,n,b,'pool'),poolLayer,day,now,bounds,poolSettled);
+    if(!gpu)groundMarks(order,(c,d,n,b)=>drawCorpse(c,d,n,b,'pool'),poolLayer,day,now,bounds,poolSettled);
     for(const c of order)drawCorpse(c,day,now,bounds,'body');
     ctx.restore();
+    if(window.ConquerLOD?.prefetchAllowed?.())prefetchCorpses();else shownCorpses.clear();
   }
   // Asset Lab sample (figures-lab / asset-catalog): screen-space world, no terrain.
   const LAB_VARIANTS={
@@ -543,11 +700,13 @@
   if(typeof document!=='undefined'&&document.addEventListener){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindToggle);else bindToggle();
   }
-  window.ConquerGore={hit,miss,died,draw,reset,addStain,addArrow,addCorpse,drawLabSample,
+  window.ConquerGore={hit,miss,died,draw,reset,addStain,addArrow,addCorpse,drawLabSample,decals3d,
     enabled:()=>enabled,setEnabled,
     count:()=>stains.length+arrows.length+corpses.length,
     snapshot:()=>({stains:stains.slice(),arrows:arrows.slice(),corpses:corpses.slice()}),
     fadeAt:age=>fadeOf(age),
+    // Corpse tile cache: counters and the bytes the live corpses' tiles hold.
+    tileStats:()=>{let tiles=0,bytes=0;for(const c of corpses)for(const t of corpseTiles.get(c)?.values()||[]){tiles++;bytes+=t.width*t.height*4}return{...tileStats,tiles,bytes}},
     LAB_VARIANTS:Object.keys(LAB_VARIANTS),
     settings:{keepDays:KEEP_DAYS,maxStains:MAX_STAINS,maxArrows:MAX_ARROWS,maxCorpses:MAX_CORPSES,storageKey:STORE_KEY}};
 })();

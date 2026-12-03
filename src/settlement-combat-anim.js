@@ -108,17 +108,26 @@
   // figure is painted live at full detail. Before, zoomed in the cards were enlarged into blurred
   // blobs (user report: "once the low LOD is loaded it never goes back to high").
   const TILE_VIEW_SCALE=2;
-  function tileSharp(){
+  // magnify: how much a tile may be enlarged. 1 (never) normally; while the camera is moving,
+  // ConquerLOD.motionMaxMagnify (progressive refinement: the cards stand in, at most 2x, during
+  // the zoom/rotation and the figures turn sharp ~0.15 s after it stops; authorized 2026-12-03).
+  function tileSharp(magnify=1){
     const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
     if(!Number.isFinite(scale))return true;
     const dpr=Math.max(1,Math.min(window.devicePixelRatio||1,3));
-    return scale*dpr<=TILE_VIEW_SCALE+1e-6;
+    return scale*dpr<=TILE_VIEW_SCALE*magnify+1e-6;
   }
+  const motionMagnify=()=>window.ConquerLOD?.cameraMoving?.()?(window.ConquerLOD.motionMaxMagnify||1):1;
+  // Zoomed just past the cards the next zoom tier is prefetched (the pages are kept from
+  // PREFETCH_FROM, one tier step before the cards stop being sharp).
+  const PREFETCH_FROM=TILE_VIEW_SCALE/Math.pow(2,1/4);
   function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
     const world=window.ConquerWorld3D;
-    if(zoomCache.pages.length&&tileSharp())releaseZoomCache();   // back to card zoom: free the pages
-    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp())return false;
+    const magnify=motionMagnify();
+    if(zoomCache.pages.length&&magnify===1&&!zoomPrefetchRange())releaseZoomCache();   // far from the zoom tiers: free the pages
+    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp(magnify))return false;
     const tile=poseTile(type,livery,pose,view);if(!tile)return false;
+    if(!prepareOnly)notePose(tile);
     let key=tile.key;
     if(world.figureReady&&!world.figureReady(key)){
       const last=shownTile.get(id),standIn=last!==undefined&&world.figureReady(last);
@@ -197,7 +206,16 @@
   // At most ZOOM_BUILDS_PER_FRAME new poses per frame; past it, and for hit flashes, the figure is
   // painted live (same detail).
   const ZOOM_PAGE=2048,ZOOM_PAGES_MAX=4,ZOOM_BUILDS_PER_FRAME=16,ZOOM_STANDIN_TIERS=2;
-  const zoomCache={pages:[],poses:new Map(),builds:0,reset:false,frame:0};
+  // The idle prefetch owns at most ZOOM_PREFETCH_PAGES pages (32 MB) of its own and may recycle a
+  // page no draw has used for ZOOM_STALE_FRAMES frames (poses churn in a melee).
+  const ZOOM_PREFETCH_PAGES=2,ZOOM_STALE_FRAMES=60;
+  const zoomCache={pages:[],poses:new Map(),builds:0,reset:false,frame:0,
+    stats:{drawBuilds:0,prefetchBuilds:0,prefetchHits:0,standIns:0}};
+  // One tick per drawn frame: resets the build budget and ages the pages (LRU).
+  function zoomTick(){
+    const Z=zoomCache;
+    if(!Z.reset&&typeof requestAnimationFrame==='function'){Z.reset=true;requestAnimationFrame(()=>{Z.builds=0;Z.frame++;Z.reset=false})}
+  }
   function zoomTier(d){return TILE_VIEW_SCALE*Math.pow(2,Math.ceil(Math.log2(d/TILE_VIEW_SCALE)*4-1e-6)/4)}
   function releaseZoomCache(){
     for(const page of zoomCache.pages)page.canvas.width=page.canvas.height=0;
@@ -207,43 +225,100 @@
     for(const [poseKey,tier] of page.keys){const tiers=zoomCache.poses.get(poseKey);if(tiers){tiers.delete(tier);if(!tiers.size)zoomCache.poses.delete(poseKey)}}
     page.keys=[];page.next=0;
   }
-  function zoomEntry(tile,tier){
-    const Z=zoomCache,tiers=Z.poses.get(tile.key);
-    const hit=tiers?.get(tier);if(hit){hit.page.used=Z.frame;return hit}
-    const n=Math.ceil(32*tier),cols=Math.max(1,Math.floor(ZOOM_PAGE/n));
-    if(n<=ZOOM_PAGE&&Z.builds<ZOOM_BUILDS_PER_FRAME&&typeof document!=='undefined'){
-      Z.builds++;
-      if(!Z.reset&&typeof requestAnimationFrame==='function'){Z.reset=true;requestAnimationFrame(()=>{Z.builds=0;Z.frame++;Z.reset=false})}
-      let page=Z.pages.find(pg=>pg.tier===tier&&pg.next<cols*cols);
-      if(!page){
-        if(Z.pages.length<ZOOM_PAGES_MAX){
-          const canvas=document.createElement('canvas');canvas.width=canvas.height=ZOOM_PAGE;
-          page={canvas,g:canvas.getContext('2d'),next:0,keys:[],used:Z.frame,tier};Z.pages.push(page);
-        }else{page=Z.pages.reduce((a,b)=>a.used<=b.used?a:b);forgetPage(page);page.tier=tier}
+  // prefetch=true (idle time): a new page only while there are fewer than ZOOM_PREFETCH_PAGES, and
+  // only a page no draw has used for ZOOM_STALE_FRAMES is recycled; the draw recycles the LRU page.
+  function buildZoomEntry(tile,tier,prefetch=false){
+    const Z=zoomCache,n=Math.ceil(32*tier),cols=Math.max(1,Math.floor(ZOOM_PAGE/n));
+    if(n>ZOOM_PAGE||typeof document==='undefined')return null;
+    let page=Z.pages.find(pg=>pg.tier===tier&&pg.next<cols*cols);
+    if(!page){
+      if(Z.pages.length<(prefetch?ZOOM_PREFETCH_PAGES:ZOOM_PAGES_MAX)){
+        const canvas=document.createElement('canvas');canvas.width=canvas.height=ZOOM_PAGE;
+        page={canvas,g:canvas.getContext('2d'),next:0,keys:[],used:Z.frame,tier};Z.pages.push(page);
+      }else{
+        const lru=Z.pages.reduce((a,b)=>a.used<=b.used?a:b);
+        if(prefetch&&lru.used>Z.frame-ZOOM_STALE_FRAMES)return null;
+        page=lru;forgetPage(page);page.tier=tier;
       }
-      const i=page.next++,x=(i%cols)*n,y=Math.floor(i/cols)*n,g=page.g;
-      const previous=ctx,previousView=State.view,previousW2s=w2s;
-      g.save();
-      try{
-        g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(x,y,n,n);
-        g.beginPath();g.rect(x,y,n,n);g.clip();g.translate(x,y);
-        ctx=g;State.view={...previousView,scale:tier};w2s=()=>({x:n/2,y:n*.75});tile.paint();
-      }finally{ctx=previous;State.view=previousView;w2s=previousW2s;g.restore()}
-      const entry={page,x,y,n};page.keys.push([tile.key,tier]);page.used=Z.frame;
-      let poseTiers=Z.poses.get(tile.key);if(!poseTiers){poseTiers=new Map();Z.poses.set(tile.key,poseTiers)}
-      poseTiers.set(tier,entry);
-      return entry;
+    }
+    const i=page.next++,x=(i%cols)*n,y=Math.floor(i/cols)*n,g=page.g;
+    const previous=ctx,previousView=State.view,previousW2s=w2s;
+    g.save();
+    try{
+      g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(x,y,n,n);
+      g.beginPath();g.rect(x,y,n,n);g.clip();g.translate(x,y);
+      ctx=g;State.view={...previousView,scale:tier};w2s=()=>({x:n/2,y:n*.75});tile.paint();
+    }finally{ctx=previous;State.view=previousView;w2s=previousW2s;g.restore()}
+    // A prefetched pose does not refresh its page: only draws keep a page alive.
+    const entry={page,x,y,n,prefetched:prefetch};page.keys.push([tile.key,tier]);if(!prefetch)page.used=Z.frame;
+    Z.stats[prefetch?'prefetchBuilds':'drawBuilds']++;
+    let poseTiers=Z.poses.get(tile.key);if(!poseTiers){poseTiers=new Map();Z.poses.set(tile.key,poseTiers)}
+    poseTiers.set(tier,entry);
+    return entry;
+  }
+  // magnify>1 (camera moving): before painting, the closest tier already painted stands in, down
+  // to tier/magnify (enlarged) or up to ZOOM_STANDIN_TIERS steps higher (reduced).
+  function zoomEntry(tile,tier,magnify=1){
+    const Z=zoomCache,tiers=Z.poses.get(tile.key);zoomTick();
+    const hit=tiers?.get(tier);
+    if(hit){hit.page.used=Z.frame;if(hit.prefetched){hit.prefetched=false;Z.stats.prefetchHits++}return hit}
+    const top=tier*Math.pow(2,ZOOM_STANDIN_TIERS/4)+1e-6;
+    if(magnify>1&&tiers){
+      let best=null,gap=Infinity;
+      for(const [t,e] of tiers){const g=Math.abs(Math.log(t/tier));if(t>=tier/magnify-1e-6&&t<=top&&g<gap){best=e;gap=g}}
+      if(best){best.page.used=Z.frame;Z.stats.standIns++;return best}
+    }
+    if(Z.builds<ZOOM_BUILDS_PER_FRAME){
+      Z.builds++;
+      const built=buildZoomEntry(tile,tier);if(built)return built;
     }
     // Over the budget: the closest higher tier already painted, up to ZOOM_STANDIN_TIERS steps.
     let best=null,bestTier=Infinity;
-    if(tiers)for(const [t,e] of tiers)if(t>tier&&t<bestTier&&t<=tier*Math.pow(2,ZOOM_STANDIN_TIERS/4)+1e-6){best=e;bestTier=t}
+    if(tiers)for(const [t,e] of tiers)if(t>tier&&t<bestTier&&t<=top){best=e;bestTier=t}
     if(best)best.page.used=Z.frame;
     return best;
   }
-  function drawZoomPose(p,z,tile,pose){
+  // Prefetch (strict: nothing is enlarged). The poses drawn in a frame are noted; when the camera
+  // is still, idle time paints them at the current zoom tier (if missing) and at the next tier in,
+  // in its own pages (buildZoomEntry prefetch), so the next wheel step in finds them ready.
+  let seenPoses=new Map(),zoomPrefetchHandle=0;
+  function zoomDpr(){return Math.max(1,Math.min(window.devicePixelRatio||1,3))}
+  function zoomPrefetchRange(){
+    const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
+    return Number.isFinite(scale)&&scale*zoomDpr()>PREFETCH_FROM+1e-6&&window.ConquerLOD?.militaryTier?.()!=='dot';
+  }
+  // The prefetch starts at the next animation frame, once this frame's figures are all noted.
+  let prefetchQueued=false;
+  function notePose(tile){
+    if(!zoomPrefetchRange())return;
+    seenPoses.set(tile.key,tile);zoomTick();
+    if(!prefetchQueued&&typeof requestAnimationFrame==='function'){prefetchQueued=true;requestAnimationFrame(()=>{prefetchQueued=false;prefetchZoom()})}
+  }
+  // No idle scheduler (headless tests): no prefetch.
+  const idle=fn=>typeof requestIdleCallback==='function'?requestIdleCallback(fn,{timeout:500}):typeof setTimeout==='function'?setTimeout(()=>fn({timeRemaining:()=>8}),60):0;
+  function prefetchZoom(){
+    if(zoomPrefetchHandle||!seenPoses.size||typeof document==='undefined')return;
+    if(!window.ConquerLOD?.prefetchAllowed?.()||!zoomPrefetchRange()){seenPoses.clear();return}
+    const d=State.view.scale*zoomDpr(),tiers=[zoomTier(Math.max(d,TILE_VIEW_SCALE)*Math.pow(2,1/4))];
+    if(d>TILE_VIEW_SCALE+1e-6)tiers.unshift(zoomTier(d));
+    const queue=[];for(const t of tiers)for(const tile of seenPoses.values())queue.push([tile,t]);
+    seenPoses=new Map();queue.reverse();
+    const step=deadline=>{
+      zoomPrefetchHandle=0;
+      if(!window.ConquerLOD?.prefetchAllowed?.())return;   // camera moved (stale list) or scene heavy
+      while(queue.length&&deadline.timeRemaining()>2){
+        const [tile,tier]=queue.pop();
+        if(zoomCache.poses.get(tile.key)?.has(tier))continue;
+        if(!buildZoomEntry(tile,tier,true))return;   // no page it may use: stop until the next frame
+      }
+      if(queue.length)zoomPrefetchHandle=idle(step);
+    };
+    zoomPrefetchHandle=idle(step);
+  }
+  function drawZoomPose(p,z,tile,pose,magnify=1){
     if(pose.flash>.02)return false;
-    const dpr=Math.max(1,Math.min(window.devicePixelRatio||1,3));
-    const entry=zoomEntry(tile,zoomTier(State.view.scale*dpr));if(!entry)return false;
+    notePose(tile);
+    const entry=zoomEntry(tile,zoomTier(State.view.scale*zoomDpr()),magnify);if(!entry)return false;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
     return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(entry.page.canvas,entry.x,entry.y,entry.n,entry.n,base.x-width/2,base.y-width*.75,width,width));
   }
@@ -286,7 +361,9 @@
     if(!unmasked&&window.ConquerLOD?.militaryTier()==='dot')return drawSoldierFigure(p,z,type,id,phase,livery,view);
     if(!unmasked&&window.ConquerWorld3D?.figureReady){
       const tile=poseTile(type,livery,pose,view);
-      if(tile&&(tileSharp()?drawCachedPose(p,z,tile,pose):drawZoomPose(p,z,tile,pose))!==false)return;
+      // Sharp cards; while the camera moves, the cards up to 2x or the closest zoom tier; else the zoom tier.
+      const magnify=motionMagnify();
+      if(tile&&(tileSharp()?drawCachedPose(p,z,tile,pose):magnify>1&&tileSharp(magnify)?drawCachedPose(p,z,tile,pose):drawZoomPose(p,z,tile,pose,magnify))!==false)return;
     }
     // Sample terrain once: every w2s below (and in the shared body) reuses it.
     const ground=terrainElevation(p);
@@ -410,9 +487,9 @@
     drawFigureHand(base.x-bodyW*.40,bodyY+bodyH*.13,scale);   // sword hand (right, screen left) swings with the blade
     ctx.restore();
   }
-  function reset(){lastEventEnd=-1e9;shownTile.clear();releaseZoomCache()}
+  function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
   window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
-    zoomCacheStats:()=>({pages:zoomCache.pages.length,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size}),
+    zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
     setClock(t){clockOverride=Number.isFinite(t)?t:null},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
 })();

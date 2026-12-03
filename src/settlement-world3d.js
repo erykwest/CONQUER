@@ -135,7 +135,63 @@
         float t=L>0.25?clamp(dot(vPx-vS0,seg)/L,0.0,1.0):0.5;
         float d=mix(vD0,vD1,t)+vBias;
         gl_FragDepth=clamp(1.0-(d-uDepth.x)/(uDepth.y-uDepth.x),0.0,1.0);
-        o=vec4(mix(c.rgb/max(c.a,1e-3),vec3(1.0,0.965,0.894),clamp(vFlash*.8,0.0,1.0)),1.0);}`]
+        o=vec4(mix(c.rgb/max(c.a,1e-3),vec3(1.0,0.965,0.894),clamp(vFlash*.8,0.0,1.0)),1.0);}`],
+    // Battlefield gore on the ground (settlement-gore.js decals3d): blood blots, droplets and pools
+    // are discs lying on the terrain, ground arrows a shaft and fletching. One instance per shape,
+    // built once from the same seeded numbers as the 2D painters; fade, drying colour and pool
+    // growth come from uDay/uNow. Depth-tested against the back pass, no depth write: walls and
+    // buildings in front hide them. Discs are resolution-free (no texture), so zoom and rotation
+    // never repaint them. Types: 0 blood disc (world offsets), 1 blood disc (screen-aligned
+    // offsets, mirrored by the side the corpse faces), 2 coloured disc, 3 shaft, 4 fletching.
+    gore:[`#version 300 es
+      ${CAMERA}
+      in vec2 aCorner;in vec4 aA;in vec3 aB;in vec4 aC;in vec4 aT;in vec3 aCol;
+      uniform float uDay;uniform float uNow;uniform float uKeep;uniform float uMinFade;uniform float uVS;
+      out vec2 vL;out vec4 vColor;flat out float vDisc;
+      vec3 sd(vec3 w){vec2 q=rotq(w.xy);
+        if(uPlan>0.5)return vec3(uV+q*uS,w.z);
+        return vec3(uV.x+(q.x-q.y)*uS*0.8660254,uV.y+(q.x+q.y)*uS*0.5-w.z*uS*0.9,q.x+q.y+0.9*w.z);}
+      vec4 clip(vec3 s){return vec4(s.x/uVp.x*2.0-1.0,1.0-s.y/uVp.y*2.0,1.0-2.0*(s.z-uDepth.x)/(uDepth.y-uDepth.x),1.0);}
+      vec2 rot(vec2 v){return vec2(v.x*uRot.x-v.y*uRot.y,v.x*uRot.y+v.y*uRot.x);}
+      vec2 unrot(vec2 v){return vec2(v.x*uRot.x+v.y*uRot.y,-v.x*uRot.y+v.y*uRot.x);}
+      // (a right, b down) on screen, in ground units -> world offset.
+      vec2 screenGround(vec2 ab){return unrot(uPlan>0.5?ab:vec2(ab.x+ab.y,ab.y-ab.x)*0.70710678);}
+      void main(){
+        float type=aA.x;vec3 A=aA.yzw;
+        float age=max(0.0,uDay-aT.x),k=max(uMinFade,1.0-age/uKeep);
+        if(type<-0.5||uNow<aT.z){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
+        float grow=aT.w>0.0?sqrt(min(1.0,(uNow-aT.z)/aT.w)):1.0;
+        float t=clamp(age/uKeep,0.0,1.0);
+        vec3 blood=vec3(128.0-58.0*t,14.0+10.0*t,12.0+6.0*t)/255.0;
+        vColor=vec4(type<1.5?blood:aCol,aT.y*k);vL=aCorner;
+        if(type<2.5){
+          vec2 off;
+          if(type<0.5)off=aB.xy+aC.xy*grow;
+          else if(type<1.5){vec2 f=rot(aC.zw);float sx=uPlan>0.5?f.x:f.x-f.y;float side=sx>0.0?-1.0:1.0;
+            off=screenGround(vec2(side*(aB.x+aC.x*grow),aB.y+aC.y*grow));}
+          else off=aB.xy;
+          float r=aB.z*(type<1.5?grow:1.0);
+          vec3 s=sd(vec3(A.xy+off+aCorner*r,A.z));
+          s.z+=0.05;   // a hair towards the camera: a flat disc does not sink into a slope
+          gl_Position=clip(s);vDisc=1.0;return;
+        }
+        // Shaft / fletching: screen-space strokes of the 2D painter (drawArrowShaft), anchored at
+        // the buried tip and pointing at the projected tail.
+        vec3 sa=sd(A),sb=sd(aB);vec2 d=sb.xy-sa.xy;float dl=length(d);d=dl>1e-4?d/dl:vec2(0.0,-1.0);
+        vec2 n=vec2(-d.y,d.x);float sc=uVS*0.5;vec2 p0,p1;float w;
+        float L=max(3.0,5.2*sc);vec2 e=sa.xy+d*L;
+        if(type<3.5){p0=sa.xy;p1=e;w=max(0.7,0.75*sc);}
+        else{float f=max(1.0,0.85*sc);p0=e-d*f*0.2;p1=e-d*f*1.4+n*f*0.75*aC.x;w=max(0.8,sc);}
+        vec2 u=p1-p0;float ul=length(u);u=ul>1e-4?u/ul:d;vec2 nn=vec2(-u.y,u.x);
+        float along=aCorner.x*0.5+0.5;
+        vec2 p=mix(p0,p1,along)+nn*aCorner.y*w*0.5;
+        float z=mix(sa.z,sb.z,clamp(along*L/max(dl,1e-3),0.0,1.0))+0.05;
+        gl_Position=clip(vec3(p,z));vDisc=0.0;}`,
+      `#version 300 es
+      precision highp float;in vec2 vL;in vec4 vColor;flat in float vDisc;out vec4 o;
+      void main(){float a=vColor.a;
+        if(vDisc>0.5){float r=length(vL);if(r>1.0)discard;float aa=max(fwidth(r),1e-3);a*=1.0-smoothstep(1.0-aa,1.0,r);}
+        if(a<0.003)discard;o=vec4(vColor.rgb*a,a);}`]
   };
 
   function ensureGL(){
@@ -1936,6 +1992,36 @@
     if(S.canvas.width!==W||S.canvas.height!==H){S.canvas.width=W;S.canvas.height=H}
     S.gl.viewport(0,0,W,H);
   }
+  // Gore ground decals (settlement-gore.js decals3d): the instance buffer is uploaded only where it
+  // changed (marks added, trimmed); one instanced draw. S.goreDrawn tells the 2D gore, drawn right
+  // after the back pass, to skip its ground layers this frame.
+  const GORE_FLOATS=18,GORE_CORNERS=new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]);
+  function drawGoreDecals(gl,r){
+    S.goreDrawn=false;
+    const src=window.ConquerGore?.decals3d?.();if(!src||!src.data)return;
+    let b=S.buf.gore;
+    if(!b||S.goreBytes!==src.data.byteLength){
+      if(!b){b=gl.createBuffer();S.buf.gore=b}
+      gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,src.data,gl.DYNAMIC_DRAW);
+      S.goreBytes=src.data.byteLength;src.clean();
+    }else if(src.dirty[1]>src.dirty[0]){
+      gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferSubData(gl.ARRAY_BUFFER,src.dirty[0]*4,src.data,src.dirty[0],src.dirty[1]-src.dirty[0]);
+      perf().goreDecalFloatsUploaded=src.dirty[1]-src.dirty[0];src.clean();
+    }
+    S.goreDrawn=true;
+    if(!src.count)return;
+    if(!S.buf.goreCorners){S.buf.goreCorners=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,S.buf.goreCorners);gl.bufferData(gl.ARRAY_BUFFER,GORE_CORNERS,gl.STATIC_DRAW)}
+    const gp=S.prog.gore,L=gp.loc,st=GORE_FLOATS*4;useProgram(gl,gp);setCamera(gl,gp,r);
+    gl.uniform1f(L.uDay,src.day);gl.uniform1f(L.uNow,src.now);gl.uniform1f(L.uKeep,src.keep);gl.uniform1f(L.uMinFade,src.minFade);gl.uniform1f(L.uVS,State.view.scale);
+    bindAttrib(gl,gp,'aCorner',S.buf.goreCorners,2,8,0);
+    const inst=[['aA',4,0],['aB',3,16],['aC',4,28],['aT',4,44],['aCol',3,60]];
+    for(const [name,size,off] of inst)bindAttrib(gl,gp,name,b,size,st,off);
+    for(const [name] of inst){const loc=L[name];if(loc!=null&&loc>=0)gl.vertexAttribDivisor(loc,1)}
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    gl.drawArraysInstanced(gl.TRIANGLES,0,6,src.count);
+    gl.depthMask(true);gl.disable(gl.BLEND);
+    perf().goreDecals=src.count;
+  }
   function renderBack(r){
     const gl=S.gl;resizeTo(r);
     gl.clearColor(32/255,36/255,25/255,1);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -1955,6 +2041,8 @@
       bindAttrib(gl,fp,'aPos',S.buf.shadow,3,12,0);gl.drawArrays(gl.TRIANGLES,0,S.buf['shadow#n']/3);
       gl.depthMask(true);gl.disable(gl.BLEND);
     }
+    // battlefield gore on the ground, before the solids: whatever stands in front hides it
+    drawGoreDecals(gl,r);
     // solids, then top-face outlines without polygon offset
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);
     drawMesh(gl,r,'mountains');drawMesh(gl,r,'terrainEdges');drawMesh(gl,r,'buildings');drawMesh(gl,r,'civicCutaway');drawMesh(gl,r,'scatter');drawMesh(gl,r,'castleBody');drawMesh(gl,r,'cutaway');drawMesh(gl,r,'cutawayShell');
@@ -2434,6 +2522,7 @@
     draw();
   }
   window.ConquerWorld3D={active,supported,drawBack,drawFront,registerPerson,figureReady:key=>soldierAtlas.map.has('civ|'+key),
+    goreDecalsDrawn:()=>!!S.goreDrawn,   // this frame's back pass drew the gore ground decals
     drawNightLights3D,drawEmissive,finishFrame,
     pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
     atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>({tiles:soldierAtlas.next,capacity:FIG_COLS*FIG_COLS,resets:soldierAtlas.resets,painted:soldierAtlas.painted}),

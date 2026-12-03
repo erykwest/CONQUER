@@ -44,6 +44,8 @@ on:
       - 'qa/threats-regression.cjs'
       - 'src/settlement-gore.js'
       - 'qa/gore-regression.cjs'
+      - 'src/settlement-lod.js'
+      - 'qa/lod-motion-regression.cjs'
       - 'qa/melee-outnumbered-regression.cjs'
       - 'qa/archer-cadence-regression.cjs'
       - 'index.html'
@@ -89,6 +91,8 @@ on:
       - 'qa/threats-regression.cjs'
       - 'src/settlement-gore.js'
       - 'qa/gore-regression.cjs'
+      - 'src/settlement-lod.js'
+      - 'qa/lod-motion-regression.cjs'
       - 'qa/melee-outnumbered-regression.cjs'
       - 'qa/archer-cadence-regression.cjs'
       - 'index.html'
@@ -128,6 +132,7 @@ jobs:
           node qa/combat-figures-roles-regression.cjs
           node qa/combat-appearance-regression.cjs
           node qa/gore-regression.cjs
+          node qa/lod-motion-regression.cjs
           node qa/combat-selection-regression.cjs
           node qa/mass-battle-regression.cjs
           node qa/patrol-regression.cjs

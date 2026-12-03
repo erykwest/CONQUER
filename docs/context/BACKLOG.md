@@ -15,7 +15,11 @@
 - [x] Bug LOD: le carte non vengono mai ingrandite oltre la loro risoluzione; da vicino figure dal vivo a pieno dettaglio; figure fuori schermo scartate.
 - [x] Zoom alto: cache nitida per livello di zoom (pagine liberate allontanandosi), nessun tetto al dettaglio.
 - [ ] Occlusione delle file coperte (proposta, non decisa).
-- [ ] Zoom e rotazione fluidi: rigoroso oggi ~6,5 (zoom) e ~15 (rotazione) disegni/s; decisione utente sul raffinamento progressivo durante il movimento.
+- [x] Raffinamento progressivo durante zoom/rotazione/pan (autorizzato 03/12): livello vicino ingrandito al massimo 2×, nitido 0,15 s dopo l'arresto (`ConquerLOD.cameraMoving`).
+- [x] Livello di zoom successivo preparato nei tempi morti, solo con camera ferma e scena leggera (draw medio < 16 ms).
+- [x] Sangue, pozze e frecce a terra come decal WebGL nella passata di fondo: coperti da edifici e mura, nitidi a ogni zoom.
+- [ ] Cadaveri come card WebGL con profondità (oggi ancora 2D sopra la passata di fondo: non coperti dagli edifici).
+- [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
 - [x] Araldica del nemico nero-blu.
 
 
