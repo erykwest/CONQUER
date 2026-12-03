@@ -22,7 +22,7 @@ Il report locale completo comprende screenshot dello schieramento, provini di og
 
 ## Scenario DEV e prestazioni (2026-12-02)
 
-La costruzione della battaglia vive ora in `src/dev-campal-battle.js` ed è il pulsante DEV «Campal battle»; il benchmark la richiama (`ConquerCampalBattle.build()`/`orders()`).
+La costruzione della battaglia vive ora in `src/dev-campal-battle.js` ed è il layout di prova DEV «CAMPAL» (selettore in fondo al pannello DEV); il benchmark la richiama (`ConquerCampalBattle.build()`/`orders()`).
 
 Profilo (Chrome trace + CPU profile, Intel Iris Xe): il thread principale era inattivo/fermo su `gl.getError` per ~70%; il processo GPU impiegava ~9,2 s su 10 a rasterizzare il Canvas 2D (`RasterCHROMIUM`) e 0,7 s per il WebGL. Circa 100 000 chiamate 2D per frame: macchie di sangue ~21k, frecce a terra ~11k, figure a vettori ~40k (i ruoli `levySpear`/`levyArcher`/`manAtArms` non entravano nella cache delle pose).
 
