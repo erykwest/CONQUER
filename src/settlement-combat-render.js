@@ -151,9 +151,31 @@
   }
   // The regiment's standard (drawHeraldStandard, settlement-population-figures.js), waving with the day.
   // view (FOOT-VIEWS): the herald's view; the standard is a card in his right hand.
+  // The cloth and its arms (heraldry canvas, clipped) cost ~20 canvas calls a standard, re-rasterised
+  // every frame (CAMPAL-BATTLE profile: 28 standards were the costliest overlay item). The sway is
+  // quantised to STANDARD_SWAYS steps and each step drawn once per livery, arms and zoom.
+  const standardTiles=new Map(),STANDARD_SWAYS=4,STANDARD_TILES_MAX=256;
+  function standardTile(id,livery,regiment){
+    if(typeof heraldStandardWave!=='function'||typeof document==='undefined')return null;
+    const sway=Math.round(heraldStandardWave(id,visualCycleDay()*18)*STANDARD_SWAYS)/STANDARD_SWAYS;
+    const density=Math.max(1,Math.min(devicePixelRatio||1,2)),s=Math.max(State.view.scale,.2);
+    const key=[sway,JSON.stringify(livery),regiment,livery?'':window.__conquerHeraldryCanvas?.signature?.(),s,density].join('|');
+    let tile=standardTiles.get(key);
+    if(tile){standardTiles.delete(key);standardTiles.set(key,tile);return tile}
+    // Room around the foot point: the mast stands at the spear hand, the cloth hangs to its left.
+    const ox=Math.ceil(30*s+12),oy=Math.ceil(46*s+12),w=Math.ceil(50*s+24),h=oy+8;
+    const canvas=document.createElement('canvas');canvas.width=Math.ceil(w*density);canvas.height=Math.ceil(h*density);
+    const tg=canvas.getContext('2d');tg.scale(density,density);
+    drawHeraldStandard(tg,{x:ox,y:oy},id,0,livery,regiment,sway);
+    tile={canvas,ox,oy,w,h};
+    if(standardTiles.size>=STANDARD_TILES_MAX)standardTiles.delete(standardTiles.keys().next().value);
+    standardTiles.set(key,tile);return tile;
+  }
   function drawSquadStandard(p,id,z=.08,view='S',livery=null,regiment=false){
     const base=w2s(p,z),t=typeof footTurn==='function'?footTurn(view):null;
-    const draw=()=>drawHeraldStandard(g,base,id,visualCycleDay()*18,livery,regiment);
+    const tile=standardTile(id,livery,regiment);
+    const draw=tile?()=>g.drawImage(tile.canvas,base.x-tile.ox,base.y-tile.oy,tile.w,tile.h)
+      :()=>drawHeraldStandard(g,base,id,visualCycleDay()*18,livery,regiment);
     if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
   }
   // Foot soldiers' view (FOOT-VIEWS, settlement-population-figures.js): along the path while moving,
@@ -269,6 +291,7 @@
     return true;
   }
   let worldCharacters=null;
+  const FIGURE_TILE_BUDGET=24;
   const queuedFigures=new Set();
   function collectCharacters(){
     const anim=window.ConquerCombatAnim;
@@ -340,7 +363,17 @@
     const anim=window.ConquerCombatAnim;
     if(!anim?.queueFigure)return;
     worldCharacters=collectCharacters();
-    const foot=[];let ready=true;
+    // Every standing foot soldier is a World3D card. A tile missing from the figure atlas is painted
+    // in this frame within FIGURE_TILE_BUDGET (above it the atlas would be re-uploaded whole), else
+    // prewarmed and the figure drawn in 2D for a frame. Before, one missing tile sent the whole army
+    // to 2D: with ~1.8k pose tiles in a melee that was every frame (CAMPAL-BATTLE profile).
+    // A figure whose new pose is not painted yet keeps its last card for those frames (stand-in), so
+    // only figures with no card at all count as missing. A new scene (a battle just built or loaded)
+    // misses dozens of those at once: then they are all painted in this one frame, a single hitch
+    // instead of a second of mostly-2D frames. In a long melee the atlas is full and each clash asks
+    // for dozens of new poses: before the stand-in they all counted, and the unlimited budget painted
+    // them in one 300-450 ms frame (late Campal battle).
+    const foot=[];let missing=0;
     for(const c of worldCharacters){
       if(c.wildlife||c.type==='knight'||c.type==='captain')continue;
       const foe=anim.foeOf(c.unit);
@@ -348,12 +381,11 @@
       pose.appearance=window.ConquerCombatAppearance?.lookOf(c.unit);
       const view=footView(c.p,c.unit,foe);
       foot.push({c,pose,view});
-      if(!c.unit.defeated&&!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view,true))ready=false;
+      if(!c.unit.defeated&&!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view,true))missing++;
     }
-    // Keep both armies in the same painter while new tiles warm up. This
-    // avoids mixed CPU/GPU depth order and texture uploads on the hot frame.
+    const budget={left:missing>3*FIGURE_TILE_BUDGET?Infinity:FIGURE_TILE_BUDGET};
     for(const {c,pose,view} of foot){
-      if(!ready||!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view)){
+      if(!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view,false,budget)){
         anim.drawFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view);
         if(!c.unit.defeated&&c.unit.stats?.hp!==0)window.ConquerWorld3D?.registerPerson?.(c.p,c.z,c.id,c.type);
       }

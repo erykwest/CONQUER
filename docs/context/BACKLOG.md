@@ -7,8 +7,12 @@
 - [x] Gore/frecce a terra in layer cotti; cache pose per leve e armigeri; `sighted` indicizzato; `getError` meno sincrono (1,37 → 4,66 FPS).
 - [x] Cavalieri montati e cartelli stradali da tile; atlante unico LRU per le pose a piedi (mischia +25% nell'A/B).
 - [x] Ricarica casuale per arciere (1,3–2,7 s, media 2 s): niente più raffiche sincrone a ondate.
-- [ ] Pozze dei cadaveri; punti della minimappa; `shoot` delle regole.
-- [ ] Regole di mischia O(amici×nemici) (28 ms mediana a 490 uomini).
+- [x] Pozze dei cadaveri; punti della minimappa; `shoot` delle regole.
+- [x] Regole di mischia su griglia 1 U invece di O(amici×nemici).
+- [x] Figure a piedi WebGL anche in mischia (budget 24 tile/frame, card precedente come sostituto); leve in 3 tuniche (marrone, beige, grigio).
+- [x] Contatore FPS accanto a Seleziona; cadenza di disegno corretta (20–24 → 28–30 FPS a parità di draw).
+- [ ] 30 FPS stabili: draw medio sotto 20 ms anche in mischia densa (oggi 11–25 ms).
+- [ ] Bug LOD segnalato («non torna al LOD alto»): servono passi per riprodurlo.
 
 
 Esito verificato (2026-12-02): preflight browser PASS con 28 reggimenti, 28 alfieri e tutti i 490 uomini/guardaroba; 38 suite locali PASS, audit Lab mirato 16 elementi senza errori o avvisi. Prova sul codice 7e610ec5: 1,38 FPS medi, 0,63 FPS 1% low, 30 s simulati / 87,38 s reali attivi, arresto al primo aggiornamento oltre il 50% di caduti (128 superstiti D, 118 A). 1.050 frecce per esercito e partecipazione in mischia di armigeri/cavalieri su entrambi i lati. Restano sincronizzazione degli arcieri, rilascio del tiro non collegato e discontinuita LOD/pose: registrate, non ottimizzate. Report e dati: pacchetto locale eserciti-corretti-20261202.

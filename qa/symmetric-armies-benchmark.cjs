@@ -31,12 +31,16 @@ async function main(){
   save('config',config);console.log('READY',JSON.stringify({gpu:config.gpu,visible:config.visibleCenters,total:config.initial.length}));
   await page.screenshot({path:path.join(out,'schieramento.png'),timeout:60000});
   const preflight=await page.evaluate(()=>{
-    const calls=[],standards=[],mounted=[];const anim=ConquerCombatAnim,paint=anim.drawFigure,banner=drawHeraldStandard,M2=ConquerMounted2D,mDraw=M2.draw,mView=M2.drawView;
+    const calls=[],standards=[],mounted=[];const anim=ConquerCombatAnim,paint=anim.drawFigure,queue=anim.queueFigure,banner=drawHeraldStandard,M2=ConquerMounted2D,mDraw=M2.draw,mView=M2.drawView;
     anim.drawFigure=function(...a){if(a[3]!=='COMBAT_TILE')calls.push({id:a[3],type:a[2],look:a[6]?.appearance});return paint.apply(this,a)};
+    // Foot soldiers drawn as World3D cards (settlement-combat-render.js drawWorldFigures) count too.
+    anim.queueFigure=function(...a){const ok=queue.apply(this,a);if(ok&&!a[8])calls.push({id:a[3],type:a[2],look:a[6]?.appearance,card:true});return ok};
     drawHeraldStandard=function(...a){standards.push({id:a[2],livery:a[4]});return banner.apply(this,a)};
+    // Cached standards (settlement-combat-render.js standardTile) only read their sway each frame.
+    const sway=heraldStandardWave;heraldStandardWave=function(...a){standards.push({id:a[0],cached:true});return sway.apply(this,a)};
     M2.draw=function(...a){mounted.push({mode:'profile',equipment:a[4]});return mDraw.apply(this,a)};
     M2.drawView=function(...a){mounted.push({mode:'view',equipment:a[4]});return mView.apply(this,a)};
-    try{draw()}finally{anim.drawFigure=paint;drawHeraldStandard=banner;M2.draw=mDraw;M2.drawView=mView}
+    try{draw()}finally{anim.drawFigure=paint;anim.queueFigure=queue;drawHeraldStandard=banner;heraldStandardWave=sway;M2.draw=mDraw;M2.drawView=mView}
     return {calls,standards,mounted,regiments:ConquerFormationGame.regiments(),flags:State.combat.units.concat(State.combat.enemy).filter(u=>u.standardBearer).map(u=>u.id),world:ConquerWorld3D.status()};
   });
   save('preflight',preflight);

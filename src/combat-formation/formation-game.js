@@ -23,6 +23,14 @@
     return snapshot;
   }
   function livingFoe(e){return!!e&&!e.defeated&&!e.neutral&&!e.routing&&!(e.stats&&e.stats.hp<=0)}
+  let freeTick=-1;const free=[];
+  function freeFoes(){
+    if(freeTick!==ticks){
+      freeTick=ticks;free.length=0;const C=combat();
+      for(const list of [C?.units?.()||[],C?.enemy?.()||[]])for(const e of list)if(!e.regimentId&&livingFoe(e))free.push(e);
+    }
+    return free;
+  }
   const world={
     // whole-footprint checks sample this; it is the same test the Combat Engine applies to a
     // soldier's footprint (cliffClearForFootprint)
@@ -40,10 +48,12 @@
       const pts=legs?.[0]?.points;
       return pts&&pts.length>1?pts.map(p=>({x:p.x,y:p.y})):null;
     },
+    // Regiment soldiers come from the engine's own hash: here only the hostiles outside regiments,
+    // listed once per tick (before: both rosters concatenated and scanned for every man, ~20% of
+    // the frame while 28 regiments charged in the Campal battle).
     nearestFoe(x,y,R,side){
       let best=null,bd=R*R;
-      const C=combat(),all=(C?.units?.()||[]).concat(C?.enemy?.()||[]);
-      for(const e of all){if(!livingFoe(e)||e.regimentId||(e.faction||'realm')===(side||'realm'))continue;const d=(e.x-x)**2+(e.y-y)**2;if(d<bd){bd=d;best=e}}
+      for(const e of freeFoes()){if(!livingFoe(e)||(e.faction||'realm')===(side||'realm'))continue;const d=(e.x-x)**2+(e.y-y)**2;if(d<bd){bd=d;best=e}}
       return best;
     },
     nearestThreat(x,y,side){return world.nearestFoe(x,y,60,side)},

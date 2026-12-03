@@ -291,16 +291,36 @@
   const RELOAD_MEAN=2,RELOAD_SPREAD=.7;
   const reloadTime=()=>RELOAD_MEAN*(1-RELOAD_SPREAD/2+RELOAD_SPREAD*Math.random());
   function shoot(dt,shooters,targets,visibleFn){
+    // The valid targets and their ground heights are the same for every shooter of this call: found
+    // once, not per shooter-target pair (140 archers x 245 foes in the Campal battle, where the
+    // per-pair object copy and terrain sample were ~13% of the frame). Same rule as shooterRange.
+    const valid=[];
+    for(const e of targets){
+      if(!e.post)if(!living(e)||e.routing||e.neutral)continue;   // tower posts are always valid targets
+      valid.push(e);
+    }
+    const heightsBy=new Map();
+    const heightOf=(shooter,e)=>{
+      if(e.h!=null)return e.h;
+      let heights=heightsBy.get(shooter.terrainAt);
+      if(!heights){heights=new Map();heightsBy.set(shooter.terrainAt,heights)}
+      let h=heights.get(e);if(h===undefined){h=shooter.terrainAt(e);heights.set(e,h)}
+      return h;
+    };
+    const base=PROFILES.archer.range;
     for(const shooter of shooters){
       const owner=shooter.owner;
       if(owner&&(!living(owner)||owner.defeated||owner.routing||owner.engaged||owner.climbing))continue;
       let target=null,best=Infinity;
-      for(const e of targets){
-        if(!e.post)if(!living(e)||e.routing||e.neutral)continue;   // tower posts are always valid targets
-        const d=Math.hypot(shooter.x-e.x,shooter.y-e.y);
-        if(d>shooterRange(shooter,{...e,h:e.h??shooter.terrainAt(e)})||d>=best)continue;
+      for(const e of valid){
+        const dx=shooter.x-e.x,dy=shooter.y-e.y,d2=dx*dx+dy*dy;
+        if(d2>=best)continue;
+        if(!e.post&&!living(e))continue;   // killed by an earlier shooter of this call
+        let targetH=heightOf(shooter,e);if(!Number.isFinite(targetH))targetH=e.height??0;
+        const range=Math.max(1,base+shooter.h-targetH);
+        if(d2>range*range)continue;
         if(!visibleFn(e,shooter))continue;
-        target=e;best=d;
+        target=e;best=d2;
       }
       if(!shooter.clock)shooter.clock=0;
       // idle: seconds without a target (the garrison moves archers with nothing to shoot at).
@@ -349,6 +369,25 @@
     if(meleeFlashes.length>50)meleeFlashes.shift();
     meleeFlashes.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,at:elapsed});
   }
+  // 1 U buckets of the men who can be in contact (alive, not routing, keep): see update().
+  const CELL_ROW=1<<16;
+  function contactGrid(list,keep){
+    const grid=new Map();
+    for(const u of list){
+      if(!living(u)||u.routing||!keep(u)||!Number.isFinite(u.x)||!Number.isFinite(u.y))continue;
+      const k=Math.floor(u.x)*CELL_ROW+Math.floor(u.y);let cell=grid.get(k);
+      if(!cell){cell=[];grid.set(k,cell)}cell.push(u);
+    }
+    return grid;
+  }
+  const NEAR=[];
+  function nearby(grid,u){
+    NEAR.length=0;
+    if(!Number.isFinite(u.x)||!Number.isFinite(u.y))return NEAR;
+    const cx=Math.floor(u.x),cy=Math.floor(u.y);
+    for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const cell=grid.get((cx+ox)*CELL_ROW+cy+oy);if(cell)for(const v of cell)NEAR.push(v)}
+    return NEAR;
+  }
   function update(dt,friendly,enemy,shooters,visibleFn,canContact=()=>true,enemyShooters=[],enemyVisibleFn=visibleFn){
     if(!Number.isFinite(dt)||dt<=0)return;
     dt=Math.min(dt,.25);elapsed+=dt;
@@ -362,10 +401,14 @@
       u.engaged=false;
       if(u.routing||u.neutral)attackTimers.delete(u);
     }
+    // Contact is under 1 U: each side is bucketed in a 1 U grid and a man looks only at the 3x3
+    // cells around him (before: every pair, ~120k distances per update with 245 a side). Life,
+    // rout and canContact are still read at the time of the check, as the pair loop did.
+    const enemyGrid=contactGrid(enemy,b=>!b.neutral),friendlyGrid=contactGrid(friendly,()=>true);
     for(const a of friendly){
       if(!living(a)||a.routing)continue;
       let nearest=null,gap=1;
-      for(const b of enemy){
+      for(const b of nearby(enemyGrid,a)){
         if(!living(b)||b.routing||b.neutral)continue;
         const distance=Math.hypot(a.x-b.x,a.y-b.y);
         if(distance<gap&&canContact(a,b)){nearest=b;gap=distance}
@@ -382,7 +425,7 @@
     for(const b of enemy){
       if(!living(b)||b.routing||b.neutral||b.engaged)continue;
       let nearest=null,gap=1;
-      for(const a of friendly){
+      for(const a of nearby(friendlyGrid,b)){
         if(!living(a)||a.routing)continue;
         const distance=Math.hypot(a.x-b.x,a.y-b.y);
         if(distance<gap&&canContact(a,b)){nearest=a;gap=distance}

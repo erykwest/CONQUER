@@ -105,8 +105,16 @@ window.ConquerMinimap=(()=>{
     g.fillRect(-w/2,-h/2,w,h);g.strokeRect(-w/2,-h/2,w,h);
     g.restore();
   }
+  // Dots of the same size and colours share one path (one fill and one stroke per group): a battle
+  // of 490 men was ~1.5k canvas calls per minimap paint (CAMPAL-BATTLE profile).
   function drawMilitaryMap(){
     const contacts=window.ConquerCombat?.mapContacts?.()||[];
+    const groups=new Map();
+    const add=(unit,radius,fill,stroke)=>{
+      const key=radius+'|'+fill+'|'+stroke;let list=groups.get(key);
+      if(!list){list={radius,fill,stroke,points:[]};groups.set(key,list)}
+      list.points.push(toMap(unit));
+    };
     for(const unit of contacts){
       if(!valid(unit))continue;
       const isEnemy=unit.side==='enemy';
@@ -114,8 +122,13 @@ window.ConquerMinimap=(()=>{
         unit.kind==='knight'||unit.kind==='captain'?'#ffd27a':
         unit.kind==='patrol'?'#a7dadd':'#a8d3fc';
       const radius=unit.kind==='squad'?3.25:unit.kind==='knight'||unit.kind==='captain'?3:2.45;
-      if(unit.selected)dot(unit,radius+2.2,'#f8df93','#22251c');
-      dot(unit,radius,color,isEnemy?'#4d211e':'#233947');
+      if(unit.selected)add(unit,radius+2.2,'#f8df93','#22251c');
+      add(unit,radius,color,isEnemy?'#4d211e':'#233947');
+    }
+    for(const {radius,fill,stroke,points} of groups.values()){
+      g.beginPath();
+      for(const p of points){g.moveTo(p.x+radius,p.y);g.arc(p.x,p.y,radius,0,Math.PI*2)}
+      g.fillStyle=fill;g.fill();g.strokeStyle=stroke;g.lineWidth=1;g.stroke();
     }
   }
   function footprint(s){

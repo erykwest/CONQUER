@@ -23,9 +23,9 @@
         benchmarkGroup:group.label,benchmarkBlock:block,x:CX+sign*(group.depth+Math.floor(i/group.cols)*sy),
         y:CY+group.centers[block]+(i%group.cols-(group.cols-1)/2)*sx,target:null,facing:sign<0?0:Math.PI};
       if(group.role==='levySpear'||group.role==='levyArcher'){
-        const type=group.role==='levySpear'?'peasant':'artisan',pal=ConquerWardrobe.classPalette(type),h=peasantHash(lookId);
-        u.wardrobeColors=[pal[h%pal.length],pal[(h+2)%pal.length]];
-        u.wardrobeOutfit=levyOutfit({id:lookId,kind:type,sex:'male',age:'adult',colors:u.wardrobeColors});
+        // One of the three levy tunics (brown, beige, grey: ConquerCombatAppearance.LEVY_TUNICS).
+        const look=ConquerCombatAppearance.levyLook(group.role,lookId);
+        u.wardrobeColors=look.colors;u.wardrobeOutfit=look.outfit;
       }
       if(group.role==='manAtArms')u.manAtArmsKit=manAtArmsKit(lookId);
       if(knight)u.equipment={helmet:'greathelm',shield:'kite',crest:knightCrestKind(lookId)};
@@ -78,12 +78,25 @@
     if(out.some(o=>!o.result?.ok))throw Error('Invalid regiment orders');
     return out;
   }
-  // DEV button: build, give the opening orders and run the clock at 1×.
+  // DEV button: build, then wait for the scene to settle (World3D rebakes the field and paints the
+  // figure tiles: ~1.5 s of slow frames on a laptop) before the opening orders and the clock at 1×,
+  // so the battle itself starts at full frame rate. Settled = 6 frames in a row under 40 ms, or 4 s.
   function start(){
     const roster=build();
-    orders(roster.regiments);
-    const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
-    if(typeof status==='function')status('Campal battle · 245 contro 245, 28 reggimenti');
+    if(typeof status==='function')status('Campal battle · preparazione del campo…');
+    const go=()=>{
+      orders(roster.regiments);
+      const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
+      if(typeof status==='function')status('Campal battle · 245 contro 245, 28 reggimenti');
+    };
+    if(typeof requestAnimationFrame!=='function'){go();return roster}
+    const begin=performance.now();let last=begin,calm=0;
+    const wait=now=>{
+      calm=now-last<40?calm+1:0;last=now;
+      if(typeof draw==='function')draw();
+      if(calm>=6||now-begin>4000)go();else requestAnimationFrame(wait);
+    };
+    requestAnimationFrame(wait);
     return roster;
   }
   window.ConquerCampalBattle={GROUPS,build,orders,start};

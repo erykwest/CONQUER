@@ -40,7 +40,8 @@
     if(corpses.length>MAX_CORPSES)corpses.splice(0,corpses.length-MAX_CORPSES);
     if(window.__conquerPerf)window.__conquerPerf.goreMarks=stains.length+arrows.length+corpses.length;
   }
-  function reset(){stains.length=0;arrows.length=0;corpses.length=0;serial=0}
+  // Baked ground layers (groundMarks) are dropped too: they would keep the old marks' pixels.
+  function reset(){stains.length=0;arrows.length=0;corpses.length=0;serial=0;for(const l of [stainLayer,arrowLayer,poolLayer])l.key=''}
   function setEnabled(on){
     enabled=!!on;
     try{localStorage.setItem(STORE_KEY,enabled?'1':'0')}catch{}
@@ -406,8 +407,11 @@
   // A layer is rebuilt on camera/size change, every 0.05 game days (fade), or when marks are
   // trimmed; new marks are added incrementally; marks still appearing are drawn live.
   const stainLayer={canvas:null,g:null,key:'',baked:new WeakSet(),count:0},arrowLayer={canvas:null,g:null,key:'',baked:new WeakSet(),count:0};
+  // Corpse pools too, once grown (2.5 s after poolAt): ~1.7k live calls a frame late in a battle.
+  const poolLayer={canvas:null,g:null,key:'',baked:new WeakSet(),count:0};
+  const poolSettled=(c,now)=>now>=c.poolAt+2.5;
   const settled=(m,now)=>now>=m.showAt&&(m.kind!=='pool'||now-m.showAt>=2.5);
-  function groundMarks(list,paint,layer,day,now,bounds){
+  function groundMarks(list,paint,layer,day,now,bounds,isSettled=settled){
     const main=ctx,C=main&&main.canvas;
     if(!C||typeof document==='undefined'||!main.getTransform){for(const m of list)paint(m,day,now,bounds);return}
     const v=S()?.view||{};
@@ -423,7 +427,7 @@
     let bake=null,live=null;
     for(const m of list){
       if(layer.baked.has(m))continue;
-      if(settled(m,now))(bake||(bake=[])).push(m);else(live||(live=[])).push(m);
+      if(isSettled(m,now))(bake||(bake=[])).push(m);else(live||(live=[])).push(m);
     }
     if(bake){
       const t=main.getTransform();
@@ -444,7 +448,7 @@
     groundMarks(stains,drawSplat,stainLayer,day,now,bounds);
     groundMarks(arrows,drawGroundArrow,arrowLayer,day,now,bounds);
     const order=typeof viewDepthPoint==='function'?corpses.slice().sort((a,b)=>viewDepthPoint(a)-viewDepthPoint(b)):corpses;
-    for(const c of order)drawCorpse(c,day,now,bounds,'pool');
+    groundMarks(order,(c,d,n,b)=>drawCorpse(c,d,n,b,'pool'),poolLayer,day,now,bounds,poolSettled);
     for(const c of order)drawCorpse(c,day,now,bounds,'body');
     ctx.restore();
   }

@@ -72,7 +72,15 @@
   // Per-individual looks (levies, men-at-arms: PR #326) are part of the tile key; the signature
   // is computed once per appearance object.
   const appearanceSig=new WeakMap();
-  const lookKey=a=>{if(!a||typeof a!=='object')return '';let k=appearanceSig.get(a);if(k===undefined){k=JSON.stringify(a);appearanceSig.set(a,k)}return k};
+  // Only the roles drawn from the look sign it in full (levies: one of three tunics; men-at-arms:
+  // kit); archers and spearmen are drawn by type and livery, so their key keeps just the standard.
+  const LOOK_ROLES=new Set(['levySpear','levyArcher','manAtArms']);
+  const lookKey=a=>{
+    if(!a||typeof a!=='object')return '';
+    let k=appearanceSig.get(a);
+    if(k===undefined){k=LOOK_ROLES.has(a.troopRole)?JSON.stringify(a):'sb'+(a.standardBearer?1:0);appearanceSig.set(a,k)}
+    return k;
+  };
   const TILE_TYPES=new Set(['spearman','pikeman','herald','archer','axeman','levySpear','levyArcher','manAtArms']);
   function poseTile(type,livery,pose,view){
     if(!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return null;
@@ -87,16 +95,28 @@
     const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
     return{key,paint};
   }
-  function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false){
+  // budget (optional, {left}): how many missing tiles this frame may still paint into the World3D
+  // atlas; past it the tile is prewarmed in idle time and the figure keeps, for those frames, the
+  // last card it showed (stand-in: one pose late, never a 2D repaint); with no card yet the caller
+  // paints it in 2D. prepareOnly answers "can it be a card this frame?" (ready or stand-in).
+  // At the 'dot' tier the figure is a dot, never a card (ConquerLOD).
+  const shownTile=new Map();   // figure id -> last tile key drawn as a card
+  function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
     const world=window.ConquerWorld3D;
-    if(!world?.figure)return false;
+    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot')return false;
     const tile=poseTile(type,livery,pose,view);if(!tile)return false;
-    if(world.figureReady&&!world.figureReady(tile.key)){
-      world.prewarmFigures([tile]);return false;
+    let key=tile.key;
+    if(world.figureReady&&!world.figureReady(key)){
+      const last=shownTile.get(id),standIn=last!==undefined&&world.figureReady(last);
+      if(prepareOnly)return standIn;
+      if(budget&&budget.left>0)budget.left--;
+      else{world.prewarmFigures([tile]);if(!standIn)return false;key=last}
     }
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
-    return world.figure(p,z+bobZ,tile.key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash});
+    const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash});
+    if(queued)shownTile.set(id,key);
+    return queued;
   }
   // In a large melee most tiles are per-individual (levy looks), so the cache is built for churn:
   // - every tile is a 64x64 slot of ONE atlas canvas (hundreds of small canvases each became a
@@ -188,6 +208,8 @@
   function drawFigure(p,z,type,id,phase,livery,pose,view='S',unmasked=false){
     if(!pose)return drawSoldierFigure(p,z,type,id,phase,livery,view);
     if(pose.alpha<=0)return;
+    // Far away a soldier is a dot (ConquerLOD.militaryTier), whatever his role.
+    if(!unmasked&&window.ConquerLOD?.militaryTier()==='dot')return drawSoldierFigure(p,z,type,id,phase,livery,view);
     if(!unmasked&&window.ConquerWorld3D?.figureReady){
       const tile=poseTile(type,livery,pose,view);
       if(tile&&drawCachedPose(p,z,tile,pose)!==false)return;
@@ -314,7 +336,7 @@
     drawFigureHand(base.x-bodyW*.40,bodyY+bodyH*.13,scale);   // sword hand (right, screen left) swings with the blade
     ctx.restore();
   }
-  function reset(){lastEventEnd=-1e9}
+  function reset(){lastEventEnd=-1e9;shownTile.clear()}
   window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
     setClock(t){clockOverride=Number.isFinite(t)?t:null},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
