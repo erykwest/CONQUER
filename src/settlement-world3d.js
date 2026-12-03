@@ -191,7 +191,30 @@
       precision highp float;in vec2 vL;in vec4 vColor;flat in float vDisc;out vec4 o;
       void main(){float a=vColor.a;
         if(vDisc>0.5){float r=length(vL);if(r>1.0)discard;float aa=max(fwidth(r),1e-3);a*=1.0-smoothstep(1.0-aa,1.0,r);}
-        if(a<0.003)discard;o=vec4(vColor.rgb*a,a);}`]
+        if(a<0.003)discard;o=vec4(vColor.rgb*a,a);}`],
+    // Corpses (settlement-gore.js corpses3d): one card each, textured with the corpse's own tile
+    // (the 2D path's cache: zoom tier, never enlarged at rest; mipmaps when zooming out). A corpse
+    // lies on the ground, so each pixel takes the depth of the ground under it (screen rows below
+    // the feet are nearer, rows above farther), never more than uBack behind the feet (the arrows
+    // and the rolled head stand up a little), plus uLift: walls, houses and soldiers in front hide
+    // it, the corpse hides the legs of whoever stands behind it. uAlpha: fade-in and the two-day
+    // fade; uCut: the texture alpha below which a pixel is dropped (higher while writing depth).
+    corpse:[`#version 300 es
+      ${CAMERA}
+      in vec2 aCorner;uniform vec3 uAnchor;uniform float uSize;
+      out vec2 vUV;out float vD;flat out float vA;
+      void main(){
+        vec2 q=rotq(uAnchor.xy),px=aCorner*uSize*uS;
+        vA=uPlan>0.5?uAnchor.z:q.x+q.y+0.9*uAnchor.z;
+        vD=uPlan>0.5?vA:vA+2.0*px.y/uS;
+        gl_Position=cam(uAnchor,px);vUV=aCorner+0.5;}`,
+      `#version 300 es
+      precision highp float;in vec2 vUV;in float vD;flat in float vA;
+      uniform sampler2D uTex;uniform vec2 uDepth;uniform float uAlpha;uniform float uCut;uniform float uBack;uniform float uLift;out vec4 o;
+      void main(){vec4 c=texture(uTex,vUV);if(c.a<uCut)discard;
+        float d=max(vD,vA-uBack)+uLift;
+        gl_FragDepth=clamp(1.0-(d-uDepth.x)/(uDepth.y-uDepth.x),0.0,1.0);
+        o=c*uAlpha;}`]
   };
 
   function ensureGL(){
@@ -213,7 +236,7 @@
         S.prog[name]={p,loc,vao};
       }
       S.aniso=gl.getExtension('EXT_texture_filter_anisotropic');
-      c.addEventListener('webglcontextlost',e=>{e.preventDefault();S.gl=null;S.errorFence=null;S.failed='context-lost'});
+      c.addEventListener('webglcontextlost',e=>{e.preventDefault();S.gl=null;S.errorFence=null;S.failed='context-lost';S.corpseTex?.clear()});
       S.canvas=c;S.gl=gl;
       return gl;
     }catch(err){S.failed=String(err?.message||err);console.warn('World 3D unavailable:',S.failed);return null}
@@ -643,6 +666,9 @@
   }
   function uploadTexture(gl,name,source){
     let t=S.tex[name];if(!t){t=gl.createTexture();S.tex[name]=t}
+    uploadInto(gl,t,source);
+  }
+  function uploadInto(gl,t,source){
     gl.bindTexture(gl.TEXTURE_2D,t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
@@ -2022,6 +2048,40 @@
     gl.depthMask(true);gl.disable(gl.BLEND);
     perf().goreDecals=src.count;
   }
+  // Corpses (settlement-gore.js corpses3d): one depth-tested card per visible corpse, drawn back to
+  // front after the solids and trees. Each tile canvas is uploaded once (a tile is never repainted:
+  // a new zoom tier is a new canvas); textures of tiles not drawn for CORPSE_TEX_STALE frames are
+  // deleted. S.goreCorpsesDrawn tells the 2D gore to skip its body pass this frame.
+  const CORPSE_QUAD=new Float32Array([-.5,-.5,.5,-.5,.5,.5,-.5,-.5,.5,.5,-.5,.5]),CORPSE_TEX_STALE=60;
+  function drawCorpseCards(gl,r){
+    S.goreCorpsesDrawn=false;
+    const tex=S.corpseTex||(S.corpseTex=new Map()),frame=S.corpseFrame=(S.corpseFrame||0)+1;
+    const list=window.ConquerGore?.corpses3d?.();
+    if(list){
+      S.goreCorpsesDrawn=true;
+      let uploads=0;
+      if(list.length){
+        if(!S.buf.corpseQuad){S.buf.corpseQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,S.buf.corpseQuad);gl.bufferData(gl.ARRAY_BUFFER,CORPSE_QUAD,gl.STATIC_DRAW)}
+        const cp=S.prog.corpse,L=cp.loc;useProgram(gl,cp);setCamera(gl,cp,r);
+        bindAttrib(gl,cp,'aCorner',S.buf.corpseQuad,2,8,0);
+        gl.activeTexture(gl.TEXTURE0);gl.uniform1i(L.uTex,0);gl.uniform1f(L.uBack,.3);gl.uniform1f(L.uLift,.12);
+        gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+        for(const k of list){
+          let e=tex.get(k.tile);
+          if(!e){e={tex:gl.createTexture(),frame};uploadInto(gl,e.tex,k.tile);tex.set(k.tile,e);uploads++}
+          e.frame=frame;gl.bindTexture(gl.TEXTURE_2D,e.tex);
+          gl.uniform3f(L.uAnchor,k.x,k.y,k.z);gl.uniform1f(L.uSize,k.size);gl.uniform1f(L.uAlpha,k.alpha);
+          // Opaque corpses write depth (soldiers behind them sort against them); fading ones only blend.
+          const solid=k.alpha>.5;gl.depthMask(solid);gl.uniform1f(L.uCut,solid?.3:.01);
+          gl.drawArrays(gl.TRIANGLES,0,6);
+        }
+        gl.depthMask(true);gl.disable(gl.BLEND);
+      }
+      const p=perf();p.goreCorpseCards=list.length;p.goreCorpseUploads=uploads;
+    }
+    if(frame%30===0)for(const [t,e] of tex)if(frame-e.frame>CORPSE_TEX_STALE){gl.deleteTexture(e.tex);tex.delete(t)}
+    perf().goreCorpseTextures=tex.size;
+  }
   function renderBack(r){
     const gl=S.gl;resizeTo(r);
     gl.clearColor(32/255,36/255,25/255,1);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -2058,6 +2118,8 @@
       const b=S.buf.trees;bindAttrib(gl,sp,'aAnchor',b,3,32,0);bindAttrib(gl,sp,'aCorner',b,2,32,12);bindAttrib(gl,sp,'aSize',b,1,32,20);bindAttrib(gl,sp,'aUV',b,2,32,24);
       gl.drawArrays(gl.TRIANGLES,0,S.buf['trees#n']/8);
     }
+    // battlefield corpses: depth-tested cards, hidden by the solids in front
+    drawCorpseCards(gl,r);
   }
   // Light is composited AFTER the Canvas ambient tint, while reusing the 3D
   // back/front depth buffer. Clearing only colour preserves occlusion by masonry and soldiers.
@@ -2522,7 +2584,8 @@
     draw();
   }
   window.ConquerWorld3D={active,supported,drawBack,drawFront,registerPerson,figureReady:key=>soldierAtlas.map.has('civ|'+key),
-    goreDecalsDrawn:()=>!!S.goreDrawn,   // this frame's back pass drew the gore ground decals
+    goreDecalsDrawn:()=>enabled&&!!S.goreDrawn,          // this frame's back pass drew the gore ground decals
+    goreCorpsesDrawn:()=>enabled&&!!S.goreCorpsesDrawn,  // ...and the corpses (2D body pass skipped)
     drawNightLights3D,drawEmissive,finishFrame,
     pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
     atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>({tiles:soldierAtlas.next,capacity:FIG_COLS*FIG_COLS,resets:soldierAtlas.resets,painted:soldierAtlas.painted}),

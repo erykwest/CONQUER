@@ -18,7 +18,8 @@
 - [x] Raffinamento progressivo durante zoom/rotazione/pan (autorizzato 03/12): livello vicino ingrandito al massimo 2×, nitido 0,15 s dopo l'arresto (`ConquerLOD.cameraMoving`).
 - [x] Livello di zoom successivo preparato nei tempi morti, solo con camera ferma e scena leggera (draw medio < 16 ms).
 - [x] Sangue, pozze e frecce a terra come decal WebGL nella passata di fondo: coperti da edifici e mura, nitidi a ogni zoom.
-- [ ] Cadaveri come card WebGL con profondità (oggi ancora 2D sopra la passata di fondo: non coperti dagli edifici).
+- [x] Cadaveri come card WebGL con profondità: coperti da edifici e mura, coprono le gambe di chi sta dietro (stesse tile del 2D; restano 2D solo al livello «punto»).
+- [ ] Card dei cadaveri in un atlante (oggi una texture e un draw per cadavere).
 - [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
 - [x] Araldica del nemico nero-blu.
 

@@ -383,11 +383,17 @@
   function paintCorpseTile(c,p,z,base,side,tier,density,cached,key,prefetch=false){
     const view=State.view,tile=document.createElement('canvas');
     const pad=Math.ceil((40*tier*.5+12)*density);
-    tile.width=tile.height=pad*2;tile.tier=tier;tile.prefetched=prefetch;
+    tile.width=tile.height=pad*2;tile.tier=tier;tile.density=density;tile.prefetched=prefetch;
     tileStats[prefetch?'prefetchPaints':'drawPaints']++;
     const g=tile.getContext('2d');
     g.setTransform(density,0,0,density,pad-density*base.x,pad-density*base.y);
-    try{State.view={...view,scale:tier};withRenderContext(g,()=>drawCorpseAt(c,p,z,base,side,1))}
+    // The body painters project the feet themselves (w2s): at the tier's scale the view is shifted
+    // so that the feet land on `base`, where the head, weapon and wounds are drawn.
+    try{
+      State.view={...view,scale:tier};
+      const feet=w2s(p,z);State.view.x+=base.x-feet.x;State.view.y+=base.y-feet.y;
+      withRenderContext(g,()=>drawCorpseAt(c,p,z,base,side,1));
+    }
     finally{State.view=view}
     if(cached.size>=CORPSE_TIERS)cached.delete(cached.keys().next().value);
     cached.set(key,tile);
@@ -442,6 +448,8 @@
       if(tile.prefetched){tile.prefetched=false;tileStats.prefetchHits++}
     }
     else tile=paintCorpseTile(c,p,z,base,side,tier,density,cached,key);
+    // World3D corpse cards (corpses3d): the tile, the feet in the world, the tile's side in ground units.
+    if(cardSink){cardSink.push({tile,x:p.x,y:p.y,z:terrainElevation(p)+z,size:tile.width/(density*(typeof U==='number'?U:12)*tile.tier),alpha});return}
     const width=tile.width/density*(view.scale/tile.tier);
     ctx.save();ctx.globalAlpha*=alpha;
     ctx.drawImage(tile,base.x-width/2,base.y-width/2,width,width);
@@ -639,6 +647,21 @@
     return{data:decals.data,count:decals.next*DECAL_BLOCK,dirty:decals.dirty,
       clean:()=>{decals.dirty=[Infinity,0]},day:today(),now:realNow(),keep:KEEP_DAYS,minFade:MIN_FADE};
   }
+  // Called by the 3D back pass every frame: the visible corpses as depth-tested cards (walls and
+  // houses in front hide them, soldiers sort against them), back to front, with the same tiles,
+  // culling, fade and side as the 2D body pass, which draw() then skips (goreCorpsesDrawn).
+  // null when gore is off or the corpses are dots (2D).
+  let cardSink=null;
+  const corpseOrder=()=>typeof viewDepthPoint==='function'?corpses.slice().sort((a,b)=>viewDepthPoint(a)-viewDepthPoint(b)):corpses;
+  function corpses3d(){
+    if(!enabled||typeof drawSoldierFigureUnmasked!=='function'||window.ConquerLOD?.militaryTier?.()==='dot')return null;
+    const out=[];if(!corpses.length)return out;
+    const day=today(),now=realNow(),rect=typeof wrap!=='undefined'?wrap.getBoundingClientRect():{width:1e5,height:1e5};
+    const bounds={w:rect.width+40,h:rect.height+40};
+    try{cardSink=out;for(const c of corpseOrder())drawCorpse(c,day,now,bounds,'body')}
+    finally{cardSink=null}
+    return out;
+  }
   function draw(){
     if(!enabled||(!stains.length&&!arrows.length&&!corpses.length))return;
     const day=today();
@@ -654,9 +677,9 @@
       groundMarks(stains,drawSplat,stainLayer,day,now,bounds);
       groundMarks(arrows,drawGroundArrow,arrowLayer,day,now,bounds);
     }
-    const order=typeof viewDepthPoint==='function'?corpses.slice().sort((a,b)=>viewDepthPoint(a)-viewDepthPoint(b)):corpses;
+    const order=corpseOrder();
     if(!gpu)groundMarks(order,(c,d,n,b)=>drawCorpse(c,d,n,b,'pool'),poolLayer,day,now,bounds,poolSettled);
-    for(const c of order)drawCorpse(c,day,now,bounds,'body');
+    if(!window.ConquerWorld3D?.goreCorpsesDrawn?.())for(const c of order)drawCorpse(c,day,now,bounds,'body');
     ctx.restore();
     if(window.ConquerLOD?.prefetchAllowed?.())prefetchCorpses();else shownCorpses.clear();
   }
@@ -700,7 +723,7 @@
   if(typeof document!=='undefined'&&document.addEventListener){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindToggle);else bindToggle();
   }
-  window.ConquerGore={hit,miss,died,draw,reset,addStain,addArrow,addCorpse,drawLabSample,decals3d,
+  window.ConquerGore={hit,miss,died,draw,reset,addStain,addArrow,addCorpse,drawLabSample,decals3d,corpses3d,
     enabled:()=>enabled,setEnabled,
     count:()=>stains.length+arrows.length+corpses.length,
     snapshot:()=>({stains:stains.slice(),arrows:arrows.slice(),corpses:corpses.slice()}),

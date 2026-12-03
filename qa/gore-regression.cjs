@@ -58,6 +58,19 @@ assert.ok(calls.includes('body'),'corpses are drawn with the game figure');
 const rasterBodies=calls.filter(c=>c==='body').length;
 G.draw();
 assert.equal(calls.filter(c=>c==='body').length,rasterBodies,'static corpses reuse rasterized bodies');
+// World 3D: the corpses are depth-tested cards of the back pass (hidden by the buildings in front),
+// with the same cached tiles; the 2D body pass is skipped when the 3D pass drew them.
+{const cards=G.corpses3d();
+assert.ok(Array.isArray(cards)&&cards.length>0,'visible corpses become 3D cards');
+const k=cards[0];
+assert.ok(k.tile&&k.tile.tier>0&&Number.isFinite(k.x)&&Number.isFinite(k.z)&&k.size>0&&k.alpha>0&&k.alpha<=1,'card: tile, feet in the world, size in ground units, alpha');
+assert.equal(calls.filter(c=>c==='body').length,rasterBodies,'3D cards reuse the rasterized 2D tiles');
+context.window.ConquerWorld3D={goreDecalsDrawn:()=>true,goreCorpsesDrawn:()=>true};calls.length=0;
+G.draw();assert.ok(!calls.includes('drawImage'),'no 2D corpse bodies when the 3D pass drew them');
+delete context.window.ConquerWorld3D;
+context.window.ConquerLOD={militaryTier:()=>'dot'};
+assert.equal(G.corpses3d(),null,'dot tier: corpses stay 2D');
+delete context.window.ConquerLOD;}
 const count=G.count();
 State.clock.day=7.01;G.draw();
 assert.equal(G.count(),0,'everything disappears after two simulation days ('+count+' marks)');
