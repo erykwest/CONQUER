@@ -7,22 +7,20 @@
 // refinement, authorized by the user 2026-12-03); CAMERA_SETTLE_MS after the camera stops,
 // everything is drawn sharp again, and a draw is requested for it (the game may be paused).
 const CAMERA_SETTLE_MS=150,MOTION_MAX_MAGNIFY=2;
-const cameraSeen=[];let cameraMovedAt=-1e9,cameraTimer=0;
+const cameraSeen=[];let cameraMovedAt=-1e9,cameraTimer=0,inputAt=-1e9;
 function settleDraw(){
-  const left=CAMERA_SETTLE_MS-(performance.now()-cameraMovedAt);
+  const left=CAMERA_SETTLE_MS-(performance.now()-Math.max(cameraMovedAt,inputAt));
   if(left>0){cameraTimer=setTimeout(settleDraw,left+10);return}
   cameraTimer=0;
   if(typeof requestSceneDraw==='function')requestSceneDraw();
 }
-// One answer per animation frame: the settle time is read at the frame's first call. Read per call,
-// a frame slower than CAMERA_SETTLE_MS (the first zoom of a battle, building every tier) turned
-// "still" halfway through its own draw and painted every remaining figure and corpse at full
-// resolution, which made the next frame slower still (CAMPAL: 7993 of 8008 corpse paints in a
-// wheel zoom ran as "still"). A view change seen later in the frame still makes it moving, and the
-// settle time counts from the END of the last frame that moved: when that frame itself took over
-// 150 ms, the next draw of the same gesture (the simulation's, before the next wheel step) read
-// "still" and painted every corpse at once (38-116 per draw).
-let frameAnswer=null,frameReset=false,frameMoved=false;
+// One answer per draw: draw() calls beginFrame() first and the settle time is read at the draw's
+// first call. Read per call, a draw slower than CAMERA_SETTLE_MS (the first zoom of a battle,
+// building every tier) turned "still" halfway through and painted every remaining figure and
+// corpse at full resolution, which made the next draw slower still. A view change seen later in
+// the draw still makes it moving. Without beginFrame (headless tests): per call, as before.
+let frameAnswer=null,frameActive=false;
+function beginFrame(){frameActive=true;frameAnswer=null}
 function cameraMoving(){
   const v=typeof State!=='undefined'?State.view:null;
   if(!v||typeof performance==='undefined')return false;
@@ -30,19 +28,20 @@ function cameraMoving(){
   const now=performance.now(),first=!cameraSeen.length;
   if(first||cameraSeen[0]!==v.x||cameraSeen[1]!==v.y||cameraSeen[2]!==v.scale||cameraSeen[3]!==v.rotation||cameraSeen[4]!==v.plan||cameraSeen[5]!==v.tilt){
     cameraSeen[0]=v.x;cameraSeen[1]=v.y;cameraSeen[2]=v.scale;cameraSeen[3]=v.rotation;cameraSeen[4]=v.plan;cameraSeen[5]=v.tilt;
-    if(!first){cameraMovedAt=now;frameMoved=true;if(frameAnswer!==null)frameAnswer=true;if(!cameraTimer&&typeof setTimeout==='function')cameraTimer=setTimeout(settleDraw,CAMERA_SETTLE_MS+10)}
+    if(!first){cameraMovedAt=now;if(frameAnswer!==null)frameAnswer=true;if(!cameraTimer&&typeof setTimeout==='function')cameraTimer=setTimeout(settleDraw,CAMERA_SETTLE_MS+10)}
   }
   if(frameAnswer!==null)return frameAnswer;
-  const moving=now-cameraMovedAt<CAMERA_SETTLE_MS;
-  // No animation frames (headless tests): per call, as before.
-  if(typeof requestAnimationFrame==='function'){
-    frameAnswer=moving;
-    if(!frameReset){frameReset=true;requestAnimationFrame(()=>{
-      if(frameMoved){cameraMovedAt=performance.now();frameMoved=false}
-      frameAnswer=null;frameReset=false;
-    })}
-  }
+  const moving=now-Math.max(cameraMovedAt,inputAt)<CAMERA_SETTLE_MS;
+  if(frameActive)frameAnswer=moving;
   return moving;
+}
+// Camera input (wheel, pan or orbit drag) not applied to the view yet: the input handlers apply it
+// at the next animation frame, and with GPU-bound frames 300-900 ms apart a draw in between saw an
+// unchanged view and read "still" mid-gesture (CAMPAL first zoom). The input itself keeps it moving.
+function noteCameraInput(){
+  if(typeof performance==='undefined')return;
+  inputAt=performance.now();if(frameAnswer!==null)frameAnswer=true;
+  if(!cameraTimer&&typeof setTimeout==='function')cameraTimer=setTimeout(settleDraw,CAMERA_SETTLE_MS+10);
 }
 // Idle-time prefetch of the next zoom level only when the camera is still and the scene is light:
 // the draw EMA under PREFETCH_DRAW_MS. In a heavy battle the prefetch cost the still camera ~40%
@@ -54,7 +53,7 @@ function prefetchAllowed(){
 }
 window.ConquerLOD=Object.freeze({
   // Call it outside any temporary State.view swap (tile painting): the key is the live camera.
-  cameraMoving,prefetchAllowed,
+  cameraMoving,noteCameraInput,beginFrame,prefetchAllowed,
   motionMaxMagnify:MOTION_MAX_MAGNIFY,
   militaryTier(scale=State.view.scale){
     // A soldier narrower than ~2px should not require a multi-part figure.

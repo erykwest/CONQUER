@@ -253,11 +253,13 @@ function flushCanvasPan(){
 }
 canvas.addEventListener('pointermove',e=>{
   if(orbit){
+    window.ConquerLOD?.noteCameraInput?.();
     orbitPending={clientX:e.clientX,snap:e.ctrlKey};
     if(!orbitFrame)orbitFrame=requestAnimationFrame(flushCameraOrbit);
     return
   }
   if(pan){
+    window.ConquerLOD?.noteCameraInput?.();
     panPending={clientX:e.clientX,clientY:e.clientY};
     if(!panFrame)panFrame=requestAnimationFrame(flushCanvasPan);
     return
@@ -490,6 +492,7 @@ function flushWheelZoom(){
 }
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
+  window.ConquerLOD?.noteCameraInput?.();
   const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
   if(!sceneCacheZoomPreview||!zoomAnchor)zoomAnchor={sx,sy,before:s2w(sx,sy)};
   else{

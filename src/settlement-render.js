@@ -165,6 +165,7 @@ function structureMemoEpoch(){
 }
 let lastCivicCutawayId=null;
 function draw(){
+  window.ConquerLOD?.beginFrame?.();   // one camera-motion answer per draw (settlement-lod.js)
   // A selected church / inn is drawn in cutaway inside the base layer; Escape and the
   // panel's close button deselect without invalidating it.
   const civicCut=window.ConquerCivic3D?.cutawaySig?.()||null;   // id@floor
