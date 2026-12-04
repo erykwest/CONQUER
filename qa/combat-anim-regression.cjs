@@ -83,5 +83,10 @@ console.log('PASS combat rules emit strike, hurt and fall events');
   assert.equal(cards.at(-1)[6].flash,.7,'hit intensity travels as a per-card GPU attribute');
   assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','fall',0,null,{...still,fall:.2},'S'),false,'fall retains continuous procedural pose');
   assert.equal(anim.queueFigure({x:0,y:0},0,'knight','mounted',0,null,still,'S'),false,'mounted renderer remains authoritative');
+  const maa=(lookId,helmet,standardBearer=false)=>({...still,appearance:{troopRole:'manAtArms',lookId,standardBearer,equipment:null,kit:{helmet,weapon:'twoHandAxe'}}});
+  const keyOf=pose=>{anim.queueFigure({x:0,y:0},.08,'manAtArms','m',0,null,pose,'S');return cards.at(-1)[2]};
+  assert.equal(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-16','kettle')),'men-at-arms with the same kit share one tile');
+  assert.notEqual(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-0','barbuta')),'a different kit is a different tile');
+  assert.notEqual(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-0','kettle',true)),'the standard bearer keeps his own tile');
   window.ConquerWorld3D=null;
 }

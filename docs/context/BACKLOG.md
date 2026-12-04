@@ -26,6 +26,8 @@
 - [x] Atlante delle pose su canvas GPU, invio del solo pezzo dal canvas: provato e scartato, più lento in rotazione (21,7 contro 25,5 FPS) perché la rasterizzazione passa nella coda GPU del frame (STATUS).
 - [x] Mipmap dell'atlante senza rigenerare il 4096² a ogni invio: mipmap calcolate per pezzo (STATUS).
 - [ ] A/B di FPS a macchina scarica per misurare le mipmap per pezzo sul frame in battaglia.
+- [x] Livree e araldica nello shader: misurato, inutile in CAMPAL (2 livree, 14 pose su 1069). Fatto invece: pose degli armigeri per equipaggiamento, non per uomo (−5%).
+- [ ] Tuniche delle leve colorate nello shader (−27% pose): unifica copricapo e viso per ruolo, attende l'OK.
 - [ ] Livree e araldica nello shader (meno varianti di posa).
 - [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
 - [x] Araldica del nemico nero-blu.
