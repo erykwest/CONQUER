@@ -1,4 +1,91 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-02 — CAMPAL-BATTLE · Scenario DEV e prestazioni
+
+**FATTO sul branch `feature/combat-formation`, NON MERGE.**
+
+- [x] Layout di prova DEV «CAMPAL» (245 contro 245, 28 reggimenti) nel selettore in fondo al pannello DEV, condiviso con il benchmark della PR #326.
+- [x] Gore/frecce a terra in layer cotti; cache pose per leve e armigeri; `sighted` indicizzato; `getError` meno sincrono (1,37 → 4,66 FPS).
+- [x] Cavalieri montati e cartelli stradali da tile; atlante unico LRU per le pose a piedi (mischia +25% nell'A/B).
+- [x] Ricarica casuale per arciere (1,3–2,7 s, media 2 s): niente più raffiche sincrone a ondate.
+- [x] Pozze dei cadaveri; punti della minimappa; `shoot` delle regole.
+- [x] Regole di mischia su griglia 1 U invece di O(amici×nemici).
+- [x] Figure a piedi WebGL anche in mischia (budget 24 tile/frame, card precedente come sostituto); leve in 3 tuniche (marrone, beige, grigio).
+- [x] Contatore FPS accanto a Seleziona; cadenza di disegno corretta (20–24 → 28–30 FPS a parità di draw).
+- [ ] 30 FPS stabili: draw medio sotto 20 ms anche in mischia densa (oggi 11–25 ms).
+- [x] Bug LOD: le carte non vengono mai ingrandite oltre la loro risoluzione; da vicino figure dal vivo a pieno dettaglio; figure fuori schermo scartate.
+- [x] Zoom alto: cache nitida per livello di zoom (pagine liberate allontanandosi), nessun tetto al dettaglio.
+- [ ] Occlusione delle file coperte (proposta, non decisa).
+- [x] Raffinamento progressivo durante zoom/rotazione/pan (autorizzato 03/12): livello vicino ingrandito al massimo 2×, nitido 0,15 s dopo l'arresto (`ConquerLOD.cameraMoving`).
+- [x] Livello di zoom successivo preparato nei tempi morti, solo con camera ferma e scena leggera (draw medio < 16 ms).
+- [x] Sangue, pozze e frecce a terra come decal WebGL nella passata di fondo: coperti da edifici e mura, nitidi a ogni zoom.
+- [x] Cadaveri come card WebGL con profondità: coperti da edifici e mura, coprono le gambe di chi sta dietro (stesse tile del 2D; restano 2D solo al livello «punto»).
+- [ ] Card dei cadaveri in un atlante (oggi una texture e un draw per cadavere; costo misurato basso, non prioritario).
+- [x] Rotazione: al massimo 4 pose nuove per frame a camera in movimento, raster e invio delle altre nei tempi morti.
+- [ ] Rotazione: preparare in anticipo le viste vicine delle pose visibili (a camera ferma e scena leggera) — solo dopo aver aumentato la capacità dell'atlante.
+- [x] Atlante delle pose 4096² (4.096 pose, prima 1.024 sempre piene): zero espulsioni, +24% frame a camera ferma; +85 MB GPU, approvato dall'utente.
+- [x] Atlante delle pose su canvas GPU, invio del solo pezzo dal canvas: provato e scartato, più lento in rotazione (21,7 contro 25,5 FPS) perché la rasterizzazione passa nella coda GPU del frame (STATUS).
+- [x] Mipmap dell'atlante senza rigenerare il 4096² a ogni invio: mipmap calcolate per pezzo (STATUS).
+- [ ] A/B di FPS a macchina scarica per misurare le mipmap per pezzo sul frame in battaglia.
+- [x] Livree e araldica nello shader: misurato, inutile in CAMPAL (2 livree, 14 pose su 1069). Fatto invece: pose degli armigeri per equipaggiamento, non per uomo (−5%).
+- [ ] Tuniche delle leve colorate nello shader (−27% pose): unifica copricapo e viso per ruolo, attende l'OK.
+- [ ] Livree e araldica nello shader (meno varianti di posa).
+- [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
+- [x] Araldica del nemico nero-blu.
+
+
+Esito verificato (2026-12-02): preflight browser PASS con 28 reggimenti, 28 alfieri e tutti i 490 uomini/guardaroba; 38 suite locali PASS, audit Lab mirato 16 elementi senza errori o avvisi. Prova sul codice 7e610ec5: 1,38 FPS medi, 0,63 FPS 1% low, 30 s simulati / 87,38 s reali attivi, arresto al primo aggiornamento oltre il 50% di caduti (128 superstiti D, 118 A). 1.050 frecce per esercito e partecipazione in mischia di armigeri/cavalieri su entrambi i lati. Restano sincronizzazione degli arcieri, rilascio del tiro non collegato e discontinuita LOD/pose: registrate, non ottimizzate. Report e dati: pacchetto locale eserciti-corretti-20261202.
+
+
+## 2026-12-02 — Scenario simmetrico con reggimenti e identita delle truppe
+
+Branch bench/symmetric-armies: integrazione locale delle PR #322 e #325, senza merge in main. Scenario versionato qa/symmetric-armies-scenario.cjs: 245 persone, 14 reggimenti e 14 alfieri per lato; composizione 5x20 leve, 3x15 fanti, 2x20 arcieri di leva, 2x15 arcieri, 20 armigeri e 10 cavalieri. Il Formation Engine possiede entrambi gli eserciti, usa ordini condivisi e sottrae i membri alla ricerca bersagli/movimento individuale. Gli alfieri sono membri esistenti, con trasferimento dello stendardo se cadono. Ruolo esplicito, guardaroba civile delle leve, kit degli armigeri e dei cavalieri condivisi fra renderer e cadavere; colori di fazione su cappucci e stendardi. Riutilizzate le figure gia presenti nel Lab. Nessuna ottimizzazione, modifica delle statistiche o nuova regola di danno. Nuovi test di appartenenza ostile, stendardi e identita dei corpi. Validazione browser e misura separate; risultati nel report dello scenario. ROADMAP e DECISIONS invariate: collegamento di capacita esistenti per lo scenario richiesto.
+
+
+## 2026-12-01 — COMBAT-FORMATION · Movimento in formazione
+
+**FATTO sul branch `feature/combat-formation`, NON MERGE.** Dettagli in [docs/combat-formation/STATUS.md](../combat-formation/STATUS.md).
+
+- [x] Core formazioni e movimento (T01–T05, T12, T17).
+- [x] Navigazione dinamica: strettoie, ponti, ostacoli, traffico, irraggiungibile (T06–T10, T18, T19).
+- [x] Formazione in combattimento: rimpiazzo, carica, ritirata, rotta/raduno, ordini a più reggimenti (T11, T13–T16).
+- [x] Benchmark simulazione T20 (100–10 000 soldati).
+- [ ] UI: creare reggimenti, trascinare il fronte, schieramento su linea disegnata, anteprima disegnata.
+- [ ] Precedenza laterale nell'incrocio frontale; porte/ponti levatoi/brecce specifici.
+- [ ] Salvataggio dei reggimenti; ranghi nelle regole di mischia; verifica in partita.
+
+
+2026-12-02 — Rimossi su richiesta i cerchi rossi permanenti attorno ai nemici dal Canvas tattico. Figure, torce, collider e indicatori di selezione restano gestiti dai percorsi esistenti. Modifica sul branch perf/combat-gpu-animation, PR #325.
+
+
+Esito finale — pose complete in cache anche per il disegno Canvas, preriscaldamento GPU nei tempi liberi con coda deduplicata e batch quando tutte le pose vive sono pronte. Durante il preriscaldamento i due eserciti condividono il medesimo painter e conservano i collider per la selezione. Cache delle pose limitata a 512 immagini. Lampo come attributo GPU continuo. Nuovi test su riuso delle pose complete, ripristino dello zoom e assenza di doppio disegno. Confronto finale con due coppie alternate di 30 s, oltre alla verifica dello schieramento fitto da 10 s e a 14 scale di zoom. 33 suite combat e controlli locali su mani/piedi, cache, renderer in pausa e Wiki PASS. Dati grezzi salvati negli artefatti locali e risultati nel report dedicato. Aggregati finali dei campioni da 30 s, FPS 19,97 → 21,52, 1% low 7,78 → 10,28, frame p95 76,50 → 67,40 ms. Heap JS massimo campionato 139,05 → 204,61 MiB. Restano scatti e non sono certificati 30 FPS stabili. Zoom verificato sia a riposo sia nella posa di attacco.
+
+Verifica CI Asset Lab — timeout del clic di rotazione della cattura di torre danneggiata riprodotto anche sul controllo c1205704. Il test concede ora fino a 120 s soltanto a questa cattura sincrona su renderer software, conserva l'assert sulla rotazione e registra la durata. Corretto anche il terzo argomento dell'attesa engineReady: il limite previsto di 90 s era passato come dato della funzione e non come opzione. Nessuna modifica runtime o alle misure prestazionali in questo intervento.
+
+Aggiornamento della verifica — lampi dei colpi come attributo GPU continuo, senza nuove tile. La composizione frontale diretta come layer DOM è stata provata e rimossa per regressione prestazionale. Rimangono saltati i passaggi vuoti. Provata e poi rimossa anche la modifica dello scheduler, perché i campioni reali non hanno dimostrato un vantaggio. Il codice finale usa la cadenza originale. Ripristinata compatibilità della cache con Asset Lab e aggiornato il digest del catalogo generato richiesto dalla CI. Il report finale è docs/combat-gpu-performance-2026-12-02.md.
+
+## 2026-12-02 — Combat, pose complete condivise e batch WebGL
+
+Branch `perf/combat-gpu-animation`, base `c1205704` (PR #324). I fanti, picchieri, araldi, arcieri e uomini con ascia usano tile complete condivise per vista, livrea e fase della posa. Il batch World3D conserva gli ID e le capsule dei singoli combattenti. Il corpo a corpo continua a usare le stesse unità e i timer autonomi. Caduta, sangue, cavalieri e capitano conservano il disegno procedurale previsto. I soldati accettati nel batch non vengono ridisegnati nel Canvas tattico. Le tile condivise sono indipendenti dallo zoom e usano il depth test della scena, senza maschere architettoniche precalcolate.
+
+Saltati il passaggio/copia frontale senza geometria e il passaggio luci senza sorgenti. I marker nemici scalano con lo zoom e si attenuano gradualmente. Verifica zoom su 14 scale 0,18–3, inclusa la soglia 0,38, con ID, tile e 200 collider stabili. Test locali 33 suite combat PASS, mani/piedi, cache e scheduler in pausa PASS. Confronto prestazionale limitato a 60 s simulati per campione, con medesimo movimento tra baseline e candidato. Le misure preliminari sono seguite dal confronto finale alternato con campioni da 30 s nel report dedicato.
+
+Su richiesta dell'utente ridotto anche il vuoto fra le file opposte. I fanti possono finire l'avvicinamento durante l'ingaggio fino al limite fisico 0,30 U. Nuovo test, distanza finale fra 0,299 e 0,40 U senza compenetrazione. Regole dei dadi invariate. ROADMAP e DECISIONS invariate. Stato di branch.
+
+## 2026-12-01 — Cadenze autonome delle mischie
+
+Branch `fix/combat-individual-attack-timing`, basato su `fix/infantry-frontage-render` (`ed8c48c7`, PR #323). Rimosso il battito globale che risolveva tutte le mischie insieme. Ogni ingaggio usa un conto alla rovescia con fase iniziale deterministica per ID e cadenza 0,85–1,15 s. Le animazioni dei due soldati hanno offset personali fino a 0,18 s, con flash, sangue e caduta allineati al colpo opposto. Dadi contrapposti, danni e costo energetico dello scambio restano quelli esistenti. I timer sono transitori, si azzerano con il reset e al disingaggio, e non accumulano raffiche durante gli intervalli senza bersaglio. Un eventuale frame lento esegue al massimo uno scambio per timer.
+
+QA — nuovi controlli con 100 ingaggi verificano distribuzione temporale, cooldown, offset, reset e riacquisizione. Nuova verifica animazione con partenza ritardata. Regressioni su bilanciamento lupi/orso/briganti e superiorità numerica PASS. Benchmark FPS e controllo visivo browser non ripetuti in questo intervento. ROADMAP e DECISIONS invariate, modifica della cadenza nello scope del combattimento esistente. Stato di branch.
+
+## 2026-12-01 — File di fanti più serrate
+
+Su richiesta dell'utente, distanza minima fra centri ridotta da 0,60 a 0,30 U (-50%). I controlli verificano che gli uomini arrivino sotto 0,40 U conservando almeno 0,30 U e continuino a infliggere danni. Test combat-engage 11/11 e mass-battle 7/7 PASS, sintassi e diff check PASS. Le misure FPS e distanze pubblicate nella sezione precedente riguardano la configurazione da 0,60 U. Benchmark browser completo non ripetuto per questa regolazione. ROADMAP e DECISIONS invariate.
+
+## 2026-12-01 — Fanti, spazio personale e costo del rendering
+
+Branch `fix/infantry-frontage-render`, base `83730b52`. Il movimento dei singoli fanti a terra rispetta 0,60 U di spazio personale con indice spaziale, conservazione degli ordini e scorrimento laterale se libero. Gli overlap dei vecchi salvataggi si risolvono gradualmente attraverso spazio percorribile. La soglia resta entro la portata di mischia di 1 U. Fazioni amiche e ostili condividono l'ordine di profondità nel renderer. Torso, gambe e casco dei fanti vengono rasterizzati in cache per scala/vista/livrea, mentre armi e animazioni restano aggiornate.
+
+Verifica iniziale 100 vs 100 fino a eliminazione, seed 12345, Chrome 158 visibile con Intel Iris Xe. Baseline 2,52 FPS, prima correzione 11,18 FPS. Massimo di coppie vive sotto 0,50 U da 535 a zero. La battaglia dura più a lungo perché combattono le prime file. Versione completa fino a eliminazione, 9,54 FPS medi, 1% low 0,99 FPS e frame p95 148,30 ms. Zero coppie sotto 0,50 U e zero errori del motore. Cache anche per i caduti con dissolvenza live. Confronti sequenziali e carico macchina variabile, persistono picchi. Dati e limiti in docs/combat-infantry-performance-2026-12-01.md. Nuove regressioni su spazio, danno, vecchi overlap, profondità fra fazioni e riuso della cache. Gli altri tipi di formazione e i percorsi sopraelevati conservano la gestione specifica. ROADMAP e DECISIONS invariate. Stato di branch, integrazione su main da approvare.
 ## 2026-11-27 — MOUNTAIN-FACETS-261127 · Neve e costoni sfaccettati
 
 - [x] Linea della neve frastagliata con lingue nei canaloni.

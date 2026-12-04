@@ -1,7 +1,42 @@
 'use strict';
 // CONQUER's presentation-only levels of detail. World coordinates, entity IDs,
 // collision and simulation are deliberately unaffected by this module.
+(()=>{
+// Camera motion (zoom, pan, rotation, tilt): while the view keeps changing, the caches may show
+// the closest level they already have, enlarged at most MOTION_MAX_MAGNIFY (progressive
+// refinement, authorized by the user 2026-12-03); CAMERA_SETTLE_MS after the camera stops,
+// everything is drawn sharp again, and a draw is requested for it (the game may be paused).
+const CAMERA_SETTLE_MS=150,MOTION_MAX_MAGNIFY=2;
+const cameraSeen=[];let cameraMovedAt=-1e9,cameraTimer=0;
+function settleDraw(){
+  const left=CAMERA_SETTLE_MS-(performance.now()-cameraMovedAt);
+  if(left>0){cameraTimer=setTimeout(settleDraw,left+10);return}
+  cameraTimer=0;
+  if(typeof requestSceneDraw==='function')requestSceneDraw();
+}
+function cameraMoving(){
+  const v=typeof State!=='undefined'?State.view:null;
+  if(!v||typeof performance==='undefined')return false;
+  // Called per figure: compare the six numbers, no string building.
+  const now=performance.now(),first=!cameraSeen.length;
+  if(first||cameraSeen[0]!==v.x||cameraSeen[1]!==v.y||cameraSeen[2]!==v.scale||cameraSeen[3]!==v.rotation||cameraSeen[4]!==v.plan||cameraSeen[5]!==v.tilt){
+    cameraSeen[0]=v.x;cameraSeen[1]=v.y;cameraSeen[2]=v.scale;cameraSeen[3]=v.rotation;cameraSeen[4]=v.plan;cameraSeen[5]=v.tilt;
+    if(!first){cameraMovedAt=now;if(!cameraTimer&&typeof setTimeout==='function')cameraTimer=setTimeout(settleDraw,CAMERA_SETTLE_MS+10)}
+  }
+  return now-cameraMovedAt<CAMERA_SETTLE_MS;
+}
+// Idle-time prefetch of the next zoom level only when the camera is still and the scene is light:
+// the draw EMA under PREFETCH_DRAW_MS. In a heavy battle the prefetch cost the still camera ~40%
+// of its drawn frames (CAMPAL A/B, 2026-12-03), so it waits for headroom.
+const PREFETCH_DRAW_MS=16;
+function prefetchAllowed(){
+  const ema=Number(window.__conquerPerf?.drawEmaMs)||0;
+  return ema<PREFETCH_DRAW_MS&&!cameraMoving();
+}
 window.ConquerLOD=Object.freeze({
+  // Call it outside any temporary State.view swap (tile painting): the key is the live camera.
+  cameraMoving,prefetchAllowed,
+  motionMaxMagnify:MOTION_MAX_MAGNIFY,
   militaryTier(scale=State.view.scale){
     // A soldier narrower than ~2px should not require a multi-part figure.
     return (Number(scale)||0)<.38?'dot':'figure';
@@ -33,3 +68,4 @@ window.ConquerLOD=Object.freeze({
     return {x:s.x,y:s.y,w:Math.min(12,w),h:Math.min(12,h),fill,stroke,kind:type};
   }
 });
+})();

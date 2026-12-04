@@ -117,25 +117,104 @@
     // the body, so a horse half behind a wall or a cut-away floor is hidden by its real depth.
     card:[`#version 300 es
       ${CAMERA}
-      in vec3 aAnchor;in vec2 aCorner;in float aSize;in vec2 aUV;in vec3 aSeg0;in vec3 aSeg1;in float aRad;
-      out vec2 vUV;out vec2 vPx;out vec2 vS0;out vec2 vS1;out float vD0;out float vD1;out float vBias;
+      in vec3 aAnchor;in vec2 aCorner;in float aSize;in vec2 aUV;in vec3 aSeg0;in vec3 aSeg1;in float aRad;in float aFlash;
+      out vec2 vUV;out vec2 vPx;out vec2 vS0;out vec2 vS1;out float vD0;out float vD1;out float vBias;out float vFlash;
       vec3 sd(vec3 w){vec2 q=rotq(w.xy);
         if(uPlan>0.5)return vec3(uV+q*uS,w.z);
         return vec3(uV.x+(q.x-q.y)*uS*0.8660254,uV.y+(q.x+q.y)*uS*0.5-w.z*uS*0.9,q.x+q.y+0.9*w.z);}
       void main(){
         vec3 a=sd(aAnchor),b0=sd(aAnchor+aSeg0),b1=sd(aAnchor+aSeg1);
         vPx=aCorner*aSize*uS;vS0=b0.xy-a.xy;vS1=b1.xy-a.xy;vD0=b0.z;vD1=b1.z;
-        vBias=uPlan>0.5?aRad:aRad*1.2;
+        vBias=uPlan>0.5?aRad:aRad*1.2;vFlash=aFlash;
         gl_Position=cam(aAnchor,vPx);vUV=aUV;}`,
       `#version 300 es
-      precision highp float;in vec2 vUV;in vec2 vPx;in vec2 vS0;in vec2 vS1;in float vD0;in float vD1;in float vBias;
+      precision highp float;in vec2 vUV;in vec2 vPx;in vec2 vS0;in vec2 vS1;in float vD0;in float vD1;in float vBias;in float vFlash;
       uniform sampler2D uAtlas;uniform vec2 uDepth;out vec4 o;
       void main(){vec4 c=texture(uAtlas,vUV);if(c.a<0.45)discard;
         vec2 seg=vS1-vS0;float L=dot(seg,seg);
         float t=L>0.25?clamp(dot(vPx-vS0,seg)/L,0.0,1.0):0.5;
         float d=mix(vD0,vD1,t)+vBias;
         gl_FragDepth=clamp(1.0-(d-uDepth.x)/(uDepth.y-uDepth.x),0.0,1.0);
-        o=vec4(c.rgb/max(c.a,1e-3),1.0);}`]
+        o=vec4(mix(c.rgb/max(c.a,1e-3),vec3(1.0,0.965,0.894),clamp(vFlash*.8,0.0,1.0)),1.0);}`],
+    // Battlefield gore on the ground (settlement-gore.js decals3d): blood blots, droplets and pools
+    // are discs lying on the terrain, ground arrows a shaft and fletching. One instance per shape,
+    // built once from the same seeded numbers as the 2D painters; fade, drying colour and pool
+    // growth come from uDay/uNow. Depth-tested against the back pass, no depth write: walls and
+    // buildings in front hide them. Discs are resolution-free (no texture), so zoom and rotation
+    // never repaint them. Types: 0 blood disc (world offsets), 1 blood disc (screen-aligned
+    // offsets, mirrored by the side the corpse faces), 2 coloured disc, 3 shaft, 4 fletching.
+    gore:[`#version 300 es
+      ${CAMERA}
+      in vec2 aCorner;in vec4 aA;in vec3 aB;in vec4 aC;in vec4 aT;in vec3 aCol;
+      uniform float uDay;uniform float uNow;uniform float uKeep;uniform float uMinFade;uniform float uVS;
+      out vec2 vL;out vec4 vColor;flat out float vDisc;
+      vec3 sd(vec3 w){vec2 q=rotq(w.xy);
+        if(uPlan>0.5)return vec3(uV+q*uS,w.z);
+        return vec3(uV.x+(q.x-q.y)*uS*0.8660254,uV.y+(q.x+q.y)*uS*0.5-w.z*uS*0.9,q.x+q.y+0.9*w.z);}
+      vec4 clip(vec3 s){return vec4(s.x/uVp.x*2.0-1.0,1.0-s.y/uVp.y*2.0,1.0-2.0*(s.z-uDepth.x)/(uDepth.y-uDepth.x),1.0);}
+      vec2 rot(vec2 v){return vec2(v.x*uRot.x-v.y*uRot.y,v.x*uRot.y+v.y*uRot.x);}
+      vec2 unrot(vec2 v){return vec2(v.x*uRot.x+v.y*uRot.y,-v.x*uRot.y+v.y*uRot.x);}
+      // (a right, b down) on screen, in ground units -> world offset.
+      vec2 screenGround(vec2 ab){return unrot(uPlan>0.5?ab:vec2(ab.x+ab.y,ab.y-ab.x)*0.70710678);}
+      void main(){
+        float type=aA.x;vec3 A=aA.yzw;
+        float age=max(0.0,uDay-aT.x),k=max(uMinFade,1.0-age/uKeep);
+        if(type<-0.5||uNow<aT.z){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
+        float grow=aT.w>0.0?sqrt(min(1.0,(uNow-aT.z)/aT.w)):1.0;
+        float t=clamp(age/uKeep,0.0,1.0);
+        vec3 blood=vec3(128.0-58.0*t,14.0+10.0*t,12.0+6.0*t)/255.0;
+        vColor=vec4(type<1.5?blood:aCol,aT.y*k);vL=aCorner;
+        if(type<2.5){
+          vec2 off;
+          if(type<0.5)off=aB.xy+aC.xy*grow;
+          else if(type<1.5){vec2 f=rot(aC.zw);float sx=uPlan>0.5?f.x:f.x-f.y;float side=sx>0.0?-1.0:1.0;
+            off=screenGround(vec2(side*(aB.x+aC.x*grow),aB.y+aC.y*grow));}
+          else off=aB.xy;
+          float r=aB.z*(type<1.5?grow:1.0);
+          vec3 s=sd(vec3(A.xy+off+aCorner*r,A.z));
+          s.z+=0.05;   // a hair towards the camera: a flat disc does not sink into a slope
+          gl_Position=clip(s);vDisc=1.0;return;
+        }
+        // Shaft / fletching: screen-space strokes of the 2D painter (drawArrowShaft), anchored at
+        // the buried tip and pointing at the projected tail.
+        vec3 sa=sd(A),sb=sd(aB);vec2 d=sb.xy-sa.xy;float dl=length(d);d=dl>1e-4?d/dl:vec2(0.0,-1.0);
+        vec2 n=vec2(-d.y,d.x);float sc=uVS*0.5;vec2 p0,p1;float w;
+        float L=max(3.0,5.2*sc);vec2 e=sa.xy+d*L;
+        if(type<3.5){p0=sa.xy;p1=e;w=max(0.7,0.75*sc);}
+        else{float f=max(1.0,0.85*sc);p0=e-d*f*0.2;p1=e-d*f*1.4+n*f*0.75*aC.x;w=max(0.8,sc);}
+        vec2 u=p1-p0;float ul=length(u);u=ul>1e-4?u/ul:d;vec2 nn=vec2(-u.y,u.x);
+        float along=aCorner.x*0.5+0.5;
+        vec2 p=mix(p0,p1,along)+nn*aCorner.y*w*0.5;
+        float z=mix(sa.z,sb.z,clamp(along*L/max(dl,1e-3),0.0,1.0))+0.05;
+        gl_Position=clip(vec3(p,z));vDisc=0.0;}`,
+      `#version 300 es
+      precision highp float;in vec2 vL;in vec4 vColor;flat in float vDisc;out vec4 o;
+      void main(){float a=vColor.a;
+        if(vDisc>0.5){float r=length(vL);if(r>1.0)discard;float aa=max(fwidth(r),1e-3);a*=1.0-smoothstep(1.0-aa,1.0,r);}
+        if(a<0.003)discard;o=vec4(vColor.rgb*a,a);}`],
+    // Corpses (settlement-gore.js corpses3d): one card each, textured with the corpse's own tile
+    // (the 2D path's cache: zoom tier, never enlarged at rest; mipmaps when zooming out). A corpse
+    // lies on the ground, so each pixel takes the depth of the ground under it (screen rows below
+    // the feet are nearer, rows above farther), never more than uBack behind the feet (the arrows
+    // and the rolled head stand up a little), plus uLift: walls, houses and soldiers in front hide
+    // it, the corpse hides the legs of whoever stands behind it. uAlpha: fade-in and the two-day
+    // fade; uCut: the texture alpha below which a pixel is dropped (higher while writing depth).
+    corpse:[`#version 300 es
+      ${CAMERA}
+      in vec2 aCorner;uniform vec3 uAnchor;uniform float uSize;
+      out vec2 vUV;out float vD;flat out float vA;
+      void main(){
+        vec2 q=rotq(uAnchor.xy),px=aCorner*uSize*uS;
+        vA=uPlan>0.5?uAnchor.z:q.x+q.y+0.9*uAnchor.z;
+        vD=uPlan>0.5?vA:vA+2.0*px.y/uS;
+        gl_Position=cam(uAnchor,px);vUV=aCorner+0.5;}`,
+      `#version 300 es
+      precision highp float;in vec2 vUV;in float vD;flat in float vA;
+      uniform sampler2D uTex;uniform vec2 uDepth;uniform float uAlpha;uniform float uCut;uniform float uBack;uniform float uLift;out vec4 o;
+      void main(){vec4 c=texture(uTex,vUV);if(c.a<uCut)discard;
+        float d=max(vD,vA-uBack)+uLift;
+        gl_FragDepth=clamp(1.0-(d-uDepth.x)/(uDepth.y-uDepth.x),0.0,1.0);
+        o=c*uAlpha;}`]
   };
 
   function ensureGL(){
@@ -157,7 +236,7 @@
         S.prog[name]={p,loc,vao};
       }
       S.aniso=gl.getExtension('EXT_texture_filter_anisotropic');
-      c.addEventListener('webglcontextlost',e=>{e.preventDefault();S.gl=null;S.errorFence=null;S.failed='context-lost'});
+      c.addEventListener('webglcontextlost',e=>{e.preventDefault();S.gl=null;S.errorFence=null;S.failed='context-lost';S.corpseTex?.clear()});
       S.canvas=c;S.gl=gl;
       return gl;
     }catch(err){S.failed=String(err?.message||err);console.warn('World 3D unavailable:',S.failed);return null}
@@ -166,16 +245,17 @@
   function pollRendererError(gl){
     if(gl.isContextLost())throw new Error('WebGL2 renderer failure');
     if(!S.errorFence)return;
-    // Poll without waiting, but bound the grace period so a constantly busy
-    // queue cannot indefinitely postpone error detection.
+    // Poll without waiting, but bound the grace period so a constantly busy queue cannot
+    // indefinitely postpone error detection. The bound is 10 s: at 1 s a heavy battle with
+    // ~1 s frames forced a full GPU sync almost every frame (PR #326 profile: getError 18%).
     const ready=gl.clientWaitSync(S.errorFence,0,0);
-    if(ready===gl.TIMEOUT_EXPIRED&&performance.now()-S.errorFenceAt<1000)return;
+    if(ready===gl.TIMEOUT_EXPIRED&&performance.now()-S.errorFenceAt<10000)return;
     gl.deleteSync(S.errorFence);S.errorFence=null;
     if(ready===gl.WAIT_FAILED||gl.getError()!==gl.NO_ERROR)throw new Error('WebGL2 renderer failure');
     // Even a signalled fence does not make the browser's error query free:
     // getError can synchronise its command decoder. Keep it off the hot path;
     // context loss is still checked every frame above.
-    S.errorCheckAfter=performance.now()+1000;
+    S.errorCheckAfter=performance.now()+5000;
   }
   function deferRendererError(gl){
     if(performance.now()<(S.errorCheckAfter||0))return;
@@ -586,14 +666,18 @@
   }
   function uploadTexture(gl,name,source){
     let t=S.tex[name];if(!t){t=gl.createTexture();S.tex[name]=t}
+    uploadInto(gl,t,source);
+  }
+  // mips=false: bilinear only, as Canvas drawImage (corpse tiles: painted near the screen scale).
+  function uploadInto(gl,t,source,mips=true){
     gl.bindTexture(gl.TEXTURE_2D,t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    if(mips)gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    if(S.aniso)gl.texParameterf(gl.TEXTURE_2D,S.aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
+    if(S.aniso&&mips)gl.texParameterf(gl.TEXTURE_2D,S.aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
   }
 
   // ---------- incremental ground re-bake ----------
@@ -1935,6 +2019,73 @@
     if(S.canvas.width!==W||S.canvas.height!==H){S.canvas.width=W;S.canvas.height=H}
     S.gl.viewport(0,0,W,H);
   }
+  // Gore ground decals (settlement-gore.js decals3d): the instance buffer is uploaded only where it
+  // changed (marks added, trimmed); one instanced draw. S.goreDrawn tells the 2D gore, drawn right
+  // after the back pass, to skip its ground layers this frame.
+  const GORE_FLOATS=18,GORE_CORNERS=new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]);
+  function drawGoreDecals(gl,r){
+    S.goreDrawn=false;
+    const src=window.ConquerGore?.decals3d?.();if(!src||!src.data)return;
+    let b=S.buf.gore;
+    if(!b||S.goreBytes!==src.data.byteLength){
+      if(!b){b=gl.createBuffer();S.buf.gore=b}
+      gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,src.data,gl.DYNAMIC_DRAW);
+      S.goreBytes=src.data.byteLength;src.clean();
+    }else if(src.dirty[1]>src.dirty[0]){
+      gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferSubData(gl.ARRAY_BUFFER,src.dirty[0]*4,src.data,src.dirty[0],src.dirty[1]-src.dirty[0]);
+      perf().goreDecalFloatsUploaded=src.dirty[1]-src.dirty[0];src.clean();
+    }
+    S.goreDrawn=true;
+    if(!src.count)return;
+    if(!S.buf.goreCorners){S.buf.goreCorners=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,S.buf.goreCorners);gl.bufferData(gl.ARRAY_BUFFER,GORE_CORNERS,gl.STATIC_DRAW)}
+    const gp=S.prog.gore,L=gp.loc,st=GORE_FLOATS*4;useProgram(gl,gp);setCamera(gl,gp,r);
+    gl.uniform1f(L.uDay,src.day);gl.uniform1f(L.uNow,src.now);gl.uniform1f(L.uKeep,src.keep);gl.uniform1f(L.uMinFade,src.minFade);gl.uniform1f(L.uVS,State.view.scale);
+    bindAttrib(gl,gp,'aCorner',S.buf.goreCorners,2,8,0);
+    const inst=[['aA',4,0],['aB',3,16],['aC',4,28],['aT',4,44],['aCol',3,60]];
+    for(const [name,size,off] of inst)bindAttrib(gl,gp,name,b,size,st,off);
+    for(const [name] of inst){const loc=L[name];if(loc!=null&&loc>=0)gl.vertexAttribDivisor(loc,1)}
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    gl.drawArraysInstanced(gl.TRIANGLES,0,6,src.count);
+    gl.depthMask(true);gl.disable(gl.BLEND);
+    perf().goreDecals=src.count;
+  }
+  // Corpses (settlement-gore.js corpses3d): one depth-tested card per visible corpse, drawn back to
+  // front after the solids and trees. Each tile canvas is uploaded once (a tile is never repainted:
+  // a new zoom tier is a new canvas); textures of tiles not drawn for CORPSE_TEX_STALE frames are
+  // deleted. S.goreCorpsesDrawn tells the 2D gore to skip its body pass this frame.
+  const CORPSE_QUAD=new Float32Array([-.5,-.5,.5,-.5,.5,.5,-.5,-.5,.5,.5,-.5,.5]),CORPSE_TEX_STALE=60;
+  function drawCorpseCards(gl,r){
+    S.goreCorpsesDrawn=false;
+    const tex=S.corpseTex||(S.corpseTex=new Map()),frame=S.corpseFrame=(S.corpseFrame||0)+1;
+    const list=window.ConquerGore?.corpses3d?.();
+    if(list){
+      S.goreCorpsesDrawn=true;
+      let uploads=0,uploadMs=0;const t0=performance.now();
+      if(list.length){
+        if(!S.buf.corpseQuad){S.buf.corpseQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,S.buf.corpseQuad);gl.bufferData(gl.ARRAY_BUFFER,CORPSE_QUAD,gl.STATIC_DRAW)}
+        const cp=S.prog.corpse,L=cp.loc;useProgram(gl,cp);setCamera(gl,cp,r);
+        bindAttrib(gl,cp,'aCorner',S.buf.corpseQuad,2,8,0);
+        gl.activeTexture(gl.TEXTURE0);gl.uniform1i(L.uTex,0);gl.uniform1f(L.uBack,.3);gl.uniform1f(L.uLift,.12);
+        gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+        for(const k of list){
+          let e=tex.get(k.tile);
+          if(!e){const u0=performance.now();e={tex:gl.createTexture(),frame};uploadInto(gl,e.tex,k.tile,false);tex.set(k.tile,e);uploads++;uploadMs+=performance.now()-u0}
+          e.frame=frame;gl.bindTexture(gl.TEXTURE_2D,e.tex);
+          gl.uniform3f(L.uAnchor,k.x,k.y,k.z);gl.uniform1f(L.uSize,k.size);gl.uniform1f(L.uAlpha,k.alpha);
+          // Opaque corpses write depth (soldiers behind them sort against them); fading ones only blend.
+          const solid=k.alpha>.5;gl.depthMask(solid);gl.uniform1f(L.uCut,solid?.3:.01);
+          gl.drawArrays(gl.TRIANGLES,0,6);
+        }
+        gl.depthMask(true);gl.disable(gl.BLEND);
+      }
+      // Per frame and running totals (QA: what the cards cost while the camera moves).
+      const p=perf(),ms=performance.now()-t0;p.goreCorpseCards=list.length;p.goreCorpseUploads=uploads;
+      p.goreCorpseUploadsTotal=(p.goreCorpseUploadsTotal||0)+uploads;p.goreCorpseUploadMsTotal=(p.goreCorpseUploadMsTotal||0)+uploadMs;
+      p.goreCorpseDrawMsTotal=(p.goreCorpseDrawMsTotal||0)+ms-uploadMs;p.goreCorpseFrames=(p.goreCorpseFrames||0)+1;
+    }
+    if(frame%30===0)for(const [t,e] of tex)if(frame-e.frame>CORPSE_TEX_STALE){gl.deleteTexture(e.tex);tex.delete(t)}
+    perf().goreCorpseTextures=tex.size;
+  }
   function renderBack(r){
     const gl=S.gl;resizeTo(r);
     gl.clearColor(32/255,36/255,25/255,1);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -1954,6 +2105,8 @@
       bindAttrib(gl,fp,'aPos',S.buf.shadow,3,12,0);gl.drawArrays(gl.TRIANGLES,0,S.buf['shadow#n']/3);
       gl.depthMask(true);gl.disable(gl.BLEND);
     }
+    // battlefield gore on the ground, before the solids: whatever stands in front hides it
+    drawGoreDecals(gl,r);
     // solids, then top-face outlines without polygon offset
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);
     drawMesh(gl,r,'mountains');drawMesh(gl,r,'terrainEdges');drawMesh(gl,r,'buildings');drawMesh(gl,r,'civicCutaway');drawMesh(gl,r,'scatter');drawMesh(gl,r,'castleBody');drawMesh(gl,r,'cutaway');drawMesh(gl,r,'cutawayShell');
@@ -1969,6 +2122,8 @@
       const b=S.buf.trees;bindAttrib(gl,sp,'aAnchor',b,3,32,0);bindAttrib(gl,sp,'aCorner',b,2,32,12);bindAttrib(gl,sp,'aSize',b,1,32,20);bindAttrib(gl,sp,'aUV',b,2,32,24);
       gl.drawArrays(gl.TRIANGLES,0,S.buf['trees#n']/8);
     }
+    // battlefield corpses: depth-tested cards, hidden by the solids in front
+    drawCorpseCards(gl,r);
   }
   // Light is composited AFTER the Canvas ambient tint, while reusing the 3D
   // back/front depth buffer. Clearing only colour preserves occlusion by masonry and soldiers.
@@ -2032,7 +2187,11 @@
   // each look and animation phase is painted once into a tile, then every figure is a 6-vertex
   // depth-tested card, so a hull, a sail or a wall in front of it hides it.
   const SOLDIER_TILE=64,SOLDIER_SR=4,SOLDIER_FEET=.75;           // sprite px, sprite view scale, feet row
-  const FIG_ATLAS=2048,FIG_COLS=Math.floor(FIG_ATLAS/SOLDIER_TILE);     // 32x32 = 1024 tiles
+  // 4096^2 = 4096 tiles (64x64): in the CAMPAL melee 740-850 poses are live and a 2048^2 atlas (1024)
+  // evicted and repainted ~3-8 per frame even with the camera still; 4096: none, +24% drawn frames
+  // still (03/12, user OK for the memory: ~64 MB canvas, ~85 MB GPU with mips). Capped by the GPU's
+  // MAX_TEXTURE_SIZE (WebGL2 guarantees only 2048) when the atlas is created.
+  let FIG_ATLAS=4096,FIG_COLS=Math.floor(FIG_ATLAS/SOLDIER_TILE);
   const SOLDIER_SIZE_U=SOLDIER_TILE/(U*SOLDIER_SR);               // 1.333U card
   const CAPSULE={r:.12,below:.11,above:.38};                       // figure body + head around the feet point
   // map: key -> {uv,slot,used}. Slots of tiles unused for a while are reused when the FIG_ATLAS is full;
@@ -2053,7 +2212,7 @@
   // span > 1: a wider card (vehicles) painted at SOLDIER_SR/span into the same 64px tile.
   function atlasTile(key,paint,span=1){
     const hit=soldierAtlas.map.get(key);if(hit){hit.used=soldierAtlas.frame;return hit.uv}
-    if(!soldierAtlas.canvas){soldierAtlas.canvas=document.createElement('canvas');soldierAtlas.canvas.width=soldierAtlas.canvas.height=FIG_ATLAS;soldierAtlas.g=soldierAtlas.canvas.getContext('2d',{willReadFrequently:true})}
+    if(!soldierAtlas.canvas){FIG_ATLAS=Math.min(4096,Number(S.gl?.getParameter(S.gl.MAX_TEXTURE_SIZE))||2048);FIG_COLS=Math.floor(FIG_ATLAS/SOLDIER_TILE);soldierAtlas.canvas=document.createElement('canvas');soldierAtlas.canvas.width=soldierAtlas.canvas.height=FIG_ATLAS;soldierAtlas.g=soldierAtlas.canvas.getContext('2d',{willReadFrequently:true})}
     const i=takeSlot(),x=(i%FIG_COLS)*SOLDIER_TILE,y=Math.floor(i/FIG_COLS)*SOLDIER_TILE;
     const g=soldierAtlas.g;g.clearRect(x,y,SOLDIER_TILE,SOLDIER_TILE);   // CPU canvas: tile readback is cheap
     const keepView=State.view,keepW2s=w2s;
@@ -2067,15 +2226,40 @@
     soldierAtlas.dirty=true;soldierAtlas.painted++;return uv;
   }
   // FIG_ATLAS -> GPU: the whole canvas the first time (or after a clear), then tile by tile.
+  // Tried (04/12): a GPU-accelerated atlas canvas copied straight into the texture (sub-rectangle
+  // texSubImage2D, no getImageData). Main-thread upload time fell 10x, but Chrome then rasterized the
+  // figure paths in the GPU process, in the same queue as this WebGL frame: CAMPAL rotation 21.7 vs
+  // 25.5 drawn FPS, 17.7 vs 22.3 at rest right after (3 alternated runs). The CPU canvas stays.
+  // Mip levels: each new tile brings its own 32..1 px levels (box filter on premultiplied colour, the
+  // same as generateMipmap), so the 4096 px atlas is never re-filtered whole on a tile upload.
+  // TEXTURE_MAX_LEVEL keeps sampling to the levels where a tile is still at least one texel.
+  const ATLAS_MIP_LEVELS=Math.log2(SOLDIER_TILE);
+  const mipScratch=[new Float32Array(SOLDIER_TILE*SOLDIER_TILE*4),new Float32Array(SOLDIER_TILE*SOLDIER_TILE),new Uint8Array(SOLDIER_TILE*SOLDIER_TILE)];
+  function uploadTileMips(gl,x,y,data){
+    let n=SOLDIER_TILE,src=mipScratch[0];const half=mipScratch[1],out=mipScratch[2];
+    for(let i=0;i<n*n*4;i+=4){const a=data[i+3]/255;src[i]=data[i]*a;src[i+1]=data[i+1]*a;src[i+2]=data[i+2]*a;src[i+3]=data[i+3]}
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+    for(let lv=1;lv<=ATLAS_MIP_LEVELS;lv++){
+      const m=n>>1;
+      for(let j=0;j<m;j++)for(let i=0;i<m;i++){const o=(j*m+i)*4,a=(2*j*n+2*i)*4,b=a+n*4;
+        for(let k=0;k<4;k++){const v=(src[a+k]+src[a+4+k]+src[b+k]+src[b+4+k])*.25;half[o+k]=v;out[o+k]=v+.5}}
+      gl.texSubImage2D(gl.TEXTURE_2D,lv,x>>lv,y>>lv,m,m,gl.RGBA,gl.UNSIGNED_BYTE,out.subarray(0,m*m*4));
+      src.set(half.subarray(0,m*m*4));n=m;
+    }
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  }
   function uploadAtlas(gl){
     const A=soldierAtlas;if(!A.dirty)return;
-    if(A.full||!S.tex.soldierAtlas||A.tiles.length>60)uploadTexture(gl,'soldierAtlas',A.canvas);
-    else{
+    const t0=performance.now(),p=perf();
+    if(A.full||!S.tex.soldierAtlas||A.tiles.length>60){
+      uploadTexture(gl,'soldierAtlas',A.canvas);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,ATLAS_MIP_LEVELS);
+      p.figureAtlasFullUploads=(p.figureAtlasFullUploads||0)+1;
+    }else{
       const g=A.g;
       gl.bindTexture(gl.TEXTURE_2D,S.tex.soldierAtlas);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-      for(const [x,y] of A.tiles){const d=g.getImageData(x,y,SOLDIER_TILE,SOLDIER_TILE);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,SOLDIER_TILE,SOLDIER_TILE,gl.RGBA,gl.UNSIGNED_BYTE,d.data)}
-      gl.generateMipmap(gl.TEXTURE_2D);
+      for(const [x,y] of A.tiles){const d=g.getImageData(x,y,SOLDIER_TILE,SOLDIER_TILE);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,SOLDIER_TILE,SOLDIER_TILE,gl.RGBA,gl.UNSIGNED_BYTE,d.data);uploadTileMips(gl,x,y,d.data)}
     }
+    p.figureAtlasUploadMsTotal=(p.figureAtlasUploadMsTotal||0)+performance.now()-t0;
     perf().figureTilesUploaded=A.tiles.length;
     A.dirty=false;A.full=false;A.tiles=[];
   }
@@ -2101,26 +2285,40 @@
     if(!collecting||!figuresOn)return false;
     const ground=Number.isFinite(structureProjectionGroundZ)?structureProjectionGroundZ:terrainElevation(p);
     const span=card&&card.span>0?card.span:1,ox=card&&Number.isFinite(card.ox)?card.ox:0;
-    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:'civilian',mirror:!!mirror,span,ox,capsule:card?.capsule||null});
+    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,capsule:card?.capsule||null});
     return true;
   }
   // Prepare poses ahead ([{key,paint}]): painted in idle time, a few at a time, so a phase change
   // later finds its tile ready instead of painting it inside a frame. Never evicts for this.
-  const prewarmQueue=[];let prewarmScheduled=false;
+  const prewarmQueue=[],prewarmKeys=new Set();let prewarmScheduled=false;
+  const PREWARM_SLICE=8;
   function prewarmFigures(poses){
-    for(const d of poses||[])if(d&&d.key&&d.paint&&!soldierAtlas.map.has('civ|'+d.key))prewarmQueue.push(d);
+    for(const d of poses||[])if(d&&d.key&&d.paint&&!soldierAtlas.map.has('civ|'+d.key)&&!prewarmKeys.has(d.key)){
+      prewarmQueue.push(d);prewarmKeys.add(d.key);
+    }
     if(prewarmScheduled||!prewarmQueue.length)return;
     prewarmScheduled=true;
     const idle=window.requestIdleCallback||(f=>setTimeout(()=>f({timeRemaining:()=>8}),50));
+    // Canvas 2D rasterizes lazily: the poses painted here would be rasterized by the next frame's
+    // uploadAtlas (getImageData). A few per idle slice, then uploaded here, so the raster and the
+    // upload happen in idle time too.
     const run=deadline=>{
-      while(prewarmQueue.length&&deadline.timeRemaining()>2&&soldierAtlas.next<FIG_COLS*FIG_COLS){
-        const d=prewarmQueue.shift();if(!soldierAtlas.map.has('civ|'+d.key))atlasTile('civ|'+d.key,d.paint);
+      let n=0;
+      while(prewarmQueue.length&&n<PREWARM_SLICE&&deadline.timeRemaining()>2&&soldierAtlas.next<FIG_COLS*FIG_COLS){
+        const d=prewarmQueue.shift();prewarmKeys.delete(d.key);if(!soldierAtlas.map.has('civ|'+d.key)){atlasTile('civ|'+d.key,d.paint);n++}
       }
-      if(prewarmQueue.length&&soldierAtlas.next<FIG_COLS*FIG_COLS)idle(run);else{prewarmQueue.length=0;prewarmScheduled=false}
+      if(n&&S.gl&&enabled)try{uploadAtlas(S.gl)}catch(err){console.warn('World 3D: idle atlas upload failed',err)}
+      if(prewarmQueue.length&&soldierAtlas.next<FIG_COLS*FIG_COLS)idle(run);else{prewarmQueue.length=0;prewarmKeys.clear();prewarmScheduled=false}
     };
     idle(run);
   }
   let collecting=null,colliders=[];
+  const overlayColliders=[];
+  function registerPerson(p,z,id,type){
+    if(!collecting)return;
+    const height=z+terrainElevation(p);
+    overlayColliders.push({id,type,x:p.x,y:p.y,z0:height-CAPSULE.below,z1:height+CAPSULE.above,r:CAPSULE.r});
+  }
   if(typeof drawSoldierFigure==='function'){
     const original=drawSoldierFigure;
     drawSoldierFigure=function(p,z,type,id,phase=0,livery=null,facing=null){
@@ -2155,7 +2353,7 @@
     const ax=c.axis?.x||0,ay=c.axis?.y||0,z=c.z||0;
     return{seg0:[-ax,-ay,z],seg1:[ax,ay,z],r:c.r||.1};
   }
-  const CARD_FLOATS=15;
+  const CARD_FLOATS=16;
   function buildSoldiers(list){
     const v=[],out=[];
     const herald=JSON.stringify(State.heraldry||null);
@@ -2166,8 +2364,8 @@
       let [u0,v0,u1,v1]=s.paint?atlasTile(s.key,s.paint,span):soldierTile(s.type,s.phase,s.livery,s.view);
       if(s.mirror)[u0,u1]=[u1,u0];
       const C=[[ox-.5,-SOLDIER_FEET,u0,v0],[ox+.5,-SOLDIER_FEET,u1,v0],[ox+.5,1-SOLDIER_FEET,u1,v1],[ox-.5,1-SOLDIER_FEET,u0,v1]];
-      for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r)}
-      if(!s.paint)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
+      for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0)}
+      if(!s.paint||s.person)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
       else if(s.capsule){
         // Animal collider: the same horizontal capsule (segment from x-ax to x+ax at height z).
         // capsule.box: the same body as an oriented box (half-length along the axis, half-width r).
@@ -2177,7 +2375,7 @@
           z0:s.z+cap.seg0[2]-(bx?cap.r:0),z1:s.z+cap.seg1[2]+(bx?cap.r:0),r:cap.r,box:bx});
       }
     }
-    colliders=out;
+    out.push(...overlayColliders);colliders=out;
     return new Float32Array(v);
   }
   function drawCards(gl,r,b,floats){
@@ -2185,6 +2383,7 @@
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,S.tex.soldierAtlas);gl.uniform1i(sp.loc.uAtlas,0);
     bindAttrib(gl,sp,'aAnchor',b,3,st,0);bindAttrib(gl,sp,'aCorner',b,2,st,12);bindAttrib(gl,sp,'aSize',b,1,st,20);bindAttrib(gl,sp,'aUV',b,2,st,24);
     bindAttrib(gl,sp,'aSeg0',b,3,st,32);bindAttrib(gl,sp,'aSeg1',b,3,st,44);bindAttrib(gl,sp,'aRad',b,1,st,56);
+    bindAttrib(gl,sp,'aFlash',b,1,st,60);
     gl.drawArrays(gl.TRIANGLES,0,floats/CARD_FLOATS);
   }
   // Ray through a screen point (CSS px of #c): world points P(z) = s2wAtElevation(sx, sy, z) are collinear.
@@ -2279,6 +2478,7 @@
     try{
     pollRendererError(gl);
     collecting=[];                           // soldiers drawn this frame go to the 3D front pass
+    overlayColliders.length=0;
     ensureContent(gl);
     const t1=performance.now();renderBack(r);
     ctx.drawImage(S.canvas,0,0,r.width,r.height);
@@ -2308,6 +2508,9 @@
   }
   function drawNightLights3D(r){
     const nf=nightFactor();if(nf<=.01)return;
+    if(!S.buf['nightWindows#n']&&!S.buf['fireLights#n']){
+      drawFireFlamesOnly(nf);perf().world3dNightLightMs=0;return;
+    }
     const started=performance.now();
     renderNightLights(r,nf);
     ctx.drawImage(S.canvas,0,0,r.width,r.height);
@@ -2396,6 +2599,12 @@
     const settled=dynamicQueue.filter(m=>m.static===true),moving=dynamicQueue.filter(m=>m.static!==true);
     uploadSettledMeshes(S.gl,settled);
     const dyn=buildDynamic(moving);dynamicQueue=[];
+    if(!list.length&&!dyn.length&&!S.buf['settledRubble#n']&&!S.buf['castleFront#n']&&!S.buf['castleFrontLines#n']){
+      colliders=overlayColliders.slice();S.frameColliders=colliders;
+      perf().world3dFrontMs=performance.now()-t0;
+      perf().world3dEmptyFrontSkips=(perf().world3dEmptyFrontSkips||0)+1;
+      return;
+    }
     renderFront(r,buildSoldiers(list),dyn);S.frameColliders=colliders;ctx.drawImage(S.canvas,0,0,r.width,r.height);
     if(S.debugColliders)drawColliderDebug();
     perf().world3dFrontMs=performance.now()-t0;
@@ -2413,10 +2622,12 @@
     }
     draw();
   }
-  window.ConquerWorld3D={active,supported,drawBack,drawFront,
+  window.ConquerWorld3D={active,supported,drawBack,drawFront,registerPerson,figureReady:key=>soldierAtlas.map.has('civ|'+key),
+    goreDecalsDrawn:()=>enabled&&!!S.goreDrawn,          // this frame's back pass drew the gore ground decals
+    goreCorpsesDrawn:()=>enabled&&!!S.goreCorpsesDrawn,  // ...and the corpses (2D body pass skipped)
     drawNightLights3D,drawEmissive,finishFrame,
     pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
-    atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>({tiles:soldierAtlas.next,capacity:FIG_COLS*FIG_COLS,resets:soldierAtlas.resets,painted:soldierAtlas.painted}),
+    atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>({tiles:soldierAtlas.next,capacity:FIG_COLS*FIG_COLS,resets:soldierAtlas.resets,painted:soldierAtlas.painted,evicted:soldierAtlas.evicted,live:soldierAtlas.map.size}),
     // Also drops the castle variant cache: it is keyed by rotation and plan only, not by GRAFICA options.
     invalidate:()=>{S.sig={};S.contentDirty=true;S.castleVariants?.clear?.()},
     decalFloats:()=>S.buf['decals#n']|0,   // QA: size of the baked facade decal buffer
