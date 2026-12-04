@@ -1,4 +1,9 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-04 — DEV-MENU: menù DEV a sezioni collassabili (`feat/dev-menu-collapsible`)
+
+- **CODICE:** `index.html` (markup del `#devPanel` in 7 `details.dev-group`, stessi id/data-attribute), `src/settlement.css` (stile gruppi), `src/settlement-app-calendar-ui.js` (persistenza `conquer.devGroups`).
+- **Prove:** `qa/builder-menu-regression.cjs` PASS; verificato nel browser: apertura/chiusura, persistenza, nessun errore in console.
+
 ### 2026-11-27 — ANIMAL-VIEWS: animali 2D in 8 viste (`feature/animal-views`, base `feature/work-views`, NON MERGE)
 
 - **CODICE:** pecora, capra, mucca, cavallo (senza cavaliere), cerva, cervo, lupo, cinghiale e orso hanno 8 viste. E/W restano il disegno 2D approvato; SE S SW NW N NE vengono dallo stesso disegno costruito parte per parte in Blender e ritracciato, come cavalieri e messaggero (PR 314). Pipeline in `tools/blender/` (`build_animal_views.py`: `extract_animal_parts.mjs` → `mounted_parts_poly.py` → `animal_views.py` → `trace_animal_views.py`); output generato `src/assets/animal-views.js` (~1 MB, `window.ConquerAnimalViews`). Profondità del corpo e della testa per specie (`DEPTH`), palchi, corna e orecchie aperti verso l'esterno (`SPLAY`).

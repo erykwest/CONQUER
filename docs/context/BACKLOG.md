@@ -1,4 +1,8 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-04 — DEV-MENU · Menù DEV riorganizzato
+
+- [x] Sezioni collassabili, testi superflui rimossi, funzioni raggruppate.
+
 ## 2026-11-27 — MOUNTAIN-FACETS-261127 · Neve e costoni sfaccettati
 
 - [x] Linea della neve frastagliata con lingue nei canaloni.
