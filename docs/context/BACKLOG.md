@@ -23,7 +23,9 @@
 - [x] Rotazione: al massimo 4 pose nuove per frame a camera in movimento, raster e invio delle altre nei tempi morti.
 - [ ] Rotazione: preparare in anticipo le viste vicine delle pose visibili (a camera ferma e scena leggera) — solo dopo aver aumentato la capacità dell'atlante.
 - [x] Atlante delle pose 4096² (4.096 pose, prima 1.024 sempre piene): zero espulsioni, +24% frame a camera ferma; +85 MB GPU, approvato dall'utente.
-- [ ] Atlante delle pose su canvas GPU, invio del solo pezzo dal canvas (niente `getImageData`); mipmap una volta a camera ferma.
+- [x] Atlante delle pose su canvas GPU, invio del solo pezzo dal canvas: provato e scartato, più lento in rotazione (21,7 contro 25,5 FPS) perché la rasterizzazione passa nella coda GPU del frame (STATUS).
+- [x] Mipmap dell'atlante senza rigenerare il 4096² a ogni invio: mipmap calcolate per pezzo (STATUS).
+- [ ] A/B di FPS a macchina scarica per misurare le mipmap per pezzo sul frame in battaglia.
 - [ ] Livree e araldica nello shader (meno varianti di posa).
 - [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
 - [x] Araldica del nemico nero-blu.

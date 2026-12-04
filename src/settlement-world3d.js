@@ -2226,15 +2226,40 @@
     soldierAtlas.dirty=true;soldierAtlas.painted++;return uv;
   }
   // FIG_ATLAS -> GPU: the whole canvas the first time (or after a clear), then tile by tile.
+  // Tried (04/12): a GPU-accelerated atlas canvas copied straight into the texture (sub-rectangle
+  // texSubImage2D, no getImageData). Main-thread upload time fell 10x, but Chrome then rasterized the
+  // figure paths in the GPU process, in the same queue as this WebGL frame: CAMPAL rotation 21.7 vs
+  // 25.5 drawn FPS, 17.7 vs 22.3 at rest right after (3 alternated runs). The CPU canvas stays.
+  // Mip levels: each new tile brings its own 32..1 px levels (box filter on premultiplied colour, the
+  // same as generateMipmap), so the 4096 px atlas is never re-filtered whole on a tile upload.
+  // TEXTURE_MAX_LEVEL keeps sampling to the levels where a tile is still at least one texel.
+  const ATLAS_MIP_LEVELS=Math.log2(SOLDIER_TILE);
+  const mipScratch=[new Float32Array(SOLDIER_TILE*SOLDIER_TILE*4),new Float32Array(SOLDIER_TILE*SOLDIER_TILE),new Uint8Array(SOLDIER_TILE*SOLDIER_TILE)];
+  function uploadTileMips(gl,x,y,data){
+    let n=SOLDIER_TILE,src=mipScratch[0];const half=mipScratch[1],out=mipScratch[2];
+    for(let i=0;i<n*n*4;i+=4){const a=data[i+3]/255;src[i]=data[i]*a;src[i+1]=data[i+1]*a;src[i+2]=data[i+2]*a;src[i+3]=data[i+3]}
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+    for(let lv=1;lv<=ATLAS_MIP_LEVELS;lv++){
+      const m=n>>1;
+      for(let j=0;j<m;j++)for(let i=0;i<m;i++){const o=(j*m+i)*4,a=(2*j*n+2*i)*4,b=a+n*4;
+        for(let k=0;k<4;k++){const v=(src[a+k]+src[a+4+k]+src[b+k]+src[b+4+k])*.25;half[o+k]=v;out[o+k]=v+.5}}
+      gl.texSubImage2D(gl.TEXTURE_2D,lv,x>>lv,y>>lv,m,m,gl.RGBA,gl.UNSIGNED_BYTE,out.subarray(0,m*m*4));
+      src.set(half.subarray(0,m*m*4));n=m;
+    }
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  }
   function uploadAtlas(gl){
     const A=soldierAtlas;if(!A.dirty)return;
-    if(A.full||!S.tex.soldierAtlas||A.tiles.length>60)uploadTexture(gl,'soldierAtlas',A.canvas);
-    else{
+    const t0=performance.now(),p=perf();
+    if(A.full||!S.tex.soldierAtlas||A.tiles.length>60){
+      uploadTexture(gl,'soldierAtlas',A.canvas);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,ATLAS_MIP_LEVELS);
+      p.figureAtlasFullUploads=(p.figureAtlasFullUploads||0)+1;
+    }else{
       const g=A.g;
       gl.bindTexture(gl.TEXTURE_2D,S.tex.soldierAtlas);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-      for(const [x,y] of A.tiles){const d=g.getImageData(x,y,SOLDIER_TILE,SOLDIER_TILE);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,SOLDIER_TILE,SOLDIER_TILE,gl.RGBA,gl.UNSIGNED_BYTE,d.data)}
-      gl.generateMipmap(gl.TEXTURE_2D);
+      for(const [x,y] of A.tiles){const d=g.getImageData(x,y,SOLDIER_TILE,SOLDIER_TILE);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,SOLDIER_TILE,SOLDIER_TILE,gl.RGBA,gl.UNSIGNED_BYTE,d.data);uploadTileMips(gl,x,y,d.data)}
     }
+    p.figureAtlasUploadMsTotal=(p.figureAtlasUploadMsTotal||0)+performance.now()-t0;
     perf().figureTilesUploaded=A.tiles.length;
     A.dirty=false;A.full=false;A.tiles=[];
   }
