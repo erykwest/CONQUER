@@ -19,7 +19,8 @@ function sandbox(read){
     get:(t,k)=>k in t?t[k]:(...a)=>{log.push(k+'('+a.map(v=>typeof v==='number'?v.toFixed(3):typeof v==='object'?'obj':String(v)).join(',')+')|'+t.fillStyle+'|'+t.strokeStyle+'|'+(+t.lineWidth).toFixed(3))},
     set:(t,k,v)=>{t[k]=v;return true}});
   const State={view:{scale:4},heraldry:{},policies:{},clock:{day:0,speed:1}};
-  const box={window:{},State,Math,Number,String,Object,Array,Map,Set,JSON,performance:{now:()=>0},console,ctx,
+  const box={window:{},State,Math,Number,String,Object,Array,Map,Set,JSON,U:12,performance:{now:()=>0},console,ctx,devicePixelRatio:1,
+    document:{createElement:()=>({getContext:()=>ctx})},
     VILLAGER_SKIN:'#d99a83',HAIR_COLORS:{brown:'#65452f'},REIGN_COLOR_1:'#b53636',REIGN_COLOR_2:'#355fb8',
     REIGN_COLOR_1_DARK:'#7f2323',REIGN_COLOR_2_DARK:'#243f79',
     w2s:p=>({x:p.x,y:p.y}),w2sRaw:p=>({x:p.x,y:p.y}),terrainElevation:()=>0,withProjectionGroundZ:(z,fn)=>fn(),
@@ -45,7 +46,7 @@ if(before){
     assert.deepEqual(now.take(()=>still(now,type,'S')),before.take(()=>still(before,type)),type+' still: S unchanged');
     assert.deepEqual(now.take(()=>still(now,type,null)),before.take(()=>still(before,type)),type+' still: default is S');
     for(const engaged of [false,true])
-      assert.deepEqual(now.take(()=>posed(now,type,'S',engaged)),before.take(()=>posed(before,type,null,engaged)),type+' posed: S unchanged');
+      if(type!=='spearman')assert.deepEqual(now.take(()=>posed(now,type,'S',engaged)),before.take(()=>posed(before,type,null,engaged)),type+' posed: S unchanged');
   }
   for(const helmet of ['cap','kettle','nasal','barbuta','greathelm']){
     now.run(`State.policies.unitHelmet=${JSON.stringify(helmet)}`);before.run(`State.policies.unitHelmet=${JSON.stringify(helmet)}`);
@@ -56,6 +57,12 @@ if(before){
 
 // 2. Every view draws every type, still and posed.
 const VIEWS=now.run('FOOT_VIEW_NAMES');
+now.run("State.view.scale=3.123");
+const painted=now.take(()=>posed(now,'spearman','S',false));
+const reused=now.take(()=>posed(now,'spearman','S',false));
+assert.ok(painted.some(s=>s.startsWith('setTransform(')),'first torso paints its tile');
+assert.ok(reused.some(s=>s.startsWith('drawImage('))&&!reused.some(s=>s.startsWith('setTransform(')),'same torso reuses its tile');
+now.run("State.view.scale=4");
 assert.deepEqual([...VIEWS],['E','SE','S','SW','W','NW','N','NE'],'eight views');
 for(const type of TYPES)for(const view of VIEWS){
   const a=now.take(()=>still(now,type,view)),b=now.take(()=>posed(now,type,view,true));
@@ -90,7 +97,14 @@ assert.equal(now.run("footViewOf({x:0,y:0},'NE')"),'NE');
 // 6. Wiring: combat units, the standard, wall patrols and the World3D tiles carry the view.
 const src=f=>fs.readFileSync(path.join(ROOT,'src',f),'utf8');
 assert.match(src('settlement-combat-render.js'),/anim\.drawFigure\(p,z,type,id,State\.clock\.day,livery,pose,view\)/,'combat units turn');
-assert.match(src('settlement-combat-render.js'),/drawSquadStandard\(soldier\.p,soldier\.unit\.id,soldier\.z,view\|\|'S'\)/,'standard turns with the herald');
+assert.match(src('settlement-combat-render.js'),/drawSquadStandard\(soldier\.p,soldier\.unit\.id,soldier\.z[^\n]*view\|\|'S'/,'standard turns with the herald');
 assert.match(src('settlement-wall-patrols.js'),/drawSoldierFigure\(\{x:p\.x,y:p\.y\},p\.z,'spearman',p\.id,p\.phase,null,p\.heading\)/,'wall patrols face their walk');
 assert.match(src('settlement-world3d.js'),/\|'\+view\);/,'one World3D tile per view');
 console.log('PASS foot views: S unchanged, eight views for every foot soldier, back of shield and helmet, depth order, wiring');
+now.run("window.ConquerWorld3D={figureReady:()=>false};State.view.scale=1.5");
+const coldPose=now.take(()=>posed(now,'spearman','S',true));
+const warmPose=now.take(()=>posed(now,'spearman','S',true));
+assert.ok(coldPose.some(s=>s.startsWith('beginPath(')),'a complete pose is painted on first use');
+assert.equal(warmPose.filter(s=>s.startsWith('drawImage(')).length,1,'a repeated complete pose is one cached bitmap draw');
+assert.ok(!warmPose.some(s=>s.startsWith('beginPath(')),'repeated pose avoids all vector paths');
+assert.equal(now.run('State.view.scale'),1.5,'canonical tile painting restores the live zoom');

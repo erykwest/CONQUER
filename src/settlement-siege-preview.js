@@ -9,7 +9,7 @@
 // gate and a water moat. On H2 the tower scene uses the level 2 tower (with archers on top).
 (function(){
   const SA=()=>window.ConquerSiegeAssault,SE=()=>window.ConquerSiegeEngines3D,W=()=>window.ConquerWorld3D;
-  const HOSTILE={main:'#171716',alt:'#e3bd31',mainDark:'#090909',altDark:'#95781a'};
+  const HOSTILE={main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e'};
   let run=null,raf=0;
 
   // Local frame of the assault: origin on the outer wall face in front of the gate,

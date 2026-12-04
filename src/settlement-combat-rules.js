@@ -28,12 +28,26 @@
   // A PVP team can supply its own palette / emblems later.
   const FACTIONS={
     realm:{livery:null},
-    dev_hostile:{livery:{main:'#171716',alt:'#e3bd31',mainDark:'#090909',altDark:'#95781a'}},
+    dev_hostile:{livery:{main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e'}},
     // Outlaws wear no colours of a lord: undyed wool and forest green.
     outlaw:{livery:{main:'#4a5233',alt:'#7a6446',mainDark:'#2c3120',altDark:'#4c3e2b'}}
   };
   const shots=[],meleeFlashes=[],stones=[];
-  let elapsed=0,combatClock=0,meleeRound=0;
+  let elapsed=0;
+  let attackTimers=new WeakMap();
+  function attackPhase(u,sequence=0){
+    let h=2166136261;
+    for(const c of String(u.id||profileKind(u))+'|'+sequence){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}
+    return (h>>>0)/4294967296;
+  }
+  function attackReady(u,dt){
+    let timer=attackTimers.get(u);
+    if(!timer){timer={remaining:.15+.8*attackPhase(u),sequence:0};attackTimers.set(u,timer)}
+    timer.remaining-=dt;
+    if(timer.remaining>1e-8)return false;
+    timer.remaining=.85+.3*attackPhase(u,++timer.sequence);
+    return true;
+  }
   const roll=()=>D12[Math.floor(Math.random()*D12.length)];
   function configureFactions(data){
     for(const [id,entry] of Object.entries(data||{})){
@@ -274,25 +288,52 @@
     // negative uphill, exactly symmetrical when shooter and target swap.
     return Math.max(1,PROFILES.archer.range+shooter.h-targetH);
   }
+  const RELOAD_MEAN=2,RELOAD_SPREAD=.7;
+  const reloadTime=()=>RELOAD_MEAN*(1-RELOAD_SPREAD/2+RELOAD_SPREAD*Math.random());
   function shoot(dt,shooters,targets,visibleFn){
+    // The valid targets and their ground heights are the same for every shooter of this call: found
+    // once, not per shooter-target pair (140 archers x 245 foes in the Campal battle, where the
+    // per-pair object copy and terrain sample were ~13% of the frame). Same rule as shooterRange.
+    const valid=[];
+    for(const e of targets){
+      if(!e.post)if(!living(e)||e.routing||e.neutral)continue;   // tower posts are always valid targets
+      valid.push(e);
+    }
+    const heightsBy=new Map();
+    const heightOf=(shooter,e)=>{
+      if(e.h!=null)return e.h;
+      let heights=heightsBy.get(shooter.terrainAt);
+      if(!heights){heights=new Map();heightsBy.set(shooter.terrainAt,heights)}
+      let h=heights.get(e);if(h===undefined){h=shooter.terrainAt(e);heights.set(e,h)}
+      return h;
+    };
+    const base=PROFILES.archer.range;
     for(const shooter of shooters){
       const owner=shooter.owner;
       if(owner&&(!living(owner)||owner.defeated||owner.routing||owner.engaged||owner.climbing))continue;
       let target=null,best=Infinity;
-      for(const e of targets){
-        if(!e.post)if(!living(e)||e.routing||e.neutral)continue;   // tower posts are always valid targets
-        const d=Math.hypot(shooter.x-e.x,shooter.y-e.y);
-        if(d>shooterRange(shooter,{...e,h:e.h??shooter.terrainAt(e)})||d>=best)continue;
+      for(const e of valid){
+        const dx=shooter.x-e.x,dy=shooter.y-e.y,d2=dx*dx+dy*dy;
+        if(d2>=best)continue;
+        if(!e.post&&!living(e))continue;   // killed by an earlier shooter of this call
+        let targetH=heightOf(shooter,e);if(!Number.isFinite(targetH))targetH=e.height??0;
+        const range=Math.max(1,base+shooter.h-targetH);
+        if(d2>range*range)continue;
         if(!visibleFn(e,shooter))continue;
-        target=e;best=d;
+        target=e;best=d2;
       }
       if(!shooter.clock)shooter.clock=0;
       // idle: seconds without a target (the garrison moves archers with nothing to shoot at).
       if(!target){shooter.clock=0;shooter.idle=(shooter.idle||0)+dt;continue}
       shooter.idle=0;
+      // Each archer draws, aims and nocks at his own pace: the reload is rolled per shot in
+      // [1.3, 2.7] s (mean 2 s, the profile's rate), so archers who find the target together
+      // drift apart instead of loosing in synchronous volleys.
+      if(!Number.isFinite(shooter.reload))shooter.reload=reloadTime();
       shooter.clock+=dt;
-      if(shooter.clock<2)continue;
-      shooter.clock%=2;
+      if(shooter.clock<shooter.reload)continue;
+      shooter.clock=Math.min(shooter.clock-shooter.reload,1);
+      shooter.reload=reloadTime();
       // Cover against arrows: a slit stops 90% of the hits, merlons on a wall walk 70%.
       // A covered ram's shed covers its crew at their posts (90%).
       const cover=target.post?target.post.cover??SLIT_COVER:target.underRoof?ROOF_COVER:target.wall?MERLON_COVER:0;
@@ -310,25 +351,46 @@
   // One melee exchange between a defender a and an enemy b (dice, damage, animation).
   function exchange(a,b){
     const frontage=Math.min(PROFILES[profileKind(a)].front,PROFILES[profileKind(b)].front);
-    const {hitA,hitB}=meleePair(a,b,Math.max(1,frontage),meleeRound);
+    const {hitA,hitB}=meleePair(a,b,Math.max(1,frontage),Math.floor(elapsed));
     const anim=window.ConquerCombatAnim,gore=window.ConquerGore;
-    // Damage lands on the thrust, not on the wind-up.
+    // Both sides retain the opposed-dice exchange. Each figure starts its
+    // swing with a personal offset and shows the hit at the opposing thrust.
     const impact=anim?anim.TIMING.IMPACT:0;
+    const delayA=anim ? .18*attackPhase(a) : 0,delayB=anim ? .18*attackPhase(b) : 0;
     if(anim){
-      anim.strike(a,b);anim.strike(b,a);
-      if(hitA)anim.hurt(a,impact);
-      if(hitB)anim.hurt(b,impact);
+      anim.strike(a,b,delayA);anim.strike(b,a,delayB);
+      if(hitA)anim.hurt(a,impact+delayB);
+      if(hitB)anim.hurt(b,impact+delayA);
     }
-    if(hitA)gore?.hit(a,'melee',b,impact);
-    if(hitB)gore?.hit(b,'melee',a,impact);
-    if(a.defeated)fallen(a,impact,b);
-    if(b.defeated)fallen(b,impact,a);
+    if(hitA)gore?.hit(a,'melee',b,impact+delayB);
+    if(hitB)gore?.hit(b,'melee',a,impact+delayA);
+    if(a.defeated)fallen(a,impact+delayB,b);
+    if(b.defeated)fallen(b,impact+delayA,a);
     if(meleeFlashes.length>50)meleeFlashes.shift();
     meleeFlashes.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,at:elapsed});
   }
+  // 1 U buckets of the men who can be in contact (alive, not routing, keep): see update().
+  const CELL_ROW=1<<16;
+  function contactGrid(list,keep){
+    const grid=new Map();
+    for(const u of list){
+      if(!living(u)||u.routing||!keep(u)||!Number.isFinite(u.x)||!Number.isFinite(u.y))continue;
+      const k=Math.floor(u.x)*CELL_ROW+Math.floor(u.y);let cell=grid.get(k);
+      if(!cell){cell=[];grid.set(k,cell)}cell.push(u);
+    }
+    return grid;
+  }
+  const NEAR=[];
+  function nearby(grid,u){
+    NEAR.length=0;
+    if(!Number.isFinite(u.x)||!Number.isFinite(u.y))return NEAR;
+    const cx=Math.floor(u.x),cy=Math.floor(u.y);
+    for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const cell=grid.get((cx+ox)*CELL_ROW+cy+oy);if(cell)for(const v of cell)NEAR.push(v)}
+    return NEAR;
+  }
   function update(dt,friendly,enemy,shooters,visibleFn,canContact=()=>true,enemyShooters=[],enemyVisibleFn=visibleFn){
     if(!Number.isFinite(dt)||dt<=0)return;
-    dt=Math.min(dt,.25);elapsed+=dt;combatClock+=dt;
+    dt=Math.min(dt,.25);elapsed+=dt;
     for(const u of friendly.concat(enemy)){
       if(!living(u))continue;
       if(!u.engaged) {
@@ -337,36 +399,41 @@
         if(!u.routing)s.brain=Math.min(MAX_B,s.brain+dt);
       }
       u.engaged=false;
+      if(u.routing||u.neutral)attackTimers.delete(u);
     }
+    // Contact is under 1 U: each side is bucketed in a 1 U grid and a man looks only at the 3x3
+    // cells around him (before: every pair, ~120k distances per update with 245 a side). Life,
+    // rout and canContact are still read at the time of the check, as the pair loop did.
+    const enemyGrid=contactGrid(enemy,b=>!b.neutral),friendlyGrid=contactGrid(friendly,()=>true);
     for(const a of friendly){
       if(!living(a)||a.routing)continue;
       let nearest=null,gap=1;
-      for(const b of enemy){
+      for(const b of nearby(enemyGrid,a)){
         if(!living(b)||b.routing||b.neutral)continue;
         const distance=Math.hypot(a.x-b.x,a.y-b.y);
         if(distance<gap&&canContact(a,b)){nearest=b;gap=distance}
       }
-      if(!nearest)continue;
+      if(!nearest){attackTimers.delete(a);continue}
       a.engaged=nearest.engaged=true;
-      a.target=null;
-      if(combatClock>=1)exchange(a,nearest);
+      // An autonomous footman may finish closing the gap while already
+      // exchanging spear blows. Ground collision still prevents overlap.
+      if(!a.autoFoe||!['infantry','archer','captain'].includes(a.kind))a.target=null;
+      if(attackReady(a,dt))exchange(a,nearest);
     }
-    // Enemies in contact that no defender picked (a wolf pack round one squad,
-    // a band round a lone patrol) strike too: previously they stood idle and
-    // only one foe at a time fought, so outnumbered fights barely moved.
+    // Unselected enemies also keep their own exchange clock, so a group
+    // surrounding one fighter continues to participate.
     for(const b of enemy){
       if(!living(b)||b.routing||b.neutral||b.engaged)continue;
       let nearest=null,gap=1;
-      for(const a of friendly){
+      for(const a of nearby(friendlyGrid,b)){
         if(!living(a)||a.routing)continue;
         const distance=Math.hypot(a.x-b.x,a.y-b.y);
         if(distance<gap&&canContact(a,b)){nearest=a;gap=distance}
       }
-      if(!nearest)continue;
+      if(!nearest){attackTimers.delete(b);continue}
       nearest.engaged=b.engaged=true;
-      if(combatClock>=1)exchange(nearest,b);
+      if(attackReady(b,dt))exchange(nearest,b);
     }
-    if(combatClock>=1){combatClock%=1;meleeRound++}
     shoot(dt,shooters,enemy,visibleFn);
     // Staffed tower posts are targets too: the hostiles shoot at the archers behind the slits.
     shoot(dt,enemyShooters,friendly.concat(shooters.filter(s=>s.post)),enemyVisibleFn);
@@ -377,5 +444,5 @@
   window.ConquerCombatRules={PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
-    get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;combatClock=0;window.ConquerCombatAnim?.reset()}};
+    get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};
 })();

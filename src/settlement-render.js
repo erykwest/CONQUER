@@ -231,6 +231,7 @@ function draw(){
   drawCastleSoldiers();
   window.ConquerTrebuchets?.draw();   // enemy trebuchets: the crews at their posts
   markPhase('castle-units');
+  window.ConquerCombat?.drawWorldFigures?.();
   window.ConquerWorld3D.drawFront(r);
   window.ConquerFleet?.drawFigures();   // 3D: crews, fires and arrows over the ships of the front pass
   window.ConquerGulls?.draw(performance.now()/1000);   // seagulls over the coast, above the ships

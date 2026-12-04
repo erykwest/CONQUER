@@ -86,6 +86,7 @@
     }
     return selected;
   }
+  const postTiles=new Map();
   function drawSign(sign){
     // Same signpost mesh the scatter props use (ConquerScatterModel.assets.signpost).
     const scatter=window.ConquerScatterModel,model=scatter?.assets?.signpost;if(!model)return;
@@ -103,10 +104,25 @@
     }
     tris.sort((a,b)=>a.depth-b.depth);
     ctx.save();
-    for(const t of tris){
-      ctx.fillStyle=t.fill;ctx.beginPath();
-      ctx.moveTo(t.a.x,t.a.y);ctx.lineTo(t.b.x,t.b.y);
-      ctx.lineTo(t.c.x,t.c.y);ctx.closePath();ctx.fill();
+    // ~700 triangles per post: rasterised once per view (CAMPAL-BATTLE profile), then blitted.
+    const V=State.view,key=[V.x,V.y,V.scale,V.rotation,V.plan,V.tilt,rot,h,sign.point.x,sign.point.y].join('|');
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const q of vs){if(q.x<minX)minX=q.x;if(q.x>maxX)maxX=q.x;if(q.y<minY)minY=q.y;if(q.y>maxY)maxY=q.y}
+    const tw=Math.ceil(maxX-minX)+4,th=Math.ceil(maxY-minY)+4;
+    const paintTris=g=>{for(const t of tris){
+      g.fillStyle=t.fill;g.beginPath();
+      g.moveTo(t.a.x,t.a.y);g.lineTo(t.b.x,t.b.y);
+      g.lineTo(t.c.x,t.c.y);g.closePath();g.fill();
+    }};
+    if(typeof document==='undefined'||!(tw>0&&th>0&&tw<2048&&th<2048))paintTris(ctx);
+    else{
+      let tile=postTiles.get(sign.edge);
+      if(!tile||tile.key!==key||tile.palette!==palette){
+        const canvas=document.createElement('canvas');canvas.width=tw;canvas.height=th;
+        const g=canvas.getContext('2d');g.translate(2-minX,2-minY);paintTris(g);
+        tile={key,canvas,palette};postTiles.set(sign.edge,tile);
+      }
+      ctx.drawImage(tile.canvas,minX-2,minY-2);
     }
     const p=w2s(sign.point,1.22),r=Math.max(10,10*State.view.scale);
     ctx.font='bold '+Math.max(10,Math.round(11*State.view.scale))+'px sans-serif';
