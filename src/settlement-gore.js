@@ -379,7 +379,13 @@
     helmetFor(c),c.mut,c.arrows.length].join('|');
   // Counters (QA/perf): tiles painted by the draw and by the prefetch, prefetched tiles later drawn,
   // stand-ins while moving, ground layer rebuilds.
-  const tileStats={drawPaints:0,prefetchPaints:0,prefetchHits:0,standIns:0,layerRebuilds:0};
+  const tileStats={drawPaints:0,prefetchPaints:0,prefetchHits:0,standIns:0,layerRebuilds:0,deferred:0,paintsMoving:0,paintsStill:0};
+  // While the camera moves at most CORPSE_PAINTS_MOVING new tiles per frame: past a 2x stand-in
+  // every visible corpse used to be repainted in the same frame (first zoom in CAMPAL: ~7000 paints,
+  // 2.4-4.5 drawn FPS). A corpse with no tile within 2x waits for a later frame (not drawn, never
+  // enlarged further); at rest every corpse gets its exact tier at once. Authorized 2026-12-04.
+  const CORPSE_PAINTS_MOVING=16;let paintsLeft=Infinity;
+  const startCorpsePass=()=>{paintsLeft=window.ConquerLOD?.cameraMoving?.()?CORPSE_PAINTS_MOVING:Infinity};
   function paintCorpseTile(c,p,z,base,side,tier,density,cached,key,prefetch=false){
     const view=State.view,tile=document.createElement('canvas');
     const pad=Math.ceil((40*tier*.5+12)*density);
@@ -447,7 +453,8 @@
       if(tile.tier===tier){cached.delete(key);cached.set(key,tile)}
       if(tile.prefetched){tile.prefetched=false;tileStats.prefetchHits++}
     }
-    else tile=paintCorpseTile(c,p,z,base,side,tier,density,cached,key);
+    else if(paintsLeft<=0){tileStats.deferred++;return}
+    else{tileStats[paintsLeft===Infinity?'paintsStill':'paintsMoving']++;paintsLeft--;tile=paintCorpseTile(c,p,z,base,side,tier,density,cached,key)}
     // World3D corpse cards (corpses3d): the tile, the feet in the world, the tile's side in ground units.
     if(cardSink){cardSink.push({tile,x:p.x,y:p.y,z:terrainElevation(p)+z,size:tile.width/(density*(typeof U==='number'?U:12)*tile.tier),alpha});return}
     const width=tile.width/density*(view.scale/tile.tier);
@@ -658,6 +665,7 @@
     const out=[];if(!corpses.length)return out;
     const day=today(),now=realNow(),rect=typeof wrap!=='undefined'?wrap.getBoundingClientRect():{width:1e5,height:1e5};
     const bounds={w:rect.width+40,h:rect.height+40};
+    startCorpsePass();
     try{cardSink=out;for(const c of corpseOrder())drawCorpse(c,day,now,bounds,'body')}
     finally{cardSink=null}
     return out;
@@ -679,7 +687,7 @@
     }
     const order=corpseOrder();
     if(!gpu)groundMarks(order,(c,d,n,b)=>drawCorpse(c,d,n,b,'pool'),poolLayer,day,now,bounds,poolSettled);
-    if(!window.ConquerWorld3D?.goreCorpsesDrawn?.())for(const c of order)drawCorpse(c,day,now,bounds,'body');
+    if(!window.ConquerWorld3D?.goreCorpsesDrawn?.()){startCorpsePass();for(const c of order)drawCorpse(c,day,now,bounds,'body')}
     ctx.restore();
     if(window.ConquerLOD?.prefetchAllowed?.())prefetchCorpses();else shownCorpses.clear();
   }

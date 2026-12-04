@@ -72,3 +72,28 @@ advance(400);
 assert.equal(L.militaryTier(.3),'dot');
 assert.equal(L.militaryTier(1),'figure');
 console.log('PASS LOD motion: still/moving/settle, 2x cap, one settle draw per gesture, tiers unchanged');
+// With animation frames, one answer per frame: a frame slower than the settle time (first zoom of
+// a battle) stays "moving" to its end instead of turning still halfway through its own draw.
+{
+  const frames=[];const clock2={ms:5000};
+  const V={view:{x:0,y:0,scale:1.6,rotation:0,plan:false,tilt:0}};
+  const ctx2=vm.createContext({State:V,window:{},Math,Number,Object,performance:{now:()=>clock2.ms},
+    setTimeout:()=>0,requestSceneDraw:()=>{},requestAnimationFrame:fn=>{frames.push(fn);return frames.length}});
+  vm.runInContext(src,ctx2);
+  const L2=ctx2.window.ConquerLOD;
+  const nextFrame=()=>{const f=frames.splice(0);for(const fn of f)fn()};
+  L2.cameraMoving();nextFrame();
+  V.view={...V.view,scale:2};
+  assert.equal(L2.cameraMoving(),true,'frame start after a zoom step: moving');
+  clock2.ms+=400;
+  assert.equal(L2.cameraMoving(),true,'400 ms later in the same slow frame: still moving');
+  nextFrame();
+  assert.equal(L2.cameraMoving(),true,'the next draw of the gesture, right after a 400 ms frame: still moving');
+  clock2.ms+=149;nextFrame();
+  assert.equal(L2.cameraMoving(),true,'149 ms after the end of the last moving frame: moving');
+  clock2.ms+=1;nextFrame();
+  assert.equal(L2.cameraMoving(),false,'150 ms after the end of the last moving frame: settled');
+  V.view={...V.view,scale:2.4};
+  assert.equal(L2.cameraMoving(),true,'a change seen later in a still frame makes it moving');
+  console.log('PASS LOD motion: one answer per animation frame, slow frames stay moving');
+}
