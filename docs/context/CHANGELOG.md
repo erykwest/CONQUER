@@ -1798,6 +1798,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-09 — ZOOM-WARMUP · Cavalieri come carte (`perf/zoom-warmup`)
+
+I cavalieri in battaglia sono carte World 3D (atlante da 128 px, nitide fino a scala x dpr 8) accodate con i fanti prima della passata frontale: stesso disegno della tile 2D, ora con la profondità della scena. Nessun guadagno di FPS misurabile nella rotazione vicina.
+
 ### 2026-12-09 — ZOOM-WARMUP · Fonti del raster 2D, cartelli in 3D (`perf/zoom-warmup`)
 
 Misurato fonte per fonte il lavoro del processo GPU in rotazione vicina (overlay, proiettili, cavalieri, ripiego 2D: ~11 ms su ~44 per frame). I cartelli stradali, che ridipingevano ~700 triangoli per palo a ogni movimento della camera, sono ora mesh World 3D: riempimenti 2D per frame 436 → 4, aspetto invariato.

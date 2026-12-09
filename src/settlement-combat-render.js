@@ -258,7 +258,28 @@
     ctx.drawImage(tile,s.x-2.5*RIDER_REF*k,s.y-2.2*RIDER_REF*k,5*RIDER_REF*k,3*RIDER_REF*k);
     return true;
   }
-  function drawMountedKnight(p,id,livery,unit,pose,foe,z=.08){
+  // World 3D: a knight is a depth-tested card like the foot soldiers (and the messenger's
+  // ConquerMounted2D.card), in the 128 px atlas: span 1 painted at view scale 8, sharp up to scale x dpr
+  // 8 (or within the soldier motion magnify while the camera moves); same key and picture as the rider
+  // tile. Before, each new rider tile (~1.5k canvas calls) was rasterised on a GPU canvas in Chrome's
+  // GPU process, ~4 per draw in a rotation (09/12 profile). Falls, fades and closer zoom keep the 2D
+  // path; no collider, as before.
+  function knightCard(M2,p,z,id,opts,view,r,pose,heading){
+    const W=window.ConquerWorld3D,A=window.ConquerAnimals;
+    if(!knightCardsOn||!W?.figure||!W.cardViewScale||!A?.capsule||(pose&&(pose.fall>0||(pose.alpha??1)<1)))return false;
+    const dpr=Math.max(1,Math.min(devicePixelRatio||1,3)),L=window.ConquerLOD,mag=L?.cameraMoving?.()?(L.soldierMotionMaxMagnify||1):1;
+    if(State.view.scale*dpr>2*W.cardViewScale()*mag+1e-6)return false;
+    const phase=r.mode==='idle'?null:M2.phaseOf(r.t,r.mode);
+    const attack=Math.round((pose?.attack||0)*4)/4,ready=pose&&pose.ready>.05?1:0,flash=Math.round(Math.max(0,Math.min(1,pose?.flash||0))*3)/3;
+    const key=['knight',view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
+      opts.crest,opts.helmet,opts.shield,attack,ready,flash].join('|');
+    const tilePose=pose?{...pose,attack,ready,flash,alpha:1,fall:0}:pose;
+    const paint=g=>{const s=w2s({x:0,y:0},0);M2.drawView(g,s.x,s.y,Math.max(1.5,State.view.scale*5.75),{...opts,pose:tilePose,view,phase})};
+    return W.figure(p,z,key,paint,id,false,{span:1,hires:1,collide:false,capsule:{...A.capsule('horse',5.75,heading),box:true}});
+  }
+  // cardOnly (drawWorldFigures, before the World 3D front pass): queue the card or report false; the
+  // overlay then draws the knights that are not cards.
+  function drawMountedKnight(p,id,livery,unit,pose,foe,z=.08,cardOnly=false){
     const M2=window.ConquerMounted2D;
     if(!M2||!window.ConquerAnimals||window.ConquerLOD?.militaryTier()==='dot')return false;
     let r=riders.get(unit);
@@ -287,6 +308,8 @@
     // come from the same art built in 3D. Short actions (guard, blow, flash, fall) keep the profile.
     const view=M2.viewAt?M2.viewAt(p,{x:Math.cos(r.heading),y:Math.sin(r.heading)}):'E';
     const action=pose&&(pose.ready>.05||Math.abs(pose.attack||0)>.05||pose.flash>.05||pose.fall>0||(pose.alpha??1)<1);
+    if(M2.drawView&&knightCard(M2,p,z,id,opts,action?(opts.facing>0?'E':'W'):view,r,pose,{x:Math.cos(r.heading),y:Math.sin(r.heading)}))return true;
+    if(cardOnly)return false;
     withUrbanFigureOcclusion(p,z,()=>{
       const s=w2s(p,z),size=Math.max(1.5,State.view.scale*5.75);
       if(M2.drawView&&drawRiderTile(M2,s,size,opts,action?(opts.facing>0?'E':'W'):view,r,pose))return;
@@ -396,7 +419,13 @@
     // them in one 300-450 ms frame (late Campal battle).
     const foot=[];let missing=0;
     for(const c of worldCharacters){
-      if(c.wildlife||c.type==='knight'||c.type==='captain')continue;
+      if(c.wildlife||c.type==='captain')continue;
+      if(c.type==='knight'){
+        // Knights: a World 3D card when it can be one (knightCard), else the overlay draws them.
+        if(!c.unit.defeated){const foe=anim.foeOf(c.unit),pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
+          if(drawMountedKnight(c.p,c.id,c.livery||null,c.unit,pose,foe,c.z,true))queuedFigures.add(c.id)}
+        continue;
+      }
       const foe=anim.foeOf(c.unit);
       const pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
       pose.appearance=window.ConquerCombatAppearance?.lookOf(c.unit);
@@ -446,7 +475,7 @@
     withRenderContext(g,()=>{
       for(const soldier of characters){
         if(soldier.wildlife){window.ConquerWolves?.draw(g,soldier.p);continue}
-        const view=queuedFigures.has(soldier.id)?footView(soldier.p,soldier.unit,anim.foeOf(soldier.unit)):drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
+        const view=queuedFigures.has(soldier.id)?soldier.type==='knight'?'S':footView(soldier.p,soldier.unit,anim.foeOf(soldier.unit)):drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
         if(soldier.unit.defeated||soldier.unit.stats?.hp<=0)continue;
         if(soldier.flag)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
           drawSquadStandard(soldier.p,soldier.unit.id,soldier.z+(soldier.type==='knight'?.45:0),view||'S',soldier.livery||null,!!soldier.unit.regimentId));
@@ -511,5 +540,6 @@
   function reset(){worldCharacters=null;queuedFigures.clear();zoneSignature='';backdropSignature=''}
   return{renderOverlay,drawWorldFigures,paintFogBitmap,reset};
   }
-  window.ConquerCombatRenderer={create,drawEffects};
+  let knightCardsOn=true;   // benchmark switch: ConquerCombatRenderer._setKnightCardsForTest
+  window.ConquerCombatRenderer={create,drawEffects,_setKnightCardsForTest:on=>{knightCardsOn=!!on}};
 })();
