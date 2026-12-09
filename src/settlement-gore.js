@@ -439,12 +439,15 @@
     const key=corpseKey(c,tier,density,side);
     let cached=corpseTiles.get(c);if(!cached){cached=new Map();corpseTiles.set(c,cached)}
     let tile=cached.get(key);
-    if(!tile&&window.ConquerLOD?.cameraMoving?.()){
-      const rest=key.slice(key.indexOf('|')),limit=motionMaxMagnify();let best=null,gap=Infinity;
+    // No tile at this tier: one already painted stands in. Moving, the closest one, enlarged at most
+    // motionMaxMagnify; still, only a sharper one, up to one octave above (drawn smaller, never
+    // enlarged; corpse textures have no mips, so not smaller than half), instead of repainting.
+    if(!tile){
+      const moving=window.ConquerLOD?.cameraMoving?.(),rest=key.slice(key.indexOf('|')),limit=motionMaxMagnify();let best=null,gap=Infinity;
       for(const [k,t] of cached){
         if(k.slice(k.indexOf('|'))!==rest)continue;
-        const g=Math.abs(Math.log(view.scale/t.tier));
-        if(view.scale/t.tier<=limit+1e-6&&g<gap){best=t;gap=g}
+        const r=view.scale/t.tier,g=Math.abs(Math.log(r));
+        if((moving?r<=limit+1e-6:r<=1+1e-6&&r>=.5-1e-6)&&g<gap){best=t;gap=g}
       }
       tile=best;if(tile)tileStats.standIns++;
     }

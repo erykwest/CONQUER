@@ -2579,6 +2579,9 @@ Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e
 - [x] (b) Carte da 256 px a camera ferma tra scala × dpr 4 e 8 (~335 MB di GPU, 1024 posti), oltre restano le pagine 2D; fermo vicino in mischia 5–15 → 19–29 FPS (autorizzato 09/12, «Sì, costruisci (b)»).
 - [ ] Scatto di 110–310 ms allo stop della camera vicino (le carte lasciano il posto alle pagine 2D nitide): c'era già con il 2×.
 - [ ] Rotazione vicina in mischia (13–30 FPS secondo il giro): processo GPU saturo di raster 2D sui canvas accelerati (overlay del combattimento, tile dei cavalieri, cartelli di prova, pulizie); confronto per fonte da fare prima di spostare questi disegni su canvas CPU o in WebGL (STATUS 09/12).
+- [x] Uomini d'arme e leve con arco animati spostando la carta (tile −67% per gli uomini d'arme), direzioni −4/+4 unificate, riuso da fermi delle tile più nitide dei cadaveri.
+- [ ] Leve con lancia (~60% delle tile in mischia): figura a strati (corpo e lancia separati) per animare il colpo senza tile nuove.
+- [ ] Densità minima 2 delle tile di cadaveri e corpi: provare la densità reale dello schermo (−60% pixel a DPR 1,25), da giudicare a occhio (antialias).
 - [x] Soldati che muoiono come carte: caduti (fall ≥ 0,95, finiti gli schizzi) come carte che sfumano, senza pozza propria (c’è il decal del gore), capsula orizzontale, nessun collider; Lab «Militari · caduti» (autorizzato 09/12, «3 ok»).
 - [x] Carte dei soldati a risoluzione doppia: atlante 128 px (8192×4096, ~171 MB GPU), nitide fino a scala × dpr 4 (autorizzato 09/12, «4 ok»). Corretto anche il precarico, che dipingeva le tile di combattimento al doppio della dimensione.
 - [ ] ~~Civili oltre scala ~3,2~~: NON INTERESSATO per ora (decisione utente 09/12): le carte dei civili restano come sono.

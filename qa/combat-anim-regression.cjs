@@ -88,6 +88,14 @@ console.log('PASS combat rules emit strike, hurt and fall events');
   assert.equal(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-16','kettle')),'men-at-arms with the same kit share one tile');
   assert.notEqual(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-0','barbuta')),'a different kit is a different tile');
   assert.notEqual(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-0','kettle',true)),'the standard bearer keeps his own tile');
+  // Men-at-arms and levy archers: the blow is a shift of the whole figure, so one tile and a card offset.
+  const blow={...maa('manAtArms-0-0','kettle'),attack:.5,ready:1};
+  assert.equal(keyOf(blow),keyOf(maa('manAtArms-0-0','kettle')),'a man-at-arms striking shares the tile of one at rest');
+  const off=cards.at(-1)[6];keyOf(blow);const offBlow=cards.at(-1)[6];
+  assert.ok(off.ox===0&&offBlow.ox>0&&Math.abs(offBlow.ox-(.5*3.4+.8)/64)<1e-9,'the blow moves the card by the reach (in tile widths)');
+  assert.equal(keyOf({...maa('manAtArms-0-0','kettle'),dirX:-1,dirY:0}),keyOf(maa('manAtArms-0-0','kettle')),'facing does not change his tile');
+  const west=dy=>{anim.queueFigure({x:0,y:0},.08,'spearman','w',0,null,{...still,dirX:-1,dirY:dy},'S');return cards.at(-1)[2]};
+  assert.equal(west(-1e-9),west(1e-9),'headings -4 and +4 (west) are one tile');
   // Hi-res cards (128 px atlas) and the fallen as cards.
   window.ConquerWorld3D.screenAxis=f=>({x:.7071*f,y:-.7071*f});
   assert.ok(anim.queueFigure({x:0,y:0},.08,'spearman','h',0,null,still,'S')&&cards.at(-1)[6].hires===1,'combat cards ask for the 128 px atlas (tier 1)');

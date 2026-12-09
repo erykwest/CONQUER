@@ -2292,11 +2292,10 @@
   }
   // The mip levels of the tiles just sent (staged atlases): each level blitted from the one above,
   // LINEAR at exactly 2:1, i.e. the 2x2 box average of premultiplied texels (as uploadTileMips).
-  // The framebuffer bindings of the pass are restored.
+  // World 3D draws to the default framebuffer: it is bound back afterwards (no state query).
   function gpuTileMips(gl,A){
     if(!A.mips||!A.tiles.length)return;
     const fb=S.mipFb||(S.mipFb=[gl.createFramebuffer(),gl.createFramebuffer()]),tex=S.tex[A.tex];
-    const keepRead=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),keepDraw=gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,fb[0]);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,fb[1]);
     for(let lv=1;lv<=A.mips;lv++){
       gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,lv-1);
@@ -2306,7 +2305,7 @@
     }
     gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,null,0);
     gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,null,0);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,keepRead);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,keepDraw);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);   // the only framebuffers this module binds
   }
   function uploadAtlas(gl,A=soldierAtlas){
     if(!A.dirty)return;
@@ -2368,8 +2367,8 @@
   function figure(p,z,key,paint,id=key,mirror=false,card=null){
     if(!collecting||!figuresOn)return false;
     const ground=Number.isFinite(structureProjectionGroundZ)?structureProjectionGroundZ:terrainElevation(p);
-    const span=card&&card.span>0?card.span:1,ox=card&&Number.isFinite(card.ox)?card.ox:0;
-    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,hires:card?.hires===2?2:!!card?.hires,capsule:card?.capsule||null,
+    const span=card&&card.span>0?card.span:1,ox=card&&Number.isFinite(card.ox)?card.ox:0,oy=card&&Number.isFinite(card.oy)?card.oy:0;
+    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,oy,hires:card?.hires===2?2:!!card?.hires,capsule:card?.capsule||null,
       fade:Number.isFinite(card?.fade)?Math.max(0,Math.min(1,card.fade)):1,collide:card?.collide!==false});
     return true;
   }
@@ -2453,11 +2452,11 @@
     if(soldierAtlas.heraldry!==herald){for(const A of ATLASES)clearAtlas(A);soldierAtlas.heraldry=herald}
     for(const A of ATLASES)A.frame++;
     for(const s of list){
-      const span=s.span||1,ox=s.ox||0,cap=cardCapsule(s),A=s.paint?atlasFor(s.hires):soldierAtlas,fade=s.fade??1;
+      const span=s.span||1,ox=s.ox||0,oy=s.oy||0,cap=cardCapsule(s),A=s.paint?atlasFor(s.hires):soldierAtlas,fade=s.fade??1;
       const v=sets.get(A)[fade<1?'fade':'opaque'];
       let [u0,v0,u1,v1]=s.paint?atlasTile(s.key,s.paint,span,A):soldierTile(s.type,s.phase,s.livery,s.view);
       if(s.mirror)[u0,u1]=[u1,u0];
-      const C=[[ox-.5,-SOLDIER_FEET,u0,v0],[ox+.5,-SOLDIER_FEET,u1,v0],[ox+.5,1-SOLDIER_FEET,u1,v1],[ox-.5,1-SOLDIER_FEET,u0,v1]];
+      const C=[[ox-.5,oy-SOLDIER_FEET,u0,v0],[ox+.5,oy-SOLDIER_FEET,u1,v0],[ox+.5,oy+1-SOLDIER_FEET,u1,v1],[ox-.5,oy+1-SOLDIER_FEET,u0,v1]];
       for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0,fade)}
       if(s.collide===false){/* the dying: no collider */}
       else if(!s.paint||s.person)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
@@ -2478,18 +2477,18 @@
   // (renderFront: after the near battlements), premultiplied-blended and depth-tested without
   // writing depth, so what stands behind a fading body shows through it; blend and depth-write
   // state are restored as they were.
-  function drawCardSets(gl,r,cards,prefix,which='both'){
+  function drawCardSets(gl,r,cards,prefix,which='both',maskAfter=true){
     const sets=[];
     for(const kind of which==='both'?['opaque','fade']:[which])for(const c of cards.sets)sets.push([c[kind],c.A,prefix+c.A.tex+kind]);
     for(const [data,A,name] of sets){
       if(!data||!data.length||!A.canvas)continue;
       uploadAtlas(gl,A);
-      const fading=name.endsWith('fade'),blend=fading&&gl.isEnabled(gl.BLEND),mask=fading&&gl.getParameter(gl.DEPTH_WRITEMASK);
+      const fading=name.endsWith('fade');   // both callers draw with blending off; maskAfter: their depth-write state
       if(fading){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
       let b=S.buf[name];if(!b){b=gl.createBuffer();S.buf[name]=b}
       gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
       drawCards(gl,r,b,data.length,S.tex[A.tex]);
-      if(fading){if(!blend)gl.disable(gl.BLEND);gl.depthMask(!!mask)}
+      if(fading){gl.disable(gl.BLEND);gl.depthMask(maskAfter)}
     }
   }
   function drawCards(gl,r,b,floats,tex=S.tex.soldierAtlas){
@@ -2652,7 +2651,7 @@
     // Figures inside the open rooms (occupants, archers at the slits) share the room light.
     const inside=(S.frameFigures||[]).filter(f=>/-room-|:slit:/.test(String(f.id)));
     if(inside.length&&ATLASES.some(A=>S.tex[A.tex])){
-      drawCardSets(gl,r,buildSoldiers(inside),'indoor');
+      drawCardSets(gl,r,buildSoldiers(inside),'indoor','both',false);
       colliders=S.frameColliders||colliders;
     }
     gl.depthMask(true);

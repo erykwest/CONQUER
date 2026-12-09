@@ -1798,6 +1798,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-09 — ZOOM-WARMUP · Meno tile per la mischia (`perf/zoom-warmup`)
+
+Uomini d'arme e leve con arco: il colpo sposta la carta invece di creare una tile nuova (stesso disegno, 0 pixel diversi); direzioni equivalenti unificate; cadaveri: riuso da fermi delle tile più nitide. Tile distinte in rotazione larga 1190 → 953.
+
 ### 2026-12-09 — ZOOM-WARMUP · Revisione esterna verificata (`perf/zoom-warmup`)
 
 Corretto il precarico che non distingueva la stessa posa a 128 e 256 px. Smentiti con misure due suggerimenti (limite di tile più basso allo stop, cadaveri come causa); il collo di bottiglia della rotazione vicina è il raster 2D nel processo GPU, non le carte. Nuovi interruttori di prova per cadaveri e atlanti.

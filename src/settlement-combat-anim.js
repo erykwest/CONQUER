@@ -96,28 +96,39 @@
   // card's own (World3D fade). The 2D paths keep painting him live. CAMPAL melee: ~10 fallen cards
   // per frame instead of live paints (wheel zoom 20.6 -> 26.8 FPS, STATUS 2026-12-09).
   const FALLEN=.95;
+  // Roles whose standing pose is only a shift of the whole figure (drawFigure: translate by the reach,
+  // then the man-at-arms / levy archer drawn whole): direction, guard and blow phase leave their tile
+  // out and become the card's offset (ox, oy in tile widths: the reach in militaryScale units over the
+  // 64 units a span-2 tile spans, at any tile size). Same picture, a tenth of the tiles or less.
+  const SHIFT_ONLY=new Set(['manAtArms','levyArcher']);
   let fallenCards=true;   // benchmark switch (_setFallenCardsForTest): false paints the dying live, as before
   function poseTile(type,livery,pose,view,dying=false){
     if(!pose)return null;
     const down=pose.fall>0||pose.alpha<1||pose.blood>0;
     if(down&&(!dying||!fallenCards||!(pose.fall>=FALLEN)||pose.spray>0||!(pose.alpha>0)))return null;
     if(!TILE_TYPES.has(type))return null;
-    const direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));
+    // -4 and +4 are the same heading (west): one key for both.
+    let direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));if(direction===-4)direction=4;
     const attack=Math.round(pose.attack*4)/4,ready=pose.ready?1:0;
     const angle=direction*Math.PI/4;
     const tilePose={...pose,dirX:Math.cos(angle),dirY:Math.sin(angle),attack,ready,flash:0,bob:0};
-    let fallKey='';
+    let fallKey='',ox=0,oy=0,keyDir=direction,keyAttack=attack,keyReady=ready;
+    if(!down&&SHIFT_ONLY.has(type)){
+      const reach=Math.max(0,attack)*3.4-Math.max(0,-attack)*1.2+ready*.8;
+      ox=tilePose.dirX*reach/64;oy=tilePose.dirY*reach*.6/64;
+      Object.assign(tilePose,{dirX:1,dirY:0,attack:0,ready:0});keyDir=0;keyAttack=0;keyReady=0;
+    }
     if(down){
       // The body turns away from the foe by the sign of dirX: the tile keeps the live sign.
       const side=pose.dirX>0?1:-1;
       tilePose.dirX=side*Math.max(1e-6,Math.abs(tilePose.dirX));
       Object.assign(tilePose,{fall:1,alpha:1,blood:0,spray:0});fallKey='|fallen'+(side>0?'+':'-');
     }
-    const key=['combat',type,view,direction,attack,ready,JSON.stringify(livery),
+    const key=['combat',type,view,keyDir,keyAttack,keyReady,JSON.stringify(livery),
       window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
       typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|')+fallKey;
     const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
-    return{key,paint};
+    return{key,paint,ox,oy};
   }
   // budget (optional, {left}): how many missing tiles this frame may still paint into the World3D
   // atlas; past it the tile is prewarmed in idle time and the figure keeps, for those frames, the
@@ -202,7 +213,7 @@
     }
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
-    const card={span:2,person:!dying,type,flash:pose.flash,hires:tier};
+    const card={span:2,person:!dying,type,flash:pose.flash,hires:tier,ox:tile.ox||0,oy:tile.oy||0};
     if(dying){card.fade=pose.alpha;card.collide=false;card.capsule=lyingCapsule(world,pose)}
     const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,card);
     if(queued)shownTile.set(id,{key,tier});
@@ -268,8 +279,8 @@
       }
     }
     const sx=(slot%ATLAS_ROW)*SLOT,sy=Math.floor(slot/ATLAS_ROW)*SLOT;
-    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
-    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(atlas,sx,sy,SLOT,SLOT,base.x-width/2,base.y-width*.75,width,width));
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale,dx=(tile.ox||0)*width,dy=(tile.oy||0)*width;
+    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(atlas,sx,sy,SLOT,SLOT,base.x-width/2+dx,base.y-width*.75+dy,width,width));
   }
   // Zoomed in past the pose tiles (tileSharp false) a figure is painted at the zoom's own resolution
   // and kept: full detail, painted once per pose instead of every frame. Zoom tiers step by 2^(1/4)
@@ -398,8 +409,8 @@
     if(pose.flash>.02)return false;
     notePose(tile);
     const entry=zoomEntry(tile,zoomTier(State.view.scale*zoomDpr()),magnify);if(!entry)return false;
-    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
-    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(entry.page.canvas,entry.x,entry.y,entry.n,entry.n,base.x-width/2,base.y-width*.75,width,width));
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale,dx=(tile.ox||0)*width,dy=(tile.oy||0)*width;
+    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(entry.page.canvas,entry.x,entry.y,entry.n,entry.n,base.x-width/2+dx,base.y-width*.75+dy,width,width));
   }
   // The foot soldier's torso, legs and helmet are identical across a livery
   // and view. Clip and rasterize the heraldic artwork once, while hands,
