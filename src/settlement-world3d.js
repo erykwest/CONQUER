@@ -2168,12 +2168,7 @@
       bindAttrib(gl,pr,'aPos',b,3,24,0);bindAttrib(gl,pr,'aCol',b,3,24,12);
       gl.drawArrays(gl.TRIANGLES,0,dynamic.length/6);
     }
-    if(soldiers.length&&soldierAtlas.canvas){
-      uploadAtlas(gl);
-      let b=S.buf.soldiers;if(!b){b=gl.createBuffer();S.buf.soldiers=b}
-      gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,soldiers,gl.STREAM_DRAW);
-      drawCards(gl,r,b,soldiers.length);
-    }
+    drawCardSets(gl,r,soldiers,['soldiers','soldiersHi']);
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);
     drawMesh(gl,r,'castleFront');gl.disable(gl.POLYGON_OFFSET_FILL);drawMesh(gl,r,'castleFrontLines',gl.LINES);
   }
@@ -2191,15 +2186,29 @@
   // evicted and repainted ~3-8 per frame even with the camera still; 4096: none, +24% drawn frames
   // still (03/12, user OK for the memory: ~64 MB canvas, ~85 MB GPU with mips). Capped by the GPU's
   // MAX_TEXTURE_SIZE (WebGL2 guarantees only 2048) when the atlas is created.
-  let FIG_ATLAS=4096,FIG_COLS=Math.floor(FIG_ATLAS/SOLDIER_TILE);
   const SOLDIER_SIZE_U=SOLDIER_TILE/(U*SOLDIER_SR);               // 1.333U card
   const CAPSULE={r:.12,below:.11,above:.38};                       // figure body + head around the feet point
-  // map: key -> {uv,slot,used}. Slots of tiles unused for a while are reused when the FIG_ATLAS is full;
-  // only the tiles painted since the last frame are sent to the GPU (tiles), not the whole FIG_ATLAS.
-  const soldierAtlas={canvas:null,map:new Map(),next:0,free:[],frame:0,dirty:false,full:true,tiles:[],heraldry:null,resets:0,painted:0,evicted:0};
-  function clearAtlas(){soldierAtlas.map.clear();soldierAtlas.next=0;soldierAtlas.free=[];soldierAtlas.full=true;soldierAtlas.tiles=[]}
-  function takeSlot(){
-    const A=soldierAtlas,cap=FIG_COLS*FIG_COLS;
+  // Combat soldiers (card.hires) stand on wide span-2 cards: in a 64 px tile they were painted at
+  // SOLDIER_SR/2, half a civilian's resolution, and sharp only up to view scale x dpr 2. They have
+  // their own atlas of 128 px tiles painted at SOLDIER_SR: the same card, sharp up to 4 (user OK
+  // 09/12, "4 ok"). 8192x4096 = 2048 tiles, ~2.4x the 740-850 poses live in the CAMPAL melee, as a
+  // texture only (~171 MB GPU with mips): each tile is painted in a small staging strip and sent to
+  // the GPU, with no 128 MB CPU copy. Below MAX_TEXTURE_SIZE 8192 the soldiers stay in the 64 px atlas.
+  const HI_TILE=128,HI_W=8192,HI_H=4096,HI_STAGE=16;
+  // map: key -> {uv,slot,used}. Slots of tiles unused for a while are reused when an atlas is full;
+  // only the tiles painted since the last frame are sent to the GPU (tiles), not the whole atlas.
+  const makeAtlas=(tile,tex,staged)=>({tile,tex,staged,w:0,h:0,cols:0,rows:0,canvas:null,g:null,map:new Map(),next:0,free:[],frame:0,dirty:false,full:true,tiles:[],heraldry:null,resets:0,painted:0,evicted:0});
+  const soldierAtlas=makeAtlas(SOLDIER_TILE,'soldierAtlas',false),hiAtlas=makeAtlas(HI_TILE,'soldierAtlasHi',true);
+  let hiOk=null;
+  function hiAvailable(){
+    if(hiOk===null&&S.gl)hiOk=Number(S.gl.getParameter(S.gl.MAX_TEXTURE_SIZE))>=HI_W;
+    return !!hiOk;
+  }
+  const atlasFor=hires=>hires&&hiAvailable()?hiAtlas:soldierAtlas;
+  const atlasCapacity=A=>A.w?A.cols*A.rows:Math.floor(4096/A.tile)**2;
+  function clearAtlas(A){A.map.clear();A.next=0;A.free=[];A.full=true;A.tiles=[]}
+  function takeSlot(A){
+    const cap=atlasCapacity(A);
     if(A.next<cap)return A.next++;
     if(!A.free.length){
       // Evict what has not been drawn in the last second or so (or, failing that, the older half).
@@ -2209,37 +2218,51 @@
     }
     return A.free.pop();
   }
-  // span > 1: a wider card (vehicles) painted at SOLDIER_SR/span into the same 64px tile.
-  function atlasTile(key,paint,span=1){
-    const hit=soldierAtlas.map.get(key);if(hit){hit.used=soldierAtlas.frame;return hit.uv}
-    if(!soldierAtlas.canvas){FIG_ATLAS=Math.min(4096,Number(S.gl?.getParameter(S.gl.MAX_TEXTURE_SIZE))||2048);FIG_COLS=Math.floor(FIG_ATLAS/SOLDIER_TILE);soldierAtlas.canvas=document.createElement('canvas');soldierAtlas.canvas.width=soldierAtlas.canvas.height=FIG_ATLAS;soldierAtlas.g=soldierAtlas.canvas.getContext('2d',{willReadFrequently:true})}
-    const i=takeSlot(),x=(i%FIG_COLS)*SOLDIER_TILE,y=Math.floor(i/FIG_COLS)*SOLDIER_TILE;
-    const g=soldierAtlas.g;g.clearRect(x,y,SOLDIER_TILE,SOLDIER_TILE);   // CPU canvas: tile readback is cheap
-    const keepView=State.view,keepW2s=w2s;
-    State.view={...keepView,scale:SOLDIER_SR/(span>0?span:1)};
-    w2s=()=>({x:x+SOLDIER_TILE/2,y:y+SOLDIER_TILE*SOLDIER_FEET});      // figure painters project only the feet
-    try{withRenderContext(g,()=>paint(g,x,y))}
-    catch(e){console.error(e)}
-    finally{State.view=keepView;w2s=keepW2s}
-    const uv=[x/FIG_ATLAS,y/FIG_ATLAS,(x+SOLDIER_TILE)/FIG_ATLAS,(y+SOLDIER_TILE)/FIG_ATLAS];
-    soldierAtlas.map.set(key,{uv,slot:i,used:soldierAtlas.frame});soldierAtlas.tiles.push([x,y]);
-    soldierAtlas.dirty=true;soldierAtlas.painted++;return uv;
+  function createAtlas(A){
+    if(A.staged){A.w=HI_W;A.h=HI_H}
+    else A.w=A.h=Math.min(4096,Number(S.gl?.getParameter(S.gl.MAX_TEXTURE_SIZE))||2048);
+    A.cols=Math.floor(A.w/A.tile);A.rows=Math.floor(A.h/A.tile);
+    A.canvas=document.createElement('canvas');
+    A.canvas.width=A.staged?A.tile*HI_STAGE:A.w;A.canvas.height=A.staged?A.tile:A.h;
+    A.g=A.canvas.getContext('2d',{willReadFrequently:true});
   }
-  // FIG_ATLAS -> GPU: the whole canvas the first time (or after a clear), then tile by tile.
+  // span > 1: a wider card (vehicles) painted at SOLDIER_SR/span into the same 64px tile.
+  function atlasTile(key,paint,span=1,A=soldierAtlas){
+    const hit=A.map.get(key);if(hit){hit.used=A.frame;return hit.uv}
+    if(!A.canvas)createAtlas(A);
+    if(A.staged&&A.tiles.length>=HI_STAGE)uploadAtlas(S.gl,A);   // staging strip full: send it first
+    const T=A.tile,i=takeSlot(A),x=(i%A.cols)*T,y=Math.floor(i/A.cols)*T;
+    // The 64 px atlas is painted in place; a 128 px tile in the staging strip (clipped to its slot).
+    const px=A.staged?A.tiles.length*T:x,py=A.staged?0:y;
+    const g=A.g;g.clearRect(px,py,T,T);   // CPU canvas: tile readback is cheap
+    const keepView=State.view,keepW2s=w2s;
+    State.view={...keepView,scale:SOLDIER_SR*(T/SOLDIER_TILE)/(span>0?span:1)};
+    w2s=()=>({x:px+T/2,y:py+T*SOLDIER_FEET});      // figure painters project only the feet
+    if(A.staged){g.save();g.beginPath();g.rect(px,py,T,T);g.clip()}
+    try{withRenderContext(g,()=>paint(g,px,py))}
+    catch(e){console.error(e)}
+    finally{State.view=keepView;w2s=keepW2s;if(A.staged)g.restore()}
+    const uv=[x/A.w,y/A.h,(x+T)/A.w,(y+T)/A.h];
+    A.map.set(key,{uv,slot:i,used:A.frame});A.tiles.push([x,y,px,py]);
+    A.dirty=true;A.painted++;return uv;
+  }
+  // 64 px atlas -> GPU: the whole canvas the first time (or after a clear), then tile by tile.
   // Tried (04/12): a GPU-accelerated atlas canvas copied straight into the texture (sub-rectangle
   // texSubImage2D, no getImageData). Main-thread upload time fell 10x, but Chrome then rasterized the
   // figure paths in the GPU process, in the same queue as this WebGL frame: CAMPAL rotation 21.7 vs
   // 25.5 drawn FPS, 17.7 vs 22.3 at rest right after (3 alternated runs). The CPU canvas stays.
-  // Mip levels: each new tile brings its own 32..1 px levels (box filter on premultiplied colour, the
-  // same as generateMipmap), so the 4096 px atlas is never re-filtered whole on a tile upload.
+  // Mip levels: each new tile brings its own levels down to 1 px (box filter on premultiplied colour,
+  // the same as generateMipmap), so an atlas is never re-filtered whole on a tile upload.
   // TEXTURE_MAX_LEVEL keeps sampling to the levels where a tile is still at least one texel.
+  // The 128 px atlas has immutable storage (those levels only) and always goes tile by tile.
   const ATLAS_MIP_LEVELS=Math.log2(SOLDIER_TILE);
-  const mipScratch=[new Float32Array(SOLDIER_TILE*SOLDIER_TILE*4),new Float32Array(SOLDIER_TILE*SOLDIER_TILE),new Uint8Array(SOLDIER_TILE*SOLDIER_TILE)];
-  function uploadTileMips(gl,x,y,data){
-    let n=SOLDIER_TILE,src=mipScratch[0];const half=mipScratch[1],out=mipScratch[2];
+  const mipScratch=new Map();
+  function uploadTileMips(gl,x,y,data,T=SOLDIER_TILE){
+    let sc=mipScratch.get(T);if(!sc){sc=[new Float32Array(T*T*4),new Float32Array(T*T),new Uint8Array(T*T)];mipScratch.set(T,sc)}
+    let n=T,src=sc[0];const half=sc[1],out=sc[2],levels=Math.log2(T);
     for(let i=0;i<n*n*4;i+=4){const a=data[i+3]/255;src[i]=data[i]*a;src[i+1]=data[i+1]*a;src[i+2]=data[i+2]*a;src[i+3]=data[i+3]}
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-    for(let lv=1;lv<=ATLAS_MIP_LEVELS;lv++){
+    for(let lv=1;lv<=levels;lv++){
       const m=n>>1;
       for(let j=0;j<m;j++)for(let i=0;i<m;i++){const o=(j*m+i)*4,a=(2*j*n+2*i)*4,b=a+n*4;
         for(let k=0;k<4;k++){const v=(src[a+k]+src[a+4+k]+src[b+k]+src[b+4+k])*.25;half[o+k]=v;out[o+k]=v+.5}}
@@ -2248,28 +2271,42 @@
     }
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   }
-  function uploadAtlas(gl){
-    const A=soldierAtlas;if(!A.dirty)return;
-    const t0=performance.now(),p=perf();
-    if(A.full||!S.tex.soldierAtlas||A.tiles.length>60){
-      uploadTexture(gl,'soldierAtlas',A.canvas);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,ATLAS_MIP_LEVELS);
+  function uploadAtlas(gl,A=soldierAtlas){
+    if(!A.dirty)return;
+    const t0=performance.now(),p=perf(),T=A.tile;
+    if(A.staged){
+      if(!S.tex[A.tex]){
+        const t=gl.createTexture();S.tex[A.tex]=t;gl.bindTexture(gl.TEXTURE_2D,t);
+        gl.texStorage2D(gl.TEXTURE_2D,Math.log2(T)+1,gl.RGBA8,A.w,A.h);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,Math.log2(T));
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        if(S.aniso)gl.texParameterf(gl.TEXTURE_2D,S.aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
+      }
+      gl.bindTexture(gl.TEXTURE_2D,S.tex[A.tex]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+      for(const [x,y,px,py] of A.tiles){const d=A.g.getImageData(px,py,T,T);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,T,T,gl.RGBA,gl.UNSIGNED_BYTE,d.data);uploadTileMips(gl,x,y,d.data,T)}
+      p.figureHiTilesUploaded=(p.figureHiTilesUploaded||0)+A.tiles.length;
+    }else if(A.full||!S.tex[A.tex]||A.tiles.length>60){
+      uploadTexture(gl,A.tex,A.canvas);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,ATLAS_MIP_LEVELS);
       p.figureAtlasFullUploads=(p.figureAtlasFullUploads||0)+1;
+      perf().figureTilesUploaded=A.tiles.length;
     }else{
       const g=A.g;
-      gl.bindTexture(gl.TEXTURE_2D,S.tex.soldierAtlas);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-      for(const [x,y] of A.tiles){const d=g.getImageData(x,y,SOLDIER_TILE,SOLDIER_TILE);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,SOLDIER_TILE,SOLDIER_TILE,gl.RGBA,gl.UNSIGNED_BYTE,d.data);uploadTileMips(gl,x,y,d.data)}
+      gl.bindTexture(gl.TEXTURE_2D,S.tex[A.tex]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+      for(const [x,y] of A.tiles){const d=g.getImageData(x,y,T,T);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,T,T,gl.RGBA,gl.UNSIGNED_BYTE,d.data);uploadTileMips(gl,x,y,d.data,T)}
+      perf().figureTilesUploaded=A.tiles.length;
     }
     p.figureAtlasUploadMsTotal=(p.figureAtlasUploadMsTotal||0)+performance.now()-t0;
-    perf().figureTilesUploaded=A.tiles.length;
     A.dirty=false;A.full=false;A.tiles=[];
   }
   // A civilian figure at feet p, z above the ground. key: everything that changes the picture
   // (look, pose, animation phase bucket, facing); paint() draws it with the figure painters, which
   // only project the feet point. Returns false outside a 3D frame (the caller paints in 2D).
   // mirror: the picture faces left (paint() always draws it facing right; the card flips it).
-  // card (optional): {span, ox} — span scales the card (FIGURE_CARD_U*span wide, painted at
+  // card (optional): {span, ox, hires} — span scales the card (FIGURE_CARD_U*span wide, painted at
   // SOLDIER_SR/span, so the key must include it); ox shifts the card sideways on screen by
-  // ox card widths, for pictures whose feet point is not their middle (a wagon and its team).
+  // ox card widths, for pictures whose feet point is not their middle (a wagon and its team);
+  // hires: the tile comes from the 128 px atlas (combat soldiers, see HI_TILE).
   let figuresOn=true;   // benchmark switch: false paints civilians in 2D as before
   // Unit world direction that the current view shows pointing right on screen (times facing):
   // the body axis of a side-on animal that has no heading of its own.
@@ -2285,15 +2322,17 @@
     if(!collecting||!figuresOn)return false;
     const ground=Number.isFinite(structureProjectionGroundZ)?structureProjectionGroundZ:terrainElevation(p);
     const span=card&&card.span>0?card.span:1,ox=card&&Number.isFinite(card.ox)?card.ox:0;
-    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,capsule:card?.capsule||null});
+    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,hires:!!card?.hires,capsule:card?.capsule||null});
     return true;
   }
-  // Prepare poses ahead ([{key,paint}]): painted in idle time, a few at a time, so a phase change
-  // later finds its tile ready instead of painting it inside a frame. Never evicts for this.
+  // Prepare poses ahead ([{key,paint,span,hires}]): painted in idle time, a few at a time, so a phase
+  // change later finds its tile ready instead of painting it inside a frame. Never evicts for this.
+  // span and hires as in figure(): before 09/12 a prewarmed combat tile (span 2) was painted at
+  // span 1, twice the size of its card (rarely seen: the melee leaves almost no idle time).
   const prewarmQueue=[],prewarmKeys=new Set();let prewarmScheduled=false;
   const PREWARM_SLICE=8;
   function prewarmFigures(poses){
-    for(const d of poses||[])if(d&&d.key&&d.paint&&!soldierAtlas.map.has('civ|'+d.key)&&!prewarmKeys.has(d.key)){
+    for(const d of poses||[])if(d&&d.key&&d.paint&&!atlasFor(d.hires).map.has('civ|'+d.key)&&!prewarmKeys.has(d.key)){
       prewarmQueue.push(d);prewarmKeys.add(d.key);
     }
     if(prewarmScheduled||!prewarmQueue.length)return;
@@ -2303,12 +2342,13 @@
     // uploadAtlas (getImageData). A few per idle slice, then uploaded here, so the raster and the
     // upload happen in idle time too.
     const run=deadline=>{
-      let n=0;
-      while(prewarmQueue.length&&n<PREWARM_SLICE&&deadline.timeRemaining()>2&&soldierAtlas.next<FIG_COLS*FIG_COLS){
-        const d=prewarmQueue.shift();prewarmKeys.delete(d.key);if(!soldierAtlas.map.has('civ|'+d.key)){atlasTile('civ|'+d.key,d.paint);n++}
+      let n=0;const room=A=>A.next<atlasCapacity(A);
+      while(prewarmQueue.length&&n<PREWARM_SLICE&&deadline.timeRemaining()>2){
+        const d=prewarmQueue.shift(),A=atlasFor(d.hires);prewarmKeys.delete(d.key);
+        if(room(A)&&!A.map.has('civ|'+d.key)){atlasTile('civ|'+d.key,d.paint,d.span||1,A);n++}
       }
-      if(n&&S.gl&&enabled)try{uploadAtlas(S.gl)}catch(err){console.warn('World 3D: idle atlas upload failed',err)}
-      if(prewarmQueue.length&&soldierAtlas.next<FIG_COLS*FIG_COLS)idle(run);else{prewarmQueue.length=0;prewarmKeys.clear();prewarmScheduled=false}
+      if(n&&S.gl&&enabled)try{uploadAtlas(S.gl,soldierAtlas);uploadAtlas(S.gl,hiAtlas)}catch(err){console.warn('World 3D: idle atlas upload failed',err)}
+      if(prewarmQueue.length&&(room(soldierAtlas)||room(hiAtlas)))idle(run);else{prewarmQueue.length=0;prewarmKeys.clear();prewarmScheduled=false}
     };
     idle(run);
   }
@@ -2354,14 +2394,16 @@
     return{seg0:[-ax,-ay,z],seg1:[ax,ay,z],r:c.r||.1};
   }
   const CARD_FLOATS=16;
+  // Cards of the 64 px atlas in lo, of the 128 px one (hires) in hi: one draw per atlas texture
+  // (alpha-tested opaque cards, so the order between the two draws does not matter).
   function buildSoldiers(list){
-    const v=[],out=[];
+    const lo=[],hi=[],out=[];
     const herald=JSON.stringify(State.heraldry||null);
-    if(soldierAtlas.heraldry!==herald){clearAtlas();soldierAtlas.heraldry=herald}
-    soldierAtlas.frame++;
+    if(soldierAtlas.heraldry!==herald){clearAtlas(soldierAtlas);clearAtlas(hiAtlas);soldierAtlas.heraldry=herald}
+    soldierAtlas.frame++;hiAtlas.frame++;
     for(const s of list){
-      const span=s.span||1,ox=s.ox||0,cap=cardCapsule(s);
-      let [u0,v0,u1,v1]=s.paint?atlasTile(s.key,s.paint,span):soldierTile(s.type,s.phase,s.livery,s.view);
+      const span=s.span||1,ox=s.ox||0,cap=cardCapsule(s),A=s.paint?atlasFor(s.hires):soldierAtlas,v=A===hiAtlas?hi:lo;
+      let [u0,v0,u1,v1]=s.paint?atlasTile(s.key,s.paint,span,A):soldierTile(s.type,s.phase,s.livery,s.view);
       if(s.mirror)[u0,u1]=[u1,u0];
       const C=[[ox-.5,-SOLDIER_FEET,u0,v0],[ox+.5,-SOLDIER_FEET,u1,v0],[ox+.5,1-SOLDIER_FEET,u1,v1],[ox-.5,1-SOLDIER_FEET,u0,v1]];
       for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0)}
@@ -2376,11 +2418,21 @@
       }
     }
     out.push(...overlayColliders);colliders=out;
-    return new Float32Array(v);
+    return{lo:new Float32Array(lo),hi:new Float32Array(hi)};
   }
-  function drawCards(gl,r,b,floats){
+  // One upload and one draw per atlas that has cards this frame (buf: buffer names for lo, hi).
+  function drawCardSets(gl,r,cards,bufs){
+    for(const [data,A,name] of [[cards.lo,soldierAtlas,bufs[0]],[cards.hi,hiAtlas,bufs[1]]]){
+      if(!data.length||!A.canvas)continue;
+      uploadAtlas(gl,A);
+      let b=S.buf[name];if(!b){b=gl.createBuffer();S.buf[name]=b}
+      gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
+      drawCards(gl,r,b,data.length,S.tex[A.tex]);
+    }
+  }
+  function drawCards(gl,r,b,floats,tex=S.tex.soldierAtlas){
     const sp=S.prog.card,st=CARD_FLOATS*4;useProgram(gl,sp);setCamera(gl,sp,r);
-    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,S.tex.soldierAtlas);gl.uniform1i(sp.loc.uAtlas,0);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(sp.loc.uAtlas,0);
     bindAttrib(gl,sp,'aAnchor',b,3,st,0);bindAttrib(gl,sp,'aCorner',b,2,st,12);bindAttrib(gl,sp,'aSize',b,1,st,20);bindAttrib(gl,sp,'aUV',b,2,st,24);
     bindAttrib(gl,sp,'aSeg0',b,3,st,32);bindAttrib(gl,sp,'aSeg1',b,3,st,44);bindAttrib(gl,sp,'aRad',b,1,st,56);
     bindAttrib(gl,sp,'aFlash',b,1,st,60);
@@ -2537,10 +2589,8 @@
     drawDecalBuffer(gl,r,'cutawayDecals');gl.depthMask(false);
     // Figures inside the open rooms (occupants, archers at the slits) share the room light.
     const inside=(S.frameFigures||[]).filter(f=>/-room-|:slit:/.test(String(f.id)));
-    if(inside.length&&S.tex.soldierAtlas){
-      const data=buildSoldiers(inside);let b=S.buf.indoorFigures;if(!b){b=gl.createBuffer();S.buf.indoorFigures=b}
-      gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
-      drawCards(gl,r,b,data.length);
+    if(inside.length&&(S.tex.soldierAtlas||S.tex.soldierAtlasHi)){
+      drawCardSets(gl,r,buildSoldiers(inside),['indoorFigures','indoorFiguresHi']);
       colliders=S.frameColliders||colliders;
     }
     gl.depthMask(true);
@@ -2622,12 +2672,14 @@
     }
     draw();
   }
-  window.ConquerWorld3D={active,supported,drawBack,drawFront,registerPerson,figureReady:key=>soldierAtlas.map.has('civ|'+key),
+  window.ConquerWorld3D={active,supported,drawBack,drawFront,registerPerson,figureReady:(key,hires=false)=>atlasFor(hires).map.has('civ|'+key),
+    // View scale x dpr up to which a combat card is sharp: 4 from the 128 px atlas, else 2.
+    cardViewScale:()=>hiAvailable()?SOLDIER_SR:SOLDIER_SR/2,
     goreDecalsDrawn:()=>enabled&&!!S.goreDrawn,          // this frame's back pass drew the gore ground decals
     goreCorpsesDrawn:()=>enabled&&!!S.goreCorpsesDrawn,  // ...and the corpses (2D body pass skipped)
     drawNightLights3D,drawEmissive,finishFrame,
     pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
-    atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>({tiles:soldierAtlas.next,capacity:FIG_COLS*FIG_COLS,resets:soldierAtlas.resets,painted:soldierAtlas.painted,evicted:soldierAtlas.evicted,live:soldierAtlas.map.size}),
+    atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>{const st=A=>({tiles:A.next,capacity:atlasCapacity(A),resets:A.resets,painted:A.painted,evicted:A.evicted,live:A.map.size});return{...st(soldierAtlas),hi:{...st(hiAtlas),on:hiAvailable()}}},
     // Also drops the castle variant cache: it is keyed by rotation and plan only, not by GRAFICA options.
     invalidate:()=>{S.sig={};S.contentDirty=true;S.castleVariants?.clear?.()},
     decalFloats:()=>S.buf['decals#n']|0,   // QA: size of the baked facade decal buffer

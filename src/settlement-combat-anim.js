@@ -109,44 +109,47 @@
   // At the 'dot' tier the figure is a dot, never a card (ConquerLOD); zoomed in past the tiles'
   // resolution (tileSharp) it is painted live, never an enlarged card.
   const shownTile=new Map();   // figure id -> last tile key drawn as a card
-  // Pose tiles (World3D card and the 2D pose atlas alike) are 64 px painted at view scale 2: on
-  // screen a tile pixel spans scale*dpr/2 device pixels. A tile is a level of detail, never a cap on
-  // it: it is used only while it is at least as sharp as the screen (no enlargement); closer, the
-  // figure is painted live at full detail. Before, zoomed in the cards were enlarged into blurred
-  // blobs (user report: "once the low LOD is loaded it never goes back to high").
+  // The 2D pose atlas tiles are 64 px painted at view scale 2: on screen a tile pixel spans
+  // scale*dpr/2 device pixels. The World3D cards are 128 px painted at view scale 4 (cardScale,
+  // ConquerWorld3D.cardViewScale; 64 px at 2 on a GPU without 8192 px textures). A tile is a level
+  // of detail, never a cap on it: it is used only while it is at least as sharp as the screen (no
+  // enlargement); closer, the figure is painted live at full detail. Before, zoomed in the cards
+  // were enlarged into blurred blobs (user report: "once the low LOD is loaded it never goes back to high").
   const TILE_VIEW_SCALE=2;
+  const cardScale=()=>window.ConquerWorld3D?.cardViewScale?.()||TILE_VIEW_SCALE;
   // magnify: how much a tile may be enlarged. 1 (never) normally; while the camera is moving,
   // ConquerLOD.motionMaxMagnify (progressive refinement: the cards stand in, at most 2x, during
   // the zoom/rotation and the figures turn sharp ~0.15 s after it stops; authorized 2026-12-03).
-  function tileSharp(magnify=1){
+  // base: the view scale the tile was painted at (TILE_VIEW_SCALE for the 2D atlas, cardScale()).
+  function tileSharp(magnify=1,base=TILE_VIEW_SCALE){
     const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
     if(!Number.isFinite(scale))return true;
     const dpr=Math.max(1,Math.min(window.devicePixelRatio||1,3));
-    return scale*dpr<=TILE_VIEW_SCALE*magnify+1e-6;
+    return scale*dpr<=base*magnify+1e-6;
   }
   const motionMagnify=()=>window.ConquerLOD?.cameraMoving?.()?(window.ConquerLOD.motionMaxMagnify||1):1;
   // Zoomed just past the cards the next zoom tier is prefetched (the pages are kept from
-  // PREFETCH_FROM, one tier step before the cards stop being sharp).
-  const PREFETCH_FROM=TILE_VIEW_SCALE/Math.pow(2,1/4);
+  // prefetchFrom(), one tier step before the cards stop being sharp).
+  const prefetchFrom=()=>cardScale()/Math.pow(2,1/4);
   function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
     const world=window.ConquerWorld3D;
     const magnify=motionMagnify();
     if(zoomCache.pages.length&&magnify===1&&!zoomPrefetchRange())releaseZoomCache();   // far from the zoom tiers: free the pages
-    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp(magnify))return false;
+    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp(magnify,cardScale()))return false;
     const tile=poseTile(type,livery,pose,view);if(!tile)return false;
     if(!prepareOnly)notePose(tile);
     let key=tile.key;
-    if(world.figureReady&&!world.figureReady(key)){
-      const last=shownTile.get(id),standIn=last!==undefined&&world.figureReady(last);
+    if(world.figureReady&&!world.figureReady(key,true)){
+      const last=shownTile.get(id),standIn=last!==undefined&&world.figureReady(last,true);
       if(prepareOnly)return standIn;
       // budget.standInLeft (camera moving): a figure that can keep its last card waits for idle time
       // past it; one with no card at all still takes the frame budget (else it is painted live in 2D).
       if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)){budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--}
-      else{world.prewarmFigures([tile]);if(!standIn)return false;key=last}
+      else{world.prewarmFigures([{...tile,span:2,hires:true}]);if(!standIn)return false;key=last}
     }
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
-    const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash});
+    const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash,hires:true});
     if(queued)shownTile.set(id,key);
     return queued;
   }
@@ -298,7 +301,7 @@
   function zoomDpr(){return Math.max(1,Math.min(window.devicePixelRatio||1,3))}
   function zoomPrefetchRange(){
     const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
-    return Number.isFinite(scale)&&scale*zoomDpr()>PREFETCH_FROM+1e-6&&window.ConquerLOD?.militaryTier?.()!=='dot';
+    return Number.isFinite(scale)&&scale*zoomDpr()>prefetchFrom()+1e-6&&window.ConquerLOD?.militaryTier?.()!=='dot';
   }
   // The prefetch starts at the next animation frame, once this frame's figures are all noted.
   let prefetchQueued=false;
@@ -312,8 +315,8 @@
   function prefetchZoom(){
     if(zoomPrefetchHandle||!seenPoses.size||typeof document==='undefined')return;
     if(!window.ConquerLOD?.prefetchAllowed?.()||!zoomPrefetchRange()){seenPoses.clear();return}
-    const d=State.view.scale*zoomDpr(),tiers=[zoomTier(Math.max(d,TILE_VIEW_SCALE)*Math.pow(2,1/4))];
-    if(d>TILE_VIEW_SCALE+1e-6)tiers.unshift(zoomTier(d));
+    const d=State.view.scale*zoomDpr(),cs=cardScale(),tiers=[zoomTier(Math.max(d,cs)*Math.pow(2,1/4))];
+    if(d>cs+1e-6)tiers.unshift(zoomTier(d));
     const queue=[];for(const t of tiers)for(const tile of seenPoses.values())queue.push([tile,t]);
     seenPoses=new Map();queue.reverse();
     const step=deadline=>{
