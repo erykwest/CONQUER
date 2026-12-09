@@ -2054,8 +2054,10 @@
   // a new zoom tier is a new canvas); textures of tiles not drawn for CORPSE_TEX_STALE frames are
   // deleted. S.goreCorpsesDrawn tells the 2D gore to skip its body pass this frame.
   const CORPSE_QUAD=new Float32Array([-.5,-.5,.5,-.5,.5,.5,-.5,-.5,.5,.5,-.5,.5]),CORPSE_TEX_STALE=60;
+  let corpsesOn=true;   // benchmark switch (_setCorpsesForTest): false draws no corpse bodies (decals stay)
   function drawCorpseCards(gl,r){
     S.goreCorpsesDrawn=false;
+    if(!corpsesOn){S.goreCorpsesDrawn=true;return}
     const tex=S.corpseTex||(S.corpseTex=new Map()),frame=S.corpseFrame=(S.corpseFrame||0)+1;
     const list=window.ConquerGore?.corpses3d?.();
     if(list){
@@ -2378,8 +2380,10 @@
   const prewarmQueue=[],prewarmKeys=new Set();let prewarmScheduled=false;
   const PREWARM_SLICE=8;
   function prewarmFigures(poses){
-    for(const d of poses||[])if(d&&d.key&&d.paint&&!atlasFor(d.hires).map.has('civ|'+d.key)&&!prewarmKeys.has(d.key)){
-      prewarmQueue.push(d);prewarmKeys.add(d.key);
+    // Pending work is keyed by pose and tier: the same pose may wait for the 128 and the 256 px atlas.
+    const pk=d=>d.key+'@'+(d.hires||0);
+    for(const d of poses||[])if(d&&d.key&&d.paint&&!atlasFor(d.hires).map.has('civ|'+d.key)&&!prewarmKeys.has(pk(d))){
+      prewarmQueue.push(d);prewarmKeys.add(pk(d));
     }
     if(prewarmScheduled||!prewarmQueue.length)return;
     prewarmScheduled=true;
@@ -2390,7 +2394,7 @@
     const run=deadline=>{
       let n=0;const room=A=>A.next<atlasCapacity(A);   // prewarm never evicts
       while(prewarmQueue.length&&n<PREWARM_SLICE&&deadline.timeRemaining()>2){
-        const d=prewarmQueue.shift(),A=atlasFor(d.hires);prewarmKeys.delete(d.key);
+        const d=prewarmQueue.shift(),A=atlasFor(d.hires);prewarmKeys.delete(d.key+'@'+(d.hires||0));
         if(room(A)&&!A.map.has('civ|'+d.key)){atlasTile('civ|'+d.key,d.paint,d.span||1,A);n++}
       }
       if(n&&S.gl&&enabled)try{for(const A of ATLASES)uploadAtlas(S.gl,A)}catch(err){console.warn('World 3D: idle atlas upload failed',err)}
@@ -2737,7 +2741,9 @@
     goreDecalsDrawn:()=>enabled&&!!S.goreDrawn,          // this frame's back pass drew the gore ground decals
     goreCorpsesDrawn:()=>enabled&&!!S.goreCorpsesDrawn,  // ...and the corpses (2D body pass skipped)
     drawNightLights3D,drawEmissive,finishFrame,
-    pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},_setHiresForTest:on=>{hiAllowed=!!on},_setHires2ForTest:on=>{hi2Allowed=!!on},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
+    pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},_setHiresForTest:on=>{hiAllowed=!!on},_setHires2ForTest:on=>{hi2Allowed=!!on},
+    _setCorpsesForTest:on=>{corpsesOn=!!on;if(!corpsesOn&&S.gl&&S.corpseTex){for(const e of S.corpseTex.values())S.gl.deleteTexture(e.tex);S.corpseTex.clear()}},
+    _clearAtlasesForTest:()=>{for(const A of ATLASES)clearAtlas(A)},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
     atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>{const st=A=>({tiles:A.next,capacity:atlasCapacity(A),resets:A.resets,painted:A.painted,evicted:A.evicted,live:A.map.size,paintMs:+(A.paintMs||0).toFixed(1),uploadMs:+(A.uploadMs||0).toFixed(1)});return{...st(soldierAtlas),hi:{...st(hiAtlas),on:hiAvailable()},hi2:{...st(hi2Atlas),on:hiAvailable(2)}}},
     // Also drops the castle variant cache: it is keyed by rotation and plan only, not by GRAFICA options.
     invalidate:()=>{S.sig={};S.contentDirty=true;S.castleVariants?.clear?.()},

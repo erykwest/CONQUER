@@ -1798,6 +1798,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-09 — ZOOM-WARMUP · Revisione esterna verificata (`perf/zoom-warmup`)
+
+Corretto il precarico che non distingueva la stessa posa a 128 e 256 px. Smentiti con misure due suggerimenti (limite di tile più basso allo stop, cadaveri come causa); il collo di bottiglia della rotazione vicina è il raster 2D nel processo GPU, non le carte. Nuovi interruttori di prova per cadaveri e atlanti.
+
 ### 2026-12-09 — ZOOM-WARMUP · (b) carte da 256 px a camera ferma (`perf/zoom-warmup`)
 
 Con la camera ferma tra scala × dpr 4 e 8 i soldati usano carte da 256 px (atlante 8192×8192, 1024 posti, ~335 MB di GPU; oltre restano le pagine 2D); in movimento la tile da 256 px se pronta, altrimenti quella da 128 px. Ritocchi: il limite di tile per frame si paga una volta per tile e non per figura; mip sulla GPU e una lettura per striscia (tile da 256 px 4,6 → ~1,2–2,5 ms); al più 64 tile da 256 px per frame. Prova: fermo vicino in mischia 5–15 → 19–29 FPS (alternanza nella stessa sessione), 2,2–2,7 → 7,4–11 con input vero su una macchina più carica.
