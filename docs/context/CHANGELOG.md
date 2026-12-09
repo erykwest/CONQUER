@@ -1798,6 +1798,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-09 — ZOOM-WARMUP · (b) carte da 256 px a camera ferma (`perf/zoom-warmup`)
+
+Con la camera ferma tra scala × dpr 4 e 8 i soldati usano carte da 256 px (atlante 8192×8192, 1024 posti, ~335 MB di GPU; oltre restano le pagine 2D); in movimento la tile da 256 px se pronta, altrimenti quella da 128 px. Ritocchi: il limite di tile per frame si paga una volta per tile e non per figura; mip sulla GPU e una lettura per striscia (tile da 256 px 4,6 → ~1,2–2,5 ms); al più 64 tile da 256 px per frame. Prova: fermo vicino in mischia 5–15 → 19–29 FPS (alternanza nella stessa sessione), 2,2–2,7 → 7,4–11 con input vero su una macchina più carica.
+
 ### 2026-12-09 — ZOOM-WARMUP · Carte dei soldati a risoluzione doppia, caduti come carte, 4× in movimento (`perf/zoom-warmup`)
 
 Decisioni dell'utente del 09/12 (DECISIONS D-BATTLE-DETAIL-261209). Le carte dei soldati in combattimento passano a un atlante da 128 px (nitide fino a scala × dpr 4, ~171 MB di GPU); i soldati caduti, finita la caduta e gli schizzi, sono carte che sfumano (la pozza è il decal del gore, nuova famiglia del Lab «Militari · caduti»); in movimento le carte dei soldati possono ingrandirsi fino a 4×, nitide 150 ms dopo lo stop. Corretto il precarico che dipingeva le tile di combattimento al doppio della dimensione. Prova (CAMPAL, input vero, 3 giri alternati): zoom con la rotella 14–18 → 29 FPS, fermo largo 15–17 → 30, rotazione larga 7–17 → 19, rotazione vicina 3–4 → 9; fermo vicino invariato (~4–7), dove (b) è misurato e in attesa di decisione. Tuniche nello shader e civili oltre scala 3,2: rifiutati.

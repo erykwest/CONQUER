@@ -2576,7 +2576,7 @@ Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e
 - [x] Cadaveri in movimento: al massimo 16 tile nuove per frame.
 - [x] Precarico a 2 livelli di zoom: provato e ritirato (pagine insufficienti, ricostruzioni continue a camera ferma).
 - [x] Soldati oltre 2× durante il movimento: (a) carte dei soldati ingrandibili fino a 4× mentre la camera si muove, nitide 150 ms dopo (autorizzato 09/12, «1 ok»; i cadaveri restano a 2×).
-- [ ] (b) Carte ad alta risoluzione a camera ferma oltre scala 3,2 (al posto delle pagine 2D): autorizzata («1 ok»), misurata e non costruita: soffitto da ~6–10 a ~23–29 FPS fermi a scala 4, costo ~171–341 MB di GPU e ~4× di caricamento per tile; in attesa della scelta dell'utente sulla memoria (STATUS 09/12).
+- [x] (b) Carte da 256 px a camera ferma tra scala × dpr 4 e 8 (~335 MB di GPU, 1024 posti), oltre restano le pagine 2D; fermo vicino in mischia 5–15 → 19–29 FPS (autorizzato 09/12, «Sì, costruisci (b)»).
 - [ ] Scatto di 110–310 ms allo stop della camera vicino (le carte lasciano il posto alle pagine 2D nitide): c'era già con il 2×.
 - [x] Soldati che muoiono come carte: caduti (fall ≥ 0,95, finiti gli schizzi) come carte che sfumano, senza pozza propria (c’è il decal del gore), capsula orizzontale, nessun collider; Lab «Militari · caduti» (autorizzato 09/12, «3 ok»).
 - [x] Carte dei soldati a risoluzione doppia: atlante 128 px (8192×4096, ~171 MB GPU), nitide fino a scala × dpr 4 (autorizzato 09/12, «4 ok»). Corretto anche il precarico, che dipingeva le tile di combattimento al doppio della dimensione.
