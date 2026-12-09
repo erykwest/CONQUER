@@ -8,7 +8,7 @@
 // hooks; with this file absent the Combat Engine behaves exactly as before.
 (function(){
   const W=typeof window!=='undefined'?window:globalThis;
-  let engine=null,snapshot=null,snapshotTick=-1,ticks=0,serial=1;
+  let engine=null,ai=null,snapshot=null,snapshotTick=-1,ticks=0,serial=1;
   const CLASS_BY_KIND={infantry:'infantry',archer:'archer',knight:'cavalry'};
 
   function Core(){return W.ConquerFormation||globalThis.ConquerFormation}
@@ -60,10 +60,13 @@
     // Rally (product decision pending): a routed man regains 40% morale and stops routing.
     // This is the one place the formation layer writes rules-owned state.
     restoreMorale(m){const max=W.ConquerCombatRules?.MAX_B||150;if(m.stats)m.stats.brain=Math.max(m.stats.brain||0,max*.4);m.routing=false},
-    rallyDistance:18,rallyDelay:8
+    rallyDistance:18,rallyDelay:8,
+    // the battle AI vetoes a rally while an enemy regiment is still pursuing
+    canRally(r){return!ai||ai.canRally(r)}
   };
   function ensure(){
-    if(!engine){const F=Core();if(!F)return null;engine=F.createEngine({world,seed:1,maxBrain:W.ConquerCombatRules?.MAX_B||150})}
+    if(!engine){const F=Core();if(!F)return null;engine=F.createEngine({world,seed:1,maxBrain:W.ConquerCombatRules?.MAX_B||150});
+      const A=W.ConquerBattleAI||globalThis.ConquerBattleAI;ai=A?A.createBattleAI(engine):null}
     return engine;
   }
   function unitsByIds(ids){
@@ -108,6 +111,8 @@
     }
     // true only when a soldier actually moved (keeps fog/visibility refresh as before)
     const moved=E.tick(dt)===true;
+    // stances, targets, charges and regiment morale read this tick's rout/rally events
+    if(ai)ai.tick(dt);
     for(const r of E.regiments){
       let bearer=r.members.find(m=>m.id===r.standardBearerId&&!m.defeated&&!(m.stats&&m.stats.hp<=0));
       if(!bearer)bearer=r.members.find(m=>!m.defeated&&!(m.stats&&m.stats.hp<=0));
@@ -127,12 +132,21 @@
   // Input hook: a right-click with only regiment members selected becomes a formation order.
   function handleGroupMove(units,target,o={}){
     const ids=units.length?regimentsOf(units):null;if(!ids?.length)return null;
+    ai?.manualMove(ids);
     const res=ids.length===1?[{id:ids[0],...engine.orderMove(ids[0],target,o)}]:engine.orderGroup(ids,target,o);
     return{moved:res.filter(r=>r.ok).length,total:res.length,results:res};
   }
+  // Input hook: a click on an enemy regiment member with only regiment members selected.
+  function handleGroupAttack(units,foe,o={}){
+    const ids=units.length?regimentsOf(units):null;if(!ids?.length||!ai||!foe?.regimentId||!engine.get(foe.regimentId))return null;
+    const n=ai.attack(ids,foe.regimentId,o);
+    return n?{ordered:n,target:foe.regimentId}:null;
+  }
+  // Ids of the regiments the given units belong to (members outside regiments are skipped).
+  function regimentIdsOf(units){if(!engine)return[];const s=new Set();for(const u of units)if(engine.owns(u))s.add(u.regimentId);return[...s]}
   const api={
-    world,ensure,formRegiment,disband,owns,tick,handleGroupMove,
-    engine:()=>engine,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
+    world,ensure,formRegiment,disband,owns,tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
+    engine:()=>engine,ai:()=>ai,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
     move:(id,p,o)=>engine?.orderMove(id,p,o),face:(id,h,m)=>engine?.orderFace(id,h,m),wheel:(id,a,s)=>engine?.orderWheel(id,a,s),
     charge:(id,t)=>engine?.orderCharge(id,t),retreat:(id,p)=>engine?.orderRetreat(id,p),stop:id=>engine?.orderStop(id),
     setFormation:(id,t,o)=>engine?.setFormation(id,t,o),setFrontage:(id,f)=>engine?.setFrontage(id,f),
@@ -140,7 +154,7 @@
     group:(ids,p,o)=>engine?.orderGroup(ids,p,o),
     // slot + footprint preview for the input layer (data only; drawing is the renderer's job)
     preview:(id,p,o)=>engine?.preview(id,p,o)||null,
-    reset(){engine=null;snapshot=null;snapshotTick=-1}
+    reset(){engine=null;ai=null;snapshot=null;snapshotTick=-1}
   };
   W.ConquerFormationGame=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

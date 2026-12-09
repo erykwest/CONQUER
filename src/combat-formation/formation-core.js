@@ -842,19 +842,25 @@
       moraleOf(r);
       let engaged=0;for(let i=0;i<r.members.length;i++){const m=r.members[i];if(r.living(m)&&m.engaged)engaged++}
       r.engagedCount=engaged;
-      if(!r.routed&&r.livingCount>0&&r.routingShare>=.5){
-        r.routed=true;r.routT=0;r.state='routing';r.clearPhases();r.pathLen=0;
-        const foe=nearestEnemy(r);
-        r.fleeDir=foe?Math.atan2(r.centreY()-foe.centreY(),r.centreX()-foe.centreX()):r.h+Math.PI;
-        api.events.push({type:'rout',id:r.id,tick:tickCount});
-        return;
-      }
+      if(!r.routed&&r.livingCount>0&&r.routingShare>=.5){startRout(r,'men');return}
       if(r.routed){
         const foe=nearestEnemy(r),far=!foe||len2(foe.centreX()-meanX(r),foe.centreY()-meanY(r))>(world.rallyDistance||18);
-        if(far&&r.routT>(world.rallyDelay||8))rally(r);
+        // world.canRally (optional): the battle AI vetoes a rally while the regiment is pursued
+        if(far&&r.routT>(world.rallyDelay||8)&&(!world.canRally||world.canRally(r)))rally(r);
         return;
       }
       if(engaged&&!r.phaseCount&&!r.retreating)r.state='engaged';
+    }
+    // Regiment rout: the whole regiment flees (fleeStep) away from the nearest enemy. Started by
+    // the men (half of them routing in the rules) or by the battle AI (regiment morale, `rout`
+    // API). Only the regiment's own state changes: the men's brain/routing stay the rules'.
+    function startRout(r,cause){
+      if(r.routed||!r.alive)return false;
+      r.routed=true;r.routT=0;r.state='routing';r.clearPhases();r.pathLen=0;r.charging=null;r.retreating=false;
+      const foe=nearestEnemy(r);
+      r.fleeDir=foe?Math.atan2(r.centreY()-foe.centreY(),r.centreX()-foe.centreX()):r.h+Math.PI;
+      api.events.push({type:'rout',id:r.id,tick:tickCount,cause});
+      return true;
     }
     function meanX(r){let s=0,c=0;for(const m of r.members)if(r.living(m)){s+=m.x;c++}return c?s/c:r.ax}
     function meanY(r){let s=0,c=0;for(const m of r.members)if(r.living(m)){s+=m.y;c++}return c?s/c:r.ay}
@@ -973,7 +979,7 @@
       addRegiment,removeRegiment,get,
       orderMove,orderFace,orderWheel,orderHalt,orderGroup,orderDrag,orderCharge,orderRetreat,orderStop,setFormation,setFrontage,
       frontFromDrag,deployAlongLine,preview,slotOfMember,
-      tick,metrics,rally:id=>{const r=get(id);return!!r&&r.routed&&rally(r)},
+      tick,metrics,rally:id=>{const r=get(id);return!!r&&r.routed&&rally(r)},rout:(id,cause)=>{const r=get(id);return!!r&&startRout(r,cause||'order')},
       get tickCount(){return tickCount},
       owns:u=>!!u&&u.regimentId!=null&&byId.has(u.regimentId),
       state:id=>{const r=get(id);return r?{id:r.id,state:r.state,x:r.ax,y:r.ay,heading:r.h,frontage:r.slots.frontage,ranks:r.slots.ranks,

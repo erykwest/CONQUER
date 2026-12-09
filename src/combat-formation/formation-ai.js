@@ -1,0 +1,288 @@
+'use strict';
+// CONQUER — Battle AI for regiments (classic script, no build, no DOM).
+// Sits above the Formation Engine (formation-core.js) and only gives it the orders it already
+// exposes: orderMove / orderCharge / orderFace / orderRetreat / orderStop / rout. Movement stays
+// with the engine; contact, damage, shooting and the men's own morale stay with
+// ConquerCombatRules. Ported from COFFEE_BATTLES (the author's own project, see PROVENANCE #12):
+// stances hold / aggressive / elusive, sticky lock target, auto-charge inside a range, pursuit
+// with a cap, morale states, allied-rout contagion and the Army AI on a timer.
+//
+// Mapping from a Coffee Battles block to a CONQUER regiment of individual men:
+// - regiment morale = mean brain/MAX_B of the living men (engine `morale`) minus the regiment's
+//   own `panic`, which lives here. States: steady > .5, shaken > .25, wavering > ROUT, else rout.
+// - panic rises when an allied regiment routs nearby and decays out of melee. It never touches
+//   the men: the only write into rules-owned state is the rally (formation-game restoreMorale).
+// - a charge has no morale shock (product decision 09/12/2026): the rules' own charge damage
+//   is the whole effect. Flank/rear only steers where cavalry hits.
+(function(root){
+  const CFG=Object.freeze({
+    THINK_S:.5,            // each regiment decides every half second (staggered)
+    ARMY_S:2,              // Army AI refresh (Coffee Battles ARMY_AI_REFRESH_S)
+    CHARGE_U:Object.freeze({infantry:6,archer:4,cavalry:12}),   // auto-charge range, edge to edge
+    COUNTER_U:4,           // defensive: counter-charge an enemy this close
+    ELUSIVE_U:7,           // elusive / skirmishers fall back from melee this close
+    FALLBACK_U:9,          // how far they fall back
+    PURSUIT_U:25,          // pursuit gives up after this much distance run
+    PURSUIT_S:20,          // ... or after this long
+    REISSUE_U:3,           // re-plan an approach only when the target moved this far
+    REISSUE_S:3,           // ... or after this many seconds
+    SHAKEN:.5,WAVERING:.25,ROUT:.12,
+    ALLY_ROUT_U:14,ALLY_ROUT_PANIC:.15,PANIC_DECAY:.01,
+    LOG:40
+  });
+  const STANCES=Object.freeze(['hold','defensive','aggressive','elusive']);
+  const W=typeof window!=='undefined'?window:root;
+
+  function createBattleAI(engine,opts={}){
+    const recs=new Map();          // regiment id -> AI record
+    const doctrine={};             // side -> 'attack' | 'defend' (absent: the player commands)
+    const log=[];
+    let time=0,armyT=0,serial=0;
+    const range=opts.archerRange||(()=>W.ConquerCombatRules?.PROFILES?.archer?.range||15);
+
+    function rec(r){
+      let a=recs.get(r.id);
+      if(!a){a={id:r.id,stance:r.unitClass==='archer'?'defensive':'hold',fireAtWill:true,lockId:null,chargeOverride:null,
+        manual:false,panic:0,wasRouted:false,moraleState:'steady',targetId:null,pursuit:null,phase:null,
+        lastAim:null,lastAimT:-1e9,nextThink:(serial++%7)*CFG.THINK_S/7};recs.set(r.id,a)}
+      return a;
+    }
+    function say(text,id){log.push({t:Math.round(time*10)/10,id,text});if(log.length>CFG.LOG)log.shift()}
+    const cx=r=>r.centreX(),cy=r=>r.centreY();
+    const size=r=>Math.max(r.slots.width,r.slots.depth)/2+r.radius;
+    // edge-to-edge gap between two regiments (centres minus half sizes)
+    const gap=(a,b)=>Math.max(0,Math.hypot(cx(a)-cx(b),cy(a)-cy(b))-size(a)-size(b));
+    const usable=o=>!!o&&o.alive>0;
+    function enemies(r){return engine.regiments.filter(o=>o.side!==r.side&&usable(o))}
+    function nearest(r,list,pred){
+      let best=null,bd=Infinity;
+      for(const o of list){if(pred&&!pred(o))continue;const d=gap(r,o);if(d<bd){bd=d;best=o}}
+      return best?{reg:best,d:bd}:null;
+    }
+
+    // ---- morale ---------------------------------------------------------------------------
+    function effMorale(r,a){return(r.morale??1)-a.panic}
+    function moraleState(r,a){
+      if(r.routed)return'rout';
+      const m=effMorale(r,a);
+      return m>CFG.SHAKEN?'steady':m>CFG.WAVERING?'shaken':m>CFG.ROUT?'wavering':'rout';
+    }
+    const LABEL={steady:'saldo',shaken:'scosso',wavering:'vacillante',rout:'in rotta'};
+    function updateMorale(r,a,dt){
+      if(!r.engagedCount&&a.panic>0)a.panic=Math.max(0,a.panic-CFG.PANIC_DECAY*dt);
+      const next=moraleState(r,a);
+      if(next==='rout'&&!r.routed)engine.rout(r.id,'morale');
+      if(next!==a.moraleState){say('morale '+LABEL[a.moraleState]+' → '+LABEL[next],r.id);a.moraleState=next}
+    }
+    function onRout(r){
+      const a=rec(r);a.pursuit=null;a.phase=null;a.manual=false;
+      say('ROTTA',r.id);
+      for(const o of engine.regiments){
+        if(o===r||o.side!==r.side||o.routed||!usable(o))continue;
+        if(Math.hypot(cx(o)-cx(r),cy(o)-cy(r))>CFG.ALLY_ROUT_U)continue;
+        const b=rec(o);b.panic=Math.min(1,b.panic+CFG.ALLY_ROUT_PANIC);
+        say('vede fuggire '+r.id+' (+panico)',o.id);
+      }
+    }
+    function onRally(r){const a=rec(r);a.panic=0;a.lockId=null;a.targetId=null;a.moraleState='steady';say('si raduna',r.id)}
+    // a routed regiment rallies only when no enemy is pursuing it (Coffee Battles safeToRally)
+    function canRally(r){for(const a of recs.values())if(a.pursuit&&a.pursuit.id===r.id)return false;return true}
+
+    // ---- orders -----------------------------------------------------------------------------
+    function aimChanged(a,t){
+      if(!a.lastAim||time-a.lastAimT>CFG.REISSUE_S)return true;
+      return Math.hypot(a.lastAim.x-t.x,a.lastAim.y-t.y)>CFG.REISSUE_U;
+    }
+    function markAim(a,t){a.lastAim={x:t.x,y:t.y};a.lastAimT=time}
+    function charge(r,a,t){
+      if(r.charging===t.id)return;
+      const res=engine.orderCharge(r.id,t.id);
+      if(res&&res.ok!==false){a.phase='charge';a.targetId=t.id;say('CARICA su '+t.id,r.id)}
+    }
+    function face(r,t){
+      const h=Math.atan2(cy(t)-cy(r),cx(t)-cx(r));
+      let dh=h-r.h;while(dh>Math.PI)dh-=2*Math.PI;while(dh<-Math.PI)dh+=2*Math.PI;
+      if(Math.abs(dh)>.35&&!r.phaseCount&&!r.engagedCount)engine.orderFace(r.id,h);
+    }
+    // walk up to `stand` units from the target's edge, facing it
+    function approach(r,a,t,stand){
+      const dx=cx(t)-cx(r),dy=cy(t)-cy(r),d=Math.hypot(dx,dy)||1;
+      const back=size(t)+size(r)+stand;
+      if(d<=back+.5){face(r,t);return}
+      const h=Math.atan2(dy,dx);
+      // the anchor is the front-centre: centre + half depth along the new heading
+      const p={x:cx(t)-dx/d*back+Math.cos(h)*r.slots.depth/2,y:cy(t)-dy/d*back+Math.sin(h)*r.slots.depth/2};
+      if(!aimChanged(a,p)&&r.phaseCount)return;
+      markAim(a,p);a.phase='approach';a.targetId=t.id;
+      engine.orderMove(r.id,p,{heading:h,run:a.chargeOverride===true});
+    }
+    function fallBack(r,a,t){
+      const dx=cx(r)-cx(t),dy=cy(r)-cy(t),d=Math.hypot(dx,dy)||1;
+      const p={x:r.ax+dx/d*CFG.FALLBACK_U,y:r.ay+dy/d*CFG.FALLBACK_U};
+      if(r.retreating&&!aimChanged(a,p))return;
+      markAim(a,p);a.phase='fallback';
+      if(engine.orderRetreat(r.id,p)?.ok)say('ripiega da '+t.id,r.id);
+    }
+    function halt(r,a){if(a.phase&&a.phase!=='hold'&&a.phase!=='shoot'&&!r.engagedCount)engine.orderStop(r.id);a.phase='hold';a.lastAim=null}
+    // cavalry: an enemy already fighting someone else is hit on the flank or rear
+    function flankPoint(r,t){
+      const h=t.h,fx=Math.cos(h),fy=Math.sin(h),lx=-fy,ly=fx;
+      const off=t.slots.width/2+size(r)+3,back=t.slots.depth/2+size(r)+3,tx=cx(t),ty=cy(t);
+      const cands=[{x:tx+lx*off,y:ty+ly*off},{x:tx-lx*off,y:ty-ly*off},{x:tx-fx*back,y:ty-fy*back}];
+      let best=cands[0],bd=Infinity;
+      for(const c of cands){const d=Math.hypot(c.x-cx(r),c.y-cy(r));if(d<bd){bd=d;best=c}}
+      return{p:best,d:bd};
+    }
+
+    // ---- target choice (sticky, Coffee Battles issueAttackNearest) ---------------------------
+    function target(r,a){
+      const lock=a.lockId!=null?engine.get(a.lockId):null;
+      if(lock&&usable(lock)&&lock.side!==r.side)return{reg:lock,d:gap(r,lock),locked:true};
+      if(a.lockId!=null){say('bersaglio perso',r.id);a.lockId=null}
+      const cur=a.targetId!=null?engine.get(a.targetId):null;
+      if(cur&&usable(cur)&&!cur.routed&&cur.side!==r.side)return{reg:cur,d:gap(r,cur)};
+      return nearest(r,enemies(r),o=>!o.routed)||nearest(r,enemies(r));
+    }
+
+    // ---- pursuit ------------------------------------------------------------------------------
+    function pursue(r,a,t){
+      if(!a.pursuit||a.pursuit.id!==t.id){a.pursuit={id:t.id,x:cx(r),y:cy(r),run:0,t0:time};say('insegue '+t.id,r.id)}
+      const p=a.pursuit;p.run+=Math.hypot(cx(r)-p.x,cy(r)-p.y);p.x=cx(r);p.y=cy(r);
+      if(p.run>CFG.PURSUIT_U||time-p.t0>CFG.PURSUIT_S||!t.routed){
+        say(t.routed?'smette di inseguire':'il nemico si è radunato',r.id);
+        a.pursuit=null;a.targetId=null;if(a.lockId===t.id)a.lockId=null;engine.orderStop(r.id);a.phase='hold';return;
+      }
+      // the engine refuses to charge a routed regiment: run after its centre instead
+      const aim={x:cx(t),y:cy(t)};
+      if(aimChanged(a,aim)||!r.phaseCount){markAim(a,aim);engine.orderMove(r.id,aim,{run:true})}
+      a.phase='pursuit';
+    }
+
+    // ---- one regiment's decision ----------------------------------------------------------------
+    function think(r,a){
+      if(r.routed||!usable(r))return;
+      // a player's move order runs to its end before the stance takes over again
+      if(a.manual){if(r.phaseCount)return;a.manual=false;a.phase='hold'}
+      if(a.pursuit){const t=engine.get(a.pursuit.id);if(t&&usable(t)){pursue(r,a,t);return}a.pursuit=null}
+      if(r.engagedCount&&!r.retreating){a.phase='melee';return}
+      const st=a.moraleState;
+      const found=target(r,a);if(!found){halt(r,a);return}
+      const t=found.reg,d=found.d,cls=r.unitClass;
+      const voluntary=st==='steady'||st==='shaken';   // wavering men do not go looking for a fight
+      if(t.routed){
+        if((a.stance==='aggressive'||found.locked)&&voluntary&&cls!=='archer'){pursue(r,a,t);return}
+        a.targetId=null;halt(r,a);return;
+      }
+      if(cls==='archer'){
+        const meleeNear=nearest(r,enemies(r),o=>!o.routed&&o.unitClass!=='archer');
+        if(a.stance!=='hold'&&meleeNear&&meleeNear.d<CFG.ELUSIVE_U){fallBack(r,a,meleeNear.reg);return}
+        const shoot=nearest(r,enemies(r),o=>!o.routed);
+        const inRange=x=>!!x&&Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range()-.5;
+        const aimAt=found.locked?t:shoot?.reg;
+        if(inRange(aimAt)&&(a.fireAtWill||found.locked)){
+          if(r.phaseCount&&a.phase==='approach')engine.orderStop(r.id);
+          a.phase='shoot';a.targetId=aimAt.id;face(r,aimAt);return;
+        }
+        if((a.stance==='aggressive'||found.locked)&&voluntary){
+          const to=aimAt||t;approach(r,a,to,Math.max(1,range()-size(r)-size(to)-3));return;
+        }
+        halt(r,a);return;
+      }
+      const reach=a.chargeOverride===false?-1:CFG.CHARGE_U[cls]??6;
+      if(a.stance==='elusive'){
+        if(d<CFG.ELUSIVE_U){fallBack(r,a,t);return}
+        halt(r,a);return;
+      }
+      if(a.stance==='hold'&&!found.locked){halt(r,a);face(r,t);return}
+      if(a.stance==='defensive'&&!found.locked){
+        if(d<=CFG.COUNTER_U&&voluntary&&reach>=0){charge(r,a,t);return}
+        halt(r,a);face(r,t);return;
+      }
+      if(!voluntary&&!found.locked){halt(r,a);return}
+      // aggressive (or locked): cavalry goes round an enemy that is already fighting
+      if(cls==='cavalry'&&t.engagedCount&&!found.locked&&a.phase!=='charge'){
+        const f=flankPoint(r,t);
+        if(f.d>3){
+          if(aimChanged(a,f.p)||!r.phaseCount){markAim(a,f.p);a.phase='flank';a.targetId=t.id;
+            engine.orderMove(r.id,f.p,{run:true,heading:Math.atan2(cy(t)-f.p.y,cx(t)-f.p.x)});say('aggira '+t.id,r.id)}
+          return;
+        }
+        charge(r,a,t);return;
+      }
+      if(a.chargeOverride===true||(reach>=0&&d<=reach)){charge(r,a,t);return}
+      approach(r,a,t,reach>=0?Math.max(.5,reach-1):0);
+    }
+
+    // ---- Army AI ------------------------------------------------------------------------------
+    // attack: everyone aggressive, cavalry kept back until the lines touch.
+    // defend: infantry and archers defensive (counter-charge / shoot and skirmish), cavalry
+    // waits for an enemy that is already in melee, then flanks it.
+    function army(){
+      for(const side of Object.keys(doctrine)){
+        const lineTouched=engine.regiments.some(o=>o.side!==side&&usable(o)&&o.engagedCount>0);
+        for(const r of engine.regiments){
+          if(r.side!==side||!usable(r)||r.routed)continue;
+          const a=rec(r);if(a.manual||a.lockId!=null)continue;
+          let s;
+          if(doctrine[side]==='attack')s=r.unitClass==='cavalry'&&!lineTouched?'defensive':'aggressive';
+          else s=r.unitClass==='cavalry'&&lineTouched?'aggressive':'defensive';
+          if(a.stance!==s){a.stance=s;a.targetId=null}
+        }
+      }
+    }
+
+    function tick(dt){
+      if(!(dt>0))return;
+      time+=dt;
+      for(const id of recs.keys())if(!engine.get(id))recs.delete(id);
+      // rout / rally read from the regiment flag, not engine.events: a rout started between
+      // two ticks (engine.rout from a command) would be lost when the next tick clears events
+      for(const r of engine.regiments){const a=rec(r);if(r.routed!==a.wasRouted){a.wasRouted=r.routed;if(r.routed)onRout(r);else onRally(r)}}
+      if(time>=armyT){armyT=time+CFG.ARMY_S;army()}
+      for(const r of engine.regiments){
+        const a=rec(r);
+        updateMorale(r,a,dt);
+        if(time<a.nextThink)continue;
+        a.nextThink=time+CFG.THINK_S;
+        think(r,a);
+      }
+    }
+
+    // ---- commands (player / DEV / panel) --------------------------------------------------------
+    const ids=x=>(Array.isArray(x)?x:[x]).filter(id=>engine.get(id));
+    const api={
+      CFG,STANCES,log,records:recs,
+      tick,canRally,
+      setStance(list,stance){if(!STANCES.includes(stance))return 0;let n=0;for(const id of ids(list)){const a=rec(engine.get(id));a.stance=stance;a.manual=false;a.targetId=null;a.nextThink=time;n++}return n},
+      setFireAtWill(list,on){let n=0;for(const id of ids(list)){rec(engine.get(id)).fireAtWill=!!on;n++}return n},
+      // chargeOverride: true = always run in, false = never charge (walk into contact), null = auto
+      setChargeMode(list,mode){let n=0;for(const id of ids(list)){rec(engine.get(id)).chargeOverride=mode===true||mode===false?mode:null;n++}return n},
+      attack(list,targetId,o={}){
+        const t=engine.get(targetId);if(!t)return 0;let n=0;
+        for(const id of ids(list)){
+          const r=engine.get(id);if(r.side===t.side)continue;
+          const a=rec(r);a.lockId=targetId;a.targetId=targetId;a.manual=false;a.pursuit=null;a.lastAim=null;
+          if(o.charge)a.chargeOverride=true;
+          a.nextThink=time;n++;
+        }
+        return n;
+      },
+      clearTarget(list){for(const id of ids(list)){const a=rec(engine.get(id));a.lockId=null;a.targetId=null}},
+      // the player moved the regiment by hand: the stance waits until it arrives
+      manualMove(list){for(const id of ids(list)){const a=rec(engine.get(id));a.manual=true;a.lockId=null;a.pursuit=null;a.phase='manual'}},
+      setDoctrine(side,d){if(d==='attack'||d==='defend')doctrine[side]=d;else delete doctrine[side];armyT=time},
+      doctrine:()=>({...doctrine}),
+      info(id){
+        const r=engine.get(id);if(!r)return null;const a=rec(r);
+        return{id,stance:a.stance,fireAtWill:a.fireAtWill,chargeMode:a.chargeOverride,lockId:a.lockId,targetId:a.targetId,
+          phase:a.phase,moraleState:a.moraleState,morale:effMorale(r,a),menMorale:r.morale,panic:a.panic,pursuing:a.pursuit?.id||null,
+          unitClass:r.unitClass,side:r.side,alive:r.alive,state:r.state,routed:r.routed};
+      }
+    };
+    return api;
+  }
+
+  const ConquerBattleAI={createBattleAI,CFG,STANCES,version:1};
+  if(typeof module!=='undefined'&&module.exports)module.exports=ConquerBattleAI;
+  if(root){root.ConquerBattleAI=ConquerBattleAI;if(root.window&&root.window!==root)root.window.ConquerBattleAI=ConquerBattleAI}
+})(typeof globalThis!=='undefined'?globalThis:this);
