@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-09 — URB-HEAT-02 · Sovrapposizione heatmap
+
+- [x] Selettore DEV con 7 canali e ceto/densità per casa, sorgenti dalle strutture.
+- [ ] Sorgenti di criminalità e guardie dal sistema Crime/pattuglie; assegnazione ceti/densità da heatmap in gioco (ora solo prova manuale).
+- [ ] Crescita del villaggio senza strade secondarie (`candidateBranchOrigins` mai chiamata): le case si fermano a ~60 sulle 4 arterie.
+
 ## 2026-12-09 — HOUSE-ARCH-03 · Archetipi casa come regole
 
 - [x] 8 archetipi L1–L4 × D1–D3 come regole sulle piante procedurali, nel Lab con 3 lotti ciascuno.

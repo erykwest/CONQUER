@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-09 — URB-HEAT-02 · Heatmap nel Builder (`feature/house-archetypes-d1d3`)
+
+Le heatmap urbane diventano visibili dal pannello DEV, calcolate dalle strutture della partita; nessun effetto sul gioco. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-09 — HOUSE-ARCH-03 · Archetipi casa come regole (`feature/house-archetypes-d1d3`)
 
 Gli 8 archetipi ceto × densità diventano regole applicate alle piante procedurali delle case, che conservano dimensioni e forma per lotto. Solo Lab e anteprime; case in partita invariate. Nuova decisione in DECISIONS non ancora scritta; ROADMAP invariata.

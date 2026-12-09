@@ -223,6 +223,14 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
         </div>
         <span class="dev-hint">Stone: visualizza i materiali effettivi. Clay: forza il colore mattone su tutta la scena. Il comando DEV non modifica costi né materiali.</span>
       </div>
+      <div class="dev-section" id="devHeatmaps">
+        <span class="dev-label">HEATMAP URBANE · sola lettura</span>
+        <div class="dev-row"><select id="devHeatmap" aria-label="Canale heatmap" class="full">
+          <option value="off" selected>Nessuna</option><option value="demandL1">Domanda L1</option><option value="demandL2">Domanda L2</option><option value="demandL3">Domanda L3</option><option value="demandL4">Domanda L4</option><option value="prestige">Prestigio</option><option value="security">Sicurezza</option><option value="crime">Criminalità</option><option value="tiers">Ceto per casa</option><option value="density">Densità per casa</option>
+        </select></div>
+        <span class="dev-hint" id="devHeatmapLegend"></span>
+        <span class="dev-hint">Sorgenti dalle strutture: pozzi e piazze, mercato, edifici civici, castello, strade, campi, industrie, botteghe. Colori normalizzati tra minimo e massimo del canale.</span>
+      </div>
       <div class="dev-section" id="devGore">
         <span class="dev-label">VIOLENZA · CAMPO DI BATTAGLIA</span>
         <div class="dev-row"><button type="button" class="full" id="goreToggle" aria-pressed="true" title="Macchie di sangue, frecce conficcate, cadaveri, decapitazioni e mutilazioni">🩸 Gore ON</button></div>
@@ -407,6 +415,7 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 <script src="./src/settlement-buildings.js?v=wood3d-4-wc1-barg1"></script>
 <script src="./src/settlement-social-classes.js?v=civictiers-2"></script>
 <script src="./src/settlement-urban-heatmaps.js?v=urbheat-skeleton-1"></script>
+<script src="./src/settlement-heatmap-overlay.js?v=heatoverlay-1"></script>
 <script src="./src/settlement-civic-event-effects.js?v=civicevent-skeleton-1"></script>
 <script src="./src/settlement-urban.js?v=case-l4-4-stonecolor2"></script>
 <script src="./src/settlement-fields.js"></script>
