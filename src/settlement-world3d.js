@@ -2659,7 +2659,8 @@
   }
   // ---------- dynamic meshes: queued during the frame like soldiers ----------
   // mesh: {pos: 9 world coords per triangle, col: one CSS hex per triangle}. Flat colours take the
-  // castle's two-tone side shading for the current view rotation (tops full, sides light/dark).
+  // castle's two-tone side shading for the current view rotation (tops full, sides light/dark);
+  // mesh.flat keeps the colours as given (models whose palette is already shaded, e.g. signposts).
   let dynamicQueue=[];
   function addMesh(mesh){if(collecting&&mesh&&mesh.col&&mesh.col.length)dynamicQueue.push(mesh)}
   const hexRgb=new Map();
@@ -2676,9 +2677,9 @@
         const i=t*9,ux=p[i+3]-p[i],uy=p[i+4]-p[i+1],uz=p[i+5]-p[i+2],vx=p[i+6]-p[i],vy=p[i+7]-p[i+1],vz=p[i+8]-p[i+2];
         const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,len=Math.hypot(nx,ny,nz)||1;
         let f;
-        if(nz/len>.5)f=1;else if(nz/len<-.5)f=.5;
+        if(m.flat)f=1;else if(nz/len>.5)f=1;else if(nz/len<-.5)f=.5;
         else{const q=rotateViewPoint({x:-ny,y:nx}),z0=rotateViewPoint({x:0,y:0});f=Math.cos(2*(Math.atan2(q.y-z0.y,q.x-z0.x)-Math.PI/6))>=0?.84:.68}
-        const c=meshRgb(m.col[t]),pale=(c[0]+c[1]+c[2])/3>.7;if(pale)f=1-(1-f)*.55;
+        const c=meshRgb(m.col[t]),pale=!m.flat&&(c[0]+c[1]+c[2])/3>.7;if(pale)f=1-(1-f)*.55;
         for(let k=0;k<3;k++){out[o++]=p[i+k*3];out[o++]=p[i+k*3+1];out[o++]=p[i+k*3+2];out[o++]=c[0]*f;out[o++]=c[1]*f;out[o++]=c[2]*f}
       }
     }

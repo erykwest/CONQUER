@@ -2579,6 +2579,9 @@ Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e
 - [x] (b) Carte da 256 px a camera ferma tra scala × dpr 4 e 8 (~335 MB di GPU, 1024 posti), oltre restano le pagine 2D; fermo vicino in mischia 5–15 → 19–29 FPS (autorizzato 09/12, «Sì, costruisci (b)»).
 - [ ] Scatto di 110–310 ms allo stop della camera vicino (le carte lasciano il posto alle pagine 2D nitide): c'era già con il 2×.
 - [ ] Rotazione vicina in mischia (13–30 FPS secondo il giro): processo GPU saturo di raster 2D sui canvas accelerati (overlay del combattimento, tile dei cavalieri, cartelli di prova, pulizie); confronto per fonte da fare prima di spostare questi disegni su canvas CPU o in WebGL (STATUS 09/12).
+- [x] Cartelli stradali come mesh World 3D (prima ~430–2800 riempimenti 2D per frame a ogni movimento della camera).
+- [ ] Cavalieri in rotazione: ~4 tile nuove per disegno da ~1500 chiamate l'una (raster nel processo GPU); portarli sulle carte come i fanti o su canvas CPU.
+- [ ] Sprite di stendardi e portali delle porte (`settlement-gate-fittings.js`) rigenerati da `ensureContent` durante la rotazione: verificare la chiave della cache.
 - [x] Uomini d'arme e leve con arco animati spostando la carta (tile −67% per gli uomini d'arme), direzioni −4/+4 unificate, riuso da fermi delle tile più nitide dei cadaveri.
 - [x] ~~Leve con lancia a strati~~ (corpo e armi su carte separate): provato e ritirato il 09/12 («Ritira gli strati»): disegno identico (0 pixel diversi su 40 casi nel Lab) ma tile nuove a camera ferma 67/81 → 91/63 al secondo e FPS invariati, con fino al doppio delle carte (ogni aspetto era già condiviso da ~12 leve). Tenuto: anche l'arciere animato spostando la carta (0 pixel diversi).
 - [ ] Densità minima 2 delle tile di cadaveri e corpi: provare la densità reale dello schermo (−60% pixel a DPR 1,25), da giudicare a occhio (antialias).
