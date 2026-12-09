@@ -20,8 +20,12 @@
     L1D1:{tier:1,density:1,label:'Capanna rurale',residents:3,bodies:[
       {x:0,y:0,w:1.3,d:.9,floors:[.95],style:'daub',roof:'thatch',door:{face:'front',at:-.2},chimney:'side'},
       {x:.92,y:-.08,w:.55,d:.7,floors:[.7],style:'daub',roof:'thatch',ridge:'y'}]},
-    L1D2:{tier:1,density:2,label:'Schiera di casupole',residents:9,bodies:[-.82,0,.82].map((x,i)=>(
-      {x,y:i===1?.04:0,w:.8,d:.9,floors:[[.92,.98,.88][i]],style:'daub',roof:'thatch',door:{face:'front',at:0},chimney:i===1?'ridge':null}))},
+    // Three cottages built at different times: own widths, eaves and setbacks; the middle one turns
+    // its gable to the street so the thatches read as three roofs, not one.
+    L1D2:{tier:1,density:2,label:'Schiera di casupole',residents:9,bodies:[
+      {x:-.82,y:0,w:.78,d:.9,floors:[.86],style:'daub',roof:'thatch',door:{face:'front',at:.05}},
+      {x:0,y:.07,w:.86,d:1.0,floors:[1.0],style:'daub',roof:'thatch',ridge:'y',door:{face:'front',at:-.12},chimney:'ridge'},
+      {x:.81,y:-.04,w:.76,d:.86,floors:[.9],style:'daub',roof:'thatch',door:{face:'front',at:-.05}}]},
     L1D3:{tier:1,density:3,label:'Casamento',residents:16,bodies:[
       {x:0,y:0,w:1.7,d:1.05,floors:[G,U,U],style:'town',roof:'tile',door:{face:'front',at:-.45},door2:{face:'front',at:.45},chimney:'ridge',jetty:true}]},
     L2D2:{tier:2,density:2,label:'Casa-bottega',residents:6,bodies:[
@@ -34,7 +38,7 @@
       {x:.95,y:-.75,w:.85,d:1.1,floors:[G,U],style:'town',roof:'tile',ridge:'y'}],
       walls:[[{x:-1.25,y:-.25},{x:-1.25,y:-1.3},{x:.52,y:-1.3}]]},
     L3D3:{tier:3,density:3,label:'Casa-torre',residents:12,bodies:[
-      {x:-.35,y:0,w:1.2,d:1.05,floors:[G,U,U],style:'town',roof:'tile',door:{face:'front',at:-.15},chimney:'ridge',jetty:true},
+      {x:-.35,y:0,w:1.2,d:1.05,floors:[G,U,U],style:'town',roof:'tile',door:{face:'front',at:-.15},chimney:'ridge',jetty:true,party:['+x']},
       {x:.62,y:-.05,w:.8,d:.8,floors:[G,U,U,U,.55],style:'stone',roof:'pyramid'}]},
     L4D1:{tier:4,density:1,label:'Maniero con corte',residents:14,bodies:[
       {x:0,y:.4,w:2.5,d:1.15,floors:[.75,.7],style:'stone',roof:'slate',door:{face:'front',at:.2},chimney:'ridge'},
