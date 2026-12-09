@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-09 — HOUSE-ARCH-03 · Archetipi casa come regole (`feature/house-archetypes-d1d3`)
+
+Gli 8 archetipi ceto × densità diventano regole applicate alle piante procedurali delle case, che conservano dimensioni e forma per lotto. Solo Lab e anteprime; case in partita invariate. Nuova decisione in DECISIONS non ancora scritta; ROADMAP invariata.
+
 ### 2026-11-27 — ANIMAL-VIEWS · Animali 2D in 8 viste (`feature/animal-views`)
 
 Gli animali 2D ottengono le 6 viste fuori profilo con la pipeline Blender della PR 314 (asset generato ~1 MB); al passo e fermi la card del mondo 3D sceglie la vista dalla direzione. ROADMAP e DECISIONS invariate.

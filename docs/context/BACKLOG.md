@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-09 — HOUSE-ARCH-03 · Archetipi casa come regole
+
+- [x] 8 archetipi L1–L4 × D1–D3 come regole sulle piante procedurali, nel Lab con 3 lotti ciascuno.
+- [ ] Collegare in partita `socialTier`+`densityLevel` (ricostruzione residenziale) e collisioni/occlusione per i D3 più alti.
+- [ ] Audit Asset Lab e baseline; fallback 2.5D; fumo dei comignoli nelle catture del Lab.
+
 ## 2026-11-27 — MOUNTAIN-FACETS-261127 · Neve e costoni sfaccettati
 
 - [x] Linea della neve frastagliata con lingue nei canaloni.

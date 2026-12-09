@@ -1,4 +1,12 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-09 — HOUSE-ARCH-03: archetipi casa L1–L4 × D1–D3 come regole (`feature/house-archetypes-d1d3`, NON MERGE)
+
+- **CODICE:** `src/settlement-house-archetypes.js` (`window.ConquerHouseArchetypes`): 8 archetipi esistenti (L1 D1–D3, L2 D2–D3, L3 D2–D3, L4 D1; esclusi L2-D1, L3-D1, L4-D2, L4-D3), ognuno un insieme di regole (stile muri, piani, sbalzi, muri in aderenza, passo finestre, tetto, vetrina, comignolo). `settlement-house3d.js` `buildArchetype` applica le regole a ogni corpo della pianta procedurale del lotto (`urbanHouseGeometry`): dimensioni, ali e torrette restano quelle generate per la casa. D3: sbalzi a gradoni, muri laterali ciechi in pietra, finestre fitte; D2 un solo sbalzo; D1 finestre rade.
+- **Attivazione:** solo case con `archetype` (Asset Lab e anteprime). Le case in partita non cambiano finché la ricostruzione residenziale non collega `socialTier`+`densityLevel`.
+- **Lab:** famiglia «Case L1–L4 × D1–D3», 24 voci (8 archetipi × 3 lotti). Ritaglio sulla mesh dell'archetipo (prima buchi bianchi); scatter e popolani spenti nel Lab.
+- **Prove:** `qa/house-archetypes-regression.cjs` (nuova), `house3d`, `urban`, `scatter`: PASS. Verifica visiva nel Lab e in una scena di prova.
+- **Non verificato:** audit `qa/asset-audit.mjs` e baseline; CI. Collisioni/occlusione usano le piante originali (D3 più alti del piano).
+
 ### 2026-11-27 — ANIMAL-VIEWS: animali 2D in 8 viste (`feature/animal-views`, base `feature/work-views`, NON MERGE)
 
 - **CODICE:** pecora, capra, mucca, cavallo (senza cavaliere), cerva, cervo, lupo, cinghiale e orso hanno 8 viste. E/W restano il disegno 2D approvato; SE S SW NW N NE vengono dallo stesso disegno costruito parte per parte in Blender e ritracciato, come cavalieri e messaggero (PR 314). Pipeline in `tools/blender/` (`build_animal_views.py`: `extract_animal_parts.mjs` → `mounted_parts_poly.py` → `animal_views.py` → `trace_animal_views.py`); output generato `src/assets/animal-views.js` (~1 MB, `window.ConquerAnimalViews`). Profondità del corpo e della testa per specie (`DEPTH`), palchi, corna e orecchie aperti verso l'esterno (`SPLAY`).

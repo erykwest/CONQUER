@@ -30,11 +30,14 @@
       // Door side towards the default camera: the thumbnail shows the street front and its sign.
       spec:{type:'house',auto:true,houseLevel:tier,socialTier:tier,w:1.5,h:1,doorSide:1,groundZ:0,shopKind:kind}})));
   }
-  // Residential archetypes L1-L4 x D1-D3 (settlement-house-archetypes.js): only the 8 existing ones.
+  // Residential archetypes L1-L4 x D1-D3 (settlement-house-archetypes.js): only the 8 existing ones,
+  // each on three lots of different size: the rules dress the plan the game generates for each lot.
+  const ARCH_LOTS=[['a',1.5,1],['b',1.9,1.2],['c',1.2,.9]];
   function archetypeVariants(){
     const A=window.ConquerHouseArchetypes;if(!A)return[];
-    return A.list().map(k=>{const a=A.ARCHETYPES[k];return{id:'casa-'+k.toLowerCase(),label:k+' · '+a.label,family:'Case L1–L4 × D1–D3',category:'Edifici',
-      spec:{type:'house',auto:true,archetype:k,houseLevel:a.tier,socialTier:a.tier,densityLevel:a.density,w:1.5,h:1,doorSide:1,groundZ:0}}});
+    return A.list().flatMap(k=>{const a=A.ARCHETYPES[k];return ARCH_LOTS.map(([lot,w,h])=>({id:'casa-'+k.toLowerCase()+'-'+lot,
+      label:k+' · '+a.label+' · lotto '+lot.toUpperCase(),family:'Case L1–L4 × D1–D3',category:'Edifici',
+      spec:{type:'house',auto:true,archetype:k,houseLevel:a.tier,socialTier:a.tier,densityLevel:a.density,w,h,doorSide:1,groundZ:0}}))});
   }
   // Every variant of the gallery (wood ones too) plus a built section.
   function variants(){
