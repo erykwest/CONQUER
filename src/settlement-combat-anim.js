@@ -214,13 +214,14 @@
   // smaller, never enlarged). Back at a zoom where the cards are sharp, the pages are released.
   // At most ZOOM_BUILDS_PER_FRAME new poses per frame; past it, and for hit flashes, the figure is
   // painted live (same detail).
-  const ZOOM_PAGE=2048,ZOOM_PAGES_MAX=6,ZOOM_BUILDS_PER_FRAME=16,ZOOM_STANDIN_TIERS=2;
-  // The idle prefetch owns at most ZOOM_PREFETCH_PAGES pages (64 MB) of its own and may recycle a
-  // page no draw has used for ZOOM_STALE_FRAMES frames (poses churn in a melee). It paints
-  // ZOOM_PREFETCH_TIERS steps in: the first zoom of a battle built every tier during the gesture
-  // (CAMPAL: ~2000 poses, 3.7-7.7 drawn FPS, against 25-30 once built). Two tiers of ~800 poses
-  // take 2-3 pages each, hence 4 prefetch pages and 6 in all (+32 MB, authorized 2026-12-04).
-  const ZOOM_PREFETCH_PAGES=4,ZOOM_STALE_FRAMES=60,ZOOM_PREFETCH_TIERS=2;
+  const ZOOM_PAGE=2048,ZOOM_PAGES_MAX=4,ZOOM_BUILDS_PER_FRAME=16,ZOOM_STANDIN_TIERS=2;
+  // The idle prefetch owns at most ZOOM_PREFETCH_PAGES pages (32 MB) of its own and may recycle a
+  // page no draw has used for ZOOM_STALE_FRAMES frames (poses churn in a melee).
+  // Tried (04/12): two tiers ahead in 4 prefetch pages of 6. A tier of ~800 poses takes 2-3 pages,
+  // so the pages never sufficed and the idle prefetch rebuilt them without end at rest (CAMPAL,
+  // camera still: 872 prefetch builds in 4 s at scale 1.6, 1617 at 2.4, against 37 and 39), with
+  // the GPU already saturated by the 2D raster. One tier ahead, as before.
+  const ZOOM_PREFETCH_PAGES=2,ZOOM_STALE_FRAMES=60;
   const zoomCache={pages:[],poses:new Map(),builds:0,reset:false,frame:0,
     stats:{drawBuilds:0,prefetchBuilds:0,prefetchHits:0,standIns:0}};
   // One tick per drawn frame: resets the build budget and ages the pages (LRU).
@@ -311,8 +312,7 @@
   function prefetchZoom(){
     if(zoomPrefetchHandle||!seenPoses.size||typeof document==='undefined')return;
     if(!window.ConquerLOD?.prefetchAllowed?.()||!zoomPrefetchRange()){seenPoses.clear();return}
-    const d=State.view.scale*zoomDpr(),tiers=[];
-    for(let k=1;k<=ZOOM_PREFETCH_TIERS;k++)tiers.push(zoomTier(Math.max(d,TILE_VIEW_SCALE)*Math.pow(2,k/4)));
+    const d=State.view.scale*zoomDpr(),tiers=[zoomTier(Math.max(d,TILE_VIEW_SCALE)*Math.pow(2,1/4))];
     if(d>TILE_VIEW_SCALE+1e-6)tiers.unshift(zoomTier(d));
     const queue=[];for(const t of tiers)for(const tile of seenPoses.values())queue.push([tile,t]);
     seenPoses=new Map();queue.reverse();
