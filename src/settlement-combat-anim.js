@@ -100,7 +100,11 @@
   // then the man-at-arms / levy archer drawn whole): direction, guard and blow phase leave their tile
   // out and become the card's offset (ox, oy in tile widths: the reach in militaryScale units over the
   // 64 units a span-2 tile spans, at any tile size). Same picture, a tenth of the tiles or less.
-  const SHIFT_ONLY=new Set(['manAtArms','levyArcher']);
+  // The archer too (no separate gear: drawSoldierFigureUnmasked draws him whole). Tried (09/12): the
+  // foot soldiers with separate gear as three layered cards (gear behind, body, gear in front): same
+  // picture (0 differing pixels in 40 Lab cases) but no fewer new tiles in the CAMPAL melee (each look
+  // was already shared by ~12 levies, and a figure then needs 2-3 tiles), up to twice the cards. Withdrawn.
+  const SHIFT_ONLY=new Set(['manAtArms','levyArcher','archer']);
   let fallenCards=true;   // benchmark switch (_setFallenCardsForTest): false paints the dying live, as before
   function poseTile(type,livery,pose,view,dying=false){
     if(!pose)return null;
