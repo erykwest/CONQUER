@@ -2168,10 +2168,10 @@
       bindAttrib(gl,pr,'aPos',b,3,24,0);bindAttrib(gl,pr,'aCol',b,3,24,12);
       gl.drawArrays(gl.TRIANGLES,0,dynamic.length/6);
     }
-    drawCardSets(gl,r,soldiers,['soldiers','soldiersHi'],'opaque');
+    drawCardSets(gl,r,soldiers,'front','opaque');
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);
     drawMesh(gl,r,'castleFront');gl.disable(gl.POLYGON_OFFSET_FILL);drawMesh(gl,r,'castleFrontLines',gl.LINES);
-    drawCardSets(gl,r,soldiers,['soldiers','soldiersHi'],'fade');
+    drawCardSets(gl,r,soldiers,'front','fade');
   }
 
   // ---------- soldiers: depth-tested billboards + invisible capsule colliders ----------
@@ -2196,18 +2196,30 @@
   // texture only (~171 MB GPU with mips): each tile is painted in a small staging strip and sent to
   // the GPU, with no 128 MB CPU copy. Below MAX_TEXTURE_SIZE 8192 the soldiers stay in the 64 px atlas.
   const HI_TILE=128,HI_W=8192,HI_H=4096,HI_STAGE=16;
+  // (b) With the camera still, between view scale x dpr 4 and 8 the soldiers take a third atlas of
+  // 256 px tiles painted at view scale 8 (card hires 2; user OK 09/12, "Sì, costruisci (b)"):
+  // 8192x8192 = 1024 tiles, two mip levels only (it is drawn at 0.5-1 texel per pixel), ~335 MB of
+  // GPU (user OK for up to ~341 MB). 512 tiles were too few: ~500 live at rest at scale 4 in the CAMPAL
+  // melee, 1962 evictions and 6 resets in 25 s. Beyond 8 the 2D zoom pages stay (a 512 px tier would
+  // need far more memory).
+  const HI2_TILE=256,HI2_W=8192,HI2_H=8192,HI2_MIPS=1;
   // map: key -> {uv,slot,used}. Slots of tiles unused for a while are reused when an atlas is full;
   // only the tiles painted since the last frame are sent to the GPU (tiles), not the whole atlas.
-  const makeAtlas=(tile,tex,staged)=>({tile,tex,staged,w:0,h:0,cols:0,rows:0,canvas:null,g:null,map:new Map(),next:0,free:[],frame:0,dirty:false,full:true,tiles:[],heraldry:null,resets:0,painted:0,evicted:0});
-  const soldierAtlas=makeAtlas(SOLDIER_TILE,'soldierAtlas',false),hiAtlas=makeAtlas(HI_TILE,'soldierAtlasHi',true);
-  let hiOk=null;
-  function hiAvailable(){
-    if(hiOk===null&&S.gl)hiOk=Number(S.gl.getParameter(S.gl.MAX_TEXTURE_SIZE))>=HI_W;
-    return !!hiOk&&hiAllowed;
+  const makeAtlas=(tile,tex,staged,sw=0,sh=0,mips=Math.log2(tile))=>({tile,tex,staged,sw,sh,mips,w:0,h:0,cols:0,rows:0,canvas:null,g:null,map:new Map(),next:0,free:[],frame:0,dirty:false,full:true,tiles:[],heraldry:null,resets:0,painted:0,evicted:0});
+  const soldierAtlas=makeAtlas(SOLDIER_TILE,'soldierAtlas',false),hiAtlas=makeAtlas(HI_TILE,'soldierAtlasHi',true,HI_W,HI_H),
+    hi2Atlas=makeAtlas(HI2_TILE,'soldierAtlasHi2',true,HI2_W,HI2_H,HI2_MIPS),ATLASES=[soldierAtlas,hiAtlas,hi2Atlas];
+  let maxTex=null;
+  // tier 1: the 128 px atlas; tier 2: the 256 px one (needs tier 1 too).
+  function hiAvailable(tier=1){
+    // Read again until valid: a read while the context is not ready (null) must not switch the
+    // 128/256 px atlases off for the whole session.
+    if(!maxTex&&S.gl)maxTex=Number(S.gl.getParameter(S.gl.MAX_TEXTURE_SIZE))||0;
+    return hiAllowed&&maxTex>=HI_W&&(tier!==2||(hi2Allowed&&maxTex>=HI2_W));
   }
-  const atlasFor=hires=>hires&&hiAvailable()?hiAtlas:soldierAtlas;
-  // Benchmark switch (atlasStats, _setHiresForTest): false keeps the combat cards in the 64 px atlas.
-  let hiAllowed=true;
+  const atlasFor=hires=>hires===2&&hiAvailable(2)?hi2Atlas:hires&&hiAvailable(1)?hiAtlas:soldierAtlas;
+  // Benchmark switches (atlasStats, _setHiresForTest, _setHires2ForTest): false keeps the combat
+  // cards in the 64 px atlas / without the 256 px tier.
+  let hiAllowed=true,hi2Allowed=true;
   const atlasCapacity=A=>A.w?A.cols*A.rows:Math.floor(4096/A.tile)**2;
   function clearAtlas(A){A.map.clear();A.next=0;A.free=[];A.full=true;A.tiles=[]}
   function takeSlot(A){
@@ -2222,7 +2234,7 @@
     return A.free.pop();
   }
   function createAtlas(A){
-    if(A.staged){A.w=HI_W;A.h=HI_H}
+    if(A.staged){A.w=A.sw;A.h=A.sh}
     else A.w=A.h=Math.min(4096,Number(S.gl?.getParameter(S.gl.MAX_TEXTURE_SIZE))||2048);
     A.cols=Math.floor(A.w/A.tile);A.rows=Math.floor(A.h/A.tile);
     A.canvas=document.createElement('canvas');
@@ -2262,9 +2274,9 @@
   // The 128 px atlas has immutable storage (those levels only) and always goes tile by tile.
   const ATLAS_MIP_LEVELS=Math.log2(SOLDIER_TILE);
   const mipScratch=new Map();
-  function uploadTileMips(gl,x,y,data,T=SOLDIER_TILE){
+  function uploadTileMips(gl,x,y,data,T=SOLDIER_TILE,levels=Math.log2(T)){
     let sc=mipScratch.get(T);if(!sc){sc=[new Float32Array(T*T*4),new Float32Array(T*T),new Uint8Array(T*T)];mipScratch.set(T,sc)}
-    let n=T,src=sc[0];const half=sc[1],out=sc[2],levels=Math.log2(T);
+    let n=T,src=sc[0];const half=sc[1],out=sc[2];
     for(let i=0;i<n*n*4;i+=4){const a=data[i+3]/255;src[i]=data[i]*a;src[i+1]=data[i+1]*a;src[i+2]=data[i+2]*a;src[i+3]=data[i+3]}
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
     for(let lv=1;lv<=levels;lv++){
@@ -2276,21 +2288,45 @@
     }
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   }
+  // The mip levels of the tiles just sent (staged atlases): each level blitted from the one above,
+  // LINEAR at exactly 2:1, i.e. the 2x2 box average of premultiplied texels (as uploadTileMips).
+  // The framebuffer bindings of the pass are restored.
+  function gpuTileMips(gl,A){
+    if(!A.mips||!A.tiles.length)return;
+    const fb=S.mipFb||(S.mipFb=[gl.createFramebuffer(),gl.createFramebuffer()]),tex=S.tex[A.tex];
+    const keepRead=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),keepDraw=gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,fb[0]);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,fb[1]);
+    for(let lv=1;lv<=A.mips;lv++){
+      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,lv-1);
+      gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,lv);
+      const s=A.tile>>(lv-1);
+      for(const [x,y] of A.tiles){const sx=x>>(lv-1),sy=y>>(lv-1);gl.blitFramebuffer(sx,sy,sx+s,sy+s,sx>>1,sy>>1,(sx+s)>>1,(sy+s)>>1,gl.COLOR_BUFFER_BIT,gl.LINEAR)}
+    }
+    gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,null,0);
+    gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,null,0);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,keepRead);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,keepDraw);
+  }
   function uploadAtlas(gl,A=soldierAtlas){
     if(!A.dirty)return;
     const t0=performance.now(),p=perf(),T=A.tile;
     if(A.staged){
       if(!S.tex[A.tex]){
         const t=gl.createTexture();S.tex[A.tex]=t;gl.bindTexture(gl.TEXTURE_2D,t);
-        gl.texStorage2D(gl.TEXTURE_2D,Math.log2(T)+1,gl.RGBA8,A.w,A.h);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,Math.log2(T));
+        gl.texStorage2D(gl.TEXTURE_2D,A.mips+1,gl.RGBA8,A.w,A.h);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,A.mips);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
         if(S.aniso)gl.texParameterf(gl.TEXTURE_2D,S.aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
       }
+      // One readback for the whole strip (one raster of its pending paths), each tile sent from it
+      // with UNPACK_ROW_LENGTH; the mip levels are made on the GPU (gpuTileMips), with no JS loop.
       gl.bindTexture(gl.TEXTURE_2D,S.tex[A.tex]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-      for(const [x,y,px,py] of A.tiles){const d=A.g.getImageData(px,py,T,T);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,T,T,gl.RGBA,gl.UNSIGNED_BYTE,d.data);uploadTileMips(gl,x,y,d.data,T)}
-      p.figureHiTilesUploaded=(p.figureHiTilesUploaded||0)+A.tiles.length;
+      const n=A.tiles.length,strip=A.g.getImageData(0,0,n*T,T).data;
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH,n*T);
+      for(const [x,y,px] of A.tiles){gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,px);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,T,T,gl.RGBA,gl.UNSIGNED_BYTE,strip)}
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,0);gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0);
+      gpuTileMips(gl,A);
+      p.figureHiTilesUploaded=(p.figureHiTilesUploaded||0)+n;
     }else if(A.full||!S.tex[A.tex]||A.tiles.length>60){
       uploadTexture(gl,A.tex,A.canvas);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,ATLAS_MIP_LEVELS);
       p.figureAtlasFullUploads=(p.figureAtlasFullUploads||0)+1;
@@ -2331,7 +2367,7 @@
     if(!collecting||!figuresOn)return false;
     const ground=Number.isFinite(structureProjectionGroundZ)?structureProjectionGroundZ:terrainElevation(p);
     const span=card&&card.span>0?card.span:1,ox=card&&Number.isFinite(card.ox)?card.ox:0;
-    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,hires:!!card?.hires,capsule:card?.capsule||null,
+    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,hires:card?.hires===2?2:!!card?.hires,capsule:card?.capsule||null,
       fade:Number.isFinite(card?.fade)?Math.max(0,Math.min(1,card.fade)):1,collide:card?.collide!==false});
     return true;
   }
@@ -2352,13 +2388,13 @@
     // uploadAtlas (getImageData). A few per idle slice, then uploaded here, so the raster and the
     // upload happen in idle time too.
     const run=deadline=>{
-      let n=0;const room=A=>A.next<atlasCapacity(A);
+      let n=0;const room=A=>A.next<atlasCapacity(A);   // prewarm never evicts
       while(prewarmQueue.length&&n<PREWARM_SLICE&&deadline.timeRemaining()>2){
         const d=prewarmQueue.shift(),A=atlasFor(d.hires);prewarmKeys.delete(d.key);
         if(room(A)&&!A.map.has('civ|'+d.key)){atlasTile('civ|'+d.key,d.paint,d.span||1,A);n++}
       }
-      if(n&&S.gl&&enabled)try{uploadAtlas(S.gl,soldierAtlas);uploadAtlas(S.gl,hiAtlas)}catch(err){console.warn('World 3D: idle atlas upload failed',err)}
-      if(prewarmQueue.length&&(room(soldierAtlas)||room(hiAtlas)))idle(run);else{prewarmQueue.length=0;prewarmKeys.clear();prewarmScheduled=false}
+      if(n&&S.gl&&enabled)try{for(const A of ATLASES)uploadAtlas(S.gl,A)}catch(err){console.warn('World 3D: idle atlas upload failed',err)}
+      if(prewarmQueue.length&&ATLASES.some(room))idle(run);else{prewarmQueue.length=0;prewarmKeys.clear();prewarmScheduled=false}
     };
     idle(run);
   }
@@ -2404,17 +2440,17 @@
     return{seg0:[ox-ax,oy-ay,z],seg1:[ox+ax,oy+ay,z],r:c.r||.1};
   }
   const CARD_FLOATS=17;
-  // Cards of the 64 px atlas in lo, of the 128 px one (hires) in hi: one draw per atlas texture
-  // (alpha-tested opaque cards, so the order between the two draws does not matter). Fading cards
-  // in loFade/hiFade, drawn after them.
+  // One opaque and one fading set of cards per atlas (64, 128 and 256 px): one draw per atlas
+  // texture (alpha-tested opaque cards, so the order between the draws does not matter); the
+  // fading cards are drawn after all of them.
   function buildSoldiers(list){
-    const lo=[],hi=[],loFade=[],hiFade=[],out=[];
+    const sets=new Map(ATLASES.map(A=>[A,{opaque:[],fade:[]}])),out=[];
     const herald=JSON.stringify(State.heraldry||null);
-    if(soldierAtlas.heraldry!==herald){clearAtlas(soldierAtlas);clearAtlas(hiAtlas);soldierAtlas.heraldry=herald}
-    soldierAtlas.frame++;hiAtlas.frame++;
+    if(soldierAtlas.heraldry!==herald){for(const A of ATLASES)clearAtlas(A);soldierAtlas.heraldry=herald}
+    for(const A of ATLASES)A.frame++;
     for(const s of list){
       const span=s.span||1,ox=s.ox||0,cap=cardCapsule(s),A=s.paint?atlasFor(s.hires):soldierAtlas,fade=s.fade??1;
-      const v=fade<1?(A===hiAtlas?hiFade:loFade):(A===hiAtlas?hi:lo);
+      const v=sets.get(A)[fade<1?'fade':'opaque'];
       let [u0,v0,u1,v1]=s.paint?atlasTile(s.key,s.paint,span,A):soldierTile(s.type,s.phase,s.livery,s.view);
       if(s.mirror)[u0,u1]=[u1,u0];
       const C=[[ox-.5,-SOLDIER_FEET,u0,v0],[ox+.5,-SOLDIER_FEET,u1,v0],[ox+.5,1-SOLDIER_FEET,u1,v1],[ox-.5,1-SOLDIER_FEET,u0,v1]];
@@ -2431,22 +2467,20 @@
       }
     }
     out.push(...overlayColliders);colliders=out;
-    const F=a=>new Float32Array(a);
-    return{lo:F(lo),hi:F(hi),loFade:F(loFade),hiFade:F(hiFade)};
+    return{sets:[...sets].map(([A,o])=>({A,opaque:new Float32Array(o.opaque),fade:new Float32Array(o.fade)}))};
   }
-  // One upload and one draw per atlas that has cards this frame (bufs: buffer name prefixes).
+  // One upload and one draw per atlas that has cards this frame (prefix: buffer names of the pass).
   // which: 'opaque', 'fade' or both. The fading cards go after everything opaque of their pass
   // (renderFront: after the near battlements), premultiplied-blended and depth-tested without
   // writing depth, so what stands behind a fading body shows through it; blend and depth-write
   // state are restored as they were.
-  function drawCardSets(gl,r,cards,bufs,which='both'){
+  function drawCardSets(gl,r,cards,prefix,which='both'){
     const sets=[];
-    if(which!=='fade')sets.push([cards.lo,soldierAtlas,bufs[0]],[cards.hi,hiAtlas,bufs[1]]);
-    if(which!=='opaque')sets.push([cards.loFade,soldierAtlas,bufs[0]+'Fade'],[cards.hiFade,hiAtlas,bufs[1]+'Fade']);
+    for(const kind of which==='both'?['opaque','fade']:[which])for(const c of cards.sets)sets.push([c[kind],c.A,prefix+c.A.tex+kind]);
     for(const [data,A,name] of sets){
       if(!data||!data.length||!A.canvas)continue;
       uploadAtlas(gl,A);
-      const fading=name.endsWith('Fade'),blend=fading&&gl.isEnabled(gl.BLEND),mask=fading&&gl.getParameter(gl.DEPTH_WRITEMASK);
+      const fading=name.endsWith('fade'),blend=fading&&gl.isEnabled(gl.BLEND),mask=fading&&gl.getParameter(gl.DEPTH_WRITEMASK);
       if(fading){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
       let b=S.buf[name];if(!b){b=gl.createBuffer();S.buf[name]=b}
       gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
@@ -2613,8 +2647,8 @@
     drawDecalBuffer(gl,r,'cutawayDecals');gl.depthMask(false);
     // Figures inside the open rooms (occupants, archers at the slits) share the room light.
     const inside=(S.frameFigures||[]).filter(f=>/-room-|:slit:/.test(String(f.id)));
-    if(inside.length&&(S.tex.soldierAtlas||S.tex.soldierAtlasHi)){
-      drawCardSets(gl,r,buildSoldiers(inside),['indoorFigures','indoorFiguresHi']);
+    if(inside.length&&ATLASES.some(A=>S.tex[A.tex])){
+      drawCardSets(gl,r,buildSoldiers(inside),'indoor');
       colliders=S.frameColliders||colliders;
     }
     gl.depthMask(true);
@@ -2698,12 +2732,13 @@
   }
   window.ConquerWorld3D={active,supported,drawBack,drawFront,registerPerson,figureReady:(key,hires=false)=>atlasFor(hires).map.has('civ|'+key),
     // View scale x dpr up to which a combat card is sharp: 4 from the 128 px atlas, else 2.
-    cardViewScale:()=>hiAvailable()?SOLDIER_SR:SOLDIER_SR/2,
+    // tier 2 (the 256 px atlas): 8, or 0 when this GPU cannot hold it.
+    cardViewScale:(tier=1)=>tier===2?(hiAvailable(2)?SOLDIER_SR*2:0):hiAvailable()?SOLDIER_SR:SOLDIER_SR/2,
     goreDecalsDrawn:()=>enabled&&!!S.goreDrawn,          // this frame's back pass drew the gore ground decals
     goreCorpsesDrawn:()=>enabled&&!!S.goreCorpsesDrawn,  // ...and the corpses (2D body pass skipped)
     drawNightLights3D,drawEmissive,finishFrame,
-    pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},_setHiresForTest:on=>{hiAllowed=!!on},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
-    atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>{const st=A=>({tiles:A.next,capacity:atlasCapacity(A),resets:A.resets,painted:A.painted,evicted:A.evicted,live:A.map.size,paintMs:+(A.paintMs||0).toFixed(1),uploadMs:+(A.uploadMs||0).toFixed(1)});return{...st(soldierAtlas),hi:{...st(hiAtlas),on:hiAvailable()}}},
+    pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},_setHiresForTest:on=>{hiAllowed=!!on},_setHires2ForTest:on=>{hi2Allowed=!!on},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
+    atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>{const st=A=>({tiles:A.next,capacity:atlasCapacity(A),resets:A.resets,painted:A.painted,evicted:A.evicted,live:A.map.size,paintMs:+(A.paintMs||0).toFixed(1),uploadMs:+(A.uploadMs||0).toFixed(1)});return{...st(soldierAtlas),hi:{...st(hiAtlas),on:hiAvailable()},hi2:{...st(hi2Atlas),on:hiAvailable(2)}}},
     // Also drops the castle variant cache: it is keyed by rotation and plan only, not by GRAFICA options.
     invalidate:()=>{S.sig={};S.contentDirty=true;S.castleVariants?.clear?.()},
     decalFloats:()=>S.buf['decals#n']|0,   // QA: size of the baked facade decal buffer

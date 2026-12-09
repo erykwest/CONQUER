@@ -125,7 +125,7 @@
   // paints it in 2D. prepareOnly answers "can it be a card this frame?" (ready or stand-in).
   // At the 'dot' tier the figure is a dot, never a card (ConquerLOD); zoomed in past the tiles'
   // resolution (tileSharp) it is painted live, never an enlarged card.
-  const shownTile=new Map();   // figure id -> last tile key drawn as a card
+  const shownTile=new Map();   // figure id -> {key, tier} of the last card it showed
   // The 2D pose atlas tiles are 64 px painted at view scale 2: on screen a tile pixel spans
   // scale*dpr/2 device pixels. The World3D cards are 128 px painted at view scale 4 (cardScale,
   // ConquerWorld3D.cardViewScale; 64 px at 2 on a GPU without 8192 px textures). A tile is a level
@@ -134,6 +134,8 @@
   // were enlarged into blurred blobs (user report: "once the low LOD is loaded it never goes back to high").
   const TILE_VIEW_SCALE=2;
   const cardScale=()=>window.ConquerWorld3D?.cardViewScale?.()||TILE_VIEW_SCALE;
+  // The sharpest card tier this GPU has: 8 with the 256 px atlas, else cardScale().
+  const cardTop=()=>Math.max(cardScale(),window.ConquerWorld3D?.cardViewScale?.(2)||0);
   // magnify: how much a tile may be enlarged. 1 (never) normally; while the camera is moving,
   // ConquerLOD.soldierMotionMaxMagnify (progressive refinement: the cards stand in, at most 4x, during
   // the zoom/rotation and the figures turn sharp ~0.15 s after it stops; 2x authorized 2026-12-03,
@@ -148,31 +150,62 @@
   const motionMagnify=()=>window.ConquerLOD?.cameraMoving?.()?(window.ConquerLOD.soldierMotionMaxMagnify||window.ConquerLOD.motionMaxMagnify||1):1;
   // Zoomed just past the cards the next zoom tier is prefetched (the pages are kept from
   // prefetchFrom(), one tier step before the cards stop being sharp).
-  const prefetchFrom=()=>cardScale()/Math.pow(2,1/4);
+  const prefetchFrom=()=>cardTop()/Math.pow(2,1/4);
+  // Card tiers (World3D): 1 = the 128 px atlas, sharp up to cardScale() (4); 2 = the 256 px one,
+  // sharp up to cardViewScale(2) (8; 0 on a GPU that cannot hold it). With the camera still a figure
+  // takes the tier that is sharp at this zoom; past the last one, the 2D zoom pages. While the camera
+  // moves, tier 2 is used where its tile is ready and tier 1 may stand in, enlarged up to the motion
+  // magnify (4x). Returned in order of preference; [] = no card.
+  function cardTiers(magnify,world){
+    const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
+    if(!Number.isFinite(scale))return[1];
+    const d=scale*Math.max(1,Math.min(window.devicePixelRatio||1,3)),s1=cardScale(),s2=world.cardViewScale?.(2)||0,e=1e-6;
+    if(d<=s1+e)return[1];
+    const tiers=[];
+    if(s2&&d<=s2*magnify+e)tiers.push(2);
+    if(d<=s1*magnify+e)tiers.push(1);
+    return tiers;
+  }
+  // At most this many 256 px tiles per frame, even when a new scene (or a stop after a close zoom,
+  // when most figures need one) lifts the frame budget; past it the figure keeps a sharp card or
+  // goes 2D. A tile costs ~1.2 ms (strip readback, GPU mips) and serves every figure in that pose;
+  // painted live, those figures cost far more. Stop after a rotation at scale 4, cold atlas, worst
+  // frame: 963 ms with 6, 562 with 24, 244 with 64 (09/12).
+  let TIER2_PAINTS_PER_FRAME=64;   // benchmark switch: _setTier2PaintsForTest
   function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
     const world=window.ConquerWorld3D;
     const magnify=motionMagnify();
     if(zoomCache.pages.length&&magnify===1&&!zoomPrefetchRange())releaseZoomCache();   // far from the zoom tiers: free the pages
-    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp(magnify,cardScale()))return false;
+    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot')return false;
+    const tiers=cardTiers(magnify,world);if(!tiers.length)return false;
     const tile=poseTile(type,livery,pose,view,true);if(!tile)return false;
     const dying=pose.fall>0;
     if(!prepareOnly&&!dying)notePose(tile);
-    let key=tile.key;
-    if(world.figureReady&&!world.figureReady(key,true)){
-      // A dying soldier never stands in on his last (standing) card: past the budget he is painted live.
-      const last=dying?undefined:shownTile.get(id),standIn=last!==undefined&&world.figureReady(last,true);
+    let key=tile.key,tier=world.figureReady?tiers.find(t=>world.figureReady(key,t)):tiers[0];
+    if(tier===undefined){
+      // A dying soldier never stands in on his last (standing) card: past the budget he is painted
+      // live. A stand-in is the figure's last card in a tier still allowed at this zoom.
+      const last=dying?undefined:shownTile.get(id),standIn=!!last&&tiers.includes(last.tier)&&world.figureReady(last.key,last.tier);
       if(prepareOnly)return standIn;
+      // Moving, a missing tile is painted in tier 1 when allowed (4x cheaper; tier 2 waits for the stop).
+      tier=magnify>1&&tiers.includes(1)?1:tiers[0];
       // budget.standInLeft (camera moving): a figure that can keep its last card waits for idle time
       // past it; one with no card at all still takes the frame budget (else it is painted live in 2D).
-      if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)){budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--}
-      else{world.prewarmFigures([{...tile,span:2,hires:true}]);if(!standIn)return false;key=last}
+      // budget.planned: tiles already paid for this frame. Figures sharing a new pose share its one
+      // paint (World3D paints a key once per frame); before, each of them spent the budget again.
+      const hi2Left=budget?.hi2Left??TIER2_PAINTS_PER_FRAME,planned=budget?(budget.planned||(budget.planned=new Set())):null;
+      if(planned?.has(key+'@'+tier)){/* painted for another figure this frame */}
+      else if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)&&(tier!==2||hi2Left>0)){
+        budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--;if(tier===2)budget.hi2Left=hi2Left-1;
+        planned.add(key+'@'+tier);
+      }else{world.prewarmFigures([{...tile,span:2,hires:tiers[0]}]);if(!standIn)return false;key=last.key;tier=last.tier}
     }
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
-    const card={span:2,person:!dying,type,flash:pose.flash,hires:true};
+    const card={span:2,person:!dying,type,flash:pose.flash,hires:tier};
     if(dying){card.fade=pose.alpha;card.collide=false;card.capsule=lyingCapsule(world,pose)}
     const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,card);
-    if(queued)shownTile.set(id,key);
+    if(queued)shownTile.set(id,{key,tier});
     return queued;
   }
   // A fallen body lies along the screen's horizontal, head away from the foe (drawFigure turns it
@@ -345,7 +378,7 @@
   function prefetchZoom(){
     if(zoomPrefetchHandle||!seenPoses.size||typeof document==='undefined')return;
     if(!window.ConquerLOD?.prefetchAllowed?.()||!zoomPrefetchRange()){seenPoses.clear();return}
-    const d=State.view.scale*zoomDpr(),cs=cardScale(),tiers=[zoomTier(Math.max(d,cs)*Math.pow(2,1/4))];
+    const d=State.view.scale*zoomDpr(),cs=cardTop(),tiers=[zoomTier(Math.max(d,cs)*Math.pow(2,1/4))];
     if(d>cs+1e-6)tiers.unshift(zoomTier(d));
     const queue=[];for(const t of tiers)for(const tile of seenPoses.values())queue.push([tile,t]);
     seenPoses=new Map();queue.reverse();
@@ -536,6 +569,6 @@
   function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
   window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
     zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
-    setClock(t){clockOverride=Number.isFinite(t)?t:null},_setFallenCardsForTest(on){fallenCards=!!on},
+    setClock(t){clockOverride=Number.isFinite(t)?t:null},_setTier2PaintsForTest(n){TIER2_PAINTS_PER_FRAME=Math.max(0,n|0)},_setFallenCardsForTest(on){fallenCards=!!on},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
 })();
