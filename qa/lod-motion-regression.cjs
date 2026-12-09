@@ -27,6 +27,7 @@ const advance=ms=>{
 
 assert.equal(typeof L.cameraMoving,'function','ConquerLOD.cameraMoving exists');
 assert.equal(L.motionMaxMagnify,2,'transient enlargement is capped at 2x (user authorization 2026-12-03)');
+assert.equal(L.soldierMotionMaxMagnify,4,'soldier cards may be enlarged up to 4x while moving (user authorization 2026-12-09)');
 assert.equal(L.cameraMoving(),false,'first call: the camera is still');
 advance(500);
 assert.equal(L.cameraMoving(),false,'an unchanged view is still');

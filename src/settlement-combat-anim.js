@@ -89,16 +89,33 @@
     return k;
   };
   const TILE_TYPES=new Set(['spearman','pikeman','herald','archer','axeman','levySpear','levyArcher','manAtArms']);
-  function poseTile(type,livery,pose,view){
-    if(!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return null;
+  // dying (World3D cards only, queueFigure): a fallen soldier is a card too once he is down
+  // (fall >= FALLEN) and the blow's blood spray is over (SPRAY, 0.3 s; by then the fall is 99% done):
+  // the fall itself stays live and smooth. His tile is the body on the ground (fall 1) with no blood
+  // (the gore pool decal already lies under him from the blow) and full opacity: the fade-out is the
+  // card's own (World3D fade). The 2D paths keep painting him live. ~100 dying figures per draw in
+  // the CAMPAL melee were painted live (STATUS 2026-12-09).
+  const FALLEN=.95;
+  let fallenCards=true;   // benchmark switch (_setFallenCardsForTest): false paints the dying live, as before
+  function poseTile(type,livery,pose,view,dying=false){
+    if(!pose)return null;
+    const down=pose.fall>0||pose.alpha<1||pose.blood>0;
+    if(down&&(!dying||!fallenCards||!(pose.fall>=FALLEN)||pose.spray>0||!(pose.alpha>0)))return null;
     if(!TILE_TYPES.has(type))return null;
     const direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));
     const attack=Math.round(pose.attack*4)/4,ready=pose.ready?1:0;
     const angle=direction*Math.PI/4;
     const tilePose={...pose,dirX:Math.cos(angle),dirY:Math.sin(angle),attack,ready,flash:0,bob:0};
+    let fallKey='';
+    if(down){
+      // The body turns away from the foe by the sign of dirX: the tile keeps the live sign.
+      const side=pose.dirX>0?1:-1;
+      tilePose.dirX=side*Math.max(1e-6,Math.abs(tilePose.dirX));
+      Object.assign(tilePose,{fall:1,alpha:1,blood:0,spray:0});fallKey='|fallen'+(side>0?'+':'-');
+    }
     const key=['combat',type,view,direction,attack,ready,JSON.stringify(livery),
       window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
-      typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|');
+      typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|')+fallKey;
     const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
     return{key,paint};
   }
@@ -118,8 +135,9 @@
   const TILE_VIEW_SCALE=2;
   const cardScale=()=>window.ConquerWorld3D?.cardViewScale?.()||TILE_VIEW_SCALE;
   // magnify: how much a tile may be enlarged. 1 (never) normally; while the camera is moving,
-  // ConquerLOD.motionMaxMagnify (progressive refinement: the cards stand in, at most 2x, during
-  // the zoom/rotation and the figures turn sharp ~0.15 s after it stops; authorized 2026-12-03).
+  // ConquerLOD.soldierMotionMaxMagnify (progressive refinement: the cards stand in, at most 4x, during
+  // the zoom/rotation and the figures turn sharp ~0.15 s after it stops; 2x authorized 2026-12-03,
+  // 4x 2026-12-09).
   // base: the view scale the tile was painted at (TILE_VIEW_SCALE for the 2D atlas, cardScale()).
   function tileSharp(magnify=1,base=TILE_VIEW_SCALE){
     const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
@@ -127,7 +145,7 @@
     const dpr=Math.max(1,Math.min(window.devicePixelRatio||1,3));
     return scale*dpr<=base*magnify+1e-6;
   }
-  const motionMagnify=()=>window.ConquerLOD?.cameraMoving?.()?(window.ConquerLOD.motionMaxMagnify||1):1;
+  const motionMagnify=()=>window.ConquerLOD?.cameraMoving?.()?(window.ConquerLOD.soldierMotionMaxMagnify||window.ConquerLOD.motionMaxMagnify||1):1;
   // Zoomed just past the cards the next zoom tier is prefetched (the pages are kept from
   // prefetchFrom(), one tier step before the cards stop being sharp).
   const prefetchFrom=()=>cardScale()/Math.pow(2,1/4);
@@ -136,11 +154,13 @@
     const magnify=motionMagnify();
     if(zoomCache.pages.length&&magnify===1&&!zoomPrefetchRange())releaseZoomCache();   // far from the zoom tiers: free the pages
     if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp(magnify,cardScale()))return false;
-    const tile=poseTile(type,livery,pose,view);if(!tile)return false;
-    if(!prepareOnly)notePose(tile);
+    const tile=poseTile(type,livery,pose,view,true);if(!tile)return false;
+    const dying=pose.fall>0;
+    if(!prepareOnly&&!dying)notePose(tile);
     let key=tile.key;
     if(world.figureReady&&!world.figureReady(key,true)){
-      const last=shownTile.get(id),standIn=last!==undefined&&world.figureReady(last,true);
+      // A dying soldier never stands in on his last (standing) card: past the budget he is painted live.
+      const last=dying?undefined:shownTile.get(id),standIn=last!==undefined&&world.figureReady(last,true);
       if(prepareOnly)return standIn;
       // budget.standInLeft (camera moving): a figure that can keep its last card waits for idle time
       // past it; one with no card at all still takes the frame budget (else it is painted live in 2D).
@@ -149,9 +169,19 @@
     }
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
-    const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash,hires:true});
+    const card={span:2,person:!dying,type,flash:pose.flash,hires:true};
+    if(dying){card.fade=pose.alpha;card.collide=false;card.capsule=lyingCapsule(world,pose)}
+    const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,card);
     if(queued)shownTile.set(id,key);
     return queued;
+  }
+  // A fallen body lies along the screen's horizontal, head away from the foe (drawFigure turns it
+  // ~83 degrees about the feet): a horizontal capsule from the feet to the head gives its card the
+  // depth of a body on the ground, not of a man standing. Half-length .18: a standing figure's
+  // ~.5 of height on screen, along a world axis that shows 1.22x longer.
+  function lyingCapsule(world,pose){
+    const a=world.screenAxis?.(pose.dirX>0?-1:1);if(!a)return null;
+    const h=.18;return{axis:{x:a.x*h,y:a.y*h},off:{x:a.x*h,y:a.y*h},z:.07,r:.1};
   }
   // In a large melee most tiles are per-individual (levy looks), so the cache is built for churn:
   // - every tile is a 64x64 slot of ONE atlas canvas (hundreds of small canvases each became a
@@ -506,6 +536,6 @@
   function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
   window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
     zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
-    setClock(t){clockOverride=Number.isFinite(t)?t:null},
+    setClock(t){clockOverride=Number.isFinite(t)?t:null},_setFallenCardsForTest(on){fallenCards=!!on},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
 })();

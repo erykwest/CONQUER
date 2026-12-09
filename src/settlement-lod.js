@@ -7,6 +7,11 @@
 // refinement, authorized by the user 2026-12-03); CAMERA_SETTLE_MS after the camera stops,
 // everything is drawn sharp again, and a draw is requested for it (the game may be paused).
 const CAMERA_SETTLE_MS=150,MOTION_MAX_MAGNIFY=2;
+// The soldiers' pose cards may be enlarged up to 4x while the camera moves (user OK 2026-12-09,
+// option (a), "1 ok"): with the 128 px combat cards that covers every zoom (scale x dpr 16) during
+// a wheel zoom or a rotation; they are sharp again CAMERA_SETTLE_MS after the camera stops. The
+// other caches (corpse tiles) keep MOTION_MAX_MAGNIFY.
+let soldierMotionMax=4;
 const cameraSeen=[];let cameraMovedAt=-1e9,cameraTimer=0,inputAt=-1e9;
 function settleDraw(){
   const left=CAMERA_SETTLE_MS-(performance.now()-Math.max(cameraMovedAt,inputAt));
@@ -55,6 +60,8 @@ window.ConquerLOD=Object.freeze({
   // Call it outside any temporary State.view swap (tile painting): the key is the live camera.
   cameraMoving,noteCameraInput,beginFrame,prefetchAllowed,
   motionMaxMagnify:MOTION_MAX_MAGNIFY,
+  get soldierMotionMaxMagnify(){return soldierMotionMax},
+  _setSoldierMotionMaxMagnifyForTest(n){soldierMotionMax=Math.max(1,Number(n)||1)},   // benchmark switch
   militaryTier(scale=State.view.scale){
     // A soldier narrower than ~2px should not require a multi-part figure.
     return (Number(scale)||0)<.38?'dot':'figure';

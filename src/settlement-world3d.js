@@ -117,25 +117,25 @@
     // the body, so a horse half behind a wall or a cut-away floor is hidden by its real depth.
     card:[`#version 300 es
       ${CAMERA}
-      in vec3 aAnchor;in vec2 aCorner;in float aSize;in vec2 aUV;in vec3 aSeg0;in vec3 aSeg1;in float aRad;in float aFlash;
-      out vec2 vUV;out vec2 vPx;out vec2 vS0;out vec2 vS1;out float vD0;out float vD1;out float vBias;out float vFlash;
+      in vec3 aAnchor;in vec2 aCorner;in float aSize;in vec2 aUV;in vec3 aSeg0;in vec3 aSeg1;in float aRad;in float aFlash;in float aFade;
+      out vec2 vUV;out vec2 vPx;out vec2 vS0;out vec2 vS1;out float vD0;out float vD1;out float vBias;out float vFlash;out float vFade;
       vec3 sd(vec3 w){vec2 q=rotq(w.xy);
         if(uPlan>0.5)return vec3(uV+q*uS,w.z);
         return vec3(uV.x+(q.x-q.y)*uS*0.8660254,uV.y+(q.x+q.y)*uS*0.5-w.z*uS*0.9,q.x+q.y+0.9*w.z);}
       void main(){
         vec3 a=sd(aAnchor),b0=sd(aAnchor+aSeg0),b1=sd(aAnchor+aSeg1);
         vPx=aCorner*aSize*uS;vS0=b0.xy-a.xy;vS1=b1.xy-a.xy;vD0=b0.z;vD1=b1.z;
-        vBias=uPlan>0.5?aRad:aRad*1.2;vFlash=aFlash;
+        vBias=uPlan>0.5?aRad:aRad*1.2;vFlash=aFlash;vFade=aFade;
         gl_Position=cam(aAnchor,vPx);vUV=aUV;}`,
       `#version 300 es
-      precision highp float;in vec2 vUV;in vec2 vPx;in vec2 vS0;in vec2 vS1;in float vD0;in float vD1;in float vBias;in float vFlash;
+      precision highp float;in vec2 vUV;in vec2 vPx;in vec2 vS0;in vec2 vS1;in float vD0;in float vD1;in float vBias;in float vFlash;in float vFade;
       uniform sampler2D uAtlas;uniform vec2 uDepth;out vec4 o;
       void main(){vec4 c=texture(uAtlas,vUV);if(c.a<0.45)discard;
         vec2 seg=vS1-vS0;float L=dot(seg,seg);
         float t=L>0.25?clamp(dot(vPx-vS0,seg)/L,0.0,1.0):0.5;
         float d=mix(vD0,vD1,t)+vBias;
         gl_FragDepth=clamp(1.0-(d-uDepth.x)/(uDepth.y-uDepth.x),0.0,1.0);
-        o=vec4(mix(c.rgb/max(c.a,1e-3),vec3(1.0,0.965,0.894),clamp(vFlash*.8,0.0,1.0)),1.0);}`],
+        o=vec4(mix(c.rgb/max(c.a,1e-3),vec3(1.0,0.965,0.894),clamp(vFlash*.8,0.0,1.0))*vFade,vFade);}`],
     // Battlefield gore on the ground (settlement-gore.js decals3d): blood blots, droplets and pools
     // are discs lying on the terrain, ground arrows a shaft and fletching. One instance per shape,
     // built once from the same seeded numbers as the 2D painters; fade, drying colour and pool
@@ -2202,9 +2202,11 @@
   let hiOk=null;
   function hiAvailable(){
     if(hiOk===null&&S.gl)hiOk=Number(S.gl.getParameter(S.gl.MAX_TEXTURE_SIZE))>=HI_W;
-    return !!hiOk;
+    return !!hiOk&&hiAllowed;
   }
   const atlasFor=hires=>hires&&hiAvailable()?hiAtlas:soldierAtlas;
+  // Benchmark switch (atlasStats, _setHiresForTest): false keeps the combat cards in the 64 px atlas.
+  let hiAllowed=true;
   const atlasCapacity=A=>A.w?A.cols*A.rows:Math.floor(4096/A.tile)**2;
   function clearAtlas(A){A.map.clear();A.next=0;A.free=[];A.full=true;A.tiles=[]}
   function takeSlot(A){
@@ -2239,9 +2241,11 @@
     State.view={...keepView,scale:SOLDIER_SR*(T/SOLDIER_TILE)/(span>0?span:1)};
     w2s=()=>({x:px+T/2,y:py+T*SOLDIER_FEET});      // figure painters project only the feet
     if(A.staged){g.save();g.beginPath();g.rect(px,py,T,T);g.clip()}
+    const t0=performance.now();
     try{withRenderContext(g,()=>paint(g,px,py))}
     catch(e){console.error(e)}
     finally{State.view=keepView;w2s=keepW2s;if(A.staged)g.restore()}
+    A.paintMs=(A.paintMs||0)+performance.now()-t0;
     const uv=[x/A.w,y/A.h,(x+T)/A.w,(y+T)/A.h];
     A.map.set(key,{uv,slot:i,used:A.frame});A.tiles.push([x,y,px,py]);
     A.dirty=true;A.painted++;return uv;
@@ -2296,7 +2300,8 @@
       for(const [x,y] of A.tiles){const d=g.getImageData(x,y,T,T);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,T,T,gl.RGBA,gl.UNSIGNED_BYTE,d.data);uploadTileMips(gl,x,y,d.data,T)}
       perf().figureTilesUploaded=A.tiles.length;
     }
-    p.figureAtlasUploadMsTotal=(p.figureAtlasUploadMsTotal||0)+performance.now()-t0;
+    const ms=performance.now()-t0;
+    p.figureAtlasUploadMsTotal=(p.figureAtlasUploadMsTotal||0)+ms;A.uploadMs=(A.uploadMs||0)+ms;
     A.dirty=false;A.full=false;A.tiles=[];
   }
   // A civilian figure at feet p, z above the ground. key: everything that changes the picture
@@ -2306,7 +2311,10 @@
   // card (optional): {span, ox, hires} — span scales the card (FIGURE_CARD_U*span wide, painted at
   // SOLDIER_SR/span, so the key must include it); ox shifts the card sideways on screen by
   // ox card widths, for pictures whose feet point is not their middle (a wagon and its team);
-  // hires: the tile comes from the 128 px atlas (combat soldiers, see HI_TILE).
+  // hires: the tile comes from the 128 px atlas (combat soldiers, see HI_TILE); fade < 1: the card is
+  // see-through (a soldier fading out after his fall), drawn after the others without depth writes;
+  // collide: false registers no collider (the dying). capsule.off (world units) moves a horizontal
+  // capsule off the feet point (a body lying to one side of them).
   let figuresOn=true;   // benchmark switch: false paints civilians in 2D as before
   // Unit world direction that the current view shows pointing right on screen (times facing):
   // the body axis of a side-on animal that has no heading of its own.
@@ -2322,7 +2330,8 @@
     if(!collecting||!figuresOn)return false;
     const ground=Number.isFinite(structureProjectionGroundZ)?structureProjectionGroundZ:terrainElevation(p);
     const span=card&&card.span>0?card.span:1,ox=card&&Number.isFinite(card.ox)?card.ox:0;
-    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,hires:!!card?.hires,capsule:card?.capsule||null});
+    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,hires:!!card?.hires,capsule:card?.capsule||null,
+      fade:Number.isFinite(card?.fade)?Math.max(0,Math.min(1,card.fade)):1,collide:card?.collide!==false});
     return true;
   }
   // Prepare poses ahead ([{key,paint,span,hires}]): painted in idle time, a few at a time, so a phase
@@ -2390,24 +2399,27 @@
   const PERSON_CAPSULE={seg0:[0,0,CAPSULE.r],seg1:[0,0,CAPSULE.above],r:CAPSULE.r};
   function cardCapsule(s){
     const c=s.capsule;if(!c)return PERSON_CAPSULE;
-    const ax=c.axis?.x||0,ay=c.axis?.y||0,z=c.z||0;
-    return{seg0:[-ax,-ay,z],seg1:[ax,ay,z],r:c.r||.1};
+    const ax=c.axis?.x||0,ay=c.axis?.y||0,z=c.z||0,ox=c.off?.x||0,oy=c.off?.y||0;
+    return{seg0:[ox-ax,oy-ay,z],seg1:[ox+ax,oy+ay,z],r:c.r||.1};
   }
-  const CARD_FLOATS=16;
+  const CARD_FLOATS=17;
   // Cards of the 64 px atlas in lo, of the 128 px one (hires) in hi: one draw per atlas texture
-  // (alpha-tested opaque cards, so the order between the two draws does not matter).
+  // (alpha-tested opaque cards, so the order between the two draws does not matter). Fading cards
+  // in loFade/hiFade, drawn after them.
   function buildSoldiers(list){
-    const lo=[],hi=[],out=[];
+    const lo=[],hi=[],loFade=[],hiFade=[],out=[];
     const herald=JSON.stringify(State.heraldry||null);
     if(soldierAtlas.heraldry!==herald){clearAtlas(soldierAtlas);clearAtlas(hiAtlas);soldierAtlas.heraldry=herald}
     soldierAtlas.frame++;hiAtlas.frame++;
     for(const s of list){
-      const span=s.span||1,ox=s.ox||0,cap=cardCapsule(s),A=s.paint?atlasFor(s.hires):soldierAtlas,v=A===hiAtlas?hi:lo;
+      const span=s.span||1,ox=s.ox||0,cap=cardCapsule(s),A=s.paint?atlasFor(s.hires):soldierAtlas,fade=s.fade??1;
+      const v=fade<1?(A===hiAtlas?hiFade:loFade):(A===hiAtlas?hi:lo);
       let [u0,v0,u1,v1]=s.paint?atlasTile(s.key,s.paint,span,A):soldierTile(s.type,s.phase,s.livery,s.view);
       if(s.mirror)[u0,u1]=[u1,u0];
       const C=[[ox-.5,-SOLDIER_FEET,u0,v0],[ox+.5,-SOLDIER_FEET,u1,v0],[ox+.5,1-SOLDIER_FEET,u1,v1],[ox-.5,1-SOLDIER_FEET,u0,v1]];
-      for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0)}
-      if(!s.paint||s.person)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
+      for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0,fade)}
+      if(s.collide===false){/* the dying: no collider */}
+      else if(!s.paint||s.person)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
       else if(s.capsule){
         // Animal collider: the same horizontal capsule (segment from x-ax to x+ax at height z).
         // capsule.box: the same body as an oriented box (half-length along the axis, half-width r).
@@ -2418,16 +2430,24 @@
       }
     }
     out.push(...overlayColliders);colliders=out;
-    return{lo:new Float32Array(lo),hi:new Float32Array(hi)};
+    const F=a=>new Float32Array(a);
+    return{lo:F(lo),hi:F(hi),loFade:F(loFade),hiFade:F(hiFade)};
   }
-  // One upload and one draw per atlas that has cards this frame (buf: buffer names for lo, hi).
+  // One upload and one draw per atlas that has cards this frame (bufs: buffer name prefixes). The
+  // fading cards go last, premultiplied-blended and depth-tested without writing depth, so what
+  // stands behind a fading body shows through it.
   function drawCardSets(gl,r,cards,bufs){
-    for(const [data,A,name] of [[cards.lo,soldierAtlas,bufs[0]],[cards.hi,hiAtlas,bufs[1]]]){
-      if(!data.length||!A.canvas)continue;
+    const sets=[[cards.lo,soldierAtlas,bufs[0]],[cards.hi,hiAtlas,bufs[1]],
+      [cards.loFade,soldierAtlas,bufs[0]+'Fade'],[cards.hiFade,hiAtlas,bufs[1]+'Fade']];
+    for(const [data,A,name] of sets){
+      if(!data||!data.length||!A.canvas)continue;
       uploadAtlas(gl,A);
+      const fading=name.endsWith('Fade');
+      if(fading){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
       let b=S.buf[name];if(!b){b=gl.createBuffer();S.buf[name]=b}
       gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
       drawCards(gl,r,b,data.length,S.tex[A.tex]);
+      if(fading){gl.disable(gl.BLEND);gl.depthMask(true)}
     }
   }
   function drawCards(gl,r,b,floats,tex=S.tex.soldierAtlas){
@@ -2435,7 +2455,7 @@
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(sp.loc.uAtlas,0);
     bindAttrib(gl,sp,'aAnchor',b,3,st,0);bindAttrib(gl,sp,'aCorner',b,2,st,12);bindAttrib(gl,sp,'aSize',b,1,st,20);bindAttrib(gl,sp,'aUV',b,2,st,24);
     bindAttrib(gl,sp,'aSeg0',b,3,st,32);bindAttrib(gl,sp,'aSeg1',b,3,st,44);bindAttrib(gl,sp,'aRad',b,1,st,56);
-    bindAttrib(gl,sp,'aFlash',b,1,st,60);
+    bindAttrib(gl,sp,'aFlash',b,1,st,60);bindAttrib(gl,sp,'aFade',b,1,st,64);
     gl.drawArrays(gl.TRIANGLES,0,floats/CARD_FLOATS);
   }
   // Ray through a screen point (CSS px of #c): world points P(z) = s2wAtElevation(sx, sy, z) are collinear.
@@ -2678,8 +2698,8 @@
     goreDecalsDrawn:()=>enabled&&!!S.goreDrawn,          // this frame's back pass drew the gore ground decals
     goreCorpsesDrawn:()=>enabled&&!!S.goreCorpsesDrawn,  // ...and the corpses (2D body pass skipped)
     drawNightLights3D,drawEmissive,finishFrame,
-    pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
-    atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>{const st=A=>({tiles:A.next,capacity:atlasCapacity(A),resets:A.resets,painted:A.painted,evicted:A.evicted,live:A.map.size});return{...st(soldierAtlas),hi:{...st(hiAtlas),on:hiAvailable()}}},
+    pickSoldier,colliders:()=>colliders.slice(),setColliderDebug,addMesh,addHouse,addOutbuilding,finishedMesh,figure,screenAxis,prewarmFigures,_setFiguresForTest:on=>{figuresOn=!!on},_setHiresForTest:on=>{hiAllowed=!!on},FIGURE_CARD_U:SOLDIER_SIZE_U,FIGURE_FEET:SOLDIER_FEET,
+    atlasCanvas:()=>soldierAtlas.canvas,frameFigures:()=>(S.frameFigures||[]).map(f=>({key:f.key||f.type,p:f.p,z:f.z,mirror:f.mirror,span:f.span||1,ox:f.ox||0,id:f.id,capsule:f.capsule||null})),atlasStats:()=>{const st=A=>({tiles:A.next,capacity:atlasCapacity(A),resets:A.resets,painted:A.painted,evicted:A.evicted,live:A.map.size,paintMs:+(A.paintMs||0).toFixed(1),uploadMs:+(A.uploadMs||0).toFixed(1)});return{...st(soldierAtlas),hi:{...st(hiAtlas),on:hiAvailable()}}},
     // Also drops the castle variant cache: it is keyed by rotation and plan only, not by GRAFICA options.
     invalidate:()=>{S.sig={};S.contentDirty=true;S.castleVariants?.clear?.()},
     decalFloats:()=>S.buf['decals#n']|0,   // QA: size of the baked facade decal buffer

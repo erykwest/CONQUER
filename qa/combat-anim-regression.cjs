@@ -88,5 +88,28 @@ console.log('PASS combat rules emit strike, hurt and fall events');
   assert.equal(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-16','kettle')),'men-at-arms with the same kit share one tile');
   assert.notEqual(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-0','barbuta')),'a different kit is a different tile');
   assert.notEqual(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-0','kettle',true)),'the standard bearer keeps his own tile');
+  // Hi-res cards (128 px atlas) and the fallen as cards.
+  window.ConquerWorld3D.screenAxis=f=>({x:.7071*f,y:-.7071*f});
+  assert.ok(anim.queueFigure({x:0,y:0},.08,'spearman','h',0,null,still,'S')&&cards.at(-1)[6].hires===true,'combat cards ask for the 128 px atlas');
+  const fallen=(alpha,dirX=1)=>({...still,dirX,fall:1,alpha,blood:1,spray:0});
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','d',0,null,{...fallen(1),spray:.4},'S'),false,'during the blood spray the fall stays live');
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','d',0,null,fallen(.6),'S'),true,'a fallen man is a card');
+  const dead=cards.at(-1);
+  assert.ok(String(dead[2]).endsWith('|fallen+')&&dead[2]!==cards[0][2],'the fallen tile has its own key');
+  assert.equal(dead[6].fade,.6,'the fade-out is a card attribute');
+  assert.ok(dead[6].collide===false&&dead[6].person===false,'the dying register no collider');
+  assert.ok(dead[6].capsule&&dead[6].capsule.axis.x<0&&dead[6].capsule.off.x<0,'the body lies in a horizontal capsule toward its head');
+  anim.queueFigure({x:0,y:0},0,'spearman','d2',0,null,fallen(.2),'S');
+  assert.equal(cards.at(-1)[2],dead[2],'fade and blood are not in the tile key');
+  anim.queueFigure({x:0,y:0},0,'spearman','d3',0,null,fallen(.6,-1),'S');
+  assert.ok(String(cards.at(-1)[2]).endsWith('|fallen-'),'falling the other way is another tile');
+  // Past the paint budget a standing figure keeps its last card; a dying one never stands in on it.
+  const ready=new Set();let prewarmed=0;
+  Object.assign(window.ConquerWorld3D,{figureReady:k=>ready.has(k),prewarmFigures:p=>{prewarmed+=p.length;assert.ok(p.every(t=>t.span===2&&t.hires===true),'prewarm paints at the card span, in its atlas')}});
+  anim.queueFigure({x:0,y:0},0,'spearman','s',0,null,still,'S',false,{left:1});ready.add(cards.at(-1)[2]);
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','s',0,null,{...still,attack:.5},'S',false,{left:0}),true,'a standing figure stands in on its last card');
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','s',0,null,fallen(.8),'S',false,{left:0}),false,'a dying figure past the budget is painted live, not left standing');
+  assert.ok(prewarmed>=2,'missing tiles are prewarmed');
   window.ConquerWorld3D=null;
 }
+console.log('PASS hi-res combat cards and the fallen as fading cards');
