@@ -157,7 +157,10 @@
     const c=document.getElementById('c'),k=c.width/document.getElementById('wrap').getBoundingClientRect().width;
     const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#fff';
     const fill=pts=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q.x*k,q.y*k):g.moveTo(q.x*k,q.y*k));g.closePath();g.fill()};
-    const entry=urbanHouseGeometry().find(e=>e.house.id===s.id);
+    // Archetype houses (L1–L4 × D1–D3) cover their own mesh, larger than the standard plan.
+    const arch=s.archetype&&window.ConquerHouse3D?.geometry(s);
+    if(arch)for(let t=0;t<arch.col.length;t++){const o=t*9;fill([0,3,6].map(j=>w2sRaw({x:arch.pos[o+j],y:arch.pos[o+j+1]},arch.pos[o+j+2])))}
+    const entry=arch?null:urbanHouseGeometry().find(e=>e.house.id===s.id);
     for(const part of entry?.parts||[]){const gz=terrainElevation(part.center);for(const f of urbanHouseFaces(s,part))fill(f.map(v=>w2s(v.p,v.z-gz)))}
     const m=window.ConquerShopCutaway?.buildFront(s)?.mesh;
     if(m)for(let t=0;t<m.col.length;t++){const o=t*9;fill([0,3,6].map(j=>w2sRaw({x:m.pos[o+j],y:m.pos[o+j+1]},m.pos[o+j+2])))}
