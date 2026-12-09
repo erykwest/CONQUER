@@ -2568,17 +2568,19 @@ Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e
 - [x] Mipmap dell'atlante senza rigenerare il 4096² a ogni invio: mipmap calcolate per pezzo (STATUS).
 - [ ] A/B di FPS a macchina scarica per misurare le mipmap per pezzo sul frame in battaglia.
 - [x] Livree e araldica nello shader: misurato, inutile in CAMPAL (2 livree, 14 pose su 1069). Fatto invece: pose degli armigeri per equipaggiamento, non per uomo (−5%).
-- [ ] Tuniche delle leve colorate nello shader (−27% pose): unifica copricapo e viso per ruolo, attende l'OK.
+- [ ] ~~Tuniche delle leve colorate nello shader~~: NON INTERESSATO (decisione utente 09/12: copricapo e viso devono restare per individuo; −31% pose misurato).
 - [ ] Livree e araldica nello shader (meno varianti di posa).
 - [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
 - [x] Un disegno per frame durante i gesti della camera (rotella, pan, rotazione): prima gestore + simulazione, due disegni per frame (STATUS 09/12).
 - [x] Movimento della camera deciso una volta per disegno; l'input non ancora applicato conta come movimento.
 - [x] Cadaveri in movimento: al massimo 16 tile nuove per frame.
 - [x] Precarico a 2 livelli di zoom: provato e ritirato (pagine insufficienti, ricostruzioni continue a camera ferma).
-- [ ] Soldati oltre 2× durante il movimento, decisione dell'utente: (a) autorizzare un ingrandimento temporaneo maggiore, nitido 150 ms dopo; (b) texture WebGL ad alta risoluzione per livello di zoom al posto delle pagine 2D (carte con profondità anche da vicino).
-- [ ] Soldati che muoiono come carte (fasi di caduta fisse, dissolvenza come attributo della carta, sangue come decal): ~100 figure dal vivo per disegno in mischia; da verificare nel Lab e con l'OK dell'utente.
-- [ ] Carte dei soldati a risoluzione doppia (oggi metà di quella dei civili: carta larga il doppio, stesso riquadro da 64 px).
-- [ ] Civili oltre scala ~3,2: le carte vengono ingrandite (tetto al dettaglio esistente), da trattare come per i soldati.
+- [x] Soldati oltre 2× durante il movimento: (a) carte dei soldati ingrandibili fino a 4× mentre la camera si muove, nitide 150 ms dopo (autorizzato 09/12, «1 ok»; i cadaveri restano a 2×).
+- [ ] (b) Carte ad alta risoluzione a camera ferma oltre scala 3,2 (al posto delle pagine 2D): autorizzata («1 ok»), misurata e non costruita: soffitto da ~6–10 a ~23–29 FPS fermi a scala 4, costo ~171–341 MB di GPU e ~4× di caricamento per tile; in attesa della scelta dell'utente sulla memoria (STATUS 09/12).
+- [ ] Scatto di 110–310 ms allo stop della camera vicino (le carte lasciano il posto alle pagine 2D nitide): c'era già con il 2×.
+- [x] Soldati che muoiono come carte: caduti (fall ≥ 0,95, finiti gli schizzi) come carte che sfumano, senza pozza propria (c’è il decal del gore), capsula orizzontale, nessun collider; Lab «Militari · caduti» (autorizzato 09/12, «3 ok»).
+- [x] Carte dei soldati a risoluzione doppia: atlante 128 px (8192×4096, ~171 MB GPU), nitide fino a scala × dpr 4 (autorizzato 09/12, «4 ok»). Corretto anche il precarico, che dipingeva le tile di combattimento al doppio della dimensione.
+- [ ] ~~Civili oltre scala ~3,2~~: NON INTERESSATO per ora (decisione utente 09/12): le carte dei civili restano come sono.
 - [ ] Memoria delle tile dei cadaveri (400–600 MB in battaglia).
 - [x] Araldica del nemico nero-blu.
 

@@ -2168,9 +2168,10 @@
       bindAttrib(gl,pr,'aPos',b,3,24,0);bindAttrib(gl,pr,'aCol',b,3,24,12);
       gl.drawArrays(gl.TRIANGLES,0,dynamic.length/6);
     }
-    drawCardSets(gl,r,soldiers,['soldiers','soldiersHi']);
+    drawCardSets(gl,r,soldiers,['soldiers','soldiersHi'],'opaque');
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);
     drawMesh(gl,r,'castleFront');gl.disable(gl.POLYGON_OFFSET_FILL);drawMesh(gl,r,'castleFrontLines',gl.LINES);
+    drawCardSets(gl,r,soldiers,['soldiers','soldiersHi'],'fade');
   }
 
   // ---------- soldiers: depth-tested billboards + invisible capsule colliders ----------
@@ -2433,21 +2434,24 @@
     const F=a=>new Float32Array(a);
     return{lo:F(lo),hi:F(hi),loFade:F(loFade),hiFade:F(hiFade)};
   }
-  // One upload and one draw per atlas that has cards this frame (bufs: buffer name prefixes). The
-  // fading cards go last, premultiplied-blended and depth-tested without writing depth, so what
-  // stands behind a fading body shows through it.
-  function drawCardSets(gl,r,cards,bufs){
-    const sets=[[cards.lo,soldierAtlas,bufs[0]],[cards.hi,hiAtlas,bufs[1]],
-      [cards.loFade,soldierAtlas,bufs[0]+'Fade'],[cards.hiFade,hiAtlas,bufs[1]+'Fade']];
+  // One upload and one draw per atlas that has cards this frame (bufs: buffer name prefixes).
+  // which: 'opaque', 'fade' or both. The fading cards go after everything opaque of their pass
+  // (renderFront: after the near battlements), premultiplied-blended and depth-tested without
+  // writing depth, so what stands behind a fading body shows through it; blend and depth-write
+  // state are restored as they were.
+  function drawCardSets(gl,r,cards,bufs,which='both'){
+    const sets=[];
+    if(which!=='fade')sets.push([cards.lo,soldierAtlas,bufs[0]],[cards.hi,hiAtlas,bufs[1]]);
+    if(which!=='opaque')sets.push([cards.loFade,soldierAtlas,bufs[0]+'Fade'],[cards.hiFade,hiAtlas,bufs[1]+'Fade']);
     for(const [data,A,name] of sets){
       if(!data||!data.length||!A.canvas)continue;
       uploadAtlas(gl,A);
-      const fading=name.endsWith('Fade');
+      const fading=name.endsWith('Fade'),blend=fading&&gl.isEnabled(gl.BLEND),mask=fading&&gl.getParameter(gl.DEPTH_WRITEMASK);
       if(fading){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
       let b=S.buf[name];if(!b){b=gl.createBuffer();S.buf[name]=b}
       gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
       drawCards(gl,r,b,data.length,S.tex[A.tex]);
-      if(fading){gl.disable(gl.BLEND);gl.depthMask(true)}
+      if(fading){if(!blend)gl.disable(gl.BLEND);gl.depthMask(!!mask)}
     }
   }
   function drawCards(gl,r,b,floats,tex=S.tex.soldierAtlas){

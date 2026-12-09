@@ -93,8 +93,8 @@
   // (fall >= FALLEN) and the blow's blood spray is over (SPRAY, 0.3 s; by then the fall is 99% done):
   // the fall itself stays live and smooth. His tile is the body on the ground (fall 1) with no blood
   // (the gore pool decal already lies under him from the blow) and full opacity: the fade-out is the
-  // card's own (World3D fade). The 2D paths keep painting him live. ~100 dying figures per draw in
-  // the CAMPAL melee were painted live (STATUS 2026-12-09).
+  // card's own (World3D fade). The 2D paths keep painting him live. CAMPAL melee: ~10 fallen cards
+  // per frame instead of live paints (wheel zoom 20.6 -> 26.8 FPS, STATUS 2026-12-09).
   const FALLEN=.95;
   let fallenCards=true;   // benchmark switch (_setFallenCardsForTest): false paints the dying live, as before
   function poseTile(type,livery,pose,view,dying=false){
