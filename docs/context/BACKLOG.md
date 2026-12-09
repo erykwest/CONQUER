@@ -30,6 +30,15 @@
 - [ ] Tuniche delle leve colorate nello shader (−27% pose): unifica copricapo e viso per ruolo, attende l'OK.
 - [ ] Livree e araldica nello shader (meno varianti di posa).
 - [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
+- [x] Un disegno per frame durante i gesti della camera (rotella, pan, rotazione): prima gestore + simulazione, due disegni per frame (STATUS 09/12).
+- [x] Movimento della camera deciso una volta per disegno; l'input non ancora applicato conta come movimento.
+- [x] Cadaveri in movimento: al massimo 16 tile nuove per frame.
+- [x] Precarico a 2 livelli di zoom: provato e ritirato (pagine insufficienti, ricostruzioni continue a camera ferma).
+- [ ] Soldati oltre 2× durante il movimento, decisione dell'utente: (a) autorizzare un ingrandimento temporaneo maggiore, nitido 150 ms dopo; (b) texture WebGL ad alta risoluzione per livello di zoom al posto delle pagine 2D (carte con profondità anche da vicino).
+- [ ] Soldati che muoiono come carte (fasi di caduta fisse, dissolvenza come attributo della carta, sangue come decal): ~100 figure dal vivo per disegno in mischia; da verificare nel Lab e con l'OK dell'utente.
+- [ ] Carte dei soldati a risoluzione doppia (oggi metà di quella dei civili: carta larga il doppio, stesso riquadro da 64 px).
+- [ ] Civili oltre scala ~3,2: le carte vengono ingrandite (tetto al dettaglio esistente), da trattare come per i soldati.
+- [ ] Memoria delle tile dei cadaveri (400–600 MB in battaglia).
 - [x] Araldica del nemico nero-blu.
 
 
