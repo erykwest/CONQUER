@@ -1,4 +1,18 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-09 — URB-HEAT-02: sovrapposizione heatmap nel Builder (`feature/house-archetypes-d1d3`, NON MERGE)
+
+- **CODICE:** `src/settlement-heatmap-overlay.js` (`window.ConquerHeatmapOverlay`): sorgenti dalle strutture vive (`sourcesFrom`: pozzi/piazze, mercato/taverna, civici, castello+guardie, addestramento, campi/vigneti, industrie, botteghe, strade ogni 3U), griglia sull'insediamento (`extentOf`, max 65.536 celle), livello `#heatmapCanvas` in `#wrap` ridisegnato solo quando cambiano vista o strutture. Selettore nel pannello DEV «Heatmap urbane»: 7 canali + ceto e densità per casa. Sola lettura.
+- **Limiti:** criminalità e sicurezza senza sorgenti territoriali oltre a castello/addestramento (Crime globale); colori normalizzati per canale.
+- **Prove:** `qa/heatmap-overlay-regression.cjs` (nuova, in `urban-regression`) PASS; verifica nel browser su una città di prova in pianura.
+
+### 2026-12-09 — HOUSE-ARCH-03: archetipi casa L1–L4 × D1–D3 come regole (`feature/house-archetypes-d1d3`, NON MERGE)
+
+- **CODICE:** `src/settlement-house-archetypes.js` (`window.ConquerHouseArchetypes`): 8 archetipi esistenti (L1 D1–D3, L2 D2–D3, L3 D2–D3, L4 D1; esclusi L2-D1, L3-D1, L4-D2, L4-D3), ognuno un insieme di regole (stile muri, piani, sbalzi, muri in aderenza, passo finestre, tetto, vetrina, comignolo). `settlement-house3d.js` `buildArchetype` applica le regole a ogni corpo della pianta procedurale del lotto (`urbanHouseGeometry`): dimensioni, ali e torrette restano quelle generate per la casa. D3: sbalzi a gradoni, muri laterali ciechi in pietra, finestre fitte; D2 un solo sbalzo; D1 finestre rade.
+- **Attivazione:** solo case con `archetype` (Asset Lab e anteprime). Le case in partita non cambiano finché la ricostruzione residenziale non collega `socialTier`+`densityLevel`.
+- **Lab:** famiglia «Case L1–L4 × D1–D3», 24 voci (8 archetipi × 3 lotti). Ritaglio sulla mesh dell'archetipo (prima buchi bianchi); scatter e popolani spenti nel Lab.
+- **Prove:** `qa/house-archetypes-regression.cjs` (nuova), `house3d`, `urban`, `scatter`: PASS. Verifica visiva nel Lab e in una scena di prova.
+- **Non verificato:** audit `qa/asset-audit.mjs` e baseline; CI. Collisioni/occlusione usano le piante originali (D3 più alti del piano).
+
 ### 2026-12-04 — DEV-MENU: menù DEV a sezioni collassabili (`feat/dev-menu-collapsible`)
 
 - **CODICE:** `index.html` (markup del `#devPanel` in 7 `details.dev-group`, stessi id/data-attribute), `src/settlement.css` (stile gruppi), `src/settlement-app-calendar-ui.js` (persistenza `conquer.devGroups`).

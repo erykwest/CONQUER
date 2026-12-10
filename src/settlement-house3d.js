@@ -18,6 +18,7 @@
   // L4 add the corner turret (turretPart) and roof dormers on the same townhouse body.
   const LEVELS=new Set([1,2,3,4]);
   function handles(s){
+    if(s?.type==='house'&&s.archetype&&!window.ConquerHouseArchetypes?.byKey?.(s.archetype))return false;
     return !!s&&s.type==='house'&&LEVELS.has(houseLevel(s))&&!!DATA()&&!!window.ConquerMesh3D&&
       !(typeof underConstruction==='function'&&underConstruction(s));
   }
@@ -183,6 +184,134 @@
       windowAt(m,pal,d.window.p,ground+d.window.z,d.window.normal,d.window.hw,d.window.hh,.004);
     }
   }
+  // ---------- residential archetypes L1–L4 × D1–D3 as rules (settlement-house-archetypes.js)
+  // The archetype does not replace the plan: every body of the lot's own procedural plan
+  // (urbanHouseGeometry: size, rows, wings, turrets) is dressed by the archetype's rules —
+  // wall style, storeys, jetties, party walls, window spacing, roof, shop front, chimney.
+  // Only houses carrying `archetype` (Asset Lab specs, previews) are ruled: in-game houses keep
+  // the houseLevel dressing below until the residential rebuild wires socialTier + densityLevel.
+  const ARCH=()=>window.ConquerHouseArchetypes;
+  const ARCH_JETTY=.07,ARCH_PLASTER_ALT=['#d9b98c','#c19f74'];
+  // Local frame of a rectangular plan part: x along its first edge, centred on the part.
+  function partFrame(part){
+    const P=part.points,a=Math.atan2(P[1].y-P[0].y,P[1].x-P[0].x),c=Math.cos(a),s=Math.sin(a),o=part.center;
+    return{a,w:dist(P[0],P[1]),d:dist(P[1],P[2]),P:(lx,ly)=>({x:o.x+lx*c-ly*s,y:o.y+lx*s+ly*c})};
+  }
+  function archJetty(b,f){
+    if(!b.jetty||f===0)return 0;
+    return ARCH_JETTY*(b.jetty==='stepped'?f:1);
+  }
+  // Footprint of storey f: the two long faces (local ±y) push out by the jetty.
+  function archFootprint(F,b,e){
+    return[[-1,-1],[1,-1],[1,1],[-1,1]].map(([sx,sy])=>F.P(sx*b.w/2,sy*(b.d/2+e)));
+  }
+  function archStoneFloors(b){return b.style==='stone'?99:b.style==='stoneTown'?2:b.style==='town'?1:0}
+  function archTimbered(b,f){return b.style==='daub'||(b.style!=='stone'&&f>=archStoneFloors(b))}
+  function archWallColour(b,f){
+    if(b.style==='daub')return DAUB;
+    if(f<archStoneFloors(b))return STONE;
+    return b.plasterAlt&&f%2===0?ARCH_PLASTER_ALT:PLASTER;
+  }
+  function archBody(m,F,b,pal,stats){
+    const H=b.floors.reduce((s,h)=>s+h,0),nf=b.floors.length,center=F.P(0,0),ground=terrainElevation(center),top=ground+H;
+    const ridgeA=F.a+(b.ridge==='y'?Math.PI/2:0),rd={x:Math.cos(ridgeA),y:Math.sin(ridgeA)},rn={x:-rd.y,y:rd.x};
+    const jet=f=>archJetty(b,f),eTop=jet(nf-1);
+    const rw=b.ridge==='y'?b.d+2*eTop:b.w,span=b.ridge==='y'?b.w:b.d+2*eTop;
+    const rise=b.roof==='thatch'?Math.min(.55,span*.6):HOUSE_ROOF_PITCH*span/2;
+    const party=new Set(b.party||[]),xs={x:Math.cos(F.a),y:Math.sin(F.a)};
+    const step=b.winStep||.5,t=HOUSE_TIMBER_W/2,blindOf=side=>(side>.9&&party.has('+x'))||(side<-.9&&party.has('-x'));
+    let z=0;
+    for(let f=0;f<nf;f++){
+      const h=b.floors[f],e=jet(f),eBelow=f?jet(f-1):0,P=archFootprint(F,b,e),timbered=archTimbered(b,f);
+      const small=h<.6,hw=small?.06:HOUSE_WINDOW_HALF_W,hh=small?.1:HOUSE_WINDOW_HALF_H;
+      const wz=z+(f===0?Math.min(.42,h*.55):h*.5);
+      for(const edge of edgesOf(P)){
+        const {o,L,at,tk}=wallFrame(edge,center),half=L/2,side=o.x*xs.x+o.y*xs.y,blind=blindOf(side);
+        const ed={x:(edge.b.x-edge.a.x)/(L||1),y:(edge.b.y-edge.a.y)/(L||1)},mid=at(0);
+        const g=group(m);
+        poly(g,[[edge.a.x,edge.a.y,ground+z],[edge.b.x,edge.b.y,ground+z],[edge.b.x,edge.b.y,ground+z+h],[edge.a.x,edge.a.y,ground+z+h]],
+          tint(blind?STONE[edge.index%2]:archWallColour(b,f)[edge.index%2]));
+        close(g);
+        // Jetty: soffit under the overhang and the joist ends carrying it.
+        if(e>eBelow+1e-6&&Math.abs(side)<.1){
+          const d=e-eBelow,s=group(m);
+          const a0={x:edge.a.x-o.x*d,y:edge.a.y-o.y*d},b0={x:edge.b.x-o.x*d,y:edge.b.y-o.y*d};
+          poly(s,[[a0.x,a0.y,ground+z],[b0.x,b0.y,ground+z],[edge.b.x,edge.b.y,ground+z],[edge.a.x,edge.a.y,ground+z]],tint(SOFFIT));close(s);
+          const count=Math.max(2,Math.round(L/JOIST_STEP));
+          for(let i=0;i<count;i++){const c=at(-half+L*(i+.5)/count);
+            piece(m,'joist',{x:c.x-o.x*d,y:c.y-o.y*d,z:ground+z-JOIST_H},tk,o,{sy:d/.07},pal);stats.joists++}
+        }
+        // The plan's door (houseDoorInfo) lands on the ground-floor wall it stands against.
+        const doorOffs=f===0?(b.doors||[]).filter(p=>Math.abs((p.x-mid.x)*o.x+(p.y-mid.y)*o.y)<.12)
+          .map(p=>(p.x-mid.x)*ed.x+(p.y-mid.y)*ed.y).filter(off=>Math.abs(off)<half):[];
+        const shop=b.shopFront&&doorOffs.length>0;
+        // Windows: spacing by density, none on party walls, clear of the door.
+        const n=blind||h<.45?0:Math.max(1,Math.min(b.winMax||9,Math.floor(L/step)));
+        const offs=[];
+        for(let i=0;i<n;i++){const off=-half+L*(i+.5)/n;
+          if(doorOffs.some(d=>Math.abs(d-off)<HOUSE_WINDOW_HALF_W*(shop?1.9:1)+.16))continue;
+          if(Math.abs(off)>half-hw-.05)continue;offs.push(off)}
+        const frame=[],beams=group(m,0,'beam');
+        for(const off of offs){
+          const c=at(off);stats.windows++;
+          if(b.style==='daub')piece(m,'windowCottage',{x:c.x,y:c.y,z:ground+wz},tk,o,{},pal);
+          else if(f===0&&!small)piece(m,'windowGround',{x:c.x,y:c.y,z:ground+wz},tk,o,{sx:shop?1.9:1},pal);
+          else windowAt(m,pal,c,ground+wz,o,hw,hh,.004);
+          if(timbered)for(const s of [-1,1]){const x=off+s*(hw+HOUSE_TIMBER_W*.9);frame.push([{off:x,z:z+t},{off:x,z:z+h-t}])}
+        }
+        if(timbered&&!blind){
+          frame.push([{off:-half,z:z+t},{off:half,z:z+t}],[{off:-half,z:z+h-t},{off:half,z:z+h-t}],
+            [{off:-half+t,z:z+t},{off:-half+t,z:z+h-t}],[{off:half-t,z:z+t},{off:half-t,z:z+h-t}]);
+          if(!offs.length&&L>.4)frame.push([{off:-half+t,z:z+t*2},{off:0,z:z+h-t*2}],[{off:half-t,z:z+t*2},{off:0,z:z+h-t*2}]);
+        }
+        for(const [p0,p1] of frame)member(beams,at,o,ground,p0,p1);
+        stats.members+=frame.length;close(beams);
+        for(const d of doorOffs){const c=at(d);stats.doors++;
+          piece(m,b.style==='daub'?'doorCottage':'door',{x:c.x,y:c.y,z:ground},tk,o,{},pal)}
+        if(f===0&&b.chimney==='side'&&side<-.9){
+          piece(m,'chimneySide',{x:mid.x,y:mid.y,z:ground},{x:o.y,y:-o.x},o,{sz:(H+rise*.8)/CHIMNEY_SIDE_H},pal);stats.chimneys++}
+      }
+      z+=h;
+    }
+    // Gable infill on the top storey's ends (stone on party walls), then the roof.
+    for(const edge of edgesOf(archFootprint(F,b,eTop))){
+      const L=dist(edge.a,edge.b)||1,ed={x:(edge.b.x-edge.a.x)/L,y:(edge.b.y-edge.a.y)/L};
+      if(Math.abs(ed.x*rd.x+ed.y*rd.y)>=.3)continue;
+      const mid={x:(edge.a.x+edge.b.x)/2,y:(edge.a.y+edge.b.y)/2},gg=group(m,0,'gable'),o=outward(edge,center);
+      const c=b.style==='daub'?DAUB[0]:b.style==='stone'||blindOf(o.x*xs.x+o.y*xs.y)?STONE[0]:GABLE;
+      poly(gg,[[edge.a.x,edge.a.y,top],[edge.b.x,edge.b.y,top],[mid.x,mid.y,top+rise]],tint(c));close(gg);
+    }
+    piece(m,b.roof==='thatch'?'roofThatch':'roof',{x:center.x,y:center.y,z:top},rd,rn,
+      {sx:rw,sy:span,sz:rise/(b.roof==='thatch'?1:HOUSE_ROOF_PITCH*.5),tag:'roof'},pal);
+    if(b.chimney==='ridge'){
+      const c={x:center.x+rd.x*rw*.28,y:center.y+rd.y*rw*.28},z0=top+rise*.45,z1=top+rise+(b.chimneyTall?.38:.22);
+      piece(m,'chimney',{x:c.x,y:c.y,z:z0},rd,rn,{sz:(z1-z0)/CHIMNEY_H,tag:'roof'},pal);stats.chimneys++;
+    }
+    return top+rise;
+  }
+  // One ruled house: the plan's bodies dressed by the archetype, the plan's turrets kept.
+  function buildArchetype(house,entry,arch){
+    const m=meshOut(),pal=kitPalette(),R=arch.rules,door=houseDoorInfo(house);
+    const stats={bodies:0,windows:0,doors:0,chimneys:0,members:0,joists:0,turrets:0};
+    const bodies=entry.parts.filter(p=>p.kind==='body'&&p.points?.length===4);
+    // The main body is the largest; wings take one storey less (never below one) and no party walls.
+    const main=bodies.reduce((a,p)=>!a||p.w*p.h>a.w*a.h?p:a,null);
+    for(const part of entry.parts){
+      if(part.kind==='turret'){turretPart(m,house,part,pal);stats.turrets++;continue}
+      if(part.kind!=='body'||part.points?.length!==4)continue;
+      const F=partFrame(part),isMain=part===main;
+      const ra=Number.isFinite(part.roofAngle)?part.roofAngle:(house.angle||0)+(part.roofTurn||0);
+      const floors=isMain||R.floors.length<2?R.floors:R.floors.slice(0,R.floors.length-1);
+      archBody(m,F,{w:F.w,d:F.d,floors,style:R.style,roof:R.roof,ridge:Math.abs(Math.cos(ra-F.a))>.7?'x':'y',
+        jetty:R.jetty,party:isMain?R.party:null,winStep:R.winStep,winMax:R.winMax,plasterAlt:R.plasterAlt,
+        shopFront:R.shopFront,chimney:isMain?R.chimney:null,chimneyTall:R.chimneyTall,doors:[door.surface]},pal,stats);
+      stats.bodies++;
+    }
+    // L4 dormers sit on the plan's roofs: kept only while the ruled storeys keep the plan's height.
+    if(main&&Math.abs(R.floors.reduce((s,h)=>s+h,0)-main.bodyH)<.02)dormers(m,entry,pal);
+    m.archetype={key:arch.key,tier:arch.tier,density:arch.density,label:arch.label,...stats};
+    return m;
+  }
   // ---------- one house
   function build(house,entry){
     const m=meshOut(),pal=kitPalette(),jetty=houseJetty(house),cottage=houseLevel(house)===1;
@@ -258,9 +387,10 @@
     const entry=urbanHouseGeometry().find(e=>e.house.id===house.id);if(!entry)return null;
     const urban=typeof urbanRevision!=='undefined'?urbanRevision:0;
     const key=[house.x,house.y,house.angle||0,house.w,house.h,house.doorSide,urban,State.season,State.visualPalette,State.stonePaletteId,
-      typeof masonryMaterial==='function'?masonryMaterial(house):'stone',!!DATA()].join('|');
+      typeof masonryMaterial==='function'?masonryMaterial(house):'stone',!!DATA(),house.archetype||''].join('|');
     const hit=cache.get(house.id);if(hit&&hit.key===key)return hit.mesh;
-    const mesh=withStructureVisualMaterial(house,()=>build(house,entry));
+    const arch=house.archetype&&ARCH()?.byKey?.(house.archetype);
+    const mesh=withStructureVisualMaterial(house,()=>arch?buildArchetype(house,entry,arch):build(house,entry));
     cache.set(house.id,{key,mesh});if(cache.size>2048)cache.clear();
     return mesh;
   }

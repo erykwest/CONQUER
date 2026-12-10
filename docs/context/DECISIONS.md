@@ -1,5 +1,11 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-HOUSE-ARCH-261209 — Archetipi casa: 8 su 12, come regole sulle piante (27/11 e 09/12/2026)
+
+- **DECISO dal product owner:** delle 12 combinazioni ceto L1–L4 × densità D1–D3 esistono solo 8: L1 D1–D3, L2 D2–D3, L3 D2–D3, L4 D1. Una combinazione mancante ripiega sulla densità esistente più vicina dello stesso ceto.
+- **DECISO dal product owner:** un archetipo è un insieme di **regole** (stile, piani, sbalzi, muri in aderenza, finestre, tetto, vetrina, comignolo) applicato alla pianta procedurale del lotto, non un modello fisso: dimensioni e forma (ali, torrette) restano variabili per casa.
+- **Ambito:** solo case. Attivo per ora nel Lab e nelle anteprime; l'uso in partita richiede la ricostruzione residenziale.
+
 ## D-SHELTER-261124 — Rifugio in ogni Sala comune, capienza 3× il banchetto (24/11/2026)
 
 - **DECISO dal product owner:** all'allarme rosso donne, bambini e uomini L3/L4 si rifugiano in **ogni** Sala comune (mastio, torri, sezioni costruite, long house), non solo in quella del mastio; averne più d'una è voluto.
