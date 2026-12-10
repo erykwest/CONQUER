@@ -278,6 +278,16 @@ function ensureDevControls(){
     toggle.setAttribute('aria-expanded',String(open));
     toggle.textContent=open?'DEV ▴':'DEV ▾';
   };
+  try{
+    const key='conquer.devGroups',saved=JSON.parse(localStorage.getItem(key)||'null');
+    document.querySelectorAll('#devPanel details.dev-group').forEach(d=>{
+      if(saved&&d.dataset.devGroup in saved)d.open=!!saved[d.dataset.devGroup];
+      d.addEventListener('toggle',()=>{
+        const state={};document.querySelectorAll('#devPanel details.dev-group').forEach(g=>state[g.dataset.devGroup]=g.open);
+        try{localStorage.setItem(key,JSON.stringify(state));}catch(_){}
+      });
+    });
+  }catch(_){}
   syncDevButtons();
 }
 function freshLandscapeSeed(){

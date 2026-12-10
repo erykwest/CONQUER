@@ -15,12 +15,12 @@
     return s;
   }
   const mark=end=>{if(end>lastEventEnd)lastEventEnd=end};
-  function strike(u,foe){
+  function strike(u,foe,delay=0){
     const s=entry(u),t=now();
     if(foe)s.foe=foe;
-    // At ×16 exchanges arrive faster than a swing: never restart mid-swing.
+    // At Ã—16 exchanges arrive faster than a swing: never restart mid-swing.
     if(t-s.strikeAt<STRIKE)return;
-    s.strikeAt=t;mark(t+STRIKE+STAGGER*5);
+    s.strikeAt=t+Math.max(0,delay);mark(s.strikeAt+STRIKE+STAGGER*5);
   }
   function hurt(u,delay=0){const s=entry(u),t=now()+delay;s.hurtAt=t;mark(t+HURT)}
   function fall(u,delay=0,foe=null){
@@ -66,21 +66,321 @@
     return out;
   }
   const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  // Shared complete animation tiles are independent of zoom and entity ID.
+  // World3D paints them at its fixed atlas resolution and scales the card.
+  const completePoses=new Map(),COMPLETE_POSES_MAX=4096;
+  // Per-individual looks (levies, men-at-arms: PR #326) are part of the tile key; the signature
+  // is computed once per appearance object.
+  const appearanceSig=new WeakMap();
+  // Only the roles drawn from the look sign it in full (levies: one of three tunics; men-at-arms:
+  // kit); archers and spearmen are drawn by type and livery, so their key keeps just the standard.
+  // A man-at-arms is drawn from his kit and the standard alone (drawManAtArmsUnmasked uses the id
+  // only for the realm livery, the same for all): men with the same kit share their tiles instead of
+  // one set per man (CAMPAL: 5% fewer poses, picture unchanged). No kit known: the whole look.
+  const LOOK_ROLES=new Set(['levySpear','levyArcher','manAtArms']);
+  const lookKey=a=>{
+    if(!a||typeof a!=='object')return '';
+    let k=appearanceSig.get(a);
+    if(k===undefined){
+      const kit=a.troopRole==='manAtArms'?(a.kit||window.ConquerCombatAppearance?.kitOf?.(a)):null;
+      k=kit?JSON.stringify(['manAtArms',kit,!!a.standardBearer]):LOOK_ROLES.has(a.troopRole)?JSON.stringify(a):'sb'+(a.standardBearer?1:0);
+      appearanceSig.set(a,k);
+    }
+    return k;
+  };
+  const TILE_TYPES=new Set(['spearman','pikeman','herald','archer','axeman','levySpear','levyArcher','manAtArms']);
+  function poseTile(type,livery,pose,view){
+    if(!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return null;
+    if(!TILE_TYPES.has(type))return null;
+    const direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));
+    const attack=Math.round(pose.attack*4)/4,ready=pose.ready?1:0;
+    const angle=direction*Math.PI/4;
+    const tilePose={...pose,dirX:Math.cos(angle),dirY:Math.sin(angle),attack,ready,flash:0,bob:0};
+    const key=['combat',type,view,direction,attack,ready,JSON.stringify(livery),
+      window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
+      typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|');
+    const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
+    return{key,paint};
+  }
+  // budget (optional, {left}): how many missing tiles this frame may still paint into the World3D
+  // atlas; past it the tile is prewarmed in idle time and the figure keeps, for those frames, the
+  // last card it showed (stand-in: one pose late, never a 2D repaint); with no card yet the caller
+  // paints it in 2D. prepareOnly answers "can it be a card this frame?" (ready or stand-in).
+  // At the 'dot' tier the figure is a dot, never a card (ConquerLOD); zoomed in past the tiles'
+  // resolution (tileSharp) it is painted live, never an enlarged card.
+  const shownTile=new Map();   // figure id -> last tile key drawn as a card
+  // Pose tiles (World3D card and the 2D pose atlas alike) are 64 px painted at view scale 2: on
+  // screen a tile pixel spans scale*dpr/2 device pixels. A tile is a level of detail, never a cap on
+  // it: it is used only while it is at least as sharp as the screen (no enlargement); closer, the
+  // figure is painted live at full detail. Before, zoomed in the cards were enlarged into blurred
+  // blobs (user report: "once the low LOD is loaded it never goes back to high").
+  const TILE_VIEW_SCALE=2;
+  // magnify: how much a tile may be enlarged. 1 (never) normally; while the camera is moving,
+  // ConquerLOD.motionMaxMagnify (progressive refinement: the cards stand in, at most 2x, during
+  // the zoom/rotation and the figures turn sharp ~0.15 s after it stops; authorized 2026-12-03).
+  function tileSharp(magnify=1){
+    const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
+    if(!Number.isFinite(scale))return true;
+    const dpr=Math.max(1,Math.min(window.devicePixelRatio||1,3));
+    return scale*dpr<=TILE_VIEW_SCALE*magnify+1e-6;
+  }
+  const motionMagnify=()=>window.ConquerLOD?.cameraMoving?.()?(window.ConquerLOD.motionMaxMagnify||1):1;
+  // Zoomed just past the cards the next zoom tier is prefetched (the pages are kept from
+  // PREFETCH_FROM, one tier step before the cards stop being sharp).
+  const PREFETCH_FROM=TILE_VIEW_SCALE/Math.pow(2,1/4);
+  function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
+    const world=window.ConquerWorld3D;
+    const magnify=motionMagnify();
+    if(zoomCache.pages.length&&magnify===1&&!zoomPrefetchRange())releaseZoomCache();   // far from the zoom tiers: free the pages
+    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp(magnify))return false;
+    const tile=poseTile(type,livery,pose,view);if(!tile)return false;
+    if(!prepareOnly)notePose(tile);
+    let key=tile.key;
+    if(world.figureReady&&!world.figureReady(key)){
+      const last=shownTile.get(id),standIn=last!==undefined&&world.figureReady(last);
+      if(prepareOnly)return standIn;
+      // budget.standInLeft (camera moving): a figure that can keep its last card waits for idle time
+      // past it; one with no card at all still takes the frame budget (else it is painted live in 2D).
+      if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)){budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--}
+      else{world.prewarmFigures([tile]);if(!standIn)return false;key=last}
+    }
+    if(prepareOnly)return true;
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9);
+    const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash});
+    if(queued)shownTile.set(id,key);
+    return queued;
+  }
+  // In a large melee most tiles are per-individual (levy looks), so the cache is built for churn:
+  // - every tile is a 64x64 slot of ONE atlas canvas (hundreds of small canvases each became a
+  //   separate texture for the GPU raster: CAMPAL-BATTLE profile);
+  // - LRU: a hit moves the key to the back, an eviction hands its slot to the new tile;
+  // - flash variants are tinted copies of the plain slot;
+  // - at most TILE_BUILDS_PER_FRAME new figures are painted per frame; past that the figure is
+  //   drawn live, so a burst of misses cannot evict the tiles the next frame needs.
+  const SLOT=64,ATLAS_ROW=64,TILE_BUILDS_PER_FRAME=40;
+  let atlas=null,atlasG=null,nextSlot=0,tileBuilds=0,tileBudgetReset=false;
+  function slotFor(key){
+    const slot=completePoses.get(key);if(slot===undefined)return undefined;
+    completePoses.delete(key);completePoses.set(key,slot);return slot;
+  }
+  function claimSlot(key){
+    if(!atlas){atlas=document.createElement('canvas');atlas.width=atlas.height=SLOT*ATLAS_ROW;atlasG=atlas.getContext('2d')}
+    let slot;
+    if(nextSlot<COMPLETE_POSES_MAX)slot=nextSlot++;
+    else{const oldest=completePoses.keys().next().value;slot=completePoses.get(oldest);completePoses.delete(oldest)}
+    completePoses.set(key,slot);
+    const x=(slot%ATLAS_ROW)*SLOT,y=Math.floor(slot/ATLAS_ROW)*SLOT;
+    atlasG.setTransform(1,0,0,1,0,0);atlasG.globalCompositeOperation='source-over';atlasG.globalAlpha=1;
+    atlasG.clearRect(x,y,SLOT,SLOT);
+    return{slot,x,y};
+  }
+  function plainPose(tile){
+    const cached=slotFor(tile.key);if(cached!==undefined)return cached;
+    if(tileBuilds>=TILE_BUILDS_PER_FRAME)return undefined;
+    tileBuilds++;
+    if(!tileBudgetReset&&typeof requestAnimationFrame==='function'){tileBudgetReset=true;requestAnimationFrame(()=>{tileBuilds=0;tileBudgetReset=false})}
+    const {slot,x,y}=claimSlot(tile.key),previous=ctx,previousView=State.view,previousW2s=w2s;
+    atlasG.save();
+    try{
+      atlasG.beginPath();atlasG.rect(x,y,SLOT,SLOT);atlasG.clip();atlasG.translate(x,y);
+      ctx=atlasG;State.view={...previousView,scale:2};w2s=()=>({x:32,y:48});tile.paint();
+    }finally{ctx=previous;State.view=previousView;w2s=previousW2s;atlasG.restore()}
+    return slot;
+  }
+  function drawCachedPose(p,z,tile,pose){
+    const flash=Math.round(Math.max(0,Math.min(1,pose.flash))*3)/3,key=tile.key+'|flash'+flash;
+    let slot=flash?slotFor(key):undefined;
+    if(slot===undefined){
+      const plain=plainPose(tile);if(plain===undefined)return false;
+      slot=plain;
+      if(flash){
+        const sx=(plain%ATLAS_ROW)*SLOT,sy=Math.floor(plain/ATLAS_ROW)*SLOT,dst=claimSlot(key);
+        atlasG.drawImage(atlas,sx,sy,SLOT,SLOT,dst.x,dst.y,SLOT,SLOT);
+        atlasG.globalCompositeOperation='source-atop';atlasG.fillStyle='rgba(255,246,228,'+(.8*flash)+')';
+        atlasG.fillRect(dst.x,dst.y,SLOT,SLOT);atlasG.globalCompositeOperation='source-over';
+        slot=dst.slot;
+      }
+    }
+    const sx=(slot%ATLAS_ROW)*SLOT,sy=Math.floor(slot/ATLAS_ROW)*SLOT;
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
+    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(atlas,sx,sy,SLOT,SLOT,base.x-width/2,base.y-width*.75,width,width));
+  }
+  // Zoomed in past the pose tiles (tileSharp false) a figure is painted at the zoom's own resolution
+  // and kept: full detail, painted once per pose instead of every frame. Zoom tiers step by 2^(1/4)
+  // (a tile is at most ~19% larger than the screen needs, never smaller). Pages of ZOOM_PAGE²
+  // (~16 MB each, at most ZOOM_PAGES_MAX) hold one tier each; tiers stay cached side by side, so
+  // zooming back and forth reuses them, and the least recently used page is recycled. While a
+  // pose is missing at the exact tier, the same pose at up to two tiers higher stands in (drawn
+  // smaller, never enlarged). Back at a zoom where the cards are sharp, the pages are released.
+  // At most ZOOM_BUILDS_PER_FRAME new poses per frame; past it, and for hit flashes, the figure is
+  // painted live (same detail).
+  const ZOOM_PAGE=2048,ZOOM_PAGES_MAX=4,ZOOM_BUILDS_PER_FRAME=16,ZOOM_STANDIN_TIERS=2;
+  // The idle prefetch owns at most ZOOM_PREFETCH_PAGES pages (32 MB) of its own and may recycle a
+  // page no draw has used for ZOOM_STALE_FRAMES frames (poses churn in a melee).
+  const ZOOM_PREFETCH_PAGES=2,ZOOM_STALE_FRAMES=60;
+  const zoomCache={pages:[],poses:new Map(),builds:0,reset:false,frame:0,
+    stats:{drawBuilds:0,prefetchBuilds:0,prefetchHits:0,standIns:0}};
+  // One tick per drawn frame: resets the build budget and ages the pages (LRU).
+  function zoomTick(){
+    const Z=zoomCache;
+    if(!Z.reset&&typeof requestAnimationFrame==='function'){Z.reset=true;requestAnimationFrame(()=>{Z.builds=0;Z.frame++;Z.reset=false})}
+  }
+  function zoomTier(d){return TILE_VIEW_SCALE*Math.pow(2,Math.ceil(Math.log2(d/TILE_VIEW_SCALE)*4-1e-6)/4)}
+  function releaseZoomCache(){
+    for(const page of zoomCache.pages)page.canvas.width=page.canvas.height=0;
+    zoomCache.pages=[];zoomCache.poses.clear();
+  }
+  function forgetPage(page){
+    for(const [poseKey,tier] of page.keys){const tiers=zoomCache.poses.get(poseKey);if(tiers){tiers.delete(tier);if(!tiers.size)zoomCache.poses.delete(poseKey)}}
+    page.keys=[];page.next=0;
+  }
+  // prefetch=true (idle time): a new page only while there are fewer than ZOOM_PREFETCH_PAGES, and
+  // only a page no draw has used for ZOOM_STALE_FRAMES is recycled; the draw recycles the LRU page.
+  function buildZoomEntry(tile,tier,prefetch=false){
+    const Z=zoomCache,n=Math.ceil(32*tier),cols=Math.max(1,Math.floor(ZOOM_PAGE/n));
+    if(n>ZOOM_PAGE||typeof document==='undefined')return null;
+    let page=Z.pages.find(pg=>pg.tier===tier&&pg.next<cols*cols);
+    if(!page){
+      if(Z.pages.length<(prefetch?ZOOM_PREFETCH_PAGES:ZOOM_PAGES_MAX)){
+        const canvas=document.createElement('canvas');canvas.width=canvas.height=ZOOM_PAGE;
+        page={canvas,g:canvas.getContext('2d'),next:0,keys:[],used:Z.frame,tier};Z.pages.push(page);
+      }else{
+        const lru=Z.pages.reduce((a,b)=>a.used<=b.used?a:b);
+        if(prefetch&&lru.used>Z.frame-ZOOM_STALE_FRAMES)return null;
+        page=lru;forgetPage(page);page.tier=tier;
+      }
+    }
+    const i=page.next++,x=(i%cols)*n,y=Math.floor(i/cols)*n,g=page.g;
+    const previous=ctx,previousView=State.view,previousW2s=w2s;
+    g.save();
+    try{
+      g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(x,y,n,n);
+      g.beginPath();g.rect(x,y,n,n);g.clip();g.translate(x,y);
+      ctx=g;State.view={...previousView,scale:tier};w2s=()=>({x:n/2,y:n*.75});tile.paint();
+    }finally{ctx=previous;State.view=previousView;w2s=previousW2s;g.restore()}
+    // A prefetched pose does not refresh its page: only draws keep a page alive.
+    const entry={page,x,y,n,prefetched:prefetch};page.keys.push([tile.key,tier]);if(!prefetch)page.used=Z.frame;
+    Z.stats[prefetch?'prefetchBuilds':'drawBuilds']++;
+    let poseTiers=Z.poses.get(tile.key);if(!poseTiers){poseTiers=new Map();Z.poses.set(tile.key,poseTiers)}
+    poseTiers.set(tier,entry);
+    return entry;
+  }
+  // magnify>1 (camera moving): before painting, the closest tier already painted stands in, down
+  // to tier/magnify (enlarged) or up to ZOOM_STANDIN_TIERS steps higher (reduced).
+  function zoomEntry(tile,tier,magnify=1){
+    const Z=zoomCache,tiers=Z.poses.get(tile.key);zoomTick();
+    const hit=tiers?.get(tier);
+    if(hit){hit.page.used=Z.frame;if(hit.prefetched){hit.prefetched=false;Z.stats.prefetchHits++}return hit}
+    const top=tier*Math.pow(2,ZOOM_STANDIN_TIERS/4)+1e-6;
+    if(magnify>1&&tiers){
+      let best=null,gap=Infinity;
+      for(const [t,e] of tiers){const g=Math.abs(Math.log(t/tier));if(t>=tier/magnify-1e-6&&t<=top&&g<gap){best=e;gap=g}}
+      if(best){best.page.used=Z.frame;Z.stats.standIns++;return best}
+    }
+    if(Z.builds<ZOOM_BUILDS_PER_FRAME){
+      Z.builds++;
+      const built=buildZoomEntry(tile,tier);if(built)return built;
+    }
+    // Over the budget: the closest higher tier already painted, up to ZOOM_STANDIN_TIERS steps.
+    let best=null,bestTier=Infinity;
+    if(tiers)for(const [t,e] of tiers)if(t>tier&&t<bestTier&&t<=top){best=e;bestTier=t}
+    if(best)best.page.used=Z.frame;
+    return best;
+  }
+  // Prefetch (strict: nothing is enlarged). The poses drawn in a frame are noted; when the camera
+  // is still, idle time paints them at the current zoom tier (if missing) and at the next tier in,
+  // in its own pages (buildZoomEntry prefetch), so the next wheel step in finds them ready.
+  let seenPoses=new Map(),zoomPrefetchHandle=0;
+  function zoomDpr(){return Math.max(1,Math.min(window.devicePixelRatio||1,3))}
+  function zoomPrefetchRange(){
+    const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
+    return Number.isFinite(scale)&&scale*zoomDpr()>PREFETCH_FROM+1e-6&&window.ConquerLOD?.militaryTier?.()!=='dot';
+  }
+  // The prefetch starts at the next animation frame, once this frame's figures are all noted.
+  let prefetchQueued=false;
+  function notePose(tile){
+    if(!zoomPrefetchRange())return;
+    seenPoses.set(tile.key,tile);zoomTick();
+    if(!prefetchQueued&&typeof requestAnimationFrame==='function'){prefetchQueued=true;requestAnimationFrame(()=>{prefetchQueued=false;prefetchZoom()})}
+  }
+  // No idle scheduler (headless tests): no prefetch.
+  const idle=fn=>typeof requestIdleCallback==='function'?requestIdleCallback(fn,{timeout:500}):typeof setTimeout==='function'?setTimeout(()=>fn({timeRemaining:()=>8}),60):0;
+  function prefetchZoom(){
+    if(zoomPrefetchHandle||!seenPoses.size||typeof document==='undefined')return;
+    if(!window.ConquerLOD?.prefetchAllowed?.()||!zoomPrefetchRange()){seenPoses.clear();return}
+    const d=State.view.scale*zoomDpr(),tiers=[zoomTier(Math.max(d,TILE_VIEW_SCALE)*Math.pow(2,1/4))];
+    if(d>TILE_VIEW_SCALE+1e-6)tiers.unshift(zoomTier(d));
+    const queue=[];for(const t of tiers)for(const tile of seenPoses.values())queue.push([tile,t]);
+    seenPoses=new Map();queue.reverse();
+    const step=deadline=>{
+      zoomPrefetchHandle=0;
+      if(!window.ConquerLOD?.prefetchAllowed?.())return;   // camera moved (stale list) or scene heavy
+      while(queue.length&&deadline.timeRemaining()>2){
+        const [tile,tier]=queue.pop();
+        if(zoomCache.poses.get(tile.key)?.has(tier))continue;
+        if(!buildZoomEntry(tile,tier,true))return;   // no page it may use: stop until the next frame
+      }
+      if(queue.length)zoomPrefetchHandle=idle(step);
+    };
+    zoomPrefetchHandle=idle(step);
+  }
+  function drawZoomPose(p,z,tile,pose,magnify=1){
+    if(pose.flash>.02)return false;
+    notePose(tile);
+    const entry=zoomEntry(tile,zoomTier(State.view.scale*zoomDpr()),magnify);if(!entry)return false;
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
+    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(entry.page.canvas,entry.x,entry.y,entry.n,entry.n,base.x-width/2,base.y-width*.75,width,width));
+  }
+  // The foot soldier's torso, legs and helmet are identical across a livery
+  // and view. Clip and rasterize the heraldic artwork once, while hands,
+  // weapons, hit flashes and falls still follow the live pose.
+  const infantryBodies=new Map();
+  function drawInfantryBody(p,z,id,phase,livery,view,base,scale){
+    const realm=window.__conquerHeraldryCanvas;
+    const colors=livery||soldierLivery(id),density=Math.max(2,Math.min(devicePixelRatio||1,3));
+    const key=[scale,density,view,colors.main,colors.alt,colors.mainDark,colors.altDark,
+      livery?'hostile':realm?.signature?.(),livery?'cap':soldierHelmetStyle(),window.ConquerLOD?.militaryTier()].join('|');
+    let tile=infantryBodies.get(key);
+    if(!tile){
+      tile=document.createElement('canvas');
+      const pad=Math.ceil((20*scale+4)*density);
+      tile.width=tile.height=2*pad;
+      const g=tile.getContext('2d');
+      g.setTransform(density,0,0,density,pad-density*base.x,pad-density*base.y);
+      const previousContext=ctx;
+      try{
+        ctx=g;
+        drawSoldierFigureUnmasked(p,z,'unarmed',id,phase,livery,true,view);
+      }finally{ctx=previousContext}
+      if(infantryBodies.size>=128)infantryBodies.clear();
+      infantryBodies.set(key,tile);
+    }
+    const width=tile.width/density;
+    ctx.drawImage(tile,base.x-width/2,base.y-width/2,width,width);
+  }
 
   // Same silhouette as drawSoldierFigure; the body comes from the shared
   // 'unarmed' drawing so realm heraldry stays authoritative, weapons are posed here.
   // view (FOOT-VIEWS): one of the eight views (settlement-population-figures.js footViewOf); S, the
   // approved art facing the viewer, by default. Weapons and shields are cards on their side of the body.
-  function drawFigure(p,z,type,id,phase,livery,pose,view='S'){
+  function drawFigure(p,z,type,id,phase,livery,pose,view='S',unmasked=false){
     if(!pose)return drawSoldierFigure(p,z,type,id,phase,livery,view);
     if(pose.alpha<=0)return;
+    // Far away a soldier is a dot (ConquerLOD.militaryTier), whatever his role.
+    if(!unmasked&&window.ConquerLOD?.militaryTier()==='dot')return drawSoldierFigure(p,z,type,id,phase,livery,view);
+    if(!unmasked&&window.ConquerWorld3D?.figureReady){
+      const tile=poseTile(type,livery,pose,view);
+      // Sharp cards; while the camera moves, the cards up to 2x or the closest zoom tier; else the zoom tier.
+      const magnify=motionMagnify();
+      if(tile&&(tileSharp()?drawCachedPose(p,z,tile,pose):magnify>1&&tileSharp(magnify)?drawCachedPose(p,z,tile,pose):drawZoomPose(p,z,tile,pose,magnify))!==false)return;
+    }
     // Sample terrain once: every w2s below (and in the shared body) reuses it.
     const ground=terrainElevation(p);
-    return withUrbanFigureOcclusion(p,z,()=>withProjectionGroundZ(ground,()=>{
+    const paint=()=>withProjectionGroundZ(ground,()=>{
       const base=w2s(p,z),scale=militaryScale();
       const bodyW=5.4*scale,bodyH=8.0*scale,headR=2.2*scale;
       const bodyY=base.y-bodyH*.16,top=bodyY-bodyH/2,headY=top-headR*.72;
-      const armed=type!=='archer'&&type!=='unarmed';
+      const armed=type!=='archer'&&type!=='levyArcher'&&type!=='unarmed';
       const reach=(Math.max(0,pose.attack)*3.4-Math.max(0,-pose.attack)*1.2+pose.ready*.8-pose.flash*1.6)*scale;
       ctx.save();
       ctx.globalAlpha*=pose.alpha;
@@ -92,17 +392,25 @@
         ctx.translate(base.x,base.y);ctx.rotate((pose.dirX>0?-1:1)*pose.fall*1.45);ctx.translate(-base.x,-base.y);
       }
       // The man-at-arms draws whole (gambeson, armour, two-handed weapon): no separate posed weapon.
-      if(type==='manAtArms'){drawSoldierFigureUnmasked(p,z,type,id,phase,livery,false,view);ctx.restore();return}
+      if(type==='manAtArms'){
+        const look=pose.appearance,kit=window.ConquerCombatAppearance?.kitOf(look);
+        drawManAtArmsUnmasked(base,scale,look?.lookId||id,livery,kit?{...kit,unarmed:look?.standardBearer}:undefined,footTurn(view));
+        ctx.restore();return;
+      }
+      if(type==='levyArcher'){
+        window.ConquerCombatAppearance.drawLevy(p,z,type,id,livery,pose.appearance,view,pose.appearance?.standardBearer);
+        ctx.restore();return;
+      }
       const t=typeof footTurn==='function'?footTurn(view):null;
       // Gear by side: the shield arm (screen right in S) and the weapon hand (screen left).
       const gear=[];
-      if(type==='spearman'||type==='herald'){
+      if(type==='spearman'||type==='herald'||type==='levySpear'){
         const lx=type==='spearman'?bodyW*.52:-bodyW*.55;
-        gear.push([lx,bodyW*.12,()=>drawSoldierFixedHands(type,base,bodyW,bodyH,bodyY,scale)]);
+        gear.push([lx,bodyW*.12,()=>drawSoldierFixedHands(type==='levySpear'?(pose.appearance?.standardBearer?'herald':'spearman'):type,base,bodyW,bodyH,bodyY,scale)]);
       }
-      if(type==='pikeman'||type==='herald')gear.push([bodyW*.62,bodyW*.12,()=>drawSpearShield(base,scale,bodyW,bodyH,bodyY,id,livery,pose,t)]);
-      if(type==='herald'){/* standard instead of the spear: drawn by the combat overlay */}
-      else if(type==='spearman'||type==='pikeman')gear.push([-bodyW*.55,bodyW*.1,()=>drawSpear(base,scale,bodyW,bodyH,bodyY,headY,pose)]);
+      if(type==='pikeman'||type==='herald'||type==='levySpear')gear.push([bodyW*.62,bodyW*.12,()=>drawSpearShield(base,scale,bodyW,bodyH,bodyY,id,livery,pose,t)]);
+      if(type==='herald'||(type==='levySpear'&&pose.appearance?.standardBearer)){/* standard instead of the spear: drawn by the combat overlay */}
+      else if(type==='spearman'||type==='pikeman'||(type==='levySpear'&&!pose.appearance?.standardBearer))gear.push([-bodyW*.55,bodyW*.1,()=>drawSpear(base,scale,bodyW,bodyH,bodyY,headY,pose)]);
       else if(type==='axeman'&&typeof drawAxeAndRoundShield==='function')gear.push([0,bodyW*.1,()=>drawAxeAndRoundShield(base,scale,bodyW,bodyH,bodyY,top,pose)]);
       else if(armed){
         gear.push([bodyW*.62,bodyW*.12,()=>drawSwordShield(base,scale,bodyW,bodyH,bodyY,id,livery,pose,t)]);
@@ -112,7 +420,9 @@
       drawGear(false);
       // Knights keep their cloak and crest on the posed body ('knightUnarmed'); posed=true: the
       // weapon hands are drawn here, with the weapons (FIG-HANDS-261117).
-      drawSoldierFigureUnmasked(p,z,armed?(type==='knight'?'knightUnarmed':'unarmed'):type,id,phase,livery,true,view);
+      if(type==='levySpear')window.ConquerCombatAppearance.drawLevy(p,z,type,id,livery,pose.appearance,view,true);
+      else if(type==='spearman')drawInfantryBody(p,z,id,phase,livery,view,base,scale);
+      else drawSoldierFigureUnmasked(p,z,armed?(type==='knight'?'knightUnarmed':'unarmed'):type,id,phase,livery,true,view);
       drawGear(true);
       if(pose.flash>0){
         ctx.fillStyle='rgba(255,246,228,'+(.8*pose.flash).toFixed(3)+')';
@@ -120,7 +430,10 @@
         ctx.beginPath();ctx.arc(base.x,headY,headR,0,Math.PI*2);ctx.fill();
       }
       ctx.restore();
-    }));
+    });
+    // The GPU tests the capsule against the actual scene depth. A shared
+    // tile must never bake one building's screen-space clipping into its art.
+    return unmasked?paint():withUrbanFigureOcclusion(p,z,paint);
   }
   function drawBlood(base,scale,bodyH,pose){
     const side=pose.dirX>0?-1:1,grow=Math.sqrt(pose.blood);
@@ -183,8 +496,9 @@
     drawFigureHand(base.x-bodyW*.40,bodyY+bodyH*.13,scale);   // sword hand (right, screen left) swings with the blade
     ctx.restore();
   }
-  function reset(){lastEventEnd=-1e9}
-  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,reset,
+  function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
+  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
+    zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
     setClock(t){clockOverride=Number.isFinite(t)?t:null},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
 })();

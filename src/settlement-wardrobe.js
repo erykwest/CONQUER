@@ -481,7 +481,7 @@
         if(!back){ctx.moveTo(x+r*.9,headY+r*.18);ctx.ellipse(x,headY+r*.18,r*.9,r*.94,0,0,Math.PI*2)}};
       if(P?.heraldic){
         // Levy hood: party per pale in the realm's two colours, like the soldiers' livery.
-        const H=typeof State!=='undefined'&&State.heraldry||{};
+        const H=o.heraldry||(typeof State!=='undefined'&&State.heraldry)||{};
         const c1=H.c1||(typeof REIGN_COLOR_1!=='undefined'?REIGN_COLOR_1:c),c2=H.c2||(typeof REIGN_COLOR_2!=='undefined'?REIGN_COLOR_2:c);
         for(const [side,col] of [[-1,c1],[1,c2]]){
           ctx.save();ctx.beginPath();ctx.rect(side<0?x-r*2:x,headY-r*2,r*2,r*4.2);ctx.clip();

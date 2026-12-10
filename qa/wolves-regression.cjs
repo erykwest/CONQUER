@@ -16,7 +16,7 @@ assert.match(html,/settlement-animals\.js/);
 assert.match(html,/settlement-wolves\.js/);
 assert.ok(html.indexOf('settlement-animals.js')<html.indexOf('settlement-wolves.js'));
 assert.match(combatSrc,/ConquerWolves\?\.tick\(dt\)/);
-assert.match(combatSrc,/ConquerWolves\?\.draw\(g,e\)/);
+assert.match(combatSrc,/ConquerWolves\?\.draw\(g,soldier\.p\)/);
 // The game itself, not only /camp, loads the fauna after the combat module.
 const game=read('index.html');
 assert.ok(game.indexOf('settlement-combat.js')>0&&game.indexOf('settlement-combat.js')<game.indexOf('settlement-wolves.js'),

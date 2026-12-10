@@ -219,7 +219,15 @@ async function loadLayout(name){
   const text=await res.text();JSON.parse(text);
   localStorage.setItem(localStorageKey(),text);location.reload();return true;
 }
+// Scenario layouts are built by code instead of a saved file: CAMPAL (src/dev-campal-battle.js)
+// needs its regiments formed and their opening orders, which a save does not carry.
+const SCENARIO_LAYOUTS={CAMPAL:()=>window.ConquerCampalBattle?.start()};
 document.getElementById('devLayoutLoad')?.addEventListener('click',()=>{
   const name=document.getElementById('devLayoutName')?.value||'TEST';
+  if(SCENARIO_LAYOUTS[name]){
+    if(confirm('Caricare il layout '+name+'? La scena della sessione viene sostituita (non salvata finché non salvi).'))
+      try{SCENARIO_LAYOUTS[name]()}catch(e){status('Layout '+name+': '+e.message)}
+    return;
+  }
   if(confirm('Caricare il layout '+name+'? La partita locale attuale viene sostituita.'))loadLayout(name).catch(e=>status('Layout non valido: '+e.message));
 });

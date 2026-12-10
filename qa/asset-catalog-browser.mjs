@@ -22,7 +22,7 @@ try{
   assert.ok(inventory.categories>=11&&inventory.nav>=11,JSON.stringify(inventory));
 
   // Fortifications: meshed by the game in the sandbox frame, stone towers / walls / gates.
-  await page.waitForFunction(()=>window.ConquerAssetCatalog.engineReady,{timeout:90000});
+  await page.waitForFunction(()=>window.ConquerAssetCatalog.engineReady,null,{timeout:90000});
   await page.getByRole('button',{name:'Fortificazioni',exact:true}).click();
   const castles=await page.evaluate(()=>[...document.querySelectorAll('.asset-card')].map(b=>window.ConquerAssetCatalog.items.find(x=>x.id===b.dataset.id)));
   assert.ok(castles.length>=15&&castles.every(x=>x.kind==='castle'),'Fortifications must be engine meshes: '+castles.length);
@@ -57,7 +57,11 @@ try{
   assert.ok(await page.locator('#assetStateBar button[data-state="cutaway"]').count(),'Cutaway state must be offered');
   assert.equal(await page.locator('#assetStateBar button[aria-pressed="true"]').getAttribute('data-state'),'damage-crollo-1-piano');
   await page.waitForFunction(()=>{const i=document.querySelector('#assetDetailPreview img.engine-capture');return i&&i.complete&&i.naturalWidth>40});
-  await page.locator('#assetRotateRight').click();
+  // Rotation synchronously captures the engine frame. SwiftShader can exceed the normal
+  // 30 s action budget here, including on the control renderer; keep the state assertion.
+  const captureRotationStarted=Date.now();
+  await page.locator('#assetRotateRight').click({timeout:120000});
+  console.log('Engine capture rotation ms',Date.now()-captureRotationStarted);
   assert.equal(await page.locator('#assetRotationValue').textContent(),'90°','Game captures turn by the 90° camera views');
   await page.locator('#assetStateBar button[data-state="3d"]').click();
   assert.equal(await page.locator('#assetRotateRight').textContent(),'+15° ↷','3D meshes turn by 15°');

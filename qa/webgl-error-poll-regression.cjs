@@ -15,17 +15,18 @@ assert.equal(deleted,0);
 now=1;context.deferRendererError(gl);assert.equal(deleted,1,'checkpoint covers the latest complete frame');
 assert.equal(S.errorFenceAt,0,'replacing a checkpoint preserves its original age');
 status=4;context.pollRendererError(gl);assert.equal(calls,1);assert.equal(deleted,2);assert.equal(S.errorFence,null);
-for(now=10;now<1000;now+=10){context.deferRendererError(gl);context.pollRendererError(gl)}
+for(now=10;now<5000;now+=10){context.deferRendererError(gl);context.pollRendererError(gl)}
 assert.equal(calls,1,'continuous animation must not query synchronous GPU errors every frame');
 assert.equal(S.errorFence,null,'do not allocate fences between health checks');
-now=1001;
+now=5001;
 context.deferRendererError(gl);error=1281;assert.throws(()=>context.pollRendererError(gl),/WebGL2 renderer failure/);
-error=0;status=1;now=2001;context.deferRendererError(gl);now=3001;
+error=0;status=1;now=10002;context.deferRendererError(gl);now=15002;
+context.pollRendererError(gl);assert.equal(calls,2,'a busy GPU gets a 10 s grace before a forced check');now=20003;
 context.pollRendererError(gl);assert.equal(calls,3,'a permanently busy GPU cannot starve error detection');
 assert.equal(S.errorFence,null);
-now=3002;
+now=20004;
 lost=true;assert.throws(()=>context.pollRendererError(gl),/WebGL2 renderer failure/);
-lost=false;now=5000;status=2;context.deferRendererError(gl);
+lost=false;now=30000;status=2;context.deferRendererError(gl);
 assert.throws(()=>context.pollRendererError(gl),/WebGL2 renderer failure/,'failed GPU wait is never ignored');
 gl.fenceSync=()=>null;
 assert.throws(()=>context.deferRendererError(gl),/sync allocation failed/);
