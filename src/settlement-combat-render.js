@@ -285,6 +285,9 @@
       helmet:unit.equipment?.helmet||(livery?null:State.policies?.unitHelmet||null),shield:unit.equipment?.shield||(livery?null:State.policies?.unitShield||null)};
     // Eight views (settlement-mounted2d.js drawView): the profile is the 2D art itself; the other six
     // come from the same art built in 3D. Short actions (guard, blow, flash, fall) keep the profile.
+    // Plan view (TOP-VIEW): World 3D draws the knight from above (stylised horse, rider's circle).
+    if(typeof isPlanView==='function'&&isPlanView()&&M2.card&&!(pose&&pose.fall>0)&&
+      M2.card(p,z,id,{kind:'knight',coat:opts.coat,livery:opts.livery,heading:{x:Math.cos(r.heading),y:Math.sin(r.heading)}}))return true;
     const view=M2.viewAt?M2.viewAt(p,{x:Math.cos(r.heading),y:Math.sin(r.heading)}):'E';
     const action=pose&&(pose.ready>.05||Math.abs(pose.attack||0)>.05||pose.flash>.05||pose.fall>0||(pose.alpha??1)<1);
     withUrbanFigureOcclusion(p,z,()=>{
@@ -395,8 +398,16 @@
     // for dozens of new poses: before the stand-in they all counted, and the unlimited budget painted
     // them in one 300-450 ms frame (late Campal battle).
     const foot=[];let missing=0;
+    // Plan view (TOP-VIEW): knights are World 3D cards too (horse from above), the captain a circle.
+    const plan=typeof isPlanView==='function'&&isPlanView();
     for(const c of worldCharacters){
-      if(c.wildlife||c.type==='knight'||c.type==='captain')continue;
+      if(c.wildlife)continue;
+      if(plan&&c.type==='knight'&&!c.unit.defeated){
+        const foe=anim.foeOf(c.unit),pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
+        if(drawMountedKnight(c.p,c.id,c.livery||null,c.unit,pose,foe,c.z))queuedFigures.add(c.id);
+        continue;
+      }
+      if(c.type==='knight'||(c.type==='captain'&&!plan))continue;
       const foe=anim.foeOf(c.unit);
       const pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
       pose.appearance=window.ConquerCombatAppearance?.lookOf(c.unit);
