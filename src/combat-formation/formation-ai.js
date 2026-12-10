@@ -43,7 +43,7 @@
     function rec(r){
       let a=recs.get(r.id);
       if(!a){a={id:r.id,stance:r.unitClass==='archer'?'defensive':'hold',fireAtWill:true,lockId:null,chargeOverride:null,
-        manual:false,panic:0,wasRouted:false,moraleState:'steady',targetId:null,pursuit:null,phase:null,
+        manual:false,pinned:false,panic:0,wasRouted:false,moraleState:'steady',targetId:null,pursuit:null,phase:null,
         lastAim:null,lastAimT:-1e9,nextThink:(serial++%7)*CFG.THINK_S/7};recs.set(r.id,a)}
       return a;
     }
@@ -222,7 +222,7 @@
         const lineTouched=engine.regiments.some(o=>o.side!==side&&usable(o)&&o.engagedCount>0);
         for(const r of engine.regiments){
           if(r.side!==side||!usable(r)||r.routed)continue;
-          const a=rec(r);if(a.manual||a.lockId!=null)continue;
+          const a=rec(r);if(a.manual||a.pinned||a.lockId!=null)continue;   // the player's own stance wins
           let s;
           if(doctrine[side]==='attack')s=r.unitClass==='cavalry'&&!lineTouched?'defensive':'aggressive';
           else s=r.unitClass==='cavalry'&&lineTouched?'aggressive':'defensive';
@@ -253,7 +253,7 @@
     const api={
       CFG,STANCES,log,records:recs,
       tick,canRally,
-      setStance(list,stance){if(!STANCES.includes(stance))return 0;let n=0;for(const id of ids(list)){const a=rec(engine.get(id));a.stance=stance;a.manual=false;a.targetId=null;a.nextThink=time;n++}return n},
+      setStance(list,stance){if(!STANCES.includes(stance))return 0;let n=0;for(const id of ids(list)){const a=rec(engine.get(id));a.stance=stance;a.pinned=true;a.manual=false;a.targetId=null;a.nextThink=time;n++}return n},
       setFireAtWill(list,on){let n=0;for(const id of ids(list)){rec(engine.get(id)).fireAtWill=!!on;n++}return n},
       // chargeOverride: true = always run in, false = never charge (walk into contact), null = auto
       setChargeMode(list,mode){let n=0;for(const id of ids(list)){rec(engine.get(id)).chargeOverride=mode===true||mode===false?mode:null;n++}return n},
@@ -270,7 +270,7 @@
       clearTarget(list){for(const id of ids(list)){const a=rec(engine.get(id));a.lockId=null;a.targetId=null}},
       // the player moved the regiment by hand: the stance waits until it arrives
       manualMove(list){for(const id of ids(list)){const a=rec(engine.get(id));a.manual=true;a.lockId=null;a.pursuit=null;a.phase='manual'}},
-      setDoctrine(side,d){if(d==='attack'||d==='defend')doctrine[side]=d;else delete doctrine[side];armyT=time},
+      setDoctrine(side,d){for(const r of engine.regiments)if(r.side===side)rec(r).pinned=false;if(d==='attack'||d==='defend')doctrine[side]=d;else delete doctrine[side];armyT=time},
       doctrine:()=>({...doctrine}),
       info(id){
         const r=engine.get(id);if(!r)return null;const a=rec(r);

@@ -185,6 +185,8 @@ test('Army AI: attack doctrine sends the line, keeps cavalry back until contact;
   step(60,()=>e.get('R').engagedCount>0);
   step(2.5);
   assert.equal(ai.info('C').stance,'aggressive','cavalry released once the lines touch');
+  ai.setStance('I','hold');step(4.5);
+  assert.equal(ai.info('I').stance,'hold','a stance the player sets survives the Army AI refresh');
   ai.setDoctrine('blue',null);
   assert.deepEqual(ai.doctrine(),{red:'defend'});
 });

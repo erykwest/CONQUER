@@ -84,6 +84,26 @@ The loop is not strictly allocation-free:
 - Order handling allocates by design: the Hungarian cost matrix, route arrays, sort comparators and preview.
 - Rout and rally allocate small objects.
 
+## Battle AI (2026-12-10, branch `feature/battle-ai`)
+
+`src/combat-formation/formation-ai.js`, ported from COFFEE_BATTLES (PROVENANCE #12). It sits above the engine and only issues its orders.
+
+| Feature | Status | Notes / test (`qa/combat-formation-ai-regression.cjs`, game: `qa/combat-formation-game-regression.cjs`) |
+|---|---|---|
+| Stances hold / defensive / aggressive / elusive | ✅ | hold never advances; defensive counter-charges within 4 U; aggressive walks up and charges inside 6 U (cavalry 12 U) |
+| Charge mode auto / always / never | ✅ | `setChargeMode`. No morale shock on impact (decision 09/12): damage stays with the rules |
+| Lock target (sticky), attack by clicking an enemy regiment | ✅ | `attack`, `handleGroupAttack`; the lock is dropped when the target is gone |
+| Archers: stop in range and face, fall back from melee, fire at will | ✅ | range from `PROFILES.archer.range` (15 U); the rules do the shooting |
+| Cavalry goes round an enemy already in melee (flank/rear) | ✅ | |
+| Pursuit with a cap (25 U or 20 s); no rally while pursued | ✅ | `world.canRally` veto in the core |
+| Regiment morale: steady / shaken / wavering / rout | ✅ | mean of the men's brain minus regiment `panic`. Wavering does not attack voluntarily; below 0.12 the regiment routs (`engine.rout`, flag only: the men's brain/routing are untouched) |
+| Allied rout contagion | ✅ | +0.15 panic to allied regiments within 14 U, decays out of melee |
+| Army AI per side (attack / defend) | ✅ | 2 s refresh; a stance set by the player is kept (`pinned`) until the doctrine changes |
+| DEV scenario CAMPAL·IA (AI vs AI) | ✅ | «Layout di prova»; checked in the browser: charges, melee, archers shooting |
+| Regiment panel | ✅ | `formation-panel.js`: stance, charge, fire at will, formation, halt/retreat/drop target, army AI. Checked in the browser |
+| Fog of war / visibility in target choice | ❌ | the AI sees every enemy regiment |
+| AI cost | ✅ | ≈0.1 ms per tick for 28 regiments (Node) |
+
 ## Remaining issues
 
 1. **No UI for regiments.** Forming regiments, front drag, line deploy and preview drawing need input/renderer work, which was kept out of scope by §3.
