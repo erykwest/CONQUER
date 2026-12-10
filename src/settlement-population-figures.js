@@ -609,36 +609,192 @@ function drawSoldierSpear(base,scale,bodyW,bodyH,bodyY,headY){
   drawSpearHand(x,bodyY+bodyH*.43,headY-13*scale,bodyY+bodyH*SPEAR_HAND_Y,scale);
 }
 // The regiment's standard, carried by the herald in his right hand (screen left) in place of the
-// spear; the cloth flies outward, away from the body. Same campaign heraldry raster as tower flags,
-// not a separately generated unit emblem. base: the herald's foot on screen; wavePhase: radians.
-// The standard is three times the old squad flag (product owner, 17/11/2026): mast, cloth and wave.
+// spear; the cloth flies outward, away from the body. base: the herald's foot on screen;
+// wavePhase: radians. Three times the old squad flag (product owner, 17/11/2026).
+// HERALDIC STANDARDS (standards board 09/12/2026, column A and enemy arms E2, reviewed in the CAMPAL battle):
+// - the full arms with their charge, painted on the spot from the shared heraldry data
+//   (heraldry-shapes.js partitions, heraldry-symbols.js charges), the ship flags' source
+//   (settlement-ships.js): no SVG raster to wait for, and the same arms in the Asset Lab;
+// - a cloth shape and a gilt finial by troop role (STANDARD_STYLES);
+// - the ships' wave (settlement-ships.js addFlags): flat at the hoist, waving more towards the fly,
+//   the fly sagging. The flat cloth is painted once, then laid down in strips.
+// Enemies: their faction's arms (livery.arms, ConquerCombatRules FACTIONS), else the livery's two
+// colours per pale.
 const HERALD_STANDARD_SIZE=3;
+// Cloth outlines on a W x H cloth, hoist (the mast) at x=W, fly at x=0. charge: the charge's box
+// in fractions of W and H. hang: hangs from a crossbar, its tails swing (gonfalon).
+const STANDARD_SHAPES=Object.freeze({
+  banner:{w:15,h:17,charge:[.12,.12,.76,.76],trace:(g,W,H)=>g.rect(0,0,W,H)},
+  pennon:{w:26,h:14,charge:[.5,.18,.42,.64],trace:(g,W,H)=>{g.moveTo(W,0);g.lineTo(0,H/2);g.lineTo(W,H);g.closePath()}},
+  forked:{w:26,h:14,charge:[.52,.16,.4,.68],trace:(g,W,H)=>{g.moveTo(W,0);g.lineTo(0,H*.28);g.lineTo(W*.38,H/2);g.lineTo(0,H*.72);g.lineTo(W,H);g.closePath()}},
+  swallow:{w:19,h:15,charge:[.34,.12,.58,.76],trace:(g,W,H)=>{g.moveTo(W,0);g.lineTo(0,0);g.lineTo(W*.3,H/2);g.lineTo(0,H);g.lineTo(W,H);g.closePath()}},
+  standard:{w:32,h:14,charge:[.66,.1,.3,.8],trace:(g,W,H)=>{g.moveTo(W,0);g.lineTo(0,H*.18);g.lineTo(W*.16,H*.42);g.lineTo(0,H*.66);g.lineTo(W,H);g.closePath()}},
+  gonfalon:{w:16,h:22,hang:true,charge:[.12,.08,.76,.58],trace:(g,W,H)=>{g.moveTo(0,0);g.lineTo(W,0);g.lineTo(W,H*.74);
+    for(let i=0;i<3;i++){g.lineTo(W*(5-2*i)/6,H);g.lineTo(W*(2-i)/3,H*.74)}g.closePath()}}
+});
+// Gilt finials on the mast top, in a 6 x 13 box (base at the bottom, centred on the mast).
+const STANDARD_FINIALS=Object.freeze({
+  ball:g=>{g.beginPath();g.arc(3,10.6,1.9,0,Math.PI*2);g.fill();g.stroke()},
+  spear:g=>{g.beginPath();g.moveTo(3,0);g.quadraticCurveTo(5.4,4.6,3.7,9);g.lineTo(3.7,13);g.lineTo(2.3,13);g.lineTo(2.3,9);
+    g.quadraticCurveTo(.6,4.6,3,0);g.closePath();g.fill();g.stroke();g.beginPath();g.moveTo(3,1.5);g.lineTo(3,8.5);g.stroke()},
+  sword:g=>{g.beginPath();g.moveTo(3,-.5);g.lineTo(3.85,1.6);g.lineTo(3.75,8.6);g.lineTo(2.25,8.6);g.lineTo(2.15,1.6);g.closePath();g.fill();g.stroke();
+    g.beginPath();g.rect(.2,8.6,5.6,1.3);g.fill();g.stroke();g.beginPath();g.rect(2.45,9.9,1.1,2.2);g.fill();g.stroke();
+    g.beginPath();g.arc(3,12.5,.9,0,Math.PI*2);g.fill();g.stroke()},
+  arrow:g=>{g.beginPath();g.moveTo(3,-.5);g.lineTo(5.6,4.6);g.lineTo(3.6,3.9);g.lineTo(3.6,13);g.lineTo(2.4,13);g.lineTo(2.4,3.9);g.lineTo(.4,4.6);g.closePath();g.fill();g.stroke();
+    g.beginPath();g.moveTo(2.4,8.2);g.lineTo(.4,10.8);g.lineTo(.4,12.6);g.lineTo(2.4,10.6);g.moveTo(3.6,8.2);g.lineTo(5.6,10.8);g.lineTo(5.6,12.6);g.lineTo(3.6,10.6);g.fill();g.stroke()},
+  halberd:g=>{g.beginPath();g.moveTo(3,-1);g.lineTo(3.6,3.4);g.lineTo(3.6,13);g.lineTo(2.4,13);g.lineTo(2.4,3.4);g.closePath();g.fill();g.stroke();
+    g.beginPath();g.moveTo(2.4,3.8);g.lineTo(-.6,2.8);g.quadraticCurveTo(-1.6,5.8,-.6,8.6);g.lineTo(2.4,7.6);g.closePath();g.fill();g.stroke();
+    g.beginPath();g.moveTo(3.6,4.4);g.lineTo(6,5.6);g.lineTo(3.6,6.8);g.closePath();g.fill();g.stroke()},
+  horse:g=>{g.beginPath();g.moveTo(5.8,13);g.lineTo(6.1,7.6);g.quadraticCurveTo(6.1,3.4,4.8,1.6);g.lineTo(4.6,-.6);g.lineTo(3.8,1);g.quadraticCurveTo(2.6,1.2,1.6,3.2);
+    g.lineTo(-.1,6.6);g.quadraticCurveTo(-.5,7.8,.6,8.1);g.lineTo(1.6,7.7);g.quadraticCurveTo(2.6,7.1,3.2,7.9);g.quadraticCurveTo(2.6,10.6,2.4,13);g.closePath();g.fill();g.stroke();
+    g.fillStyle=g.strokeStyle;g.beginPath();g.arc(3.4,3.6,.45,0,Math.PI*2);g.fill()}
+});
+// Shape and finial by troop role (ConquerCombatAppearance troopRole); no role: square banner, ball.
+const STANDARD_STYLES=Object.freeze({
+  levySpear:Object.freeze({shape:'pennon',finial:'spear'}),
+  levyArcher:Object.freeze({shape:'forked',finial:'arrow'}),
+  infantry:Object.freeze({shape:'gonfalon',finial:'sword'}),
+  archer:Object.freeze({shape:'swallow',finial:'arrow'}),
+  manAtArms:Object.freeze({shape:'banner',finial:'halberd'}),
+  knight:Object.freeze({shape:'standard',finial:'horse'})
+});
+const STANDARD_DEFAULT_STYLE=Object.freeze({shape:'banner',finial:'ball'});
+const FINIAL_SIZE=.62;
+// The standard's role for a unit: its troop role, else its kind (a battle squad is pikemen: infantry).
+function heraldStandardRole(u){
+  if(!u)return null;
+  if(STANDARD_STYLES[u.troopRole])return u.troopRole;
+  return u.kind==='squad'||u.kind==='infantry'?'infantry':STANDARD_STYLES[u.kind]?u.kind:null;
+}
+function heraldStandardStyle(role){return STANDARD_STYLES[role]||STANDARD_DEFAULT_STYLE}
+function heraldStandardScale(regiment){return regiment?State.view.scale*.6:Math.min(1.45,Math.max(.55,State.view.scale))*HERALD_STANDARD_SIZE}
+// The arms a standard wears: the faction's (livery), else the realm's (State.heraldry, campaign data).
+function heraldStandardArms(livery){
+  if(livery)return livery.arms||{pattern:'perPale',c1:livery.main,c2:livery.alt,symbol:'none'};
+  return{...(window.ConquerHeraldryShapes?.DEFAULT||{c1:REIGN_COLOR_1,c2:REIGN_COLOR_2}),...(State.heraldry||{})};
+}
+// Room the standard takes around the herald's foot, in screen px at the current view: the cached
+// tiles' rectangle (settlement-combat-render.js standardTile). Wave and swing stay inside it.
+function heraldStandardExtent(regiment=false,role=null){
+  const scale=heraldStandardScale(regiment),shape=STANDARD_SHAPES[heraldStandardStyle(role).shape];
+  const reach=-soldierSpearHandX({x:0},5.4*militaryScale()),k=FINIAL_SIZE*scale;
+  // A hanging cloth's tails swing up to ~.19 W either side (layStandardCloth), past the mast too.
+  return{left:reach+shape.w*scale*(shape.hang?1.25:1)+2*scale+2,up:36*scale+14*k+2,
+    right:Math.max(0,3.3*k+.8*scale-reach,shape.hang?.21*shape.w*scale-reach:0)+2,down:2};
+}
+const standardPaths=new Map();
+function standardPath(d){let p=standardPaths.get(d);if(!p){p=new Path2D(d);standardPaths.set(d,p)}return p}
+// The arms on a box: the partition stretched over it, the charge fitted in its own box and cropped
+// to its viewBox like the SVG editor (settlement-heraldry.js symbolSvg). px: one screen pixel.
+function paintStandardArms(g,arms,box,charge,px){
+  const A={...(window.ConquerHeraldryShapes?.DEFAULT||{}),...(arms||{})};
+  g.fillStyle=A.c2||REIGN_COLOR_2;g.fillRect(box.x,box.y,box.w,box.h);
+  const d=window.ConquerHeraldryShapes?window.ConquerHeraldryShapes.PATTERNS[A.pattern]:'M0 0H50V100H0Z';
+  if(d){g.save();g.translate(box.x,box.y);g.scale(box.w/100,box.h/100);g.fillStyle=A.c1||REIGN_COLOR_1;g.fill(standardPath(d));g.restore()}
+  const sym=A.symbol&&(window.CONQUER_HERALDRY_SYMBOLS||[]).find(s=>s.id===A.symbol);
+  const src=sym&&window.CONQUER_HERALDRY_SOURCES?.[sym.source];
+  if(!charge||!src?.path||!Array.isArray(sym.viewBox)||sym.viewBox.length!==4)return;
+  const [bx,by,bw,bh]=sym.viewBox,s=Math.min(charge.w/bw,charge.h/bh);
+  const ox=charge.x+(charge.w-bw*s)/2,oy=charge.y+(charge.h-bh*s)/2,path=standardPath(src.path);
+  g.save();g.beginPath();g.rect(ox,oy,bw*s,bh*s);g.clip();
+  g.translate(ox,oy);g.scale(s,s);g.translate(-bx,-by);
+  g.fillStyle=A.c3;g.fill(path);
+  g.strokeStyle=A.c4;g.lineJoin='round';g.lineCap='round';g.lineWidth=Math.max(.55*px,charge.h*.028)/s;g.stroke(path);
+  g.restore();
+}
+// The flat cloth at the target's resolution (dens px per screen px): arms clipped to the shape,
+// fold light and shade (they depend on the run along the fly only), hem. One scratch canvas.
+// The flat cloth with its arms and hem, painted once per shape, arms and pixel size: the charge is the
+// costly part (0.3-1 ms a standard, 10/12/2026), the nine quantised sways of the cached tiles reuse it.
+const standardFlatCloths=new Map(),STANDARD_FLAT_CLOTHS_MAX=96;
+function standardFlatCloth(shapeKey,shape,W,H,arms,scale,dens){
+  const cw=Math.ceil(W*dens)+2,ch=Math.ceil(H*dens)+2;
+  const key=[shapeKey,cw,ch,dens,(+scale).toFixed(4),JSON.stringify(arms)].join('|');
+  let c=standardFlatCloths.get(key);
+  if(c){standardFlatCloths.delete(key);standardFlatCloths.set(key,c);return c}
+  c=document.createElement('canvas');c.width=cw;c.height=ch;
+  const cg=c.getContext('2d');
+  cg.setTransform(dens,0,0,dens,1,1);
+  cg.save();cg.beginPath();shape.trace(cg,W,H);cg.clip();
+  const [fx,fy,fw,fh]=shape.charge;
+  paintStandardArms(cg,arms,{x:0,y:0,w:W,h:H},{x:fx*W,y:fy*H,w:fw*W,h:fh*H},1/dens);
+  cg.restore();
+  cg.beginPath();shape.trace(cg,W,H);cg.strokeStyle='rgba(40,28,16,.55)';cg.lineWidth=Math.max(.5/dens,.18*scale);cg.stroke();
+  if(standardFlatCloths.size>=STANDARD_FLAT_CLOTHS_MAX)standardFlatCloths.delete(standardFlatCloths.keys().next().value);
+  standardFlatCloths.set(key,c);return c;
+}
+// The flat cloth of this sway: the cached arms with the fold light and shade (they depend on the run
+// along the fly, or down a hanging cloth, only). One scratch canvas.
+let standardClothCanvas=null;
+function paintStandardCloth(shapeKey,shape,W,H,arms,sway,scale,dens){
+  if(typeof document==='undefined'||typeof Path2D==='undefined')return null;
+  const flat=standardFlatCloth(shapeKey,shape,W,H,arms,scale,dens),cw=flat.width,ch=flat.height;
+  const c=standardClothCanvas||(standardClothCanvas=document.createElement('canvas'));
+  if(c.width<cw||c.height<ch){c.width=Math.max(c.width,cw);c.height=Math.max(c.height,ch)}
+  const cg=c.getContext('2d');
+  cg.setTransform(1,0,0,1,0,0);cg.clearRect(0,0,cw+1,ch+1);cg.drawImage(flat,0,0);
+  const N=standardStrips(shape.hang?H:W,dens);
+  cg.save();cg.globalCompositeOperation='source-atop';
+  for(let i=0;i<N;i++){
+    const t=(i+.5)/N,shade=shape.hang?.14*t*Math.cos(t*4-sway*2.4):.22*(1-t)*Math.cos((1-t)*4.6-sway*2.6);
+    if(Math.abs(shade)<=.02)continue;
+    cg.globalAlpha=Math.min(.35,Math.abs(shade));cg.fillStyle=shade>0?'#fff6dc':'#1c140c';
+    if(shape.hang)cg.fillRect(0,Math.floor(i*ch/N),cw,Math.ceil(ch/N)+1);
+    else cg.fillRect(Math.floor(i*cw/N),0,Math.ceil(cw/N)+1,ch);
+  }
+  cg.restore();
+  return{canvas:c,cw,ch,dens};
+}
+function standardStrips(length,dens){return Math.max(8,Math.min(96,Math.ceil(length*dens/2)))}
+// Lays the flat cloth in strips (1 source px of overlap): a flying cloth in columns raised by the
+// ships' wave, a hanging one in rows swung sideways.
+function layStandardCloth(g,cloth,shape,mastX,top,W,H,sway){
+  const {canvas,cw,ch,dens}=cloth,o=1/dens,N=standardStrips(shape.hang?H:W,dens);
+  for(let i=0;i<N;i++){
+    const t=(i+.5)/N;
+    if(shape.hang){
+      const y0=i*ch/N,sh=Math.min(ch-y0,ch/N+1),dx=W*(.14*sway*t*t+.05*t*Math.sin(t*4-sway*2.4));
+      g.drawImage(canvas,0,y0,cw,sh,mastX-W+dx-o,top+y0*o-o,cw*o,sh*o);
+    }else{
+      const x0=i*cw/N,sw=Math.min(cw-x0,cw/N+1),u=1-t;
+      const dy=H*(.08*u*u+.13*u*Math.sin(u*4.6-sway*2.6)+.06*sway*u);
+      g.drawImage(canvas,x0,0,sw,ch,mastX-W+x0*o-o,top+dy-o,sw*o,ch*o);
+    }
+  }
+}
+function drawStandardFinial(g,key,mastX,mastTop,scale){
+  const k=FINIAL_SIZE*scale;
+  g.save();g.translate(mastX-3*k,mastTop-12.4*k);g.scale(k,k);
+  g.fillStyle='#d6b35f';g.strokeStyle='#3d2c14';g.lineWidth=Math.max(.7/k,.5);g.lineJoin='round';
+  (STANDARD_FINIALS[key]||STANDARD_FINIALS.ball)(g);
+  g.restore();
+}
 // sway (optional): the cloth's sway in [-1, 1] instead of the one derived from wavePhase and id
 // (the combat overlay passes it quantised, to reuse cached standards: settlement-combat-render.js).
+// role: the troop role (heraldStandardRole), for the shape and the finial.
 function heraldStandardWave(id,wavePhase=0){return Math.sin(wavePhase+(peasantHash(id)%1000)*.00628)}
-function drawHeraldStandard(g,base,id,wavePhase=0,livery=null,regiment=false,sway=null){
-  const scale=regiment?State.view.scale*.6:Math.min(1.45,Math.max(.55,State.view.scale))*HERALD_STANDARD_SIZE;
-  const mastX=soldierSpearHandX(base,5.4*militaryScale()),mastTop=base.y-36*scale;
-  const width=14*scale,height=19*scale;
-  const wave=(Number.isFinite(sway)?sway:heraldStandardWave(id,wavePhase))*1.1*scale;
-  const topRight={x:mastX,y:mastTop+2*scale};
-  const topLeft={x:mastX-width,y:topRight.y+wave};
-  const bottomRight={x:topRight.x,y:topRight.y+height};
-  const bottomLeft={x:topLeft.x,y:topLeft.y+height};
-  const cloth=()=>{g.beginPath();g.moveTo(topLeft.x,topLeft.y);g.lineTo(topRight.x,topRight.y);
-    g.lineTo(bottomRight.x,bottomRight.y);g.lineTo(bottomLeft.x,bottomLeft.y);g.closePath()};
+function drawHeraldStandard(g,base,id,wavePhase=0,livery=null,regiment=false,sway=null,role=null){
+  const scale=heraldStandardScale(regiment),style=heraldStandardStyle(role),shape=STANDARD_SHAPES[style.shape];
+  const mastX=soldierSpearHandX(base,5.4*militaryScale()),mastTop=base.y-36*scale,top=mastTop+2*scale;
+  const W=shape.w*scale,H=shape.h*scale,s=Number.isFinite(sway)?sway:heraldStandardWave(id,wavePhase);
+  const m=g.getTransform?.(),dens=m?Math.max(1,Math.min(4,Math.hypot(m.a,m.b))):1;
+  const arms=heraldStandardArms(livery);
   g.save();
-  g.strokeStyle='#705038';g.lineWidth=Math.max(1,1.5*scale);
+  g.strokeStyle='#705038';g.lineWidth=Math.max(1,1.5*scale);g.lineCap='round';
   g.beginPath();g.moveTo(mastX,base.y-2*scale);g.lineTo(mastX,mastTop);g.stroke();
-  g.save();cloth();g.clip();
-  const herald=livery?{c1:livery.main,c2:livery.alt}:State.heraldry||{},clothTop=Math.min(topLeft.y,topRight.y),clothH=height+Math.abs(wave);
-  if(livery||!window.__conquerHeraldryCanvas?.paint(g,topLeft.x,clothTop,width,clothH)){
-    g.fillStyle=herald.c1||REIGN_COLOR_1;g.fillRect(topLeft.x,clothTop,width,clothH);
-    g.fillStyle=herald.c2||REIGN_COLOR_2;g.fillRect(topLeft.x+width/2,clothTop,width/2,clothH);
+  const cloth=paintStandardCloth(style.shape,shape,W,H,arms,s,scale,dens);
+  if(cloth)layStandardCloth(g,cloth,shape,mastX,top,W,H,s);
+  else{
+    // No canvas to paint on (headless checks): the shape in the arms' two colours.
+    g.save();g.translate(mastX-W,top);g.beginPath();shape.trace(g,W,H);g.fillStyle=arms.c2||REIGN_COLOR_2;g.fill();
+    g.clip();g.fillStyle=arms.c1||REIGN_COLOR_1;g.fillRect(0,0,W/2,H);g.restore();
   }
-  g.restore();
-  g.strokeStyle='#e0d3b1';g.lineWidth=Math.max(.7,.85*scale);cloth();g.stroke();
-  g.fillStyle='#c6a461';g.beginPath();g.arc(mastX,mastTop,Math.max(1,1.1*scale),0,Math.PI*2);g.fill();
+  if(shape.hang){
+    g.strokeStyle='#705038';g.lineWidth=Math.max(1,1.1*scale);
+    g.beginPath();g.moveTo(mastX+.6*scale,top);g.lineTo(mastX-W-1.2*scale,top);g.stroke();
+    g.fillStyle='#c6a461';g.beginPath();g.arc(mastX-W-1.2*scale,top,Math.max(.6,.6*scale),0,Math.PI*2);g.fill();
+  }
+  drawStandardFinial(g,style.finial,mastX,mastTop,scale);
   g.restore();
 }
 // L3 man-at-arms (product owner, 17/11/2026): between the levy and the knight. Fights on foot,

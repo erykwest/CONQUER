@@ -1,4 +1,13 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-10 — HERALDIC-STANDARDS · Stendardi araldici dei reggimenti
+
+- [x] Arme completa con la carica sugli stendardi (regno da `State.heraldry`, nemici dalla fazione).
+- [x] Forma del drappo per ruolo e icona dorata in cima all'asta (tavola 09/12, colonna A).
+- [x] Onda presa dalle bandiere delle navi; stendardi sempre tile in cache.
+- [x] Voci nel Lab (8 viste per ruolo, arme delle fazioni) e regressione.
+- [ ] Decidere se a zoom 1,6 ingrandire solo l'icona in cima all'asta (oggi ~3 px, si legge da zoom 3).
+- [ ] Arme per le fazioni future (PVP, regni del mondo): `configureFactions` accetta già `livery.arms`.
+
 ## 2026-12-04 — DEV-MENU · Menù DEV riorganizzato
 
 - [x] Sezioni collassabili, testi superflui rimossi, funzioni raggruppate.

@@ -56,6 +56,11 @@
     // The in-game 2D horse (settlement-animals.js) and everything that rides or pulls with it.
     ['horse2d','Cavallo 2D (passo)','Fauna','Cavalli 2D'],['horse2dGraze','Cavallo 2D (pascola)','Fauna','Cavalli 2D'],
     ['knight2d','Cavaliere a cavallo 2D','Truppe','Cavalli 2D'],['messenger2d','Messaggero a cavallo 2D','Truppe','Cavalli 2D'],
+    // HERALDIC STANDARDS (09/12/2026): each role's regiment standard, realm's arms, in the eight views
+    // of its bearer (the herald's card turns), and every shape in the factions' arms.
+    ...[['levySpear','leve · lancia'],['levyArcher','leve · arco'],['infantry','fanteria / picche'],['archer','arcieri'],['manAtArms',"uomini d'arme"],['knight','cavalleria']]
+      .map(([k,name])=>['standard8:'+k,'Stendardo '+name+' · 8 viste','Truppe','Stendardi dei reggimenti']),
+    ['standards:factions','Stendardi · arme delle fazioni','Truppe','Stendardi dei reggimenti'],
     // The 8 views (settlement-mounted2d.js drawView; off-profile views from tools/blender/mounted_views.py).
     ['knight8views','Cavaliere a cavallo · 8 viste','Truppe','Cavalli 2D'],['messenger8views','Messaggero a cavallo · 8 viste','Truppe','Cavalli 2D'],
     ['cart8views','Carretto · 8 viste','Veicoli','Carri'],['wagon8views','Carro · 8 viste','Veicoli','Carri'],['coach8views','Carrozza · 8 viste','Veicoli','Carri'],
@@ -586,7 +591,7 @@
           const p={x:w*(.125+.25*(i%4)),y:h*(i<4?.44:.92)},unit={id:'asset-lab-'+type,engaged:false};
           CA.drawFigure(p,0,type,unit.id,0,null,CA.pose(unit,0),view);
           if(type==='herald'){
-            const t=footTurn(view),base={x:p.x,y:p.y},draw=()=>drawHeraldStandard(g,base,'lab-herald',0);
+            const t=footTurn(view),base={x:p.x,y:p.y},draw=()=>drawHeraldStandard(g,base,'lab-herald',0,null,false,null,'infantry');
             if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
           }
         });
@@ -594,6 +599,38 @@
         console.warn('Asset Lab foot views could not render',subject,error);
         placeholder(canvas,'ANTEPRIMA DAL LAB');
       }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject.startsWith('standard8:')){
+      // HERALDIC STANDARDS: two rows of four (E SE S SW / W NW N NE), at the battle's proportions
+      // (regiment standard = zoom x .6, the herald ~1/3 of it); the knight's standard alone (he rides).
+      const role=subject.slice(10),CA=window.ConquerCombatAnim;
+      try{
+        ctx=g;State.view.scale=Math.min(w*.0062,h*.0124);   // the longest cloth (cavalry) stays in its cell
+        FOOT_VIEW_NAMES.forEach((view,i)=>{
+          const p={x:w*(.125+.25*(i%4)),y:h*(i<4?.46:.94)},unit={id:'asset-lab-herald',engaged:false};
+          if(role!=='knight')CA.drawFigure(p,0,'herald',unit.id,0,null,CA.pose(unit,0),view);
+          const t=footTurn(view),draw=()=>drawHeraldStandard(g,{x:p.x,y:p.y},'lab-standard',0,null,true,.25,role);
+          if(t)withFootCard(g,t,p.x,5.4*militaryScale()*.1,draw);else draw();
+        });
+      }catch(error){
+        console.warn('Asset Lab standard views could not render',subject,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject==='standards:factions'){
+      // Rows: the realm's arms (State.heraldry), the DEV enemy and the outlaws (ConquerCombatRules
+      // liveries with their arms); columns: the six roles' shapes and finials.
+      const roles=['levySpear','levyArcher','infantry','archer','manAtArms','knight'],rules=window.ConquerCombatRules;
+      const rows=[null,rules?.liveryOf('dev_hostile')||{main:'#171716',alt:'#2f5fb3'},rules?.liveryOf('outlaw')||{main:'#4a5233',alt:'#7a6446'}];
+      try{
+        State.view.scale=Math.min(w*.0078,h*.0105);
+        rows.forEach((livery,r)=>roles.forEach((role,c)=>drawHeraldStandard(g,{x:w*(.13+c*.162),y:h*(.31+r*.33)},'lab-standard',0,livery,true,(c%3-1)*.25,role)));
+      }catch(error){
+        console.warn('Asset Lab standards could not render',subject,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{State.view.scale=oldScale}
       return;
     }
     try{

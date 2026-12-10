@@ -28,10 +28,21 @@
   // A PVP team can supply its own palette / emblems later.
   const FACTIONS={
     realm:{livery:null},
-    dev_hostile:{livery:{main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e'}},
-    // Outlaws wear no colours of a lord: undyed wool and forest green.
-    outlaw:{livery:{main:'#4a5233',alt:'#7a6446',mainDark:'#2c3120',altDark:'#4c3e2b'}}
+    // arms: the faction's coat on its regiment standards (heraldry {pattern,c1,c2,symbol,c3,c4},
+    // heraldry-shapes.js / heraldry-symbols.js), in its livery colours (standards board, 09/12/2026).
+    dev_hostile:{livery:{main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e',
+      arms:{pattern:'perPale',c1:'#171716',c2:'#2f5fb3',symbol:'raven',c3:'#e8dcc0',c4:'#111111'}}},
+    // Outlaws wear no colours of a lord: undyed wool and forest green; a bear on their own rag.
+    outlaw:{livery:{main:'#4a5233',alt:'#7a6446',mainDark:'#2c3120',altDark:'#4c3e2b',
+      arms:{pattern:'chevron',c1:'#7a6446',c2:'#4a5233',symbol:'bear',c3:'#1d1a12',c4:'#d8c9a4'}}}
   };
+  const HEX=/^#[0-9a-f]{6}$/i;
+  // Optional arms of a configured faction: a partition id, four colours and a charge id (or 'none').
+  function validArms(a){
+    if(!a||typeof a!=='object'||typeof a.pattern!=='string'||!/^[a-zA-Z0-9]{1,24}$/.test(a.pattern))return null;
+    if(!['c1','c2','c3','c4'].every(k=>HEX.test(a[k]))||typeof a.symbol!=='string'||!/^[a-z-]{1,32}$/.test(a.symbol))return null;
+    return{pattern:a.pattern,c1:a.c1,c2:a.c2,c3:a.c3,c4:a.c4,symbol:a.symbol};
+  }
   const shots=[],meleeFlashes=[],stones=[];
   let elapsed=0;
   let attackTimers=new WeakMap();
@@ -53,8 +64,10 @@
     for(const [id,entry] of Object.entries(data||{})){
       if(!/^[a-zA-Z0-9_-]{1,48}$/.test(id)||!entry||typeof entry!=='object')continue;
       const l=entry.livery;
-      if(l&&['main','alt'].every(k=>typeof l[k]==='string'&&/^#[0-9a-f]{6}$/i.test(l[k]))){
-        FACTIONS[id]={livery:{main:l.main,alt:l.alt,mainDark:l.mainDark||l.main,altDark:l.altDark||l.alt}};
+      if(l&&['main','alt'].every(k=>typeof l[k]==='string'&&HEX.test(l[k]))){
+        const livery={main:l.main,alt:l.alt,mainDark:l.mainDark||l.main,altDark:l.altDark||l.alt},arms=validArms(l.arms);
+        if(arms)livery.arms=arms;
+        FACTIONS[id]={livery};
       }
     }
   }
