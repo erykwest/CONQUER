@@ -158,15 +158,22 @@
   // zoom, all 28 standards were repainted at every wheel step).
   // Heraldic standards (09/12/2026): the troop role picks the cloth shape and the finial, so it is part
   // of the key; up to 6 roles x 2 sides x 9 sways per zoom tier, hence the larger cap.
-  const standardTiles=new Map(),STANDARD_SWAYS=4,STANDARD_TILES_MAX=512;
+  // A heraldic bake costs ~0.5 ms (arms, folds, wave strips): crossing a zoom tier at the CAMPAL opening
+  // baked 26 at once (+13 ms in one frame, 10/12/2026). At most STANDARD_BAKES_PER_FRAME new tiles a
+  // frame; the other standards show their last tile, scaled, until their turn.
+  const standardTiles=new Map(),standardLatest=new Map(),STANDARD_SWAYS=4,STANDARD_TILES_MAX=512,STANDARD_BAKES_PER_FRAME=6;
+  let standardBakes=0;
   const zoomTier=s=>Math.pow(2,Math.ceil(Math.log2(Math.max(s,.05))*4-1e-6)/4);
   function standardTile(id,livery,regiment,role=null){
     if(typeof heraldStandardWave!=='function'||typeof document==='undefined')return null;
     const sway=Math.round(heraldStandardWave(id,visualCycleDay()*18)*STANDARD_SWAYS)/STANDARD_SWAYS;
     const density=Math.max(1,Math.min(devicePixelRatio||1,2)),s=zoomTier(Math.max(State.view.scale,.2));
-    const key=[sway,JSON.stringify(livery),regiment,role,livery?'':JSON.stringify(State.heraldry||null),s,density].join('|');
+    const look=[sway,JSON.stringify(livery),regiment,role,livery?'':JSON.stringify(State.heraldry||null),density].join('|'),key=look+'|'+s;
     let tile=standardTiles.get(key);
-    if(tile){standardTiles.delete(key);standardTiles.set(key,tile);return tile}
+    if(tile){standardTiles.delete(key);standardTiles.set(key,tile);standardLatest.set(look,tile);return tile}
+    const stale=standardLatest.get(look);
+    if(stale&&standardBakes>=STANDARD_BAKES_PER_FRAME)return stale;
+    standardBakes++;
     const view=State.view;
     try{
       State.view={...view,scale:s};
@@ -176,10 +183,13 @@
       const canvas=document.createElement('canvas');canvas.width=Math.ceil(w*density);canvas.height=Math.ceil(h*density);
       const tg=canvas.getContext('2d');tg.scale(density,density);
       drawHeraldStandard(tg,{x:ox,y:oy},id,0,livery,regiment,sway,role);
-      tile={canvas,ox,oy,w,h,s};
+      tile={canvas,ox,oy,w,h,s,look};
     }finally{State.view=view}
-    if(standardTiles.size>=STANDARD_TILES_MAX)standardTiles.delete(standardTiles.keys().next().value);
-    standardTiles.set(key,tile);return tile;
+    if(standardTiles.size>=STANDARD_TILES_MAX){
+      const [oldKey,old]=standardTiles.entries().next().value;standardTiles.delete(oldKey);
+      if(standardLatest.get(old.look)===old)standardLatest.delete(old.look);
+    }
+    standardTiles.set(key,tile);standardLatest.set(look,tile);return tile;
   }
   function drawSquadStandard(p,id,z=.08,view='S',livery=null,regiment=false,role=null){
     const base=w2s(p,z),t=typeof footTurn==='function'?footTurn(view):null;
@@ -427,6 +437,7 @@
     ({combat,selected,selectedIds,selectionDrag}=readState());
     if(!combat)return;
     const overlayStart=performance.now();
+    standardBakes=0;
     const rect=wrap.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
     if(canvasLayer.width!==Math.round(rect.width*d)||canvasLayer.height!==Math.round(rect.height*d)){
       canvasLayer.width=Math.round(rect.width*d);canvasLayer.height=Math.round(rect.height*d);

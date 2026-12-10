@@ -73,10 +73,10 @@ assert.equal(W.ConquerCombatRules.liveryOf('red').arms.symbol,'bear','configured
 assert.equal(W.ConquerCombatRules.liveryOf('bad').arms,undefined,'invalid configured arms are dropped');
 
 // 3. The charge is painted on the cloth (no SVG raster), in c3, for the realm and for enemies.
-function paint(sandbox,role,livery=null,regiment=true,scale=1.6){
+function paint(sandbox,role,livery=null,regiment=true,scale=1.6,sway=.5){
   sandbox.State.view.scale=scale;sandbox.clothContexts.length=0;
   const g=trackingContext();sandbox.box.__g=g;sandbox.box.__l=livery;
-  sandbox.run(`drawHeraldStandard(__g,{x:200,y:300},'reg-1',0,__l,${regiment},.5,${JSON.stringify(role)})`);
+  sandbox.run(`drawHeraldStandard(__g,{x:200,y:300},'reg-1',0,__l,${regiment},${sway},${JSON.stringify(role)})`);
   return{g,cloth:sandbox.clothContexts.flatMap(c=>c.calls)};
 }
 const symbolPath=id=>{const s=W.CONQUER_HERALDRY_SYMBOLS.find(x=>x.id===id);return W.CONQUER_HERALDRY_SOURCES[s.source].path};
@@ -95,12 +95,21 @@ for(const role of roles){
 assert.doesNotMatch(read('settlement-population-figures.js').match(/function drawHeraldStandard[\s\S]*?\n}\n/)[0],/__conquerHeraldryCanvas/,
   'the standard does not wait for the SVG heraldry raster');
 
-// 4. Everything drawn stays inside heraldStandardExtent: the cached tile never clips cloth or finial.
-for(const regiment of [true,false])for(const scale of [.5,1.6,4,12])for(const role of [...roles,null]){
-  const {g}=paint(S,role,null,regiment,scale);
+// The arms (the costly charge) are painted once per shape, arms and size: the nine quantised sways
+// of the cached tiles reuse that flat cloth.
+{
+  const F=figuresSandbox();let charges=0;
+  for(let k=-4;k<=4;k++){const {cloth}=paint(F,'knight',null,true,3,k/4);charges+=cloth.filter(c=>c[0]==='fill'&&c[1]===symbolPath('lion')).length}
+  assert.equal(charges,1,'one arms painting for the nine sways');
+}
+
+// 4. Everything drawn stays inside heraldStandardExtent at every sway the tiles use: the cached tile
+//    never clips cloth, swinging tails or finial.
+for(const regiment of [true,false])for(const scale of [.5,1.6,4,12])for(const role of [...roles,null])for(const sway of [-1,-.5,0,.5,1]){
+  const {g}=paint(S,role,null,regiment,scale,sway);
   S.State.view.scale=scale;S.box.__r=role;
   const e=S.run(`heraldStandardExtent(${regiment},__r)`),b=g.box;
-  const tag=`${role} regiment=${regiment} scale=${scale}`;
+  const tag=`${role} regiment=${regiment} scale=${scale} sway=${sway}`;
   assert.ok([b.x0,b.x1,b.y0,b.y1].every(Number.isFinite)&&b.y1-b.y0>30*S.run(`heraldStandardScale(${regiment})`),tag+': the standard was traced');
   assert.ok(b.x0>=200-e.left-1e-6&&b.x1<=200+e.right+1e-6,tag+': inside the tile horizontally '+JSON.stringify({b,e}));
   assert.ok(b.y0>=300-e.up-1e-6&&b.y1<=300+e.down+1e-6,tag+': inside the tile vertically '+JSON.stringify({b,e}));
@@ -128,5 +137,24 @@ for(const regiment of [true,false])for(const scale of [.5,1.6,4,12])for(const ro
   const tier=bakes.length;assert.ok(tier>first,'a new zoom tier bakes its own tiles');
   q.State.view.scale=1.15;q.renderer.renderOverlay();
   assert.equal(bakes.length,tier,'within a zoom tier the tiles are reused');
+}
+// 6. Crossing a zoom tier bakes at most 6 new standards a frame; the rest keep their last tile, scaled,
+//    and get theirs on the next frames (no single-frame hitch with many regiments on screen).
+{
+  const {fixture}=require('./combat-render-regression.cjs');
+  const q=fixture(),bakes=[];
+  Object.assign(q.sandbox,{heraldStandardWave:id=>((+id.slice(1))%9-4)/4,heraldStandardRole:u=>u.troopRole||null,
+    heraldStandardExtent:()=>({left:40,up:60,right:6,down:2}),drawHeraldStandard:(g,base,id)=>bakes.push(id)});
+  q.combat.units=Array.from({length:9},(_,i)=>({id:'D'+i,troopRole:'infantry',kind:'infantry',x:5+i*.1,y:5,regimentId:'D'+i,standardBearer:true}));
+  q.renderer.renderOverlay();
+  assert.equal(bakes.length,9,'standards with no tile yet are all baked at once');
+  bakes.length=0;q.trace.length=0;q.State.view.scale=1.1;q.renderer.renderOverlay();
+  assert.equal(bakes.length,6,'a tier crossing bakes at most 6 tiles a frame');
+  const drawn=q.trace.filter(t=>t[0]==='drawImage').length;
+  assert.equal(drawn,9,'standards waiting for their tile still show the previous one');
+  bakes.length=0;q.renderer.renderOverlay();
+  assert.equal(bakes.length,3,'the rest are baked on the next frame');
+  bakes.length=0;q.renderer.renderOverlay();
+  assert.equal(bakes.length,0,'then nothing is baked any more');
 }
 console.log('heraldic standards regression: ok');

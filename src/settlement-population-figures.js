@@ -678,8 +678,9 @@ function heraldStandardArms(livery){
 function heraldStandardExtent(regiment=false,role=null){
   const scale=heraldStandardScale(regiment),shape=STANDARD_SHAPES[heraldStandardStyle(role).shape];
   const reach=-soldierSpearHandX({x:0},5.4*militaryScale()),k=FINIAL_SIZE*scale;
+  // A hanging cloth's tails swing up to ~.19 W either side (layStandardCloth), past the mast too.
   return{left:reach+shape.w*scale*(shape.hang?1.25:1)+2*scale+2,up:36*scale+14*k+2,
-    right:Math.max(0,3.3*k+.8*scale-reach)+2,down:2};
+    right:Math.max(0,3.3*k+.8*scale-reach,shape.hang?.21*shape.w*scale-reach:0)+2,down:2};
 }
 const standardPaths=new Map();
 function standardPath(d){let p=standardPaths.get(d);if(!p){p=new Path2D(d);standardPaths.set(d,p)}return p}
@@ -703,21 +704,37 @@ function paintStandardArms(g,arms,box,charge,px){
 }
 // The flat cloth at the target's resolution (dens px per screen px): arms clipped to the shape,
 // fold light and shade (they depend on the run along the fly only), hem. One scratch canvas.
-let standardClothCanvas=null;
-function paintStandardCloth(shape,W,H,arms,sway,scale,dens){
-  if(typeof document==='undefined'||typeof Path2D==='undefined')return null;
+// The flat cloth with its arms and hem, painted once per shape, arms and pixel size: the charge is the
+// costly part (0.3-1 ms a standard, 10/12/2026), the nine quantised sways of the cached tiles reuse it.
+const standardFlatCloths=new Map(),STANDARD_FLAT_CLOTHS_MAX=96;
+function standardFlatCloth(shapeKey,shape,W,H,arms,scale,dens){
   const cw=Math.ceil(W*dens)+2,ch=Math.ceil(H*dens)+2;
-  const c=standardClothCanvas||(standardClothCanvas=document.createElement('canvas'));
-  if(c.width<cw||c.height<ch){c.width=Math.max(c.width,cw);c.height=Math.max(c.height,ch)}
+  const key=[shapeKey,cw,ch,dens,(+scale).toFixed(4),JSON.stringify(arms)].join('|');
+  let c=standardFlatCloths.get(key);
+  if(c){standardFlatCloths.delete(key);standardFlatCloths.set(key,c);return c}
+  c=document.createElement('canvas');c.width=cw;c.height=ch;
   const cg=c.getContext('2d');
-  cg.setTransform(1,0,0,1,0,0);cg.clearRect(0,0,cw+1,ch+1);
   cg.setTransform(dens,0,0,dens,1,1);
   cg.save();cg.beginPath();shape.trace(cg,W,H);cg.clip();
   const [fx,fy,fw,fh]=shape.charge;
   paintStandardArms(cg,arms,{x:0,y:0,w:W,h:H},{x:fx*W,y:fy*H,w:fw*W,h:fh*H},1/dens);
   cg.restore();
+  cg.beginPath();shape.trace(cg,W,H);cg.strokeStyle='rgba(40,28,16,.55)';cg.lineWidth=Math.max(.5/dens,.18*scale);cg.stroke();
+  if(standardFlatCloths.size>=STANDARD_FLAT_CLOTHS_MAX)standardFlatCloths.delete(standardFlatCloths.keys().next().value);
+  standardFlatCloths.set(key,c);return c;
+}
+// The flat cloth of this sway: the cached arms with the fold light and shade (they depend on the run
+// along the fly, or down a hanging cloth, only). One scratch canvas.
+let standardClothCanvas=null;
+function paintStandardCloth(shapeKey,shape,W,H,arms,sway,scale,dens){
+  if(typeof document==='undefined'||typeof Path2D==='undefined')return null;
+  const flat=standardFlatCloth(shapeKey,shape,W,H,arms,scale,dens),cw=flat.width,ch=flat.height;
+  const c=standardClothCanvas||(standardClothCanvas=document.createElement('canvas'));
+  if(c.width<cw||c.height<ch){c.width=Math.max(c.width,cw);c.height=Math.max(c.height,ch)}
+  const cg=c.getContext('2d');
+  cg.setTransform(1,0,0,1,0,0);cg.clearRect(0,0,cw+1,ch+1);cg.drawImage(flat,0,0);
   const N=standardStrips(shape.hang?H:W,dens);
-  cg.save();cg.setTransform(1,0,0,1,0,0);cg.globalCompositeOperation='source-atop';
+  cg.save();cg.globalCompositeOperation='source-atop';
   for(let i=0;i<N;i++){
     const t=(i+.5)/N,shade=shape.hang?.14*t*Math.cos(t*4-sway*2.4):.22*(1-t)*Math.cos((1-t)*4.6-sway*2.6);
     if(Math.abs(shade)<=.02)continue;
@@ -726,7 +743,6 @@ function paintStandardCloth(shape,W,H,arms,sway,scale,dens){
     else cg.fillRect(Math.floor(i*cw/N),0,Math.ceil(cw/N)+1,ch);
   }
   cg.restore();
-  cg.beginPath();shape.trace(cg,W,H);cg.strokeStyle='rgba(40,28,16,.55)';cg.lineWidth=Math.max(.5/dens,.18*scale);cg.stroke();
   return{canvas:c,cw,ch,dens};
 }
 function standardStrips(length,dens){return Math.max(8,Math.min(96,Math.ceil(length*dens/2)))}
@@ -766,7 +782,7 @@ function drawHeraldStandard(g,base,id,wavePhase=0,livery=null,regiment=false,swa
   g.save();
   g.strokeStyle='#705038';g.lineWidth=Math.max(1,1.5*scale);g.lineCap='round';
   g.beginPath();g.moveTo(mastX,base.y-2*scale);g.lineTo(mastX,mastTop);g.stroke();
-  const cloth=paintStandardCloth(shape,W,H,arms,s,scale,dens);
+  const cloth=paintStandardCloth(style.shape,shape,W,H,arms,s,scale,dens);
   if(cloth)layStandardCloth(g,cloth,shape,mastX,top,W,H,s);
   else{
     // No canvas to paint on (headless checks): the shape in the arms' two colours.
