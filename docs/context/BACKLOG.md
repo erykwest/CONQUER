@@ -2540,6 +2540,14 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-11-26 — THREAT-ALERTS-261126 · Minacce nel centro avvisi
+
+**FATTO sul branch `fix/threat-alerts-261126`, NON MERGE.**
+
+- [x] Banner delle minacce sostituito dal centro avvisi, con «Vai» e ×.
+- [x] Causa `open` per la sete: avviso «Insediamento non chiuso / protetto».
+- [ ] Verifica in gioco dell'avviso con una cinta reale e un nemico nei paraggi.
+
 ## 2026-12-02 — CAMPAL-BATTLE · Scenario DEV e prestazioni
 
 **FATTO sul branch `feature/combat-formation`, NON MERGE.**
