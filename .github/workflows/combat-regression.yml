@@ -18,6 +18,9 @@ on:
       - 'src/settlement-mounted2d.js'
       - 'qa/*combat*'
       - 'qa/*battle*'
+      - 'qa/*formation*'
+      - 'src/combat-formation/**'
+      - 'src/dev-campal-battle.js'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -41,7 +44,10 @@ on:
       - 'qa/threats-regression.cjs'
       - 'src/settlement-gore.js'
       - 'qa/gore-regression.cjs'
+      - 'src/settlement-lod.js'
+      - 'qa/lod-motion-regression.cjs'
       - 'qa/melee-outnumbered-regression.cjs'
+      - 'qa/archer-cadence-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -69,6 +75,9 @@ on:
       - 'src/settlement-wall*.js'
       - 'qa/*combat*'
       - 'qa/*battle*'
+      - 'qa/*formation*'
+      - 'src/combat-formation/**'
+      - 'src/dev-campal-battle.js'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -82,7 +91,10 @@ on:
       - 'qa/threats-regression.cjs'
       - 'src/settlement-gore.js'
       - 'qa/gore-regression.cjs'
+      - 'src/settlement-lod.js'
+      - 'qa/lod-motion-regression.cjs'
       - 'qa/melee-outnumbered-regression.cjs'
+      - 'qa/archer-cadence-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -108,12 +120,19 @@ jobs:
           node --check src/settlement-outlaws.js
           node --check src/settlement-threats.js
           node --check src/settlement-gore.js
+          node --check src/combat-formation/formation-core.js
+          node --check src/combat-formation/formation-game.js
+          node --check src/dev-campal-battle.js
+          node qa/webgl-error-poll-regression.cjs
       - name: Rendering boundaries and combat behavior
         run: |
           node qa/combat-render-regression.cjs
+          node qa/combat-engage-regression.cjs
           node qa/combat-anim-regression.cjs
           node qa/combat-figures-roles-regression.cjs
+          node qa/combat-appearance-regression.cjs
           node qa/gore-regression.cjs
+          node qa/lod-motion-regression.cjs
           node qa/combat-selection-regression.cjs
           node qa/mass-battle-regression.cjs
           node qa/patrol-regression.cjs
@@ -128,8 +147,13 @@ jobs:
           node qa/outlaws-regression.cjs
           node qa/threats-regression.cjs
           node qa/melee-outnumbered-regression.cjs
+          node qa/archer-cadence-regression.cjs
           node qa/diplomacy-regression.cjs
           node qa/messenger-card-regression.cjs
+          node qa/foot-views-regression.cjs
+          node qa/civil-views-regression.cjs
+          node qa/work-views-regression.cjs
+          node qa/animal-views-regression.cjs
           node qa/siege-assault-regression.cjs
           node qa/keep-entrance-regression.cjs
           node qa/wall-stairs-regression.cjs
@@ -138,3 +162,9 @@ jobs:
           node qa/caserma-avamposto-regression.cjs
           node qa/wall-patrol-regression.cjs
           node qa/palisade-patrol-regression.cjs
+      - name: Formation engine (simulation only)
+        run: |
+          node qa/combat-formation-movement-regression.cjs
+          node qa/combat-formation-navigation-regression.cjs
+          node qa/combat-formation-combat-regression.cjs
+          node qa/combat-formation-game-regression.cjs

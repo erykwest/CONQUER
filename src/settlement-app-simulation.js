@@ -4,6 +4,10 @@ const SIM_LOGIC_FRAME_MS=100; // topology/growth/completion checks: 10 Hz is ple
 const VISUAL_FRAME_FAST_MS=1000/30;
 const VISUAL_FRAME_MEDIUM_MS=1000/24;
 const VISUAL_FRAME_HEAVY_MS=1000/15;
+// The loop runs on requestAnimationFrame: at 60 Hz two frames are 33.33 ms only on average, so a
+// strict "now-last>=1000/30" missed by a hair half the time and waited a third frame (measured:
+// 20-24 drawn frames per second at a 30 cap with 10 ms draws). A quarter of a 60 Hz frame of slack.
+const FRAME_SLACK_MS=4;
 let adaptiveVisualFrameMs=VISUAL_FRAME_FAST_MS,simDrawEmaMs=0;
 const WEATHER_FRAME_MS=1000/24;
 const MAINTENANCE_WATCHDOG_MS=2500;
@@ -234,7 +238,7 @@ function simulationFrame(now){
       simUiAt=now;
     }
 
-    if(now-simDrawAt>=adaptiveVisualFrameMs){
+    if(now-simDrawAt>=adaptiveVisualFrameMs-FRAME_SLACK_MS){
       const t0=performance.now();
       sceneDrawRequested=false;
       draw();
@@ -272,7 +276,7 @@ function simulationFrame(now){
     // DEV weather/daylight overrides ease even with the simulation paused.
     const ambientTransition=window.ConquerAmbientLight?.isTransitioning?.()||false;
     const animatedEffects=window.ConquerFire?.needsAnimation?.()||window.ConquerSiege?.needsAnimation?.()||window.ConquerCombatAnim?.active?.()||window.ConquerSoldiers?.needsAnimation?.();
-    if(sceneDrawRequested||((animatedCutaway||ambientTransition||animatedEffects)&&now-simDrawAt>=(ambientTransition?WEATHER_FRAME_MS:animatedEffects?VISUAL_FRAME_FAST_MS:84))){
+    if(sceneDrawRequested||((animatedCutaway||ambientTransition||animatedEffects)&&now-simDrawAt>=(ambientTransition?WEATHER_FRAME_MS:animatedEffects?VISUAL_FRAME_FAST_MS:84)-FRAME_SLACK_MS)){
       sceneDrawRequested=false;
       draw();
       simDrawAt=now;

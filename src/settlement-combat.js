@@ -892,6 +892,9 @@
   function issueGroupMove(target){
     const units=combat.units.filter(u=>selectedIds.has(u.id)&&!u.defeated&&!u.routing);
     if(!units.length)return;
+    // A selection made only of regiment soldiers is ordered as formations (shared route).
+    const formed=window.ConquerFormationGame?.handleGroupMove(units,target);
+    if(formed){changed();status(formed.moved+'/'+formed.total+' reggimenti in marcia');return}
     const centroid={x:units.reduce((sum,u)=>sum+u.x,0)/units.length,y:units.reduce((sum,u)=>sum+u.y,0)/units.length};
     let moved=0,outsideCommand=0,unreachable=0;
     for(const unit of units){
@@ -1276,6 +1279,75 @@
     u.wall=null;u.z=0;return null;
   }
   const levelOf=u=>u.climbing?'climb':u.onKeep?'keep:'+u.onKeep:unitWall(u)?'wall:'+WW().component(u.wall):'ground';
+  // Personal space on open ground includes a footman's equipment. Keep it
+  // smaller than the 1U melee reach so facing ranks can exchange blows.
+  const FOOT_SPACING=.30;
+  const footCells=new Map(),footCellOf=new Map();
+  const occupiesFootSpace=u=>livingUnit(u)&&!u.wall&&!u.climbing&&!u.onKeep&&
+    u.campState!=='camped'&&u.campState!=='barracks'&&!u.atRam&&!u.digging&&!u.assault&&!u.neutral&&
+    (u.kind==='infantry'||u.kind==='archer'||u.kind==='captain'||(!u.kind&&u.combatKind==='infantry'));
+  const footCellKey=(x,y)=>x*1024+y;
+  function indexFoot(u){
+    const key=footCellKey(Math.floor(u.x/FOOT_SPACING),Math.floor(u.y/FOOT_SPACING));
+    const prev=footCellOf.get(u);
+    if(prev===key)return;
+    if(prev!==undefined)footCells.get(prev).delete(u);
+    let bucket=footCells.get(key);
+    if(!bucket){bucket=new Set();footCells.set(key,bucket)}
+    bucket.add(u);footCellOf.set(u,key);
+  }
+  function blockingFoot(u,x,y){
+    const cx=Math.floor(x/FOOT_SPACING),cy=Math.floor(y/FOOT_SPACING);
+    for(let i=cx-1;i<=cx+1;i++)for(let j=cy-1;j<=cy+1;j++){
+      const bucket=footCells.get(footCellKey(i,j));if(!bucket)continue;
+      for(const other of bucket){
+        if(other===u||other.wall||other.climbing||other.onKeep)continue;
+        const dx=x-other.x,dy=y-other.y,d2=dx*dx+dy*dy;
+        if(d2>=FOOT_SPACING*FOOT_SPACING)continue;
+        // A legacy save or spawn can start in penetration. Allow it to move out.
+        const ox=u.x-other.x,oy=u.y-other.y;
+        if(d2<=ox*ox+oy*oy+1e-10)return other;
+      }
+    }
+    return null;
+  }
+  // Return true only if the requested position was reached. A blocked rank
+  // keeps its waypoint, and can slide toward the goal if a flank is clear.
+  function moveFoot(u,x,y){
+    if(!footCellOf.has(u)){u.x=x;u.y=y;return true}
+    const blocker=blockingFoot(u,x,y);
+    if(!blocker){u.x=x;u.y=y;indexFoot(u);return true}
+    if((blocker.faction||'realm')!==(u.faction||'realm'))return false;
+    const dx=x-u.x,dy=y-u.y;
+    const cross=dx*(blocker.y-u.y)-dy*(blocker.x-u.x);
+    const side=cross===0?(u.id<blocker.id?1:-1):Math.sign(cross);
+    for(const s of [side,-side]){
+      const to={x:u.x+.5*dx+s*.866*dy,y:u.y+.5*dy-s*.866*dx};
+      if(to.x<0||to.y<0||to.x>WORLD||to.y>WORLD||blockingFoot(u,to.x,to.y))continue;
+      if(!safeMilitarySegment(u,to,u.id,u.kind||'infantry'))continue;
+      u.x=to.x;u.y=to.y;indexFoot(u);break;
+    }
+    return false;
+  }
+  function prepareFootMovement(dt){
+    footCells.clear();footCellOf.clear();
+    for(const team of [combat.units,combat.enemy])for(const u of team)if(occupiesFootSpace(u))indexFoot(u);
+    // Saves and fresh spawns may already overlap, even when both men are
+    // engaged and have no movement order. Ease apart through walkable space.
+    let moved=false;
+    for(const u of footCellOf.keys()){
+      const other=blockingFoot(u,u.x,u.y);
+      if(!other)continue;
+      const dx=u.x-other.x,dy=u.y-other.y,d=Math.hypot(dx,dy);
+      const angle=d>1e-5?Math.atan2(dy,dx):(peasantHash(String(u.id))%360)*Math.PI/180;
+      const step=Math.min(FOOT_SPACING-d+.0001,.8*dt);
+      const to={x:u.x+step*Math.cos(angle),y:u.y+step*Math.sin(angle)};
+      if(to.x<0||to.y<0||to.x>WORLD||to.y>WORLD||blockingFoot(u,to.x,to.y))continue;
+      if(!safeMilitarySegment(u,to,u.id,u.kind||'infantry'))continue;
+      u.x=to.x;u.y=to.y;indexFoot(u);moved=true;
+    }
+    return moved;
+  }
   function groundLeg(from,to,u){
     let path=infantryRoute(from,to,u.id,u.kind||'knight');
     // The last stretch may lie inside a wall's clearance (a ladder foot, a gate mouth):
@@ -1327,7 +1399,7 @@
   }
   // Advance a unit along its legs; men stop to fight while engaged.
   function stepLegs(u,dt,speed){
-    if((u.engaged&&!u.retreatTo)||!u.legs?.length)return false;
+    if((u.engaged&&!u.retreatTo&&!footCellOf.has(u))||!u.legs?.length)return false;
     let budget=dt*speed,moved=false;
     while(budget>1e-6&&u.legs?.length){
       const leg=u.legs[0];
@@ -1355,9 +1427,17 @@
       const next=leg.points[leg.i];
       if(!next){u.legs.shift();if(leg.kind==='wall'&&leg.end)u.wall={...leg.end};continue}
       const d=Math.hypot(next.x-u.x,next.y-u.y);
-      if(d<.02){u.x=next.x;u.y=next.y;leg.i++;continue}
+      if(d<.02){
+        if(leg.kind==='ground'&&!moveFoot(u,next.x,next.y))break;
+        u.x=next.x;u.y=next.y;leg.i++;continue;
+      }
       const step=Math.min(d,budget);
-      u.x+=(next.x-u.x)*step/d;u.y+=(next.y-u.y)*step/d;budget-=step;moved=true;
+      const x=u.x+(next.x-u.x)*step/d,y=u.y+(next.y-u.y)*step/d;
+      if(leg.kind==='ground'){
+        const oldX=u.x,oldY=u.y;
+        if(!moveFoot(u,x,y)){moved=moved||u.x!==oldX||u.y!==oldY;break}
+      }else{u.x=x;u.y=y}
+      budget-=step;moved=true;
       if(leg.kind==='wall'){
         u.z=next.z;const loc=WW().locate(u,.8);if(loc)u.wall={wallId:loc.wallId,t:loc.t};
       }else{u.z=0;u.wall=null}
@@ -1834,11 +1914,13 @@
   }
   const hostileFoes=()=>combat.enemy.filter(e=>livingUnit(e)&&!e.routing&&!e.neutral&&!unitWall(e)&&!e.climbing);
   function defenderThink(u,now,foes){
+    // Regiment members are moved and engaged by the Formation Engine (src/combat-formation).
+    if(window.ConquerFormationGame?.owns(u))return;
     // Concentric defence: falling back to the inner sector comes before any fight.
     const rings=circleData();
     if(rings&&livingUnit(u)&&!u.routing&&!u.climbing&&u.campState!=='camped'&&u.campState!=='barracks'&&
       !(u.target&&!u.autoFoe&&!u.retreatTo&&u.kind!=='patrol')&&fallbackThink(u,now,rings))return;
-    if(!livingUnit(u)||u.routing||u.engaged||u.climbing||u.legs?.length||unitWall(u)||now<(u.nextAutoAt||0))return;
+    if(!livingUnit(u)||u.routing||(u.engaged&&!occupiesFootSpace(u))||u.climbing||u.legs?.length||unitWall(u)||now<(u.nextAutoAt||0))return;
     if(u.campState==='camped'||u.campState==='barracks')return;
     // Marching on the player's order (a patrol's own loop target is not an order: it breaks off).
     if(u.target&&!u.autoFoe&&u.kind!=='patrol')return;
@@ -1847,7 +1929,7 @@
     const foe=near.length?best(near.filter(e=>sameArea(u,e)&&(u.kind!=='patrol'||routeAllowed([u,e]))),e=>Math.hypot(e.x-u.x,e.y-u.y)):null;
     if(!foe){u.nextAutoAt=now+THINK_S*1000;if(u.autoFoe){u.autoFoe=null;u.target=null;u.path=null}return}
     const d=Math.hypot(foe.x-u.x,foe.y-u.y);
-    if(d<.8){u.nextAutoAt=now+THINK_S*1000;u.target=null;u.path=null;u.autoFoe=foe.id;return}   // in contact: the rules fight it out
+    if(d<(occupiesFootSpace(u)?FOOT_SPACING+.02:.8)){u.nextAutoAt=now+THINK_S*1000;u.target=null;u.path=null;u.autoFoe=foe.id;return}
     const same=u.autoFoe===foe.id&&u.target&&Math.hypot(u.target.x-foe.x,u.target.y-foe.y)<1;
     if(same){u.nextAutoAt=now+THINK_S*1000;return}
     if(seekBudget<=0)return;                                          // no search left this tick: next tick
@@ -1866,14 +1948,16 @@
     u.target=goal;u.path=route.map(p=>({x:p.x,y:p.y}));u.pathIndex=1;u.autoFoe=foe.id;
   }
   function raidThink(e,now){
-    if(e.engaged||e.climbing||unitWall(e)||now<(e.nextThink||0))return;
+    if(window.ConquerFormationGame?.owns(e))return;
+    if((e.engaged&&!occupiesFootSpace(e))||e.climbing||unitWall(e)||now<(e.nextThink||0))return;
     const foes=combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&!u.climbing&&u.campState!=='barracks'&&Math.hypot(u.x-e.x,u.y-e.y)<=RAID_R);
     const foe=foes.length?best(foes.filter(u=>sameArea(u,e)),u=>Math.hypot(u.x-e.x,u.y-e.y)):null;
     if(!foe){e.nextThink=now+THINK_S*1000;return}
     const d=Math.hypot(foe.x-e.x,foe.y-e.y),archer=(e.combatKind||e.kind)==='archer';
     // Archers keep to bow range; the others close to contact.
-    const stand=archer?10:.6;
-    if(d<=stand+.3){e.nextThink=now+THINK_S*1000;e.legs=null;return}
+    const stand=archer?10:occupiesFootSpace(e)?FOOT_SPACING+.02:.6;
+    const tolerance=occupiesFootSpace(e)&&!archer ? .04 : .3;
+    if(d<=stand+tolerance){e.nextThink=now+THINK_S*1000;e.legs=null;return}
     if(e.legs?.length&&e.raidFoe===foe.id&&Math.hypot(e.raidAt.x-foe.x,e.raidAt.y-foe.y)<1){e.nextThink=now+THINK_S*1000;return}
     if(seekBudget<=0)return;
     seekBudget--;e.nextThink=now+THINK_S*1000;
@@ -2104,7 +2188,7 @@
     if(combat.enemy.length&&!window.__conquerSeekOff){const foes=hostileFoes();if(foes.length)for(const u of combat.units)defenderThink(u,thinkAt,foes)}
     window.ConquerSoldiers?.frame(dt);
     updatePatrols(performance.now());
-    let moved=false;
+    let moved=prepareFootMovement(dt);
     for(const u of combat.units){
       // Orders onto/along/off the walls run as legs (ground, climb, wall walk).
       if(u.legs?.length&&!u.defeated&&!u.routing){
@@ -2112,6 +2196,7 @@
         continue;
       }
       if(!u.target||u.defeated||u.routing||u.campState==='camped'||u.campState==='barracks')continue;
+      if(window.ConquerFormationGame?.owns(u))continue;   // the regiment moves its own men
       if(!u.path?.length){
         const route=u.kind==='patrol'?patrolRoute(u,u.target,u.id):infantryRoute(u,u.target,u.id,u.kind);
         u.path=route?.map(p=>({x:p.x,y:p.y}))||null;u.pathIndex=1;
@@ -2122,7 +2207,7 @@
         const next=u.path[u.pathIndex];
         if(!next){u.target=null;u.path=null;break}
         const length=dist(u,next);
-        if(length<.025){u.x=next.x;u.y=next.y;u.pathIndex++;continue}
+        if(length<.025){if(!moveFoot(u,next.x,next.y))break;u.pathIndex++;continue}
         const step=Math.min(length,budget);
         const nextPos={x:u.x+(next.x-u.x)*step/length,y:u.y+(next.y-u.y)*step/length};
         if(!safeMilitarySegment(u,nextPos,u.id,u.kind)||
@@ -2134,12 +2219,17 @@
           }else status('Cliff or obstruction blocks unit footprint: stopped');
           break;
         }
-        u.x=nextPos.x;u.y=nextPos.y;budget-=step;moved=true;
-        if(step>=length-.025){u.x=next.x;u.y=next.y;u.pathIndex++}
+        const oldX=u.x,oldY=u.y;
+        if(!moveFoot(u,nextPos.x,nextPos.y)){moved=moved||u.x!==oldX||u.y!==oldY;break}
+        budget-=step;moved=true;
+        if(step>=length)u.pathIndex++;
       }
       // Record real military movement on snowy ground (knight = horse track).
       window.ConquerSnowTracks?.observe(u.id,u,State.clock.day,u.kind==='knight'?'horse':'person');
     }
+    // Formation Engine: regiments move their soldiers (one shared route each); damage, morale
+    // and engagement stay with ConquerCombatRules below.
+    if(window.ConquerFormationGame?.tick(dt))moved=true;
     // Attackers: assault AI at their storm points, then along the walls.
     const nowMs=performance.now();
     for(const e of combat.enemy){
@@ -2461,7 +2551,7 @@
   const priorDraw=draw;
   draw=function(){priorDraw();renderOverlay()};
   const initial=State.combat;restore(initial);
-  window.ConquerCombat={sheltered,tick,serialize,restore,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
+  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
     dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],
     recruitKnight,assignCirclePatrol,addPatrol,removePatrol,withdrawPatrols,townRoundPoints,knightRecruitment:()=>{

@@ -46,6 +46,12 @@
     ['villager','Popolano','Popolazione','Civili'],
     ['spearman','Fanteria / guardia','Truppe','Militari'],['pikeman','Picchiere (squadra)','Truppe','Militari'],['herald','Araldo del reggimento (stendardo)','Truppe','Militari'],['manAtArms',"Uomo d'arme (L3)",'Truppe','Militari'],['archer','Arciere','Truppe','Militari'],
     ['knight','Cavaliere','Truppe','Militari'],['wagon','Carro animato 2D','Veicoli','Carri'],
+    // FOOT-VIEWS: the same foot soldiers in the eight views (E SE S SW / W NW N NE).
+    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['herald','Araldo'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['knight','Cavaliere a piedi']]
+      .map(([k,name])=>['foot8:'+k,name+' · 8 viste','Truppe','Militari · 8 viste']),
+    // CIVIL-VIEWS: civilians of the four classes, a child, an L4 lady and the levy in the eight views.
+    ...[['peasant','Popolano L1'],['artisan','Artigiana L2'],['merchant','Mercante L3'],['elite','Nobile L4'],['lady','Dama L4'],['child','Bambino'],['levySpear','Leva (lancia)'],['levyBow','Leva (arco)']]
+      .map(([k,name])=>['civil8:'+k,name+' · 8 viste','Popolazione','Civili · 8 viste']),
     ['wagon3d','Carro animato 3D','Veicoli','Carri'],
     // The in-game 2D horse (settlement-animals.js) and everything that rides or pulls with it.
     ['horse2d','Cavallo 2D (passo)','Fauna','Cavalli 2D'],['horse2dGraze','Cavallo 2D (pascola)','Fauna','Cavalli 2D'],
@@ -56,7 +62,10 @@
     ['wagonTeam','Carro con tiro 2D','Veicoli','Carri'],
     // The other in-game 2D animals (livestock and wildlife), same painter as the horse.
     ...[['sheep','Pecora'],['goat','Capra'],['cow','Mucca'],['deer','Cerva'],['stag','Cervo'],['wolf','Lupo'],['boar','Cinghiale'],['bear','Orso']]
-      .map(([k,name])=>[k+'2d',name+' 2D (passo)','Fauna','Animali 2D'])
+      .map(([k,name])=>[k+'2d',name+' 2D (passo)','Fauna','Animali 2D']),
+    // ANIMAL-VIEWS: the same 2D animals in the eight views (E SE S SW / W NW N NE), at rest.
+    ...[['sheep','Pecora'],['goat','Capra'],['cow','Mucca'],['horse','Cavallo'],['deer','Cerva'],['stag','Cervo'],['wolf','Lupo'],['boar','Cinghiale'],['bear','Orso']]
+      .map(([k,name])=>['animal8:'+k,name+' 2D · 8 viste','Fauna','Animali 2D · 8 viste'])
   ];
   // Work animations: the villager with each tool of settlement-work-anim.js (action -> tool as in the Lab).
   const WORK=[['dig','shovel','Scavatore (pala)'],['chop','axe','Taglialegna (ascia)'],['pick','pickaxe','Cavatore (piccone)'],
@@ -164,6 +173,9 @@
   for(const [action,tool,title] of WORK){
     items.push({id:'figure:work:'+action,title,category:'Popolazione',family:'Lavori',kind:'figure',subject:'villager',
       action,tool,key:tool,format:'Animazione',source:'src/settlement-work-anim.js'});
+    // WORK-VIEWS: the same work in the eight views (E SE S SW / W NW N NE), at the stroke.
+    items.push({id:'figure:work8:'+action,title:title+' · 8 viste',category:'Popolazione',family:'Lavori · 8 viste',kind:'figure',subject:'work8',
+      action,tool,key:tool+':8',format:'Animazione',source:'src/settlement-work-anim.js'});
   }
   // GORE-01 battlefield aftermath (settlement-gore.js): corpses and mutilations as the game draws them.
   const GORE_TITLES={corpse:'Caduto',arrows:'Caduto trafitto da frecce',decap:'Decapitato',cleave:'Squartato',
@@ -495,6 +507,14 @@
       if(A?.drawAnimal){const graze=subject==='horse2dGraze';
         A.drawAnimal('horse',g,w*.5,h*.9,Math.min(w,h)*.5,{t:.15,mode:graze?'browse':'walk',blend:graze?.86:0,facing:1,coat:'brown'});return}
     }
+    if(subject.startsWith('animal8:')&&A?.drawView){
+      // Two rows of four, at rest: E/W are the side art, the rest the traced views.
+      const sp=subject.slice(8),k=1.9/(A.SPECIES[sp].scale||1),size=Math.min(w/4,h/2)*.62*k;
+      A.VIEW_NAMES.forEach((view,i)=>{const x=w*(.125+.25*(i%4)),y=h*(i<4?.46:.95);
+        if(view==='E'||view==='W')A.drawAnimal(sp,g,x,y,size,{t:0,mode:'idle',from:'idle',blend:1,facing:view==='E'?1:-1});
+        else A.drawView(sp,g,x,y,size,{view,phase:null})});
+      return;
+    }
     // Other 2D animals at the horse's box size (their own scale undone), mid-stride.
     const sp2d=/^(\w+)2d$/.exec(subject)?.[1];
     if(sp2d&&sp2d!=='horse'&&A?.SPECIES?.[sp2d]){
@@ -527,6 +547,55 @@
         {chassis:'wagon',cargo:['sack','crate','barrel'],team:[{coat:'brown'},{coat:'black'}],facing:1,moving:true,t:.15,distance:20});return;
     }
     const previous=ctx,oldScale=State.view.scale;
+    if(subject==='work8'&&window.ConquerWorkAnim){
+      const WA=window.ConquerWorkAnim,T=WA.TOOLS[item.tool];
+      try{
+        ctx=g;State.view.scale=Math.min(w*.03,h*.065);
+        FOOT_VIEW_NAMES.forEach((view,i)=>WA.drawWorkerUnmasked({...LAB_VILLAGER,id:'asset-lab-worker-'+item.tool,p:{x:w*(.125+.25*(i%4)),y:h*(i<4?.44:.92)}},
+          item.tool,T?T.period*T.hit:0,1,view));
+      }catch(error){
+        console.warn('Asset Lab work views could not render',item.tool,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject.startsWith('civil8:')){
+      // Two rows of four, at rest (CIVIL-VIEWS): E SE S SW / W NW N NE.
+      const key=subject.slice(7),W=window.ConquerWardrobe;
+      const look={peasant:['peasant','male','adult'],artisan:['artisan','female','adult'],merchant:['merchant','male','adult'],elite:['elite','male','adult'],
+        lady:['elite','female','adult'],child:['peasant','male','child'],levySpear:['peasant','male','adult'],levyBow:['artisan','male','adult']}[key];
+      try{
+        ctx=g;State.view.scale=Math.min(w*.03,h*.065);
+        FOOT_VIEW_NAMES.forEach((view,i)=>{
+          const [kind,sex,age]=look,pal=W?.classPalette(kind)||['#8c6b3f','#7d7a72','#5d4a32'];
+          const d={id:'civil8-'+key,kind,sex,age,hair:'brown',colors:[pal[0],pal[2]||pal[1]],p:{x:w*(.125+.25*(i%4)),y:h*(i<4?.44:.92)},view};
+          if(key.startsWith('levy'))drawLevyFigureUnmasked(d);else drawVillagerFigureUnmasked(d,'both',1,view);
+        });
+      }catch(error){
+        console.warn('Asset Lab civil views could not render',subject,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject.startsWith('foot8:')){
+      // Two rows of four, at rest (FOOT-VIEWS): E SE S SW / W NW N NE.
+      const type=subject.slice(6),CA=window.ConquerCombatAnim;
+      try{
+        ctx=g;State.view.scale=Math.min(w*.03,h*.065);
+        FOOT_VIEW_NAMES.forEach((view,i)=>{
+          const p={x:w*(.125+.25*(i%4)),y:h*(i<4?.44:.92)},unit={id:'asset-lab-'+type,engaged:false};
+          CA.drawFigure(p,0,type,unit.id,0,null,CA.pose(unit,0),view);
+          if(type==='herald'){
+            const t=footTurn(view),base={x:p.x,y:p.y},draw=()=>drawHeraldStandard(g,base,'lab-herald',0);
+            if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
+          }
+        });
+      }catch(error){
+        console.warn('Asset Lab foot views could not render',subject,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
     try{
       ctx=g;State.view.scale=Math.min(w*.09,h*.14);
       const p={x:w*.5,y:h*.78};

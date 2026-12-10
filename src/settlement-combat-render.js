@@ -150,8 +150,50 @@
     g.restore();
   }
   // The regiment's standard (drawHeraldStandard, settlement-population-figures.js), waving with the day.
-  function drawSquadStandard(p,id,z=.08){
-    drawHeraldStandard(g,w2s(p,z),id,visualCycleDay()*18);
+  // view (FOOT-VIEWS): the herald's view; the standard is a card in his right hand.
+  // The cloth and its arms (heraldry canvas, clipped) cost ~20 canvas calls a standard, re-rasterised
+  // every frame (CAMPAL-BATTLE profile: 28 standards were the costliest overlay item). The sway is
+  // quantised to STANDARD_SWAYS steps and each step drawn once per livery, arms and zoom tier
+  // (steps of 2^(1/4), rounded up: drawn at most ~19% smaller, never enlarged; keyed on the exact
+  // zoom, all 28 standards were repainted at every wheel step).
+  const standardTiles=new Map(),STANDARD_SWAYS=4,STANDARD_TILES_MAX=256;
+  const zoomTier=s=>Math.pow(2,Math.ceil(Math.log2(Math.max(s,.05))*4-1e-6)/4);
+  function standardTile(id,livery,regiment){
+    if(typeof heraldStandardWave!=='function'||typeof document==='undefined')return null;
+    const sway=Math.round(heraldStandardWave(id,visualCycleDay()*18)*STANDARD_SWAYS)/STANDARD_SWAYS;
+    const density=Math.max(1,Math.min(devicePixelRatio||1,2)),s=zoomTier(Math.max(State.view.scale,.2));
+    const key=[sway,JSON.stringify(livery),regiment,livery?'':window.__conquerHeraldryCanvas?.signature?.(),s,density].join('|');
+    let tile=standardTiles.get(key);
+    if(tile){standardTiles.delete(key);standardTiles.set(key,tile);return tile}
+    // Room around the foot point: the mast stands at the spear hand, the cloth hangs to its left.
+    const ox=Math.ceil(30*s+12),oy=Math.ceil(46*s+12),w=Math.ceil(50*s+24),h=oy+8;
+    const canvas=document.createElement('canvas');canvas.width=Math.ceil(w*density);canvas.height=Math.ceil(h*density);
+    const tg=canvas.getContext('2d');tg.scale(density,density);
+    const view=State.view;
+    try{State.view={...view,scale:s};drawHeraldStandard(tg,{x:ox,y:oy},id,0,livery,regiment,sway)}
+    finally{State.view=view}
+    tile={canvas,ox,oy,w,h,s};
+    if(standardTiles.size>=STANDARD_TILES_MAX)standardTiles.delete(standardTiles.keys().next().value);
+    standardTiles.set(key,tile);return tile;
+  }
+  function drawSquadStandard(p,id,z=.08,view='S',livery=null,regiment=false){
+    const base=w2s(p,z),t=typeof footTurn==='function'?footTurn(view):null;
+    const tile=standardTile(id,livery,regiment);
+    const k=tile?State.view.scale/tile.s:1;
+    const draw=tile?()=>g.drawImage(tile.canvas,base.x-tile.ox*k,base.y-tile.oy*k,tile.w*k,tile.h*k)
+      :()=>drawHeraldStandard(g,base,id,visualCycleDay()*18,livery,regiment);
+    if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
+  }
+  // Foot soldiers' view (FOOT-VIEWS, settlement-population-figures.js): along the path while moving,
+  // toward the foe while engaged, else facing the viewer (S, the approved art).
+  function footView(p,unit,foe){
+    if(typeof footViewOf!=='function'||!unit||unit.defeated)return'S';
+    if(unit.regimentId&&Number.isFinite(unit.facing)&&!unit.engaged)
+      return footViewOf(p,{x:Math.cos(unit.facing),y:Math.sin(unit.facing)});
+    const next=unit.path?.[unit.pathIndex],moving=!!next&&State.clock.speed>0;
+    const aim=moving?next:foe&&!foe.defeated&&unit.engaged?foe:null;
+    if(!aim||!Number.isFinite(unit.x)||Math.hypot(aim.x-unit.x,aim.y-unit.y)<=.05)return'S';
+    return footViewOf(p,{x:aim.x-unit.x,y:aim.y-unit.y});
   }
   // One torch-bearer per two-man patrol: the light is held above the leading
   // soldier's right hand, rather than being a stationary world fixture.
@@ -179,16 +221,43 @@
     // Facing only needs the flat projection; terrain-aware w2s is costly per figure.
     const foe=anim.foeOf(unit);
     const pose=anim.pose(unit,index||0,w2sRaw(p,0),foe?w2sRaw(foe,0):null);
-    if(type==='knight'&&drawMountedKnight(p,id,livery,unit,pose,foe,z))return;
+    pose.appearance=window.ConquerCombatAppearance?.lookOf(unit);
+    if(type==='knight'&&drawMountedKnight(p,id,livery,unit,pose,foe,z))return'S';
+    const view=footView(p,unit,foe);
     // The captain commands on foot, drawn as the knight figure.
-    if(type==='captain')return anim.drawFigure(p,z,'knight',id,State.clock.day,livery,pose);
-    anim.drawFigure(p,z,type,id,State.clock.day,livery,pose);
+    if(type==='captain'){anim.drawFigure(p,z,'knight',id,State.clock.day,livery,pose,view);return view}
+    anim.drawFigure(p,z,type,id,State.clock.day,livery,pose,view);
+    return view;
   }
   // Knights ride (settlement-mounted2d.js): the flat 2D horse with caparison, lance
   // and shield in the realm's arms, in the foot soldiers' style. Heading follows the
   // path, then the foe (the figure faces left or right on screen); the gait follows
   // movement (a charge when moving engaged).
   const riders=new WeakMap(),HORSE_COATS=['brown','black','grey','white'];
+  // Mounted knights are ~1.5k canvas calls each when drawn as vectors (CAMPAL-BATTLE profile): at
+  // battle zoom they come from a raster tile per view, stride phase and quantised pose, drawn once
+  // at a reference size. Falls, fades and close zoom (size above the reference) stay live.
+  const riderTiles=new Map(),RIDER_REF=40,RIDER_TILES_MAX=512;
+  function drawRiderTile(M2,s,size,opts,view,r,pose){
+    const density=Math.max(1,Math.min(devicePixelRatio||1,2));
+    if(size*density>RIDER_REF||(pose&&(pose.fall>0||(pose.alpha??1)<1)))return false;
+    const phase=r.mode==='idle'?null:M2.phaseOf(r.t,r.mode);
+    const attack=Math.round((pose?.attack||0)*4)/4,ready=pose&&pose.ready>.05?1:0,flash=Math.round(Math.max(0,Math.min(1,pose?.flash||0))*3)/3;
+    const key=[view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
+      opts.crest,opts.helmet,opts.shield,attack,ready,flash].join('|');
+    let tile=riderTiles.get(key);
+    if(tile){riderTiles.delete(key);riderTiles.set(key,tile)}   // LRU
+    else{
+      const S=RIDER_REF;tile=document.createElement('canvas');tile.width=5*S;tile.height=3*S;
+      const tilePose=pose?{...pose,attack,ready,flash,alpha:1,fall:0}:pose;
+      M2.drawView(tile.getContext("2d"),2.5*S,2.2*S,S,{...opts,pose:tilePose,view,phase});
+      if(riderTiles.size>=RIDER_TILES_MAX)riderTiles.delete(riderTiles.keys().next().value);
+      riderTiles.set(key,tile);
+    }
+    const k=size/RIDER_REF;
+    ctx.drawImage(tile,s.x-2.5*RIDER_REF*k,s.y-2.2*RIDER_REF*k,5*RIDER_REF*k,3*RIDER_REF*k);
+    return true;
+  }
   function drawMountedKnight(p,id,livery,unit,pose,foe,z=.08){
     const M2=window.ConquerMounted2D;
     if(!M2||!window.ConquerAnimals||window.ConquerLOD?.militaryTier()==='dot')return false;
@@ -196,8 +265,9 @@
     // Start in a three-quarter view rather than facing the camera head-on.
     if(!r){r={heading:Math.PI/4+1.05,t:0,last:performance.now()/1000};riders.set(unit,r)}
     const now=performance.now()/1000,dt=Math.min(.1,Math.max(0,now-r.last));r.last=now;
-    const next=unit.path?.[unit.pathIndex],moving=!!next&&!unit.defeated&&State.clock.speed>0;
+    const next=unit.path?.[unit.pathIndex],moving=(!!next||unit.formationMoving)&&!unit.defeated&&State.clock.speed>0;
     const aim=moving?next:foe&&!foe.defeated?foe:null;
+    if(unit.regimentId&&Number.isFinite(unit.facing))r.heading=unit.facing;
     if(aim&&Math.hypot(aim.x-unit.x,aim.y-unit.y)>.05){
       const want=Math.atan2(aim.y-unit.y,aim.x-unit.x),d=Math.atan2(Math.sin(want-r.heading),Math.cos(want-r.heading));
       r.heading+=d*Math.min(1,dt*6);
@@ -205,25 +275,148 @@
     const mode=moving?(unit.engaged?'run':'walk'):'idle';
     if(mode!==r.mode){r.from=r.mode||mode;r.mode=mode;r.blend=0}
     r.blend=Math.min(1,(r.blend??1)+dt/.45);r.t+=dt*(moving?Math.min(2,.6+State.clock.speed*.1):1);
-    const paint=livery?null:window.__conquerHeraldryCanvas?.paint;
+    const paint=livery?null:window.__conquerHeraldryCanvas?.paint,lookId=unit.lookId||id;
     const a=w2sRaw(p,0),b=w2sRaw({x:p.x+Math.cos(r.heading),y:p.y+Math.sin(r.heading)},0);
     const opts={kind:'knight',facing:b.x>=a.x?1:-1,
-      mode:r.mode,from:r.from,blend:r.blend,t:r.t,seed:peasantHash(id)%7,coat:HORSE_COATS[peasantHash(id)%7%4],
-      pose,livery:livery||soldierLivery(id),paint,crest:typeof knightCrestKind==='function'?knightCrestKind(id):null,
+      mode:r.mode,from:r.from,blend:r.blend,t:r.t,seed:peasantHash(lookId)%7,coat:HORSE_COATS[peasantHash(lookId)%7%4],
+      pose,livery:livery||soldierLivery(id),paint,crest:unit.equipment?.crest||(typeof knightCrestKind==='function'?knightCrestKind(lookId):null),
       // The realm's own knights wear the feudal equipment once one is chosen (until then, and for
       // foes with a livery override, the original great helm and pointed shield).
-      helmet:livery?null:State.policies?.unitHelmet||null,shield:livery?null:State.policies?.unitShield||null};
+      helmet:unit.equipment?.helmet||(livery?null:State.policies?.unitHelmet||null),shield:unit.equipment?.shield||(livery?null:State.policies?.unitShield||null)};
     // Eight views (settlement-mounted2d.js drawView): the profile is the 2D art itself; the other six
     // come from the same art built in 3D. Short actions (guard, blow, flash, fall) keep the profile.
     const view=M2.viewAt?M2.viewAt(p,{x:Math.cos(r.heading),y:Math.sin(r.heading)}):'E';
     const action=pose&&(pose.ready>.05||Math.abs(pose.attack||0)>.05||pose.flash>.05||pose.fall>0||(pose.alpha??1)<1);
     withUrbanFigureOcclusion(p,z,()=>{
       const s=w2s(p,z),size=Math.max(1.5,State.view.scale*5.75);
+      if(M2.drawView&&drawRiderTile(M2,s,size,opts,action?(opts.facing>0?'E':'W'):view,r,pose))return;
       if(!action&&view!=='E'&&view!=='W'&&M2.drawView)
         M2.drawView(ctx,s.x,s.y,size,{...opts,view,phase:r.mode==='idle'?null:M2.phaseOf(r.t,r.mode)});
       else M2.draw(ctx,s.x,s.y,size,opts);
     });
     return true;
+  }
+  let worldCharacters=null;
+  const FIGURE_TILE_BUDGET=24,FIGURE_TILE_BUDGET_MOVING=4;
+  const queuedFigures=new Set();
+  function collectCharacters(){
+    const anim=window.ConquerCombatAnim;
+    const characters=[];
+    for(const u of combat.units){
+      if(u.campState==='barracks')continue;
+      // Defeated units stay on screen while their fall animation plays.
+      if(u.defeated&&!anim?.dying(u))continue;
+      const z=.08+(u.z||0);
+      if(u.campState==='camped'&&!u.defeated){
+        // Preserve the cavalry figure for a lone knight; larger formations
+        // leave just one visible sentry while the remainder rests in tents.
+        const soloKnight=u.kind==='knight'||u.kind==='captain';
+        characters.push({p:soloKnight?u:{x:u.x+.15,y:u.y+.85},
+          type:soloKnight?u.kind:'spearman',id:u.id+':camp-guard',unit:u,index:0,z:.08});
+        continue;
+      }
+      if(u.kind==='knight'||u.kind==='captain')characters.push({p:u,type:u.kind,id:u.id,unit:u,z});
+      else if(u.kind==='archer'||u.kind==='infantry')characters.push({p:u,type:window.ConquerCombatAppearance?.typeOf(u,u.kind==='archer'?'archer':'spearman')||(u.kind==='archer'?'archer':'spearman'),id:u.id,unit:u,z});
+      else{
+        const count=u.kind==='patrol'?2:5;
+        // On a wall walk the men stand in file along the wall.
+        const f=!u.climbing&&u.wall?WW()?.frame(u.wall):null;
+        for(let i=0;i<count;i++){
+          let p;
+          if(f){const o=(i-(count-1)/2)*.42;p={x:u.x+f.ux*o,y:u.y+f.uy*o}}
+          else{
+            const row=Math.floor(i/3),col=i%3,spacing=.55;
+            const offset=count===2?(i?spacing/2:-spacing/2):(col-1)*spacing;
+            p={x:u.x+offset,y:u.y+(row-.4)*spacing};
+          }
+          const torch=u.kind==='patrol'&&i===0&&window.ConquerCamp?.isNight();
+          // Battle squad: pikemen with shields, the first man is the regiment's herald (standard
+          // instead of the spear). Patrol guards: spear only.
+          const squadType=i===0?'herald':'pikeman';
+          characters.push({p,type:torch?'unarmed':u.kind==='squad'?squadType:'spearman',id:u.id+':'+i,
+            flag:u.kind==='squad'&&i===0,torch,unit:u,index:i,z});
+        }
+      }
+    }
+    const sightSources=combat.enemy.length?observers():null;
+    for(const e of combat.enemy){
+      const down=e.defeated||e.stats?.hp<=0;
+      if(down&&!anim?.dying(e))continue;
+      if(e.kind==='wolf'||e.faction==='wildlife'){
+        if(!down&&(!combat.fog||spotted(e,sightSources)))characters.push({p:e,wildlife:true,z:0});
+        continue;
+      }
+      if(!spotted(e,sightSources))continue;
+      const baseType=e.atRam?'unarmed':e.kind==='knight'||e.combatKind==='knight'?'knight':e.kind==='archer'||e.combatKind==='archer'?'archer':e.weapon==='axe'?'axeman':'spearman';
+      const type=window.ConquerCombatAppearance?.typeOf(e,baseType)||baseType;
+      characters.push({p:e,type,id:e.id,unit:e,z:.08+(e.z||0),hostile:true,
+        livery:window.ConquerCombatRules?.liveryOf(e.faction||'dev_hostile')});
+    }
+    for(const c of characters)if(c.unit?.standardBearer){
+      c.flag=true;
+      if(c.type==='pikeman')c.type='herald';
+    }
+    // Off-screen figures are neither posed nor painted. Zoomed in, the figures are painted live at
+    // full detail (ConquerCombatAnim tileSharp), and before this every one of the ~490 men was,
+    // though a few dozen were on screen (143 ms per draw at scale 10).
+    const view=typeof canvas!=='undefined'?canvas:null,W=view?.clientWidth,H=view?.clientHeight;
+    if(W>0&&H>0){
+      // A figure stands above its feet: up to ~60 px per view scale (standard on its pole), ~40
+      // sideways (a rider, a levelled spear), ~12 below (shadow, blood).
+      const k=Math.max(.5,State.view.scale),side=40*k+20,up=60*k+20,down=12*k+20;
+      let kept=0;
+      for(const c of characters){
+        const s=w2s(c.p,c.z);
+        if(s.x>=-side&&s.x<=W+side&&s.y>=-down&&s.y<=H+up)characters[kept++]=c;
+      }
+      characters.length=kept;
+    }
+    // Both armies share the painter's order. Compute depth once per figure,
+    // including wall height, instead of reprojecting on each sort comparison.
+    for(const c of characters)c.depth=viewDepthPoint(c.p)+.9*(c.z+terrainElevation(c.p));
+    characters.sort((a,b)=>a.depth-b.depth);
+    return characters;
+  }
+  function drawWorldFigures(){
+    ({combat,selected,selectedIds,selectionDrag}=readState());
+    queuedFigures.clear();worldCharacters=null;
+    if(!combat||!activeWell())return;
+    const anim=window.ConquerCombatAnim;
+    if(!anim?.queueFigure)return;
+    worldCharacters=collectCharacters();
+    // Every standing foot soldier is a World3D card. A tile missing from the figure atlas is painted
+    // in this frame within FIGURE_TILE_BUDGET (above it the atlas would be re-uploaded whole), else
+    // prewarmed and the figure drawn in 2D for a frame. Before, one missing tile sent the whole army
+    // to 2D: with ~1.8k pose tiles in a melee that was every frame (CAMPAL-BATTLE profile).
+    // A figure whose new pose is not painted yet keeps its last card for those frames (stand-in), so
+    // only figures with no card at all count as missing. A new scene (a battle just built or loaded)
+    // misses dozens of those at once: then they are all painted in this one frame, a single hitch
+    // instead of a second of mostly-2D frames. In a long melee the atlas is full and each clash asks
+    // for dozens of new poses: before the stand-in they all counted, and the unlimited budget painted
+    // them in one 300-450 ms frame (late Campal battle).
+    const foot=[];let missing=0;
+    for(const c of worldCharacters){
+      if(c.wildlife||c.type==='knight'||c.type==='captain')continue;
+      const foe=anim.foeOf(c.unit);
+      const pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
+      pose.appearance=window.ConquerCombatAppearance?.lookOf(c.unit);
+      const view=footView(c.p,c.unit,foe);
+      foot.push({c,pose,view});
+      if(!c.unit.defeated&&!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view,true))missing++;
+    }
+    // While the camera moves (rotation turns every soldier's view at once) only a few new poses of
+    // figures that can keep their last card are painted per frame; the others wait for idle time
+    // (profile 03/12: rotating, the atlas raster of ~24 new poses per frame was 26% of the main
+    // thread). Figures with no card at all keep the full budget: past it they are painted live in 2D.
+    const budget={left:missing>3*FIGURE_TILE_BUDGET?Infinity:FIGURE_TILE_BUDGET};
+    if(window.ConquerLOD?.cameraMoving?.())budget.standInLeft=FIGURE_TILE_BUDGET_MOVING;
+    for(const {c,pose,view} of foot){
+      if(!anim.queueFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view,false,budget)){
+        anim.drawFigure(c.p,c.z,c.type,c.id,State.clock.day,c.livery||null,pose,view);
+        if(!c.unit.defeated&&c.unit.stats?.hp!==0)window.ConquerWorld3D?.registerPerson?.(c.p,c.z,c.id,c.type);
+      }
+      queuedFigures.add(c.id);
+    }
   }
   function renderOverlay(){
     ({combat,selected,selectedIds,selectionDrag}=readState());
@@ -249,49 +442,19 @@
     // Bandit lair tents and brigand roadblocks, under the figures.
     window.ConquerOutlaws?.draw(g,{fog:!!combat.fog,seen:p=>spotted(p,observers())});
     const anim=window.ConquerCombatAnim;
-    const characters=[];
-    for(const u of combat.units){
-      if(u.campState==='barracks')continue;
-      // Defeated units stay on screen while their fall animation plays.
-      if(u.defeated&&!anim?.dying(u))continue;
-      const z=.08+(u.z||0);
-      if(u.campState==='camped'&&!u.defeated){
-        // Preserve the cavalry figure for a lone knight; larger formations
-        // leave just one visible sentry while the remainder rests in tents.
-        const soloKnight=u.kind==='knight'||u.kind==='captain';
-        characters.push({p:soloKnight?u:{x:u.x+.15,y:u.y+.85},
-          type:soloKnight?u.kind:'spearman',id:u.id+':camp-guard',unit:u,index:0,z:.08});
-        continue;
-      }
-      if(u.kind==='knight'||u.kind==='captain')characters.push({p:u,type:u.kind,id:u.id,unit:u,z});
-      else if(u.kind==='archer'||u.kind==='infantry')characters.push({p:u,type:u.kind==='archer'?'archer':'spearman',id:u.id,unit:u,z});
-      else{
-        const count=u.kind==='patrol'?2:5;
-        // On a wall walk the men stand in file along the wall.
-        const f=!u.climbing&&u.wall?WW()?.frame(u.wall):null;
-        for(let i=0;i<count;i++){
-          let p;
-          if(f){const o=(i-(count-1)/2)*.42;p={x:u.x+f.ux*o,y:u.y+f.uy*o}}
-          else{
-            const row=Math.floor(i/3),col=i%3,spacing=.55;
-            const offset=count===2?(i?spacing/2:-spacing/2):(col-1)*spacing;
-            p={x:u.x+offset,y:u.y+(row-.4)*spacing};
-          }
-          const torch=u.kind==='patrol'&&i===0&&window.ConquerCamp?.isNight();
-          // Battle squad: pikemen with shields, the first man is the regiment's herald (standard
-          // instead of the spear). Patrol guards: spear only.
-          const squadType=i===0?'herald':'pikeman';
-          characters.push({p,type:torch?'unarmed':u.kind==='squad'?squadType:'spearman',id:u.id+':'+i,
-            flag:u.kind==='squad'&&i===0,torch,unit:u,index:i,z});
-        }
-      }
-    }
-    characters.sort((a,b)=>viewDepthPoint(a.p)-viewDepthPoint(b.p));
-    const sightSources=combat.enemy.length?observers():null;
+    const characters=worldCharacters||collectCharacters();worldCharacters=null;
     withRenderContext(g,()=>{
       for(const soldier of characters){
-        drawPosedFigure(soldier.p,soldier.type,soldier.id,null,soldier.unit,soldier.index,soldier.z);
-        if(soldier.unit.defeated)continue;
+        if(soldier.wildlife){window.ConquerWolves?.draw(g,soldier.p);continue}
+        const view=queuedFigures.has(soldier.id)?footView(soldier.p,soldier.unit,anim.foeOf(soldier.unit)):drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
+        if(soldier.unit.defeated||soldier.unit.stats?.hp<=0)continue;
+        if(soldier.flag)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
+          drawSquadStandard(soldier.p,soldier.unit.id,soldier.z+(soldier.type==='knight'?.45:0),view||'S',soldier.livery||null,!!soldier.unit.regimentId));
+        if(soldier.hostile){
+          const e=soldier.unit;
+          if(e.torch)window.ConquerFire?.drawTorch(g,w2s(e,soldier.z),State.view.scale,e.id);
+          continue;
+        }
         // Without the combat animations, a spear thrust line still shows engagement.
         if(!anim&&(soldier.type==='spearman'||soldier.type==='pikeman')&&soldier.unit.engaged){
           const target=combat.enemy.filter(e=>!e.neutral&&!e.defeated&&e.stats?.hp>0)
@@ -304,29 +467,8 @@
             g.lineTo(base.x+(end.x-base.x)*(.25+.7*pulse),base.y-8+(end.y-base.y-8)*(.25+.7*pulse));g.stroke();
           }
         }
-        if(soldier.flag)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
-          drawSquadStandard(soldier.p,soldier.unit.id,soldier.z));
         if(soldier.torch)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
           drawPatrolTorch(soldier.p,soldier.id,soldier.z));
-      }
-      for(const e of combat.enemy){
-        const down=e.defeated||e.stats?.hp<=0;
-        if(down&&!anim?.dying(e))continue;
-        if(e.kind==='wolf'||e.faction==='wildlife'){
-          // Wildlife remains a visible neutral creature by day; at night the
-          // exact same entity is rendered while its combat flag turns hostile.
-          if(!down&&(!combat.fog||spotted(e,sightSources)))window.ConquerWolves?.draw(g,e);
-          continue;
-        }
-        if(!spotted(e,sightSources))continue;
-        const livery=window.ConquerCombatRules?.liveryOf(e.faction||'dev_hostile');
-        // Men working a ram have both hands on it: no spear, weapon or shield (e.atRam, ramStep).
-        const figure=e.atRam?'unarmed':e.kind==='knight'||e.combatKind==='knight'?'knight':e.kind==='archer'||e.combatKind==='archer'?'archer':e.weapon==='axe'?'axeman':'spearman';
-        drawPosedFigure(e,figure,e.id,livery,e,0,.08+(e.z||0));
-        if(down)continue;
-        if(e.torch)window.ConquerFire?.drawTorch(g,w2s(e,.08+(e.z||0)),State.view.scale,e.id);
-        const p=w2s(e,.08+(e.z||0));g.strokeStyle='#e45151';g.lineWidth=2;
-        g.beginPath();g.arc(p.x,p.y-8,11,0,Math.PI*2);g.stroke();
       }
     });
     // Burning siege engines: flames on the timber, bigger as the fire grows.
@@ -366,8 +508,8 @@
     if(window.__conquerPerf)window.__conquerPerf.combatOverlayMs=overlayMs;
     if(overlayMs>25)window.__conquerAnalytics?.event('COMBAT_OVERLAY_SLOW',{ms:+overlayMs.toFixed(1),units:combat.units.length,enemies:combat.enemy.length},'warn',3000);
   }
-  function reset(){zoneSignature='';backdropSignature=''}
-  return{renderOverlay,paintFogBitmap,reset};
+  function reset(){worldCharacters=null;queuedFigures.clear();zoneSignature='';backdropSignature=''}
+  return{renderOverlay,drawWorldFigures,paintFogBitmap,reset};
   }
   window.ConquerCombatRenderer={create,drawEffects};
 })();

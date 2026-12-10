@@ -211,14 +211,26 @@
     return ok;
   }
   // Called by ConquerCombat.updateAlert for every hostile in sight, with the sources that see it.
+  // Towers and patrols by id, rebuilt at most every 250 ms: in a field battle every soldier is a
+  // seer of every intruder, and a scan of structures and units per seer was cubic.
+  let seerKey='';const towerById=new Map(),patrolIds=new Set();
+  function seerIndex(){
+    const units=C()?.units?.()||[],key=Math.floor(nowMs()/250)+':'+State.structures.length+':'+units.length;
+    if(key===seerKey)return;
+    seerKey=key;towerById.clear();patrolIds.clear();
+    for(const s of State.structures)if(s.type==='tower')towerById.set(s.id,s);
+    for(const u of units)if(u.kind==='patrol')patrolIds.add(u.id);
+  }
   function sighted(intruder,seers){
     if(!intruder||intruder.kind==='wolf'||intruder.neutral)return;
-    const r=roster();
+    seerIndex();let r=null;
     for(const seer of seers||[]){
-      const tower=State.structures.find(s=>s.id===seer.id&&s.type==='tower');
+      const tower=towerById.get(seer.id)||null;
+      // a soldier that is neither a tower nor a patrol never raises or relays the alarm
+      if(!tower&&!patrolIds.has(seer.id))continue;
+      r=r||roster();
       if(tower&&r.outposts.get(tower.id)?.active){relay(tower,intruder);continue}
-      const local=tower?r.lookouts.has(tower.id)
-        :(C()?.units?.()||[]).some(u=>u.id===seer.id&&u.kind==='patrol');
+      const local=tower?r.lookouts.has(tower.id):true;
       if(!local||reported.has(intruder.id))continue;
       reported.add(intruder.id);
       raise(tower?'The lookout on a tower sighted the enemy':'A patrol sighted the enemy');

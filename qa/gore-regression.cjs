@@ -11,7 +11,8 @@ const brush=new Proxy({},{get:(t,k)=>k in t?t[k]:(...a)=>{calls.push(k)},set:(t,
 const State={season:'summer',clock:{day:5},environment:[],view:{scale:1}};
 const context=vm.createContext({State,WORLD:200,Math,performance:{now:()=>clock.ms},
   localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v)}},
-  window:{},ctx:brush,wrap:{getBoundingClientRect:()=>({width:800,height:600})},
+  window:{},ctx:brush,wrap:{getBoundingClientRect:()=>({width:800,height:600})},devicePixelRatio:1,
+  document:{createElement:()=>({getContext:()=>brush})},withRenderContext:(g,fn)=>fn(),
   terrainElevation:()=>0,terrainSlopeKind:()=>null,environmentContains:()=>false,
   w2sRaw:p=>({x:p.x*3,y:p.y*3}),w2s:p=>({x:p.x*3,y:p.y*3}),withProjectionGroundZ:(g,fn)=>fn(),
   militaryScale:()=>.5,drawSoldierFigureUnmasked:()=>calls.push('body'),viewDepthPoint:p=>p.x+p.y});
@@ -54,6 +55,22 @@ assert.ok(Math.abs(G.fadeAt(1)-.5)<1e-9,'half strength after one day');
 assert.ok(G.fadeAt(1.99)<.1);
 clock.ms+=3000;calls.length=0;G.draw();
 assert.ok(calls.includes('body'),'corpses are drawn with the game figure');
+const rasterBodies=calls.filter(c=>c==='body').length;
+G.draw();
+assert.equal(calls.filter(c=>c==='body').length,rasterBodies,'static corpses reuse rasterized bodies');
+// World 3D: the corpses are depth-tested cards of the back pass (hidden by the buildings in front),
+// with the same cached tiles; the 2D body pass is skipped when the 3D pass drew them.
+{const cards=G.corpses3d();
+assert.ok(Array.isArray(cards)&&cards.length>0,'visible corpses become 3D cards');
+const k=cards[0];
+assert.ok(k.tile&&k.tile.tier>0&&Number.isFinite(k.x)&&Number.isFinite(k.z)&&k.size>0&&k.alpha>0&&k.alpha<=1,'card: tile, feet in the world, size in ground units, alpha');
+assert.equal(calls.filter(c=>c==='body').length,rasterBodies,'3D cards reuse the rasterized 2D tiles');
+context.window.ConquerWorld3D={goreDecalsDrawn:()=>true,goreCorpsesDrawn:()=>true};calls.length=0;
+G.draw();assert.ok(!calls.includes('drawImage'),'no 2D corpse bodies when the 3D pass drew them');
+delete context.window.ConquerWorld3D;
+context.window.ConquerLOD={militaryTier:()=>'dot'};
+assert.equal(G.corpses3d(),null,'dot tier: corpses stay 2D');
+delete context.window.ConquerLOD;}
 const count=G.count();
 State.clock.day=7.01;G.draw();
 assert.equal(G.count(),0,'everything disappears after two simulation days ('+count+' marks)');
