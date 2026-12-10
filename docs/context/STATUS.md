@@ -1,4 +1,13 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-10 — HERALDIC-STANDARDS: stendardi araldici dei reggimenti (`feature/heraldic-standards`)
+
+- **CODICE:** `settlement-population-figures.js`: `drawHeraldStandard` dipinge l'arme (partizione da `heraldry-shapes.js`, carica da `heraldry-symbols.js` ritagliata al suo viewBox) su un drappo piatto e lo posa a strisce con l'onda di `settlement-ships.js` (ferma all'asta, più ampia al battente, che cede); non usa più il raster SVG asincrono `__conquerHeraldryCanvas`, che schiacciava la carica e mancava nel Lab. Forma e icona per ruolo (`STANDARD_STYLES`): leve lancia pennone + punta di lancia, leve arco pennone biforcuto + freccia, fanteria/picche gonfalone + spada, arcieri coda di rondine + freccia, uomini d'arme vessillo quadro + alabarda, cavalleria stendardo lungo + testa di cavallo; senza ruolo vessillo quadro + pomo. `heraldStandardExtent` dà il riquadro del tile.
+- **Nemici:** `settlement-combat-rules.js`: arme di fazione nella livrea (`dev_hostile` partito nero-azzurro col corvo, fuorilegge scaglione con l'orso); `configureFactions` accetta `livery.arms` validata; senza arme, partito dei due colori senza carica.
+- **Battaglia:** `settlement-combat-render.js`: il ruolo (`heraldStandardRole`) entra nella chiave dei tile, il riquadro viene dalla forma (prima fisso: lo stendardo grande delle squadre ne usciva), cap dei tile 256 → 512. Nessun ridisegno vettoriale per fotogramma.
+- **Lab:** 6 voci «Stendardo … · 8 viste» e «Stendardi · arme delle fazioni» (famiglia «Stendardi dei reggimenti»); il Lab carica `settlement-combat-rules.js` per le livree.
+- **Prove:** `qa/heraldic-standards-regression.cjs` (nuova, in `combat-regression.yml`): forme e icone per ruolo, carica dipinta per regno e nemici, arme configurate valide/scartate, disegno dentro il riquadro del tile a 4 zoom, tile riusati tra fotogrammi e per livello di zoom. `camp-regression`, `combat-appearance`, `combat-render`, `foot-views`, `combat-anim`, `gore`, `asset-catalog` PASS. Battaglia CAMPAL verificata in partita (catture a zoom 1,6, 4 e 9).
+- **Non verificato:** leggibilità della carica e dell'icona a zoom 1,6 (circa 8 e 3 px: forma leggibile, dettaglio no; dimensioni invariate in attesa di decisione).
+
 ### 2026-12-04 — DEV-MENU: menù DEV a sezioni collassabili (`feat/dev-menu-collapsible`)
 
 - **CODICE:** `index.html` (markup del `#devPanel` in 7 `details.dev-group`, stessi id/data-attribute), `src/settlement.css` (stile gruppi), `src/settlement-app-calendar-ui.js` (persistenza `conquer.devGroups`).

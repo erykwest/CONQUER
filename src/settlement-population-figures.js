@@ -611,7 +611,7 @@ function drawSoldierSpear(base,scale,bodyW,bodyH,bodyY,headY){
 // The regiment's standard, carried by the herald in his right hand (screen left) in place of the
 // spear; the cloth flies outward, away from the body. base: the herald's foot on screen;
 // wavePhase: radians. Three times the old squad flag (product owner, 17/11/2026).
-// HERALDIC STANDARDS (product owner, 09/12/2026: board column A, enemy arms E2):
+// HERALDIC STANDARDS (standards board 09/12/2026, column A and enemy arms E2, reviewed in the CAMPAL battle):
 // - the full arms with their charge, painted on the spot from the shared heraldry data
 //   (heraldry-shapes.js partitions, heraldry-symbols.js charges), the ship flags' source
 //   (settlement-ships.js): no SVG raster to wait for, and the same arms in the Asset Lab;

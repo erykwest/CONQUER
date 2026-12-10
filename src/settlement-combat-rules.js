@@ -29,7 +29,7 @@
   const FACTIONS={
     realm:{livery:null},
     // arms: the faction's coat on its regiment standards (heraldry {pattern,c1,c2,symbol,c3,c4},
-    // heraldry-shapes.js / heraldry-symbols.js), in its livery colours (product owner, 09/12/2026).
+    // heraldry-shapes.js / heraldry-symbols.js), in its livery colours (standards board, 09/12/2026).
     dev_hostile:{livery:{main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e',
       arms:{pattern:'perPale',c1:'#171716',c2:'#2f5fb3',symbol:'raven',c3:'#e8dcc0',c4:'#111111'}}},
     // Outlaws wear no colours of a lord: undyed wool and forest green; a bear on their own rag.
