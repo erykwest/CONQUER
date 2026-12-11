@@ -7,6 +7,7 @@ const harness=fs.readFileSync(__dirname+'/urban-regression.cjs','utf8').split('l
 new Function('require','__dirname',harness+`
 run(fs.readFileSync(__dirname+'/../src/settlement-architecture.js','utf8'));
 run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-core.js','utf8'));
+run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-ai.js','utf8'));
 run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-game.js','utf8'));
 let passed=0,failed=0;
 function test(name,fn){try{fn();passed++;console.log('PASS '+name)}catch(e){failed++;console.error('FAIL '+name+': '+(e.stack||e.message))}}
@@ -95,6 +96,29 @@ test('regiments on both sides survive roster refresh and bypass individual raid 
   assert.equal(C().enemy().filter(u=>u.standardBearer).length,1);
   C().enemy().find(u=>u.standardBearer).defeated=true;tick(1);
   assert.equal(C().enemy().filter(u=>u.standardBearer&&!u.defeated).length,1,'a living member takes the standard');
+});
+test('battle AI in game: attack vs defend doctrines fight with the real rules; rally restores the men',()=>{
+  const a=block('D',12,120,120),b=block('A',12,132,120).map(u=>({...u,faction:'dev_hostile',facing:Math.PI}));
+  reset(a,b);
+  assert.ok(FG().formRegiment(a.map(u=>u.id),{id:'D',frontage:6}).ok);
+  assert.ok(FG().formRegiment(b.map(u=>u.id),{id:'A',frontage:6,heading:Math.PI}).ok);
+  const AI=FG().ai();assert.ok(AI,'the adapter built the battle AI');
+  AI.setDoctrine('realm','attack');AI.setDoctrine('dev_hostile','defend');
+  let engaged=false;
+  for(let k=0;k<400&&!engaged;k++){tick(1);engaged=FG().regiments().some(r=>r.engaged>0)}
+  assert.ok(engaged,'the attacker reached the defender');
+  assert.equal(AI.info('D').stance,'aggressive');assert.equal(AI.info('A').stance,'defensive');
+  tick(150);
+  const hurt=C().units().concat(C().enemy()).filter(u=>u.defeated||u.stats&&u.stats.hp<u.stats.maxHp).length;
+  assert.ok(hurt>0,'the rules dealt damage');
+  // rally: the one write into rules-owned state goes through world.restoreMorale
+  const E=FG().engine();
+  for(const u of C().enemy())if(!u.defeated){u.stats.brain=0;u.routing=true}
+  let routed=false;for(let k=0;k<12&&!routed;k++){tick(1);routed=E.get('A').routed}   // morale is read every 5 engine ticks
+  assert.ok(routed,'regiment routs when its men do');
+  const m=C().enemy().find(u=>!u.defeated);
+  FG().world.restoreMorale(m);
+  assert.ok(m.stats.brain>=.4*context.window.ConquerCombatRules.MAX_B&&!m.routing,'restoreMorale gives back 40% and clears routing');
 });
 console.log('combat-formation-game: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

@@ -83,13 +83,22 @@
   // DEV button: build, then wait for the scene to settle (World3D rebakes the field and paints the
   // figure tiles: ~1.5 s of slow frames on a laptop) before the opening orders and the clock at 1×,
   // so the battle itself starts at full frame rate. Settled = 6 frames in a row under 40 ms, or 4 s.
-  function start(){
+  // Opening orders of CAMPAL·IA: no script, the battle AI (formation-ai.js) commands both
+  // armies. The hostile side attacks, the realm defends; the player can still take a
+  // regiment over (selection + panel / right-click) at any time.
+  function aiOrders(){
+    const ai=ConquerFormationGame.ai();if(!ai)throw Error('Battle AI not loaded');
+    ai.setDoctrine('dev_hostile','attack');ai.setDoctrine('realm','defend');
+    return ai.doctrine();
+  }
+  function start(o={}){
     const roster=build();
+    const opening=o.ai?aiOrders:()=>orders(roster.regiments);
     if(typeof status==='function')status('Campal battle · preparazione del campo…');
     const go=()=>{
-      orders(roster.regiments);
+      opening();
       const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
-      if(typeof status==='function')status('Campal battle · 245 contro 245, 28 reggimenti');
+      if(typeof status==='function')status('Campal battle · 245 contro 245, 28 reggimenti'+(o.ai?' · IA contro IA (attacco nemico, difesa del regno)':''));
     };
     if(typeof requestAnimationFrame!=='function'){go();return roster}
     const begin=performance.now();let last=begin,calm=0;
@@ -101,5 +110,5 @@
     requestAnimationFrame(wait);
     return roster;
   }
-  window.ConquerCampalBattle={GROUPS,build,orders,start};
+  window.ConquerCampalBattle={GROUPS,build,orders,aiOrders,start,startAI:()=>start({ai:true})};
 })();

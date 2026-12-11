@@ -842,9 +842,11 @@
     }
     selected=[...selectedIds].at(-1)||null;
     syncButtons();
+    window.ConquerFormationPanel?.sync();
   }
   function clearCombatSelection(){
     selectedIds.clear();selected=null;selectionDrag=null;window.ConquerFleet?.clearSelection();syncButtons();
+    window.ConquerFormationPanel?.sync();
   }
   function commanderCoversOrder(unit,target){
     const commander=combat.units.find(u=>u.kind==='captain'&&!u.defeated&&!u.routing);
@@ -892,6 +894,11 @@
   function issueGroupMove(target){
     const units=combat.units.filter(u=>selectedIds.has(u.id)&&!u.defeated&&!u.routing);
     if(!units.length)return;
+    // Clicking an enemy regiment with regiments selected is an attack order (battle AI lock
+    // target: they approach, charge inside the range, pursue if it breaks).
+    const foe=combat.enemy.filter(u=>u.regimentId&&!u.defeated&&dist(u,target)<1.1).sort((a,b)=>dist(a,target)-dist(b,target))[0];
+    const attacked=foe&&window.ConquerFormationGame?.handleGroupAttack?.(units,foe);
+    if(attacked){changed();status(attacked.ordered+' reggimenti all’attacco di '+attacked.target);return}
     // A selection made only of regiment soldiers is ordered as formations (shared route).
     const formed=window.ConquerFormationGame?.handleGroupMove(units,target);
     if(formed){changed();status(formed.moved+'/'+formed.total+' reggimenti in marcia');return}

@@ -211,7 +211,7 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
           <button type="button" data-dev-build="fastBuild" aria-pressed="false" title="Istantaneo quando i materiali ci sono (solo sessione)">Fast build</button>
         </div>
         <div class="dev-row"><button type="button" class="full" id="newMapBtn" title="Nuovo paesaggio casuale">🗺️ Nuova mappa</button></div>
-        <div class="dev-row dev-row-pick"><select id="devLayoutName" aria-label="Layout di prova"><option value="TEST">TEST · Portoreale (castello, porto, navi)</option><option value="CAMPAL">CAMPAL · Battaglia campale (245 contro 245, 28 reggimenti)</option></select><button id="devLayoutLoad" type="button" title="Sostituisce la partita locale con il layout salvato in layouts/ (CAMPAL: la battaglia costruita da src/dev-campal-battle.js)">Carica</button></div>
+        <div class="dev-row dev-row-pick"><select id="devLayoutName" aria-label="Layout di prova"><option value="TEST">TEST · Portoreale (castello, porto, navi)</option><option value="CAMPAL">CAMPAL · Battaglia campale (245 contro 245, 28 reggimenti)</option><option value="CAMPAL_AI">CAMPAL·IA · Battaglia campale con IA di battaglia (attacco contro difesa)</option></select><button id="devLayoutLoad" type="button" title="Sostituisce la partita locale con il layout salvato in layouts/ (CAMPAL: la battaglia costruita da src/dev-campal-battle.js)">Carica</button></div>
         <div class="dev-row"><button id="devCutawayAll" type="button" class="full" title="Cutaway su sezioni costruite, portali in pietra e torri T2/T3 (T1 escluse)">Cutaway ALL</button></div>
       </details>
       <details class="dev-group" data-dev-group="combat"><summary>Combattimento</summary>
@@ -500,7 +500,9 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 <script src="./src/settlement-combat-rules.js?v=knights2d-1-render-split1-outlaws1-outlaws3-combatai1-gore1-perf30-blackblue"></script>
 <script src="./src/settlement-combat-render.js?v=combat-render-1-milres1-outlaws1-outlaws3-combatai1-msgcard2-viewat1-footviews1-perf30c-zr1-rotbudget1"></script>
 <script src="./src/combat-formation/formation-core.js?v=formation1"></script>
+<script src="./src/combat-formation/formation-ai.js?v=battleai2"></script>
 <script src="./src/combat-formation/formation-game.js?v=formation1-perf30"></script>
+<script src="./src/combat-formation/formation-panel.js?v=battleai1"></script>
 <script src="./src/dev-campal-battle.js?v=campal1-perf30b"></script>
 <script src="./src/settlement-combat.js?v=zones-hd-off-1-circle-macro-261109-milres1-fig3d-261111-fisco1-outlaws1-threats1-movelag1-combatai1"></script>
 <script src="./src/settlement-wolves.js?v=outlaws1-threats1-animalviews1"></script>
