@@ -1,5 +1,13 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-BATTLE-DETAIL-261209 — Dettaglio dei soldati in battaglia: carte, caduti e ingrandimento in movimento (09/12/2026)
+
+- **REGOLA DEL PRODUCT OWNER (ribadita):** i livelli di dettaglio sono ammessi, un tetto al dettaglio no senza autorizzazione («puoi fare i lod, ma non puoi mettere un cap al dettaglio senza autorizzazione»): a camera ferma ogni figura è nitida almeno quanto lo schermo.
+- **ECCEZIONI AUTORIZZATE (solo a camera in movimento, di nuovo nitido 150 ms dopo lo stop):** tutte le cache fino a 2× (03/12); le carte dei soldati fino a 4× (09/12, opzione (a), «1 ok»). I cadaveri restano a 2×.
+- **DECISO 09/12:** carte dei soldati in combattimento a risoluzione doppia (atlante 128 px, ~171 MB di GPU, «4 ok»); soldati caduti come carte che sfumano, con la pozza del decal del gore e la caduta stessa dal vivo («3 ok»); (b) carte da 256 px a camera ferma tra scala × dpr 4 e 8 («1 ok», poi con costo misurato «Sì, costruisci (b)»: ~335 MB di GPU in più, totale atlanti delle figure ~590 MB); oltre 8 restano le pagine 2D.
+- **RIFIUTATO 09/12:** tuniche delle leve colorate nello shader (unificherebbe copricapo e viso per ruolo, «2 no»); nessun intervento sulle carte dei civili oltre scala 3,2 («5 no»).
+- **CODICE:** `perf/zoom-warmup`, [PR #328](https://github.com/erykwest/CONQUER/pull/328), NON MERGE.
+
 ## D-SHELTER-261124 — Rifugio in ogni Sala comune, capienza 3× il banchetto (24/11/2026)
 
 - **DECISO dal product owner:** all'allarme rosso donne, bambini e uomini L3/L4 si rifugiano in **ogni** Sala comune (mastio, torri, sezioni costruite, long house), non solo in quella del mastio; averne più d'una è voluto.

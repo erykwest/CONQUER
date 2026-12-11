@@ -2576,9 +2576,28 @@ Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e
 - [x] Mipmap dell'atlante senza rigenerare il 4096² a ogni invio: mipmap calcolate per pezzo (STATUS).
 - [ ] A/B di FPS a macchina scarica per misurare le mipmap per pezzo sul frame in battaglia.
 - [x] Livree e araldica nello shader: misurato, inutile in CAMPAL (2 livree, 14 pose su 1069). Fatto invece: pose degli armigeri per equipaggiamento, non per uomo (−5%).
-- [ ] Tuniche delle leve colorate nello shader (−27% pose): unifica copricapo e viso per ruolo, attende l'OK.
+- [ ] ~~Tuniche delle leve colorate nello shader~~: NON INTERESSATO (decisione utente 09/12: copricapo e viso devono restare per individuo; −31% pose misurato).
 - [ ] Livree e araldica nello shader (meno varianti di posa).
 - [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
+- [x] Un disegno per frame durante i gesti della camera (rotella, pan, rotazione): prima gestore + simulazione, due disegni per frame (STATUS 09/12).
+- [x] Movimento della camera deciso una volta per disegno; l'input non ancora applicato conta come movimento.
+- [x] Cadaveri in movimento: al massimo 16 tile nuove per frame.
+- [x] Precarico a 2 livelli di zoom: provato e ritirato (pagine insufficienti, ricostruzioni continue a camera ferma).
+- [x] Soldati oltre 2× durante il movimento: (a) carte dei soldati ingrandibili fino a 4× mentre la camera si muove, nitide 150 ms dopo (autorizzato 09/12, «1 ok»; i cadaveri restano a 2×).
+- [x] (b) Carte da 256 px a camera ferma tra scala × dpr 4 e 8 (~335 MB di GPU, 1024 posti), oltre restano le pagine 2D; fermo vicino in mischia 5–15 → 19–29 FPS (autorizzato 09/12, «Sì, costruisci (b)»).
+- [ ] Scatto di 110–310 ms allo stop della camera vicino (le carte lasciano il posto alle pagine 2D nitide): c'era già con il 2×.
+- [ ] Rotazione vicina in mischia (13–30 FPS secondo il giro): processo GPU saturo di raster 2D sui canvas accelerati (overlay del combattimento, tile dei cavalieri, cartelli di prova, pulizie); confronto per fonte da fare prima di spostare questi disegni su canvas CPU o in WebGL (STATUS 09/12).
+- [x] Cartelli stradali come mesh World 3D (prima ~430–2800 riempimenti 2D per frame a ogni movimento della camera).
+- [x] Cavalieri come carte World 3D (accodati prima della passata frontale; stessa chiave e stesso disegno della tile 2D, ora nascosti da mura ed edifici come i fanti). A/B in rotazione vicina inconcludente (FPS e tempo GPU nella stessa forbice). Cadute, dissolvenze e zoom oltre scala x dpr 8 restano 2D.
+- [ ] Cartelli stradali: fix futuro segnalato dall’utente il 09/12, da definire.
+- [ ] Sprite di stendardi e portali delle porte (`settlement-gate-fittings.js`) rigenerati da `ensureContent` durante la rotazione: verificare la chiave della cache.
+- [x] Uomini d'arme e leve con arco animati spostando la carta (tile −67% per gli uomini d'arme), direzioni −4/+4 unificate, riuso da fermi delle tile più nitide dei cadaveri.
+- [x] ~~Leve con lancia a strati~~ (corpo e armi su carte separate): provato e ritirato il 09/12 («Ritira gli strati»): disegno identico (0 pixel diversi su 40 casi nel Lab) ma tile nuove a camera ferma 67/81 → 91/63 al secondo e FPS invariati, con fino al doppio delle carte (ogni aspetto era già condiviso da ~12 leve). Tenuto: anche l'arciere animato spostando la carta (0 pixel diversi).
+- [ ] Densità minima 2 delle tile di cadaveri e corpi: provare la densità reale dello schermo (−60% pixel a DPR 1,25), da giudicare a occhio (antialias).
+- [x] Soldati che muoiono come carte: caduti (fall ≥ 0,95, finiti gli schizzi) come carte che sfumano, senza pozza propria (c’è il decal del gore), capsula orizzontale, nessun collider; Lab «Militari · caduti» (autorizzato 09/12, «3 ok»).
+- [x] Carte dei soldati a risoluzione doppia: atlante 128 px (8192×4096, ~171 MB GPU), nitide fino a scala × dpr 4 (autorizzato 09/12, «4 ok»). Corretto anche il precarico, che dipingeva le tile di combattimento al doppio della dimensione.
+- [ ] ~~Civili oltre scala ~3,2~~: NON INTERESSATO per ora (decisione utente 09/12): le carte dei civili restano come sono.
+- [ ] Memoria delle tile dei cadaveri (400–600 MB in battaglia).
 - [x] Araldica del nemico nero-blu.
 
 

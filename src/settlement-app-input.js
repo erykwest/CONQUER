@@ -10,6 +10,13 @@ function flushCameraOrbit(){
   setCameraRotation(orbit.start+(clientX-orbit.x)/ORBIT_PX_PER_TURN,{pivot:orbit.pivot,anchor:orbit.anchor,snap});
   status('View rotation: '+cameraRotationDegrees()+'°'+(snap?' (15° snap)':' · +Ctrl = 15° steps'));
 }
+// Wheel, pan and orbit input waiting for its animation frame, applied now (simulationFrame calls
+// this before drawing, so a camera move is drawn in the frame it arrives in, once).
+function flushCameraInput(){
+  if(zoomFrame){cancelAnimationFrame(zoomFrame);flushWheelZoom()}
+  if(panFrame){cancelAnimationFrame(panFrame);flushCanvasPan()}
+  if(orbitFrame){cancelAnimationFrame(orbitFrame);flushCameraOrbit()}
+}
 function finishCameraOrbit(){
   if(!orbit)return;
   if(orbitPending){if(orbitFrame)cancelAnimationFrame(orbitFrame);flushCameraOrbit()}
@@ -249,15 +256,17 @@ function flushCanvasPan(){
   panPending=null;
   State.view.x=pan.vx+clientX-pan.x;
   State.view.y=pan.vy+clientY-pan.y;
-  draw();
+  cameraChanged();
 }
 canvas.addEventListener('pointermove',e=>{
   if(orbit){
+    window.ConquerLOD?.noteCameraInput?.();
     orbitPending={clientX:e.clientX,snap:e.ctrlKey};
     if(!orbitFrame)orbitFrame=requestAnimationFrame(flushCameraOrbit);
     return
   }
   if(pan){
+    window.ConquerLOD?.noteCameraInput?.();
     panPending={clientX:e.clientX,clientY:e.clientY};
     if(!panFrame)panFrame=requestAnimationFrame(flushCanvasPan);
     return
@@ -455,7 +464,7 @@ function finishCanvasPan(){
   // the final camera so subsequent frames have full coverage and zero offset.
   invalidateSceneCache();
   scheduleLocalSave(500);
-  draw();
+  cameraChanged();
 }
 canvas.addEventListener('pointerup',finishCanvasPan);
 canvas.addEventListener('pointercancel',finishCanvasPan);
@@ -476,20 +485,21 @@ function flushWheelZoom(){
   const after=w2s(before);
   State.view.x+=sx-after.x;State.view.y+=sy-after.y;
   sceneCacheZoomPreview=true;
-  draw();
+  cameraChanged();
   if(State.view.scale>=WEATHER_ZOOM_THRESHOLD)clearWeatherCloudLayer();
   clearTimeout(zoomSettleTimer);
   zoomSettleTimer=setTimeout(()=>{
     sceneCacheZoomPreview=false;
     zoomAnchor=null;
     invalidateSceneCache();
-    draw();
+    cameraChanged();
     drawWeatherOverlay();
     scheduleLocalSave(500);
   },120);
 }
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
+  window.ConquerLOD?.noteCameraInput?.();
   const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
   if(!sceneCacheZoomPreview||!zoomAnchor)zoomAnchor={sx,sy,before:s2w(sx,sy)};
   else{

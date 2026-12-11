@@ -27,6 +27,7 @@ const advance=ms=>{
 
 assert.equal(typeof L.cameraMoving,'function','ConquerLOD.cameraMoving exists');
 assert.equal(L.motionMaxMagnify,2,'transient enlargement is capped at 2x (user authorization 2026-12-03)');
+assert.equal(L.soldierMotionMaxMagnify,4,'soldier cards may be enlarged up to 4x while moving (user authorization 2026-12-09)');
 assert.equal(L.cameraMoving(),false,'first call: the camera is still');
 advance(500);
 assert.equal(L.cameraMoving(),false,'an unchanged view is still');
@@ -72,3 +73,30 @@ advance(400);
 assert.equal(L.militaryTier(.3),'dot');
 assert.equal(L.militaryTier(1),'figure');
 console.log('PASS LOD motion: still/moving/settle, 2x cap, one settle draw per gesture, tiers unchanged');
+// One answer per draw (draw() calls beginFrame): a draw slower than the settle time (first zoom of
+// a battle) stays "moving" to its end instead of turning still halfway; pending camera input
+// (wheel, drag) is motion before the view changes; a paused game still gets its sharp draw.
+{
+  const clock2={ms:5000};
+  const V={view:{x:0,y:0,scale:1.6,rotation:0,plan:false,tilt:0}};
+  const ctx2=vm.createContext({State:V,window:{},Math,Number,Object,performance:{now:()=>clock2.ms},
+    setTimeout:()=>0,requestSceneDraw:()=>{}});
+  vm.runInContext(src,ctx2);
+  const L2=ctx2.window.ConquerLOD;
+  L2.beginFrame();L2.cameraMoving();
+  L2.beginFrame();V.view={...V.view,scale:2};
+  assert.equal(L2.cameraMoving(),true,'draw after a zoom step: moving');
+  clock2.ms+=400;
+  assert.equal(L2.cameraMoving(),true,'400 ms later in the same slow draw: still moving');
+  L2.beginFrame();
+  assert.equal(L2.cameraMoving(),false,'next draw, 400 ms after the change: settled');
+  V.view={...V.view,scale:2.4};
+  assert.equal(L2.cameraMoving(),true,'a change seen later in a still draw makes it moving');
+  clock2.ms+=1000;L2.beginFrame();
+  assert.equal(L2.cameraMoving(),false,'paused game: the next draw, however late, is sharp');
+  L2.noteCameraInput();clock2.ms+=149;L2.beginFrame();
+  assert.equal(L2.cameraMoving(),true,'camera input not applied yet: moving for 149 ms');
+  clock2.ms+=1;L2.beginFrame();
+  assert.equal(L2.cameraMoving(),false,'150 ms after the last input: still');
+  console.log('PASS LOD motion: one answer per draw, slow draws stay moving, pending input is motion');
+}

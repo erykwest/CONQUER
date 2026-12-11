@@ -89,18 +89,50 @@
     return k;
   };
   const TILE_TYPES=new Set(['spearman','pikeman','herald','archer','axeman','levySpear','levyArcher','manAtArms']);
-  function poseTile(type,livery,pose,view){
-    if(!pose||pose.fall>0||pose.alpha<1||pose.blood>0)return null;
+  // dying (World3D cards only, queueFigure): a fallen soldier is a card too once he is down
+  // (fall >= FALLEN) and the blow's blood spray is over (SPRAY, 0.3 s; by then the fall is 99% done):
+  // the fall itself stays live and smooth. His tile is the body on the ground (fall 1) with no blood
+  // (the gore pool decal already lies under him from the blow) and full opacity: the fade-out is the
+  // card's own (World3D fade). The 2D paths keep painting him live. CAMPAL melee: ~10 fallen cards
+  // per frame instead of live paints (wheel zoom 20.6 -> 26.8 FPS, STATUS 2026-12-09).
+  const FALLEN=.95;
+  // Roles whose standing pose is only a shift of the whole figure (drawFigure: translate by the reach,
+  // then the man-at-arms / levy archer drawn whole): direction, guard and blow phase leave their tile
+  // out and become the card's offset (ox, oy in tile widths: the reach in militaryScale units over the
+  // 64 units a span-2 tile spans, at any tile size). Same picture, a tenth of the tiles or less.
+  // The archer too (no separate gear: drawSoldierFigureUnmasked draws him whole). Tried (09/12): the
+  // foot soldiers with separate gear as three layered cards (gear behind, body, gear in front): same
+  // picture (0 differing pixels in 40 Lab cases) but no fewer new tiles in the CAMPAL melee (each look
+  // was already shared by ~12 levies, and a figure then needs 2-3 tiles), up to twice the cards. Withdrawn.
+  const SHIFT_ONLY=new Set(['manAtArms','levyArcher','archer']);
+  let fallenCards=true;   // benchmark switch (_setFallenCardsForTest): false paints the dying live, as before
+  function poseTile(type,livery,pose,view,dying=false){
+    if(!pose)return null;
+    const down=pose.fall>0||pose.alpha<1||pose.blood>0;
+    if(down&&(!dying||!fallenCards||!(pose.fall>=FALLEN)||pose.spray>0||!(pose.alpha>0)))return null;
     if(!TILE_TYPES.has(type))return null;
-    const direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));
+    // -4 and +4 are the same heading (west): one key for both.
+    let direction=Math.round(Math.atan2(pose.dirY,pose.dirX)/(Math.PI/4));if(direction===-4)direction=4;
     const attack=Math.round(pose.attack*4)/4,ready=pose.ready?1:0;
     const angle=direction*Math.PI/4;
     const tilePose={...pose,dirX:Math.cos(angle),dirY:Math.sin(angle),attack,ready,flash:0,bob:0};
-    const key=['combat',type,view,direction,attack,ready,JSON.stringify(livery),
+    let fallKey='',ox=0,oy=0,keyDir=direction,keyAttack=attack,keyReady=ready;
+    if(!down&&SHIFT_ONLY.has(type)){
+      const reach=Math.max(0,attack)*3.4-Math.max(0,-attack)*1.2+ready*.8;
+      ox=tilePose.dirX*reach/64;oy=tilePose.dirY*reach*.6/64;
+      Object.assign(tilePose,{dirX:1,dirY:0,attack:0,ready:0});keyDir=0;keyAttack=0;keyReady=0;
+    }
+    if(down){
+      // The body turns away from the foe by the sign of dirX: the tile keeps the live sign.
+      const side=pose.dirX>0?1:-1;
+      tilePose.dirX=side*Math.max(1e-6,Math.abs(tilePose.dirX));
+      Object.assign(tilePose,{fall:1,alpha:1,blood:0,spray:0});fallKey='|fallen'+(side>0?'+':'-');
+    }
+    const key=['combat',type,view,keyDir,keyAttack,keyReady,JSON.stringify(livery),
       window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
-      typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|');
+      typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|')+fallKey;
     const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
-    return{key,paint};
+    return{key,paint,ox,oy};
   }
   // budget (optional, {left}): how many missing tiles this frame may still paint into the World3D
   // atlas; past it the tile is prewarmed in idle time and the figure keeps, for those frames, the
@@ -108,47 +140,96 @@
   // paints it in 2D. prepareOnly answers "can it be a card this frame?" (ready or stand-in).
   // At the 'dot' tier the figure is a dot, never a card (ConquerLOD); zoomed in past the tiles'
   // resolution (tileSharp) it is painted live, never an enlarged card.
-  const shownTile=new Map();   // figure id -> last tile key drawn as a card
-  // Pose tiles (World3D card and the 2D pose atlas alike) are 64 px painted at view scale 2: on
-  // screen a tile pixel spans scale*dpr/2 device pixels. A tile is a level of detail, never a cap on
-  // it: it is used only while it is at least as sharp as the screen (no enlargement); closer, the
-  // figure is painted live at full detail. Before, zoomed in the cards were enlarged into blurred
-  // blobs (user report: "once the low LOD is loaded it never goes back to high").
+  const shownTile=new Map();   // figure id -> {key, tier} of the last card it showed
+  // The 2D pose atlas tiles are 64 px painted at view scale 2: on screen a tile pixel spans
+  // scale*dpr/2 device pixels. The World3D cards are 128 px painted at view scale 4 (cardScale,
+  // ConquerWorld3D.cardViewScale; 64 px at 2 on a GPU without 8192 px textures). A tile is a level
+  // of detail, never a cap on it: it is used only while it is at least as sharp as the screen (no
+  // enlargement); closer, the figure is painted live at full detail. Before, zoomed in the cards
+  // were enlarged into blurred blobs (user report: "once the low LOD is loaded it never goes back to high").
   const TILE_VIEW_SCALE=2;
+  const cardScale=()=>window.ConquerWorld3D?.cardViewScale?.()||TILE_VIEW_SCALE;
+  // The sharpest card tier this GPU has: 8 with the 256 px atlas, else cardScale().
+  const cardTop=()=>Math.max(cardScale(),window.ConquerWorld3D?.cardViewScale?.(2)||0);
   // magnify: how much a tile may be enlarged. 1 (never) normally; while the camera is moving,
-  // ConquerLOD.motionMaxMagnify (progressive refinement: the cards stand in, at most 2x, during
-  // the zoom/rotation and the figures turn sharp ~0.15 s after it stops; authorized 2026-12-03).
-  function tileSharp(magnify=1){
+  // ConquerLOD.soldierMotionMaxMagnify (progressive refinement: the cards stand in, at most 4x, during
+  // the zoom/rotation and the figures turn sharp ~0.15 s after it stops; 2x authorized 2026-12-03,
+  // 4x 2026-12-09).
+  // base: the view scale the tile was painted at (TILE_VIEW_SCALE for the 2D atlas, cardScale()).
+  function tileSharp(magnify=1,base=TILE_VIEW_SCALE){
     const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
     if(!Number.isFinite(scale))return true;
     const dpr=Math.max(1,Math.min(window.devicePixelRatio||1,3));
-    return scale*dpr<=TILE_VIEW_SCALE*magnify+1e-6;
+    return scale*dpr<=base*magnify+1e-6;
   }
-  const motionMagnify=()=>window.ConquerLOD?.cameraMoving?.()?(window.ConquerLOD.motionMaxMagnify||1):1;
+  const motionMagnify=()=>window.ConquerLOD?.cameraMoving?.()?(window.ConquerLOD.soldierMotionMaxMagnify||window.ConquerLOD.motionMaxMagnify||1):1;
   // Zoomed just past the cards the next zoom tier is prefetched (the pages are kept from
-  // PREFETCH_FROM, one tier step before the cards stop being sharp).
-  const PREFETCH_FROM=TILE_VIEW_SCALE/Math.pow(2,1/4);
+  // prefetchFrom(), one tier step before the cards stop being sharp).
+  const prefetchFrom=()=>cardTop()/Math.pow(2,1/4);
+  // Card tiers (World3D): 1 = the 128 px atlas, sharp up to cardScale() (4); 2 = the 256 px one,
+  // sharp up to cardViewScale(2) (8; 0 on a GPU that cannot hold it). With the camera still a figure
+  // takes the tier that is sharp at this zoom; past the last one, the 2D zoom pages. While the camera
+  // moves, tier 2 is used where its tile is ready and tier 1 may stand in, enlarged up to the motion
+  // magnify (4x). Returned in order of preference; [] = no card.
+  function cardTiers(magnify,world){
+    const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
+    if(!Number.isFinite(scale))return[1];
+    const d=scale*Math.max(1,Math.min(window.devicePixelRatio||1,3)),s1=cardScale(),s2=world.cardViewScale?.(2)||0,e=1e-6;
+    if(d<=s1+e)return[1];
+    const tiers=[];
+    if(s2&&d<=s2*magnify+e)tiers.push(2);
+    if(d<=s1*magnify+e)tiers.push(1);
+    return tiers;
+  }
+  // At most this many 256 px tiles per frame, even when a new scene (or a stop after a close zoom,
+  // when most figures need one) lifts the frame budget; past it the figure keeps a sharp card or
+  // goes 2D. A tile costs ~1.2 ms (strip readback, GPU mips) and serves every figure in that pose;
+  // painted live, those figures cost far more. Stop after a rotation at scale 4, cold atlas, worst
+  // frame: 963 ms with 6, 562 with 24, 244 with 64 (09/12).
+  let TIER2_PAINTS_PER_FRAME=64;   // benchmark switch: _setTier2PaintsForTest
   function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
     const world=window.ConquerWorld3D;
     const magnify=motionMagnify();
     if(zoomCache.pages.length&&magnify===1&&!zoomPrefetchRange())releaseZoomCache();   // far from the zoom tiers: free the pages
-    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp(magnify))return false;
-    const tile=poseTile(type,livery,pose,view);if(!tile)return false;
-    if(!prepareOnly)notePose(tile);
-    let key=tile.key;
-    if(world.figureReady&&!world.figureReady(key)){
-      const last=shownTile.get(id),standIn=last!==undefined&&world.figureReady(last);
+    if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot')return false;
+    const tiers=cardTiers(magnify,world);if(!tiers.length)return false;
+    const tile=poseTile(type,livery,pose,view,true);if(!tile)return false;
+    const dying=pose.fall>0;
+    if(!prepareOnly&&!dying)notePose(tile);
+    let key=tile.key,tier=world.figureReady?tiers.find(t=>world.figureReady(key,t)):tiers[0];
+    if(tier===undefined){
+      // A dying soldier never stands in on his last (standing) card: past the budget he is painted
+      // live. A stand-in is the figure's last card in a tier still allowed at this zoom.
+      const last=dying?undefined:shownTile.get(id),standIn=!!last&&tiers.includes(last.tier)&&world.figureReady(last.key,last.tier);
       if(prepareOnly)return standIn;
+      // Moving, a missing tile is painted in tier 1 when allowed (4x cheaper; tier 2 waits for the stop).
+      tier=magnify>1&&tiers.includes(1)?1:tiers[0];
       // budget.standInLeft (camera moving): a figure that can keep its last card waits for idle time
       // past it; one with no card at all still takes the frame budget (else it is painted live in 2D).
-      if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)){budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--}
-      else{world.prewarmFigures([tile]);if(!standIn)return false;key=last}
+      // budget.planned: tiles already paid for this frame. Figures sharing a new pose share its one
+      // paint (World3D paints a key once per frame); before, each of them spent the budget again.
+      const hi2Left=budget?.hi2Left??TIER2_PAINTS_PER_FRAME,planned=budget?(budget.planned||(budget.planned=new Set())):null;
+      if(planned?.has(key+'@'+tier)){/* painted for another figure this frame */}
+      else if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)&&(tier!==2||hi2Left>0)){
+        budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--;if(tier===2)budget.hi2Left=hi2Left-1;
+        planned.add(key+'@'+tier);
+      }else{world.prewarmFigures([{...tile,span:2,hires:tiers[0]}]);if(!standIn)return false;key=last.key;tier=last.tier}
     }
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
-    const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash});
-    if(queued)shownTile.set(id,key);
+    const card={span:2,person:!dying,type,flash:pose.flash,hires:tier,ox:tile.ox||0,oy:tile.oy||0};
+    if(dying){card.fade=pose.alpha;card.collide=false;card.capsule=lyingCapsule(world,pose)}
+    const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,card);
+    if(queued)shownTile.set(id,{key,tier});
     return queued;
+  }
+  // A fallen body lies along the screen's horizontal, head away from the foe (drawFigure turns it
+  // ~83 degrees about the feet): a horizontal capsule from the feet to the head gives its card the
+  // depth of a body on the ground, not of a man standing. Half-length .18: a standing figure's
+  // ~.5 of height on screen, along a world axis that shows 1.22x longer.
+  function lyingCapsule(world,pose){
+    const a=world.screenAxis?.(pose.dirX>0?-1:1);if(!a)return null;
+    const h=.18;return{axis:{x:a.x*h,y:a.y*h},off:{x:a.x*h,y:a.y*h},z:.07,r:.1};
   }
   // In a large melee most tiles are per-individual (levy looks), so the cache is built for churn:
   // - every tile is a 64x64 slot of ONE atlas canvas (hundreds of small canvases each became a
@@ -202,8 +283,8 @@
       }
     }
     const sx=(slot%ATLAS_ROW)*SLOT,sy=Math.floor(slot/ATLAS_ROW)*SLOT;
-    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
-    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(atlas,sx,sy,SLOT,SLOT,base.x-width/2,base.y-width*.75,width,width));
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale,dx=(tile.ox||0)*width,dy=(tile.oy||0)*width;
+    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(atlas,sx,sy,SLOT,SLOT,base.x-width/2+dx,base.y-width*.75+dy,width,width));
   }
   // Zoomed in past the pose tiles (tileSharp false) a figure is painted at the zoom's own resolution
   // and kept: full detail, painted once per pose instead of every frame. Zoom tiers step by 2^(1/4)
@@ -217,6 +298,10 @@
   const ZOOM_PAGE=2048,ZOOM_PAGES_MAX=4,ZOOM_BUILDS_PER_FRAME=16,ZOOM_STANDIN_TIERS=2;
   // The idle prefetch owns at most ZOOM_PREFETCH_PAGES pages (32 MB) of its own and may recycle a
   // page no draw has used for ZOOM_STALE_FRAMES frames (poses churn in a melee).
+  // Tried (04/12): two tiers ahead in 4 prefetch pages of 6. A tier of ~800 poses takes 2-3 pages,
+  // so the pages never sufficed and the idle prefetch rebuilt them without end at rest (CAMPAL,
+  // camera still: 872 prefetch builds in 4 s at scale 1.6, 1617 at 2.4, against 37 and 39), with
+  // the GPU already saturated by the 2D raster. One tier ahead, as before.
   const ZOOM_PREFETCH_PAGES=2,ZOOM_STALE_FRAMES=60;
   const zoomCache={pages:[],poses:new Map(),builds:0,reset:false,frame:0,
     stats:{drawBuilds:0,prefetchBuilds:0,prefetchHits:0,standIns:0}};
@@ -294,7 +379,7 @@
   function zoomDpr(){return Math.max(1,Math.min(window.devicePixelRatio||1,3))}
   function zoomPrefetchRange(){
     const scale=typeof State!=='undefined'?Number(State.view?.scale):NaN;
-    return Number.isFinite(scale)&&scale*zoomDpr()>PREFETCH_FROM+1e-6&&window.ConquerLOD?.militaryTier?.()!=='dot';
+    return Number.isFinite(scale)&&scale*zoomDpr()>prefetchFrom()+1e-6&&window.ConquerLOD?.militaryTier?.()!=='dot';
   }
   // The prefetch starts at the next animation frame, once this frame's figures are all noted.
   let prefetchQueued=false;
@@ -308,8 +393,8 @@
   function prefetchZoom(){
     if(zoomPrefetchHandle||!seenPoses.size||typeof document==='undefined')return;
     if(!window.ConquerLOD?.prefetchAllowed?.()||!zoomPrefetchRange()){seenPoses.clear();return}
-    const d=State.view.scale*zoomDpr(),tiers=[zoomTier(Math.max(d,TILE_VIEW_SCALE)*Math.pow(2,1/4))];
-    if(d>TILE_VIEW_SCALE+1e-6)tiers.unshift(zoomTier(d));
+    const d=State.view.scale*zoomDpr(),cs=cardTop(),tiers=[zoomTier(Math.max(d,cs)*Math.pow(2,1/4))];
+    if(d>cs+1e-6)tiers.unshift(zoomTier(d));
     const queue=[];for(const t of tiers)for(const tile of seenPoses.values())queue.push([tile,t]);
     seenPoses=new Map();queue.reverse();
     const step=deadline=>{
@@ -328,8 +413,8 @@
     if(pose.flash>.02)return false;
     notePose(tile);
     const entry=zoomEntry(tile,zoomTier(State.view.scale*zoomDpr()),magnify);if(!entry)return false;
-    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale;
-    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(entry.page.canvas,entry.x,entry.y,entry.n,entry.n,base.x-width/2,base.y-width*.75,width,width));
+    const bobZ=Math.abs(pose.bob)*.25/(U*.9),base=w2s(p,z+bobZ),width=32*State.view.scale,dx=(tile.ox||0)*width,dy=(tile.oy||0)*width;
+    return withUrbanFigureOcclusion(p,z,()=>ctx.drawImage(entry.page.canvas,entry.x,entry.y,entry.n,entry.n,base.x-width/2+dx,base.y-width*.75+dy,width,width));
   }
   // The foot soldier's torso, legs and helmet are identical across a livery
   // and view. Clip and rasterize the heraldic artwork once, while hands,
@@ -499,6 +584,6 @@
   function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
   window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
     zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
-    setClock(t){clockOverride=Number.isFinite(t)?t:null},
+    setClock(t){clockOverride=Number.isFinite(t)?t:null},_setTier2PaintsForTest(n){TIER2_PAINTS_PER_FRAME=Math.max(0,n|0)},_setFallenCardsForTest(on){fallenCards=!!on},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
 })();

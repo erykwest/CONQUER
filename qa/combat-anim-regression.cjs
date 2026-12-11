@@ -88,5 +88,71 @@ console.log('PASS combat rules emit strike, hurt and fall events');
   assert.equal(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-16','kettle')),'men-at-arms with the same kit share one tile');
   assert.notEqual(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-0','barbuta')),'a different kit is a different tile');
   assert.notEqual(keyOf(maa('manAtArms-0-0','kettle')),keyOf(maa('manAtArms-0-0','kettle',true)),'the standard bearer keeps his own tile');
+  // Men-at-arms and levy archers: the blow is a shift of the whole figure, so one tile and a card offset.
+  const blow={...maa('manAtArms-0-0','kettle'),attack:.5,ready:1};
+  assert.equal(keyOf(blow),keyOf(maa('manAtArms-0-0','kettle')),'a man-at-arms striking shares the tile of one at rest');
+  const off=cards.at(-1)[6];keyOf(blow);const offBlow=cards.at(-1)[6];
+  assert.ok(off.ox===0&&offBlow.ox>0&&Math.abs(offBlow.ox-(.5*3.4+.8)/64)<1e-9,'the blow moves the card by the reach (in tile widths)');
+  assert.equal(keyOf({...maa('manAtArms-0-0','kettle'),dirX:-1,dirY:0}),keyOf(maa('manAtArms-0-0','kettle')),'facing does not change his tile');
+  const west=dy=>{anim.queueFigure({x:0,y:0},.08,'spearman','w',0,null,{...still,dirX:-1,dirY:dy},'S');return cards.at(-1)[2]};
+  assert.equal(west(-1e-9),west(1e-9),'headings -4 and +4 (west) are one tile');
+  // Hi-res cards (128 px atlas) and the fallen as cards.
+  window.ConquerWorld3D.screenAxis=f=>({x:.7071*f,y:-.7071*f});
+  assert.ok(anim.queueFigure({x:0,y:0},.08,'spearman','h',0,null,still,'S')&&cards.at(-1)[6].hires===1,'combat cards ask for the 128 px atlas (tier 1)');
+  const fallen=(alpha,dirX=1)=>({...still,dirX,fall:1,alpha,blood:1,spray:0});
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','d',0,null,{...fallen(1),spray:.4},'S'),false,'during the blood spray the fall stays live');
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','d',0,null,fallen(.6),'S'),true,'a fallen man is a card');
+  const dead=cards.at(-1);
+  assert.ok(String(dead[2]).endsWith('|fallen+')&&dead[2]!==cards[0][2],'the fallen tile has its own key');
+  assert.equal(dead[6].fade,.6,'the fade-out is a card attribute');
+  assert.ok(dead[6].collide===false&&dead[6].person===false,'the dying register no collider');
+  assert.ok(dead[6].capsule&&dead[6].capsule.axis.x<0&&dead[6].capsule.off.x<0,'the body lies in a horizontal capsule toward its head');
+  anim.queueFigure({x:0,y:0},0,'spearman','d2',0,null,fallen(.2),'S');
+  assert.equal(cards.at(-1)[2],dead[2],'fade and blood are not in the tile key');
+  anim.queueFigure({x:0,y:0},0,'spearman','d3',0,null,fallen(.6,-1),'S');
+  assert.ok(String(cards.at(-1)[2]).endsWith('|fallen-'),'falling the other way is another tile');
+  // Past the paint budget a standing figure keeps its last card; a dying one never stands in on it.
+  const ready=new Set();let prewarmed=0;
+  Object.assign(window.ConquerWorld3D,{figureReady:k=>ready.has(k),prewarmFigures:p=>{prewarmed+=p.length;assert.ok(p.every(t=>t.span===2&&t.hires===1),'prewarm paints at the card span, in its atlas')}});
+  anim.queueFigure({x:0,y:0},0,'spearman','s',0,null,still,'S',false,{left:1});ready.add(cards.at(-1)[2]);
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','s',0,null,{...still,attack:.5},'S',false,{left:0}),true,'a standing figure stands in on its last card');
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','s',0,null,fallen(.8),'S',false,{left:0}),false,'a dying figure past the budget is painted live, not left standing');
+  assert.ok(prewarmed>=2,'missing tiles are prewarmed');
   window.ConquerWorld3D=null;
 }
+console.log('PASS hi-res combat cards and the fallen as fading cards');
+{
+  // (b) Card tiers: 128 px sharp to scale x dpr 4, 256 px to 8; past it the 2D zoom pages.
+  const cards=[],ready=new Set();let moving=false;
+  context.State={view:{scale:4}};window.devicePixelRatio=1.25;   // scale x dpr = 5
+  window.ConquerLOD={cameraMoving:()=>moving,soldierMotionMaxMagnify:4,motionMaxMagnify:2,militaryTier:()=>'figure'};
+  window.ConquerWorld3D={figure:(...a)=>{cards.push(a);return true},figureReady:(k,t)=>ready.has(k+'@'+t),prewarmFigures:()=>{},
+    cardViewScale:t=>t===2?8:4,screenAxis:f=>({x:f,y:0})};
+  const pose=(attack,ready=1)=>({dirX:1,dirY:0,attack,ready,flash:0,bob:0,fall:0,alpha:1,blood:0});
+  const budget={left:24},six=[pose(0),pose(.25),pose(.5),pose(.75),pose(1),pose(0,0)];
+  for(let i=0;i<6;i++)assert.equal(anim.queueFigure({x:i,y:0},0,'spearman','t'+i,0,null,six[i],'S',false,budget),true);
+  assert.equal(anim.queueFigure({x:7,y:0},0,'spearman','t7',0,null,six[2],'S',false,budget),true,'a pose already paid for this frame costs nothing more');
+  assert.ok(cards.slice(-7).every(c=>c[6].hires===2),'at rest past scale x dpr 4 the 256 px tier is painted');
+  assert.equal(budget.left,18,'one budget unit per new tile, shared by the figures in that pose');
+  assert.equal(budget.hi2Left,58,'tier-2 paints are counted against their own cap (64 per frame)');
+  assert.equal(anim.queueFigure({x:9,y:0},0,'spearman','t9',0,null,pose(.25),'S',false,{left:Infinity,hi2Left:0}),false,'past the tier-2 budget a figure with no card goes 2D, even when a new scene lifts the frame budget');
+  ready.add(cards.find(c=>c[4]==='t0')[2]+'@2');
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','r',0,null,pose(0),'S',false,{left:0}),true,'a ready tier-2 tile needs no budget');
+  assert.equal(cards.at(-1)[6].hires,2);
+  // At rest a 128 px card would be enlarged here: it is never a stand-in.
+  anim.queueFigure({x:0,y:0},0,'spearman','s1',0,null,pose(0),'S',false,{left:1});   // tier-2 card for s1
+  context.State.view.scale=2;anim.queueFigure({x:0,y:0},0,'spearman','s2',0,null,pose(.5),'S',false,{left:1});ready.add(cards.at(-1)[2]+'@1');
+  context.State.view.scale=4;
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','s2',0,null,pose(.75),'S',false,{left:0}),false,'a tier-1 card does not stand in at rest past its resolution');
+  // Moving: a missing tile is painted in tier 1 (cheaper), a ready tier-2 tile is still used.
+  moving=true;
+  anim.queueFigure({x:0,y:0},0,'spearman','m',0,null,pose(1),'S',false,{left:24});
+  assert.equal(cards.at(-1)[6].hires,1,'while moving the missing tile is painted in the 128 px tier');
+  anim.queueFigure({x:0,y:0},0,'spearman','m2',0,null,pose(0),'S',false,{left:0});
+  assert.equal(cards.at(-1)[6].hires,2,'while moving a ready 256 px tile is used');
+  moving=false;context.State.view.scale=8;   // scale x dpr 10
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','far',0,null,pose(0),'S',false,{left:24}),false,'at rest past 8 the 2D zoom pages take over');
+  moving=true;assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','far',0,null,pose(0),'S',false,{left:24}),true,'moving, cards up to 4x');
+  window.ConquerWorld3D=null;window.ConquerLOD=undefined;delete context.State;
+}
+console.log('PASS card tiers: 128 px, 256 px at rest, tier 1 while moving');

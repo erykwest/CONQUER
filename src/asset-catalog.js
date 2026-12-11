@@ -49,6 +49,10 @@
     // FOOT-VIEWS: the same foot soldiers in the eight views (E SE S SW / W NW N NE).
     ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['herald','Araldo'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['knight','Cavaliere a piedi']]
       .map(([k,name])=>['foot8:'+k,name+' · 8 viste','Truppe','Militari · 8 viste']),
+    // DYING-CARDS: a fallen foot soldier as his World3D card shows him while he fades out (fallen
+    // over, no blood of his own: the gore pool is a ground decal), in the eight views.
+    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['manAtArms',"Uomo d'arme"],['archer','Arciere']]
+      .map(([k,name])=>['fall8:'+k,name+' caduto · 8 viste','Truppe','Militari · caduti']),
     // CIVIL-VIEWS: civilians of the four classes, a child, an L4 lady and the levy in the eight views.
     ...[['peasant','Popolano L1'],['artisan','Artigiana L2'],['merchant','Mercante L3'],['elite','Nobile L4'],['lady','Dama L4'],['child','Bambino'],['levySpear','Leva (lancia)'],['levyBow','Leva (arco)']]
       .map(([k,name])=>['civil8:'+k,name+' · 8 viste','Popolazione','Civili · 8 viste']),
@@ -573,6 +577,22 @@
         });
       }catch(error){
         console.warn('Asset Lab civil views could not render',subject,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject.startsWith('fall8:')){
+      // Two rows of four (E SE S SW / W NW N NE): the card pose of a fallen man (combat-anim poseTile).
+      const type=subject.slice(6),CA=window.ConquerCombatAnim;
+      try{
+        ctx=g;State.view.scale=Math.min(w*.03,h*.065);
+        FOOT_VIEW_NAMES.forEach((view,i)=>{
+          const p={x:w*(.125+.25*(i%4)),y:h*(i<4?.44:.92)};
+          CA.drawFigure(p,0,type,'asset-lab-fall-'+type,0,null,
+            {dirX:1,dirY:0,attack:0,flash:0,ready:0,bob:0,fall:1,alpha:1,blood:0,spray:0},view);
+        });
+      }catch(error){
+        console.warn('Asset Lab fallen views could not render',subject,error);
         placeholder(canvas,'ANTEPRIMA DAL LAB');
       }finally{ctx=previous;State.view.scale=oldScale}
       return;

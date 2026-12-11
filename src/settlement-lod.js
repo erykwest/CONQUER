@@ -7,13 +7,25 @@
 // refinement, authorized by the user 2026-12-03); CAMERA_SETTLE_MS after the camera stops,
 // everything is drawn sharp again, and a draw is requested for it (the game may be paused).
 const CAMERA_SETTLE_MS=150,MOTION_MAX_MAGNIFY=2;
-const cameraSeen=[];let cameraMovedAt=-1e9,cameraTimer=0;
+// The soldiers' pose cards may be enlarged up to 4x while the camera moves (user OK 2026-12-09,
+// option (a), "1 ok"): with the 128 px combat cards that covers every zoom (scale x dpr 16) during
+// a wheel zoom or a rotation; they are sharp again CAMERA_SETTLE_MS after the camera stops. The
+// other caches (corpse tiles) keep MOTION_MAX_MAGNIFY.
+let soldierMotionMax=4;
+const cameraSeen=[];let cameraMovedAt=-1e9,cameraTimer=0,inputAt=-1e9;
 function settleDraw(){
-  const left=CAMERA_SETTLE_MS-(performance.now()-cameraMovedAt);
+  const left=CAMERA_SETTLE_MS-(performance.now()-Math.max(cameraMovedAt,inputAt));
   if(left>0){cameraTimer=setTimeout(settleDraw,left+10);return}
   cameraTimer=0;
   if(typeof requestSceneDraw==='function')requestSceneDraw();
 }
+// One answer per draw: draw() calls beginFrame() first and the settle time is read at the draw's
+// first call. Read per call, a draw slower than CAMERA_SETTLE_MS (the first zoom of a battle,
+// building every tier) turned "still" halfway through and painted every remaining figure and
+// corpse at full resolution, which made the next draw slower still. A view change seen later in
+// the draw still makes it moving. Without beginFrame (headless tests): per call, as before.
+let frameAnswer=null,frameActive=false;
+function beginFrame(){frameActive=true;frameAnswer=null}
 function cameraMoving(){
   const v=typeof State!=='undefined'?State.view:null;
   if(!v||typeof performance==='undefined')return false;
@@ -21,9 +33,20 @@ function cameraMoving(){
   const now=performance.now(),first=!cameraSeen.length;
   if(first||cameraSeen[0]!==v.x||cameraSeen[1]!==v.y||cameraSeen[2]!==v.scale||cameraSeen[3]!==v.rotation||cameraSeen[4]!==v.plan||cameraSeen[5]!==v.tilt){
     cameraSeen[0]=v.x;cameraSeen[1]=v.y;cameraSeen[2]=v.scale;cameraSeen[3]=v.rotation;cameraSeen[4]=v.plan;cameraSeen[5]=v.tilt;
-    if(!first){cameraMovedAt=now;if(!cameraTimer&&typeof setTimeout==='function')cameraTimer=setTimeout(settleDraw,CAMERA_SETTLE_MS+10)}
+    if(!first){cameraMovedAt=now;if(frameAnswer!==null)frameAnswer=true;if(!cameraTimer&&typeof setTimeout==='function')cameraTimer=setTimeout(settleDraw,CAMERA_SETTLE_MS+10)}
   }
-  return now-cameraMovedAt<CAMERA_SETTLE_MS;
+  if(frameAnswer!==null)return frameAnswer;
+  const moving=now-Math.max(cameraMovedAt,inputAt)<CAMERA_SETTLE_MS;
+  if(frameActive)frameAnswer=moving;
+  return moving;
+}
+// Camera input (wheel, pan or orbit drag) not applied to the view yet: the input handlers apply it
+// at the next animation frame, and with GPU-bound frames 300-900 ms apart a draw in between saw an
+// unchanged view and read "still" mid-gesture (CAMPAL first zoom). The input itself keeps it moving.
+function noteCameraInput(){
+  if(typeof performance==='undefined')return;
+  inputAt=performance.now();if(frameAnswer!==null)frameAnswer=true;
+  if(!cameraTimer&&typeof setTimeout==='function')cameraTimer=setTimeout(settleDraw,CAMERA_SETTLE_MS+10);
 }
 // Idle-time prefetch of the next zoom level only when the camera is still and the scene is light:
 // the draw EMA under PREFETCH_DRAW_MS. In a heavy battle the prefetch cost the still camera ~40%
@@ -35,8 +58,10 @@ function prefetchAllowed(){
 }
 window.ConquerLOD=Object.freeze({
   // Call it outside any temporary State.view swap (tile painting): the key is the live camera.
-  cameraMoving,prefetchAllowed,
+  cameraMoving,noteCameraInput,beginFrame,prefetchAllowed,
   motionMaxMagnify:MOTION_MAX_MAGNIFY,
+  get soldierMotionMaxMagnify(){return soldierMotionMax},
+  _setSoldierMotionMaxMagnifyForTest(n){soldierMotionMax=Math.max(1,Number(n)||1)},   // benchmark switch
   militaryTier(scale=State.view.scale){
     // A soldier narrower than ~2px should not require a multi-part figure.
     return (Number(scale)||0)<.38?'dot':'figure';
