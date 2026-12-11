@@ -132,6 +132,12 @@
     const world=window.ConquerWorld3D;
     const magnify=motionMagnify();
     if(zoomCache.pages.length&&magnify===1&&!zoomPrefetchRange())releaseZoomCache();   // far from the zoom tiers: free the pages
+    // Plan view (TOP-VIEW): World 3D draws the unit from above (a circle), never the pose: no tile
+    // to paint or wait for, at every zoom.
+    if(world?.figure&&typeof isPlanView==='function'&&isPlanView()){
+      if(prepareOnly)return true;
+      return !!world.figure(p,z,'top-pose|'+type,()=>{},id,false,{span:2,person:true,type,flash:pose.flash,livery:livery||(typeof soldierLivery==='function'?soldierLivery(id):null)});
+    }
     if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot'||!tileSharp(magnify))return false;
     const tile=poseTile(type,livery,pose,view);if(!tile)return false;
     if(!prepareOnly)notePose(tile);
@@ -146,7 +152,7 @@
     }
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
-    const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash});
+    const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,{span:2,person:true,type,flash:pose.flash,livery:livery||(typeof soldierLivery==='function'?soldierLivery(id):null)});
     if(queued)shownTile.set(id,key);
     return queued;
   }

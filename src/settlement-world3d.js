@@ -2285,7 +2285,7 @@
     if(!collecting||!figuresOn)return false;
     const ground=Number.isFinite(structureProjectionGroundZ)?structureProjectionGroundZ:terrainElevation(p);
     const span=card&&card.span>0?card.span:1,ox=card&&Number.isFinite(card.ox)?card.ox:0;
-    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,capsule:card?.capsule||null});
+    collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,capsule:card?.capsule||null,top:card?.top??null,livery:card?.livery||null});
     return true;
   }
   // Prepare poses ahead ([{key,paint}]): painted in idle time, a few at a time, so a phase change
@@ -2354,17 +2354,101 @@
     return{seg0:[-ax,-ay,z],seg1:[ax,ay,z],r:c.r||.1};
   }
   const CARD_FLOATS=16;
+  // ---- Top view (TOP-VIEW-261209): plan view shows units from above ------------------------------
+  // In plan view the upright cards would show people side on. Military and civil units become a small
+  // circle, the helmet (steel, livery rim) or the bare head (hair, cloth rim), centred on the feet
+  // point; a mounted unit is a stylised horse seen from above, turned along its heading, with the
+  // rider's circle on its back. Animals and vehicles keep their cards. The tile covers only the
+  // figure (TOP_PERSON_U), so it stays sharper than the screen up to the deepest zoom.
+  const TOP_PERSON_U=.4,TOP_DIRS=16;
+  const TOP_STEEL='#8a9196',TOP_STEEL_HI='#c3c9cc',TOP_HAIR='#5a3f2a',TOP_CLOTH='#d8c7a3',TOP_EDGE='#26221e';
+  function topRim(livery,id){
+    if(livery?.main)return livery.main;
+    if(typeof soldierLivery==='function')return soldierLivery(id)?.main||'#b53636';
+    return '#b53636';
+  }
+  function topHelmetKind(){try{return typeof soldierHelmetStyle==='function'?soldierHelmetStyle():'cap'}catch{return'cap'}}
+  // Head circle of radius r at (cx,cy) in tile px; helmet: steel dome (kettle: with its brim).
+  function paintTopHead(g,cx,cy,r,helmet,rim){
+    g.save();g.lineJoin='round';
+    if(helmet&&topHelmetKind()==='kettle'){
+      g.fillStyle=TOP_STEEL;g.strokeStyle=TOP_EDGE;g.lineWidth=r*.16;
+      g.beginPath();g.arc(cx,cy,r*1.18,0,Math.PI*2);g.fill();g.stroke();
+      r*=.78;
+    }
+    g.fillStyle=rim;g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.fill();
+    const k=helmet?.72:.66;
+    const grad=g.createRadialGradient(cx-r*k*.35,cy-r*k*.35,r*k*.1,cx,cy,r*k);
+    grad.addColorStop(0,helmet?TOP_STEEL_HI:'#7a5a3e');grad.addColorStop(1,helmet?TOP_STEEL:TOP_HAIR);
+    g.fillStyle=grad;g.beginPath();g.arc(cx,cy,r*k,0,Math.PI*2);g.fill();
+    g.strokeStyle=TOP_EDGE;g.lineWidth=Math.max(1.5,r*.14);g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
+    g.restore();
+  }
+  // Stylised horse from above, nose toward +x before the turn a (radians, screen).
+  function paintTopHorse(g,cx,cy,len,a,coat,rim,helmet){
+    const c=coat||{body:'#7a5236',shade:'#694530',line:'#3b2617',mane:'#3b2617'};
+    const L=len/2,W=len*.23;
+    g.save();g.translate(cx,cy);g.rotate(a);g.lineJoin='round';g.lineCap='round';
+    g.strokeStyle=c.line||TOP_EDGE;g.lineWidth=Math.max(1.5,len*.022);
+    // Tail, behind the croup.
+    g.fillStyle=c.mane||c.line;g.beginPath();g.moveTo(-L*.66,0);
+    g.quadraticCurveTo(-L*.9,W*.25,-L*.98,W*.05);g.quadraticCurveTo(-L*.92,-W*.2,-L*.66,0);g.fill();g.stroke();
+    // Barrel: croup wider than the chest.
+    g.fillStyle=c.body;g.beginPath();
+    g.moveTo(L*.38,0);
+    g.bezierCurveTo(L*.38,W*.9,-L*.1,W*1.05,-L*.48,W*.95);
+    g.bezierCurveTo(-L*.76,W*.85,-L*.76,-W*.85,-L*.48,-W*.95);
+    g.bezierCurveTo(-L*.1,-W*1.05,L*.38,-W*.9,L*.38,0);g.closePath();g.fill();g.stroke();
+    // Neck and head, tapering to the muzzle; mane along the crest.
+    g.beginPath();g.moveTo(L*.26,W*.55);
+    g.quadraticCurveTo(L*.6,W*.45,L*.8,W*.3);g.quadraticCurveTo(L*.98,W*.22,L*.98,0);
+    g.quadraticCurveTo(L*.98,-W*.22,L*.8,-W*.3);g.quadraticCurveTo(L*.6,-W*.45,L*.26,-W*.55);g.closePath();g.fill();g.stroke();
+    g.strokeStyle=c.mane||c.line;g.lineWidth=Math.max(1.5,len*.03);
+    g.beginPath();g.moveTo(L*.3,0);g.lineTo(L*.72,0);g.stroke();
+    // Ears.
+    g.fillStyle=c.shade||c.body;g.strokeStyle=c.line||TOP_EDGE;g.lineWidth=Math.max(1,len*.015);
+    for(const s of [-1,1]){g.beginPath();g.ellipse(L*.74,s*W*.28,L*.05,W*.1,0,0,Math.PI*2);g.fill();g.stroke()}
+    // Saddle cloth in the livery, then the rider's circle.
+    g.fillStyle=rim;g.globalAlpha=.85;g.beginPath();g.ellipse(-L*.08,0,L*.2,W*.95,0,0,Math.PI*2);g.fill();g.globalAlpha=1;
+    g.restore();
+    paintTopHead(g,cx+Math.cos(a)*(-L*.06),cy+Math.sin(a)*(-L*.06),len*.13,helmet,rim);
+  }
+  // The top look of a collected entry, or null to keep its card (animals, vehicles).
+  function topLook(s){
+    if(s.top===false)return null;
+    const cap=s.capsule;
+    if(cap&&String(cap.kind||'').startsWith('animal:')&&cap.box&&s.top){
+      // Mounted: the card's heading is the capsule axis, turned to the screen.
+      const ax=cap.axis?.x||0,ay=cap.axis?.y||0,half=Math.hypot(ax,ay)||.5;
+      const o=w2sRaw(s.p,0),t=w2sRaw({x:s.p.x+ax,y:s.p.y+ay},0);
+      const a=Math.atan2(t.y-o.y,t.x-o.x),q=((Math.round(a/(Math.PI*2/TOP_DIRS))%TOP_DIRS)+TOP_DIRS)%TOP_DIRS;
+      // The capsule is the barrel only: neck, head and tail make the whole horse ~1.6x as long.
+      const len=2*half*1.6,size=len*1.12,info=s.top,rim=topRim(info.livery,s.id),helmet=info.kind!=='messenger';
+      const coatSet=window.ConquerAnimals?.SPECIES?.horse,coat=coatSet?.coatColors?.[info.coat]||coatSet?.colors;
+      return{key:'top|horse|'+(info.kind||'knight')+'|'+(info.coat||'')+'|'+rim+'|'+q+'|'+topHelmetKind(),size,
+        paint:(g,x,y)=>paintTopHorse(g,x+SOLDIER_TILE/2,y+SOLDIER_TILE/2,SOLDIER_TILE/1.12,q*Math.PI*2/TOP_DIRS,coat,rim,helmet)};
+    }
+    if(cap)return null;
+    // Soldiers (no paint), combat figures (person) and civilians (cards without a capsule).
+    const military=!s.paint||(s.person&&s.type!=='civilian');
+    const rim=military?topRim(s.livery||s.top?.livery,s.id):TOP_CLOTH;
+    return{key:'top|'+(military?'mil|'+rim+'|'+topHelmetKind():'civ'),size:TOP_PERSON_U,
+      paint:(g,x,y)=>paintTopHead(g,x+SOLDIER_TILE/2,y+SOLDIER_TILE/2,SOLDIER_TILE*.36,military,rim)};
+  }
   function buildSoldiers(list){
     const v=[],out=[];
     const herald=JSON.stringify(State.heraldry||null);
     if(soldierAtlas.heraldry!==herald){clearAtlas();soldierAtlas.heraldry=herald}
     soldierAtlas.frame++;
+    const plan=isPlanView();
     for(const s of list){
-      const span=s.span||1,ox=s.ox||0,cap=cardCapsule(s);
-      let [u0,v0,u1,v1]=s.paint?atlasTile(s.key,s.paint,span):soldierTile(s.type,s.phase,s.livery,s.view);
-      if(s.mirror)[u0,u1]=[u1,u0];
-      const C=[[ox-.5,-SOLDIER_FEET,u0,v0],[ox+.5,-SOLDIER_FEET,u1,v0],[ox+.5,1-SOLDIER_FEET,u1,v1],[ox-.5,1-SOLDIER_FEET,u0,v1]];
-      for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0)}
+      const span=s.span||1,ox=s.ox||0,cap=cardCapsule(s),top=plan?topLook(s):null;
+      let [u0,v0,u1,v1]=top?atlasTile(top.key,top.paint):s.paint?atlasTile(s.key,s.paint,span):soldierTile(s.type,s.phase,s.livery,s.view);
+      if(s.mirror&&!top)[u0,u1]=[u1,u0];
+      // Top view: a card centred on the feet point, as wide as the figure seen from above.
+      const fy=top?.5:SOLDIER_FEET,fx=top?0:ox,size=top?top.size:SOLDIER_SIZE_U*span;
+      const C=[[fx-.5,-fy,u0,v0],[fx+.5,-fy,u1,v0],[fx+.5,1-fy,u1,v1],[fx-.5,1-fy,u0,v1]];
+      for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,size,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0)}
       if(!s.paint||s.person)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
       else if(s.capsule){
         // Animal collider: the same horizontal capsule (segment from x-ax to x+ax at height z).
