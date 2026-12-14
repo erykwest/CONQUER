@@ -8,6 +8,7 @@ new Function('require','__dirname',harness+`
 run(fs.readFileSync(__dirname+'/../src/settlement-architecture.js','utf8'));
 run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-core.js','utf8'));
 run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-ai.js','utf8'));
+run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-commander.js','utf8'));
 run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-game.js','utf8'));
 let passed=0,failed=0;
 function test(name,fn){try{fn();passed++;console.log('PASS '+name)}catch(e){failed++;console.error('FAIL '+name+': '+(e.stack||e.message))}}
@@ -119,6 +120,20 @@ test('battle AI in game: attack vs defend doctrines fight with the real rules; r
   const m=C().enemy().find(u=>!u.defeated);
   FG().world.restoreMorale(m);
   assert.ok(m.stats.brain>=.4*context.window.ConquerCombatRules.MAX_B&&!m.routing,'restoreMorale gives back 40% and clears routing');
+});
+test('army commander in game: two AI generals fight with the real rules',()=>{
+  const a=block('D',12,120,120),b=block('A',12,132,120).map(u=>({...u,faction:'dev_hostile',facing:Math.PI}));
+  reset(a,b);
+  assert.ok(FG().formRegiment(a.map(u=>u.id),{id:'D',frontage:6}).ok);
+  assert.ok(FG().formRegiment(b.map(u=>u.id),{id:'A',frontage:6,heading:Math.PI}).ok);
+  const AI=FG().ai(),K=FG().commander();assert.ok(K,'the adapter built the commander');
+  AI.setDoctrine('realm','commander');AI.setDoctrine('dev_hostile','commander');
+  K.configure('realm',{doctrine:'center_wings'});K.configure('dev_hostile',{doctrine:'hold_line'});
+  let engaged=false;
+  for(let k=0;k<400&&!engaged;k++){tick(1);engaged=FG().regiments().some(r=>r.engaged>0)}
+  assert.ok(engaged,'the attacking general reached the defender');
+  assert.equal(AI.info('D').stance,'aggressive');assert.equal(AI.info('A').stance,'defensive');
+  assert.ok(K.info('realm').known>0,'the general sees the enemy');
 });
 console.log('combat-formation-game: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;

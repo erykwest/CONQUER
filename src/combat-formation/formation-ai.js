@@ -28,6 +28,7 @@
     REISSUE_S:3,           // ... or after this many seconds
     SHAKEN:.5,WAVERING:.25,ROUT:.12,
     ALLY_ROUT_U:14,ALLY_ROUT_PANIC:.15,PANIC_DECAY:.01,
+    POST_U:2.5,
     LOG:40
   });
   const STANCES=Object.freeze(['hold','defensive','aggressive','elusive']);
@@ -165,6 +166,16 @@
       if(a.manual){if(r.phaseCount)return;a.manual=false;a.phase='hold'}
       if(a.pursuit){const t=engine.get(a.pursuit.id);if(t&&usable(t)){pursue(r,a,t);return}a.pursuit=null}
       if(r.engagedCount&&!r.retreating){a.phase='melee';return}
+      // a commander's post (reserve line, fallback, withdraw): march there, then the stance acts
+      if(a.post){
+        const p=a.post,d=Math.hypot(p.x-cx(r),p.y-cy(r));
+        if(d>CFG.POST_U){
+          if(!p.issued||!r.phaseCount){p.issued=true;engine.orderMove(r.id,{x:p.x,y:p.y},{heading:p.h,run:!!p.run})}
+          a.phase='post';return;
+        }
+        p.issued=false;
+        if(a.stance==='hold'){if(Number.isFinite(p.h)&&Math.abs(Math.atan2(Math.sin(p.h-r.h),Math.cos(p.h-r.h)))>.3&&!r.phaseCount)engine.orderFace(r.id,p.h);a.phase='hold';return}
+      }
       const st=a.moraleState;
       const found=target(r,a);if(!found){halt(r,a);return}
       const t=found.reg,d=found.d,cls=r.unitClass;
@@ -220,6 +231,7 @@
     function army(){
       for(const side of Object.keys(doctrine)){
         const lineTouched=engine.regiments.some(o=>o.side!==side&&usable(o)&&o.engagedCount>0);
+        if(doctrine[side]==='commander')continue;   // formation-commander.js drives this side
         for(const r of engine.regiments){
           if(r.side!==side||!usable(r)||r.routed)continue;
           const a=rec(r);if(a.manual||a.pinned||a.lockId!=null)continue;   // the player's own stance wins
@@ -253,7 +265,7 @@
     const api={
       CFG,STANCES,log,records:recs,
       tick,canRally,
-      setStance(list,stance){if(!STANCES.includes(stance))return 0;let n=0;for(const id of ids(list)){const a=rec(engine.get(id));a.stance=stance;a.pinned=true;a.manual=false;a.targetId=null;a.nextThink=time;n++}return n},
+      setStance(list,stance){if(!STANCES.includes(stance))return 0;let n=0;for(const id of ids(list)){const a=rec(engine.get(id));a.stance=stance;a.pinned=true;a.manual=false;a.post=null;a.targetId=null;a.nextThink=time;n++}return n},
       setFireAtWill(list,on){let n=0;for(const id of ids(list)){rec(engine.get(id)).fireAtWill=!!on;n++}return n},
       // chargeOverride: true = always run in, false = never charge (walk into contact), null = auto
       setChargeMode(list,mode){let n=0;for(const id of ids(list)){rec(engine.get(id)).chargeOverride=mode===true||mode===false?mode:null;n++}return n},
@@ -261,7 +273,7 @@
         const t=engine.get(targetId);if(!t)return 0;let n=0;
         for(const id of ids(list)){
           const r=engine.get(id);if(r.side===t.side)continue;
-          const a=rec(r);a.lockId=targetId;a.targetId=targetId;a.manual=false;a.pursuit=null;a.lastAim=null;
+          const a=rec(r);a.lockId=targetId;a.targetId=targetId;a.manual=false;a.pursuit=null;a.post=null;a.lastAim=null;
           if(o.charge)a.chargeOverride=true;
           a.nextThink=time;n++;
         }
@@ -269,13 +281,29 @@
       },
       clearTarget(list){for(const id of ids(list)){const a=rec(engine.get(id));a.lockId=null;a.targetId=null}},
       // the player moved the regiment by hand: the stance waits until it arrives
-      manualMove(list){for(const id of ids(list)){const a=rec(engine.get(id));a.manual=true;a.lockId=null;a.pursuit=null;a.phase='manual'}},
-      setDoctrine(side,d){for(const r of engine.regiments)if(r.side===side)rec(r).pinned=false;if(d==='attack'||d==='defend')doctrine[side]=d;else delete doctrine[side];armyT=time},
+      manualMove(list){for(const id of ids(list)){const a=rec(engine.get(id));a.manual=true;a.lockId=null;a.pursuit=null;a.post=null;a.phase='manual'}},
+      setDoctrine(side,d){for(const r of engine.regiments)if(r.side===side){const a=rec(r);a.pinned=false;a.post=null}if(d==='attack'||d==='defend'||d==='commander')doctrine[side]=d;else delete doctrine[side];armyT=time},
+      // orders from the army commander: the player's own stance, move or target still wins
+      command(list,o={}){
+        let n=0;
+        for(const id of ids(list)){
+          const r=engine.get(id),a=rec(r);if(a.manual||a.pinned||a.lockId!=null||r.routed)continue;
+          if(o.stance&&STANCES.includes(o.stance)&&a.stance!==o.stance){a.stance=o.stance;a.targetId=null;a.nextThink=time}
+          if('post' in o){
+            const p=o.post;
+            if(!p)a.post=null;
+            else if(!a.post||Math.hypot(a.post.x-p.x,a.post.y-p.y)>CFG.POST_U||a.post.run!==!!p.run){a.post={x:p.x,y:p.y,h:p.h,run:!!p.run,issued:false};a.nextThink=time}
+            else a.post.h=p.h;
+          }
+          n++;
+        }
+        return n;
+      },
       doctrine:()=>({...doctrine}),
       info(id){
         const r=engine.get(id);if(!r)return null;const a=rec(r);
         return{id,stance:a.stance,fireAtWill:a.fireAtWill,chargeMode:a.chargeOverride,lockId:a.lockId,targetId:a.targetId,
-          phase:a.phase,moraleState:a.moraleState,morale:effMorale(r,a),menMorale:r.morale,panic:a.panic,pursuing:a.pursuit?.id||null,
+          phase:a.phase,post:a.post?{x:a.post.x,y:a.post.y}:null,moraleState:a.moraleState,morale:effMorale(r,a),menMorale:r.morale,panic:a.panic,pursuing:a.pursuit?.id||null,
           unitClass:r.unitClass,side:r.side,alive:r.alive,state:r.state,routed:r.routed};
       }
     };

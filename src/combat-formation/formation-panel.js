@@ -42,7 +42,8 @@
     row('cmd').append(el('button',{'data-cmd':'stop',title:'Fermi subito'},'Alt'),el('button',{'data-cmd':'retreat',title:'Indietreggiano di 10 U fronte al nemico'},'Ritirata'),
       el('button',{'data-cmd':'untarget',title:'Lascia il bersaglio fisso'},'Lascia bersaglio'));
     row('army').append(el('button',{'data-army':'',title:'Comandi tu i reggimenti'},'Giocatore'),el('button',{'data-army':'defend',title:'L’IA comanda il tuo esercito in difesa'},'IA difesa'),
-      el('button',{'data-army':'attack',title:'L’IA comanda il tuo esercito all’attacco'},'IA attacco'));
+      el('button',{'data-army':'attack',title:'L’IA comanda il tuo esercito all’attacco'},'IA attacco'),
+      el('button',{'data-army':'commander',title:'Un generale IA comanda il tuo esercito: ali, centro, riserva, ritirata generale'},'IA comandante'));
     root.addEventListener('click',onClick);
     root.hidden=true;document.body.append(root);
   }
@@ -95,6 +96,9 @@
     root.querySelectorAll('[data-form]').forEach(b=>b.classList.toggle('on',ids.every(id=>E.get(id).type===b.dataset.form)));
     const doc=ai.doctrine()[side]||'';
     root.querySelectorAll('[data-army]').forEach(b=>b.classList.toggle('on',b.dataset.army===doc));
+    const K=c.FG.commander?.();
+    if(K&&doc==='commander'){const g=K.info(side),grp=g.groups[ids[0]];
+      root.querySelector('.rp-status').textContent+=' · generale: '+(g.plan||'…')+(grp?' · '+(K.LABEL[grp]||grp):'')+' · nemici noti '+g.known}
   }
   W.ConquerFormationPanel={sync,hide(){if(root)root.hidden=true}};
 })();

@@ -104,6 +104,18 @@ The loop is not strictly allocation-free:
 | Fog of war / visibility in target choice | ❌ | the AI sees every enemy regiment |
 | AI cost | ✅ | ≈0.1 ms per tick for 28 regiments (Node) |
 
+## Army commander (2026-12-14, branch `feature/battle-ai`)
+
+`src/combat-formation/formation-commander.js` (`ConquerBattleCommander`): one AI general per side the player hands over (`ai.setDoctrine(side,'commander')`, panel button «IA comandante»; the player's own army has none unless asked). It thinks every second and orders regiments only through `ai.command` (stance + a post to hold), so the player's stance, move or target always wins.
+
+- **Fog of war:** it knows an enemy regiment only while one of its own is within 45 U, then remembers the last position for 30 s.
+- **Groups:** reserve = the rearmost close-combat regiments (doctrine share, archers excluded), trailing 16 U behind the line; the rest split into left wing, centre, right wing by lateral position.
+- **Plan** (first true method wins): general withdraw at 50% strength lost (field battle only) → commit the reserve when the line is in contact and its soldier-weighted morale drops → envelop with the wings at 1.5× known strength → doctrine (`center_wings`, `oblique`, `cavalry_flanks`, `defense_depth`, `hold_line`).
+- **Siege defender:** no general withdraw. Sectors `{id,x,y,r,fallback,keep}`: a sector below 50% of its men, or outnumbered 2:1 by known enemies, falls back to its `fallback` sector; the keep (`keep:true`) never falls back. No siege map drives this yet: tested in Node only.
+- **CAMPAL·IA** now runs two generals: hostile `center_wings`, realm `defense_depth`.
+- **Tests:** `qa/combat-formation-commander-regression.cjs` (7) and one in-game test; commander think < 1 ms for 28 regiments.
+- **Limits:** the unit AI under the general still picks the nearest enemy without fog of war; withdrawing regiments already in melee stay engaged.
+
 ## Remaining issues
 
 1. **No UI for regiments.** Forming regiments, front drag, line deploy and preview drawing need input/renderer work, which was kept out of scope by §3.

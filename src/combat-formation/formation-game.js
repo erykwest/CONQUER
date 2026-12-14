@@ -8,7 +8,7 @@
 // hooks; with this file absent the Combat Engine behaves exactly as before.
 (function(){
   const W=typeof window!=='undefined'?window:globalThis;
-  let engine=null,ai=null,snapshot=null,snapshotTick=-1,ticks=0,serial=1;
+  let engine=null,ai=null,commander=null,snapshot=null,snapshotTick=-1,ticks=0,serial=1;
   const CLASS_BY_KIND={infantry:'infantry',archer:'archer',knight:'cavalry'};
 
   function Core(){return W.ConquerFormation||globalThis.ConquerFormation}
@@ -66,7 +66,8 @@
   };
   function ensure(){
     if(!engine){const F=Core();if(!F)return null;engine=F.createEngine({world,seed:1,maxBrain:W.ConquerCombatRules?.MAX_B||150});
-      const A=W.ConquerBattleAI||globalThis.ConquerBattleAI;ai=A?A.createBattleAI(engine):null}
+      const A=W.ConquerBattleAI||globalThis.ConquerBattleAI;ai=A?A.createBattleAI(engine):null;
+      const K=W.ConquerBattleCommander||globalThis.ConquerBattleCommander;commander=ai&&K?K.createCommander(engine,ai):null}
     return engine;
   }
   function unitsByIds(ids){
@@ -113,6 +114,7 @@
     const moved=E.tick(dt)===true;
     // stances, targets, charges and regiment morale read this tick's rout/rally events
     if(ai)ai.tick(dt);
+    if(commander)commander.tick(dt);
     for(const r of E.regiments){
       let bearer=r.members.find(m=>m.id===r.standardBearerId&&!m.defeated&&!(m.stats&&m.stats.hp<=0));
       if(!bearer)bearer=r.members.find(m=>!m.defeated&&!(m.stats&&m.stats.hp<=0));
@@ -146,7 +148,7 @@
   function regimentIdsOf(units){if(!engine)return[];const s=new Set();for(const u of units)if(engine.owns(u))s.add(u.regimentId);return[...s]}
   const api={
     world,ensure,formRegiment,disband,owns,tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
-    engine:()=>engine,ai:()=>ai,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
+    engine:()=>engine,ai:()=>ai,commander:()=>commander,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
     move:(id,p,o)=>engine?.orderMove(id,p,o),face:(id,h,m)=>engine?.orderFace(id,h,m),wheel:(id,a,s)=>engine?.orderWheel(id,a,s),
     charge:(id,t)=>engine?.orderCharge(id,t),retreat:(id,p)=>engine?.orderRetreat(id,p),stop:id=>engine?.orderStop(id),
     setFormation:(id,t,o)=>engine?.setFormation(id,t,o),setFrontage:(id,f)=>engine?.setFrontage(id,f),
@@ -154,7 +156,7 @@
     group:(ids,p,o)=>engine?.orderGroup(ids,p,o),
     // slot + footprint preview for the input layer (data only; drawing is the renderer's job)
     preview:(id,p,o)=>engine?.preview(id,p,o)||null,
-    reset(){engine=null;ai=null;snapshot=null;snapshotTick=-1}
+    reset(){engine=null;ai=null;commander=null;snapshot=null;snapshotTick=-1}
   };
   W.ConquerFormationGame=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
