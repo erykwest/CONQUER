@@ -1800,7 +1800,7 @@ Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e
 # Livello 5 — Diario delle variazioni del contesto
 ### 2026-12-14 — ZOOM-WARMUP · Canvas sovrapposti provati e ritirati (`perf/zoom-warmup`)
 
-Le passate 3D mostrate su canvas della pagina invece di essere copiate sul 2D costano ~4 ms di GPU per frame in più (27,2 contro 23,0 in rotazione vicina, FPS uguali): ritirate, codice invariato. Misurato anche che nel 92% dei frame di battaglia c'è disegno 2D tra le due passate, e che la copia attuale è ricampionata di mezzo pixel a DPR 1,25.
+Le passate 3D mostrate su canvas della pagina invece di essere copiate sul 2D costano 1–4 ms di GPU per frame in più (due giri in rotazione vicina, FPS uguali): ritirate, codice invariato. Misurato anche che nel 92% dei frame di battaglia c'è disegno 2D tra le due passate, e che la copia attuale è ricampionata di mezzo pixel a DPR 1,25.
 
 ### 2026-12-14 — ZOOM-WARMUP · Proiettili in pochi tratti (`perf/zoom-warmup`)
 
