@@ -1798,6 +1798,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-14 — ZOOM-WARMUP · Sprite delle porte, costo delle copie WebGL (`perf/zoom-warmup`)
+
+Gli sprite di stendardo e portale delle porte non si ridipingono più a ogni frame mentre l’arme non è pronta. Misurato il costo delle copie del canvas WebGL sul canvas 2D: ~7–9 ms di GPU per frame in rotazione vicina.
+
 ### 2026-12-09 — ZOOM-WARMUP · Cavalieri come carte (`perf/zoom-warmup`)
 
 I cavalieri in battaglia sono carte World 3D (atlante da 128 px, nitide fino a scala x dpr 8) accodate con i fanti prima della passata frontale: stesso disegno della tile 2D, ora con la profondità della scena. Nessun guadagno di FPS misurabile nella rotazione vicina.
