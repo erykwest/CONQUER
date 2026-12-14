@@ -6,6 +6,9 @@
     if(!effects)return;
     const {shots,stones,meleeFlashes,elapsed}=effects;
     g.save();
+    // Every arrow in flight has one style: one path and one stroke for all of them (each was its own
+    // stroke, a raster op in Chrome's GPU process: ~40 a frame late in the CAMPAL melee, 12/2026).
+    if(shots.length){g.strokeStyle='#d7c6a1';g.lineWidth=2;g.beginPath()}
     for(const p of shots){
       const t=Math.min(1,(elapsed-p.start)/p.duration);
       const rise=Math.sin(Math.PI*t)*Math.min(3,Math.hypot(p.to.x-p.from.x,p.to.y-p.from.y)*.20);
@@ -14,8 +17,9 @@
       const pos=project({x,y},z);
       const end=project({x:p.from.x+(p.to.x-p.from.x)*Math.min(1,t+.045),y:p.from.y+(p.to.y-p.from.y)*Math.min(1,t+.045)},
         p.from.z+(p.to.z-p.from.z)*Math.min(1,t+.045)+Math.sin(Math.PI*Math.min(1,t+.045))*Math.min(3,Math.hypot(p.to.x-p.from.x,p.to.y-p.from.y)*.20));
-      g.strokeStyle='#d7c6a1';g.lineWidth=2;g.beginPath();g.moveTo(pos.x,pos.y);g.lineTo(end.x,end.y);g.stroke();
+      g.moveTo(pos.x,pos.y);g.lineTo(end.x,end.y);
     }
+    if(shots.length)g.stroke();
     for(const s of stones){
       // Falls with gravity from the gallery; a puff where it lands.
       const t=Math.min(1,(elapsed-s.start)/s.duration),k=t*t;
@@ -23,10 +27,17 @@
       if(t<1){g.globalAlpha=1;g.fillStyle='#8e877c';g.strokeStyle='#4a453f';g.lineWidth=1;g.beginPath();g.arc(at.x,at.y,3.2,0,Math.PI*2);g.fill();g.stroke()}
       else{const age=(elapsed-s.start-s.duration)/.25;g.globalAlpha=Math.max(0,.6-age*.6);g.fillStyle='#c9bda7';g.beginPath();g.arc(at.x,at.y,4+age*6,0,Math.PI*2);g.fill();g.globalAlpha=1}
     }
+    // Melee flashes: one stroke per fade step (1/16), not one per flash (~45 a frame late in a melee).
+    const fades=new Map();
     for(const f of meleeFlashes){
-      const age=(elapsed-f.at)/.65,at=project(f,.16);
-      g.globalAlpha=Math.max(0,1-age);g.strokeStyle='#f3dcc0';g.lineWidth=1.8;
-      g.beginPath();g.moveTo(at.x-5,at.y-11-age*5);g.lineTo(at.x+6,at.y-3-age*5);g.stroke();
+      const age=(elapsed-f.at)/.65,a=Math.round(Math.max(0,1-age)*16)/16;if(a<=0)continue;
+      let list=fades.get(a);if(!list)fades.set(a,list=[]);list.push([project(f,.16),age]);
+    }
+    if(fades.size){g.strokeStyle='#f3dcc0';g.lineWidth=1.8}
+    for(const [a,list] of fades){
+      g.globalAlpha=a;g.beginPath();
+      for(const [at,age] of list){g.moveTo(at.x-5,at.y-11-age*5);g.lineTo(at.x+6,at.y-3-age*5)}
+      g.stroke();
     }
     g.restore();
   }

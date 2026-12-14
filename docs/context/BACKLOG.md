@@ -2583,6 +2583,7 @@ Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e
 - [x] Cavalieri come carte World 3D (accodati prima della passata frontale; stessa chiave e stesso disegno della tile 2D, ora nascosti da mura ed edifici come i fanti). A/B in rotazione vicina inconcludente (FPS e tempo GPU nella stessa forbice). Cadute, dissolvenze e zoom oltre scala x dpr 8 restano 2D.
 - [ ] Cartelli stradali: fix futuro segnalato dall’utente il 09/12, da definire.
 - [x] Sprite di stendardi e portali delle porte: ridipinti a ogni frame finché l’arme non era dipingibile; ora al più due volte al secondo.
+- [x] Proiettili e lampi di mischia raggruppati in pochi tratti (~66 → 4,7 per frame); cadute come carte escluse per misura (0–0,8 figure dal vivo per frame).
 - [ ] Copie del canvas WebGL sul 2D (~7–9 ms GPU per frame, ~20%): sovrapporre i canvas nel DOM invece di copiarli (separare il 2D prima e dopo la passata frontale).
 - [x] Uomini d'arme e leve con arco animati spostando la carta (tile −67% per gli uomini d'arme), direzioni −4/+4 unificate, riuso da fermi delle tile più nitide dei cadaveri.
 - [x] ~~Leve con lancia a strati~~ (corpo e armi su carte separate): provato e ritirato il 09/12 («Ritira gli strati»): disegno identico (0 pixel diversi su 40 casi nel Lab) ma tile nuove a camera ferma 67/81 → 91/63 al secondo e FPS invariati, con fino al doppio delle carte (ogni aspetto era già condiviso da ~12 leve). Tenuto: anche l'arciere animato spostando la carta (0 pixel diversi).

@@ -1798,6 +1798,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-14 — ZOOM-WARMUP · Proiettili in pochi tratti (`perf/zoom-warmup`)
+
+Frecce in volo in un solo tratto e lampi di mischia raggruppati per dissolvenza: da ~66 a ~5 tratti per frame sul canvas del combattimento a battaglia avanzata. Le cadute restano dal vivo: misurate 0–0,8 figure per frame.
+
 ### 2026-12-14 — ZOOM-WARMUP · Sprite delle porte, costo delle copie WebGL (`perf/zoom-warmup`)
 
 Gli sprite di stendardo e portale delle porte non si ridipingono più a ogni frame mentre l’arme non è pronta. Misurato il costo delle copie del canvas WebGL sul canvas 2D: ~7–9 ms di GPU per frame in rotazione vicina.
