@@ -1,4 +1,11 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-14 — TOP-VIEW: unità viste dall'alto in Plan view (`feature/topdown-units`)
+
+- **CODICE:** `src/settlement-world3d.js` (`topLook`, `paintTopHead`, `paintTopHorse`; `buildSoldiers` in Plan view usa una carta centrata sui piedi), `settlement-combat-anim.js` (in Plan view le figure del combattimento restano carte, mai il disegno 2D di fianco), `settlement-combat-render.js` (cavalieri in Plan view come carte World 3D), `settlement-mounted2d.js` (la carta passa tipo, mantello e livrea).
+- **Aspetto:** fanti e soldati = cerchietto-elmo in acciaio con bordo in livrea (cappello di ferro con la tesa); civili = cerchietto della testa con bordo color stoffa; cavalieri/messaggero = cavallo stilizzato dall'alto, 16 direzioni, gualdrappa in livrea e cerchietto del cavaliere. Animali e carri invariati.
+- **Prove:** battaglia CAMPAL in Plan view nel browser (entrambi gli schieramenti, cavalli orientati). CI: «Main fixes regression» (carrozza verso ovest) e «Asset Lab regression» falliscono/si annullano anche su main.
+- **Non verificato:** civili in partita; nessuna voce Lab né regressione dedicata. Tile del cavallo ingrandita oltre ~4,5× di zoom; stendardi ancora in piedi.
+
 ### 2026-12-04 — DEV-MENU: menù DEV a sezioni collassabili (`feat/dev-menu-collapsible`)
 
 - **CODICE:** `index.html` (markup del `#devPanel` in 7 `details.dev-group`, stessi id/data-attribute), `src/settlement.css` (stile gruppi), `src/settlement-app-calendar-ui.js` (persistenza `conquer.devGroups`).
