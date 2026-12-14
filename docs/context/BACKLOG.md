@@ -2,7 +2,8 @@
 ## 2026-12-10 — HERALDIC-STANDARDS · Stendardi araldici dei reggimenti
 
 - [x] Arme completa con la carica sugli stendardi (regno da `State.heraldry`, nemici dalla fazione).
-- [x] Forma del drappo per ruolo e icona dorata in cima all'asta (tavola 09/12, colonna A).
+- [x] Forma del drappo per ruolo e icona dorata in cima all'asta (tavola 09/12, colonna A, confermata il 14/12).
+- [x] Arme nemiche per fazione (opzione E2, confermata il 14/12).
 - [x] Onda presa dalle bandiere delle navi; stendardi sempre tile in cache.
 - [x] Voci nel Lab (8 viste per ruolo, arme delle fazioni) e regressione.
 - [ ] Decidere se a zoom 1,6 ingrandire solo l'icona in cima all'asta (oggi ~3 px, si legge da zoom 3).

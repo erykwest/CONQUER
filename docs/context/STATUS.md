@@ -7,6 +7,7 @@
 - **Lab:** 6 voci «Stendardo … · 8 viste» e «Stendardi · arme delle fazioni» (famiglia «Stendardi dei reggimenti»); il Lab carica `settlement-combat-rules.js` per le livree.
 - **Prove:** `qa/heraldic-standards-regression.cjs` (nuova, in `combat-regression.yml`): forme e icone per ruolo, carica dipinta per regno e nemici, arme configurate valide/scartate, disegno dentro il riquadro del tile a 4 zoom e 5 oscillazioni, arme dipinta una volta per le 9 oscillazioni, tile riusati tra fotogrammi e per livello di zoom, al massimo 6 tile nuovi per fotogramma. `camp-regression`, `combat-appearance`, `combat-render`, `foot-views`, `combat-anim`, `gore`, `asset-catalog` PASS. Battaglia CAMPAL verificata in partita (catture a zoom 1,6, 4 e 9).
 - **Audit Asset Lab (completo, 10/12):** 2063 render, 0 falliti. Baseline aggiornata a mano solo per le 8 voci riviste (6 «Stendardo · 8 viste», «Stendardi · arme delle fazioni», «Araldo · 8 viste» cambiato dallo stendardo nuovo). Le altre differenze (castelli, arredi, `gore:enemy`, voci nuove di altri rami) c'erano già su main e restano fuori dalla baseline.
+- **Decisione (14/12):** l'utente conferma la colonna A e le arme nemiche E2 (DECISIONS `D-STANDARDS-261214`).
 - **Non verificato:** leggibilità della carica e dell'icona a zoom 1,6 (circa 8 e 3 px: forma leggibile, dettaglio no; dimensioni invariate in attesa di decisione).
 
 ### 2026-12-04 — DEV-MENU: menù DEV a sezioni collassabili (`feat/dev-menu-collapsible`)

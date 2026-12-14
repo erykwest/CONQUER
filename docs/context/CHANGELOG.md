@@ -1,7 +1,7 @@
 # Livello 5 — Diario delle variazioni del contesto
 ### 2026-12-10 — HERALDIC-STANDARDS · Stendardi araldici dei reggimenti (`feature/heraldic-standards`)
 
-Gli stendardi portano l'arme completa con la carica, dipinta subito dai dati araldici condivisi (come le bandiere delle navi) e mossa con l'onda delle navi; forma del drappo e icona dorata in cima all'asta per ruolo (tavola del 09/12, colonna A); i nemici hanno un'arme di fazione (E2). Restano tile in cache. ROADMAP e DECISIONS invariate.
+Gli stendardi portano l'arme completa con la carica, dipinta subito dai dati araldici condivisi (come le bandiere delle navi) e mossa con l'onda delle navi; forma del drappo e icona dorata in cima all'asta per ruolo (tavola del 09/12, colonna A); i nemici hanno un'arme di fazione (E2). Scelte confermate dall'utente il 14/12 e registrate in DECISIONS (`D-STANDARDS-261214`). Restano tile in cache. ROADMAP invariata.
 
 ### 2026-12-04 — DEV-MENU · Menù DEV a sezioni collassabili (`feat/dev-menu-collapsible`)
 
