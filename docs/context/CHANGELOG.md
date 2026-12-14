@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-14 — TOP-VIEW · Unità viste dall'alto in Plan view (`feature/topdown-units`)
+
+In Plan view le unità non sono più carte viste di fianco: cerchietti per soldati e civili, cavallo stilizzato con il cavaliere per le unità a cavallo. ROADMAP e DECISIONS invariati.
+
 ### 2026-12-04 — DEV-MENU · Menù DEV a sezioni collassabili (`feat/dev-menu-collapsible`)
 
 Il pannello DEV passa a 7 sezioni `<details>` (Costruzione e mappa, Combattimento, Navi, Luce/stagione/meteo, Grafica, Audio e musica, Diagnostica); testi esplicativi spostati nei tooltip; stato aperto/chiuso salvato in `localStorage`. ROADMAP e DECISIONS invariate.
