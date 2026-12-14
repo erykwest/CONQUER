@@ -1798,6 +1798,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-14 — ZOOM-WARMUP · Figure dal vivo tra le passate 3D: solo cadute (`perf/zoom-warmup`)
+
+Tra le due passate 3D si dipingono dal vivo solo i soldati nei primi ~0,3 s della caduta (per scelta). In mischia sono 1–2,6 per frame e costano 2–10 ms di GPU per frame, quasi tutto nel corpo (path e ritagli); un canvas a parte non aiuta. Proposta in BACKLOG: la carta in piedi ruotata attorno ai piedi, da approvare. Codice invariato.
+
 ### 2026-12-14 — ZOOM-WARMUP · Velature della luce ambiente misurate (`perf/zoom-warmup`)
 
 Di giorno la luce ambiente stende due velature a schermo intero per frame: 20 non costano in modo misurabile più di 2 (≤ ~0,2 ms l'una). Fonderle non serve; codice invariato.
