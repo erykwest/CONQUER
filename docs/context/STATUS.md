@@ -1,4 +1,16 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-15 — MAIN-THREAD-LOAD: meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE, IN CORSO)
+
+- **Base (`main` `f697a532`, CAMPAL scalato, nebbia spenta come allora):** 250 uomini 19–24 FPS, 490 12–16, 980 6–8; a 980 thread pieno (1113 ms/s: allarmi 179, figure 176, regole 140, raster tile 120, carte 3D 93).
+- **Nebbia (D-FOG-261215):** accesa in combattimento; spegnimento nel pannello DEV (Combattimento, sessione); Zones nel menu, spento.
+- **Strumenti `qa/perf/` (fuori CI):** troopbench, cpuprof, troop-ab (A/B a coppie alternate, HOLD=1 mischia che tiene, coppie rallentate scartate), func-ab, pixel-ab, worker-probe, gpu-fog-probe. Banda A/A: mediane 0,96–1,03.
+- **Tappa 1:** updateAlert solo torri/pattuglie e zona prima (~96 → 0,8 ms a chiamata a 980), memo delle tile in queueFigure. A/B a 980: ×1,40 largo, ×1,32 vicino. Test di equivalenza su 160 scene.
+- **Tappa 2:** `src/spatial-grid.js` per shoot (stessi bersagli, 28k frecce) e spotted (4800 punti); chiavi numeriche dei dirupi, uscite rapide. A/B: 980 nel rumore, 1960 ×1,39 largo. Cache per cella di dirupi/ostacoli non fatta.
+- **Tappa 3:** non applicata (bersagli e viste ~40–50 ms/s; il costo è nel movimento delle formazioni).
+- **Tappa 4:** carte istanziate (`SRC.cardI`), 0 pixel diversi nella battaglia (pixel-ab); A/B a 980 largo ×1,29, GPU per frame in calo.
+- **Tappa 5:** `src/unit-store.js` (istantanea per tick, ~0,12 ms a 1960), canale verso worker 0,2–0,3 ms.
+- **Tappe 6–7:** pilota GPU `src/gpu-visibility.js` (non caricato dal gioco); decisione WebGPU PROPOSTA in D-GPU-COMPUTE-261215.
+- **Da completare:** misure finali (A/B con tutti gli interruttori, troopbench main contro ramo), BACKLOG e CHANGELOG, PR. Primo risultato finale: ×1 con tutti gli interruttori, largo ×1,04, vicino ×1,10 (vicino al tetto di 30).
 ### 2026-12-15 — BATTLE-AI: IA di battaglia e comandi dei reggimenti (`feature/battle-ai`, PR 331, NON MERGE)
 
 - **Su branch, non in main.** `src/combat-formation/formation-ai.js` (IA di reparto), `formation-commander.js` (generale), `formation-panel.js` (barra a icone: 4 attitudini, 6 formazioni; nessuna scheda informativa, decisione 15/12).
