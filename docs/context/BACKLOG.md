@@ -1,4 +1,9 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-14 — TOP-VIEW · Unità viste dall'alto in Plan view
+
+- [x] Fanti, soldati, figure del combattimento e civili come cerchietti (elmo / testa) in Plan view.
+- [x] Cavalieri e messaggero: cavallo stilizzato dall'alto con il cerchietto del cavaliere.
+- [ ] Stendardi visti dall'alto; voce nel Lab figure e regressione dedicata; verifica dei civili in partita.
 ## 2026-12-10 — HERALDIC-STANDARDS · Stendardi araldici dei reggimenti
 
 - [x] Arme completa con la carica sugli stendardi (regno da `State.heraldry`, nemici dalla fazione).

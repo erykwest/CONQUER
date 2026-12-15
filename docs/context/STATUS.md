@@ -1,4 +1,10 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-14 — TOP-VIEW: unità viste dall'alto in Plan view (`feature/topdown-units`)
+
+- **CODICE:** `src/settlement-world3d.js` (`topLook`, `paintTopHead`, `paintTopHorse`; `buildSoldiers` in Plan view usa una carta centrata sui piedi), `settlement-combat-anim.js` (in Plan view le figure del combattimento restano carte, mai il disegno 2D di fianco), `settlement-combat-render.js` (cavalieri in Plan view come carte World 3D), `settlement-mounted2d.js` (la carta passa tipo, mantello e livrea).
+- **Aspetto:** fanti e soldati = cerchietto-elmo in acciaio con bordo in livrea (cappello di ferro con la tesa); civili = cerchietto della testa con bordo color stoffa; cavalieri/messaggero = cavallo stilizzato dall'alto, 16 direzioni, gualdrappa in livrea e cerchietto del cavaliere. Animali e carri invariati.
+- **Prove:** battaglia CAMPAL in Plan view nel browser (entrambi gli schieramenti, cavalli orientati). CI: «Main fixes regression» (carrozza verso ovest) e «Asset Lab regression» falliscono/si annullano anche su main.
+- **Non verificato:** civili in partita; nessuna voce Lab né regressione dedicata. Tile del cavallo ingrandita oltre ~4,5× di zoom; stendardi ancora in piedi.
 ### 2026-12-10 — HERALDIC-STANDARDS: stendardi araldici dei reggimenti (`feature/heraldic-standards`)
 
 - **CODICE:** `settlement-population-figures.js`: `drawHeraldStandard` dipinge l'arme (partizione da `heraldry-shapes.js`, carica da `heraldry-symbols.js` ritagliata al suo viewBox) su un drappo piatto e lo posa a strisce con l'onda di `settlement-ships.js` (ferma all'asta, più ampia al battente, che cede); non usa più il raster SVG asincrono `__conquerHeraldryCanvas`, che schiacciava la carica e mancava nel Lab. Forma e icona per ruolo (`STANDARD_STYLES`): leve lancia pennone + punta di lancia, leve arco pennone biforcuto + freccia, fanteria/picche gonfalone + spada, arcieri coda di rondine + freccia, uomini d'arme vessillo quadro + alabarda, cavalleria stendardo lungo + testa di cavallo; senza ruolo vessillo quadro + pomo. `heraldStandardExtent` dà il riquadro del tile.
