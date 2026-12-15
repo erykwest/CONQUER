@@ -7,7 +7,8 @@
 // build(list) indexes the items of an array by their x, y (objects read once, then plain numbers):
 // a counting sort into typed arrays, no per-cell arrays or Map, O(n). The cells cover the items'
 // bounding box with direct indices (no hashing: no cell is visited twice). Rebuild it when the items
-// move; it keeps the list, so the items are returned as they are. An item with a NaN coordinate is in
+// move; it keeps the list, so the items are returned as they are (buildXY: from arrays of numbers,
+// answers are indices). An item with a NaN coordinate is in
 // no cell: no query finds it.
 //
 // Queries walk rings of cells around the point's cell, nearest ring first, each cell once.
@@ -27,10 +28,24 @@
     this.hd=[];this.hi=[];   // heap of candidates: squared distance, index
   }
   Grid.prototype.build=function(list){
-    const n=list.length;this.list=list;this.n=n;
+    const n=list.length;this._reserve(n);this.list=list;
+    for(let i=0;i<n;i++){const o=list[i];this.X[i]=+o.x;this.Y[i]=+o.y}
+    return this._index(n);
+  };
+  // From arrays of numbers (a ConquerUnitStore snapshot, in a worker too): the queries then answer
+  // with the index of the item (no list of objects).
+  Grid.prototype.buildXY=function(n,xs,ys){
+    this._reserve(n);this.list=null;
+    for(let i=0;i<n;i++){this.X[i]=xs[i];this.Y[i]=ys[i]}
+    return this._index(n);
+  };
+  Grid.prototype._reserve=function(n){
     if(this.X.length<n){const cap=Math.max(16,n*2|0);this.X=new Float64Array(cap);this.Y=new Float64Array(cap);this.items=new Int32Array(cap);this.cellOf=new Int32Array(cap)}
+  };
+  Grid.prototype._index=function(n){
+    this.n=n;
     let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-    for(let i=0;i<n;i++){const o=list[i],x=+o.x,y=+o.y;this.X[i]=x;this.Y[i]=y;
+    for(let i=0;i<n;i++){const x=this.X[i],y=this.Y[i];
       if(x===x&&y===y){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
     if(!(x0<=x1)){x0=y0=0;x1=y1=0}
     const inv=this.inv,cols=Math.floor((x1-x0)*inv)+1,rows=Math.floor((y1-y0)*inv)+1,cells=cols*rows;
@@ -79,7 +94,7 @@
       const safe=k*cell,safe2=safe*safe,last=k===K;
       while(hd.length&&(last||hd[0]<safe2)){
         const d2=hd[0],i=hi[0];heapPop(hd,hi);
-        if(accept(list[i],d2,i))return list[i];
+        const item=list?list[i]:i;if(accept(item,d2,i))return item;
       }
     }
     return null;
@@ -95,7 +110,7 @@
         for(let gx=edge?gx0:xa;gx<=(edge?gx1:xb);gx+=step){
           if(gx<0||gx>=cols)continue;
           const c=gy*cols+gx;
-          for(let e=s[c],end=s[c+1];e<end;e++){const i=items[e],dx=X[i]-x,dy=Y[i]-y,d2=dx*dx+dy*dy;if(d2<=R2&&test(list[i],d2,i))return true}
+          for(let e=s[c],end=s[c+1];e<end;e++){const i=items[e],dx=X[i]-x,dy=Y[i]-y,d2=dx*dx+dy*dy;if(d2<=R2&&test(list?list[i]:i,d2,i))return true}
           if(step===0)break;
         }
       }

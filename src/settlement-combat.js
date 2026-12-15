@@ -2340,7 +2340,11 @@
       if(window.__conquerPerf)window.__conquerPerf.combatRulesMs=ruleMs;
       if(ruleMs>25)window.__conquerAnalytics?.event('COMBAT_RULES_SLOW',{ms:+ruleMs.toFixed(1),archers:hostiles.length?archerRoster.length:0,hostiles:hostiles.length},'warn',3000);
     }
+    // Data-oriented snapshot of every man after this tick (src/unit-store.js): typed arrays in one
+    // transferable buffer for tight loops, a worker or the GPU. Read-only copy; the objects stay the truth.
+    if(window.ConquerUnitStore){unitStore||(unitStore=window.ConquerUnitStore.create());unitStore.sync([combat.units,combat.enemy])}
   }
+  let unitStore=null;
   function paint(p,mode){
     const q=point(p.x,p.y),r=clamp(Number(combat.brushRadius)||5,1,16);
     if(lastPaint&&dist(lastPaint,q)>r*.55){
@@ -2608,7 +2612,7 @@
   const priorDraw=draw;
   draw=function(){priorDraw();renderOverlay()};
   const initial=State.combat;restore(initial);
-  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,perf,_alertForTest:()=>updateAlert(observers()),_spottedForTest:spotted,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
+  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,perf,_alertForTest:()=>updateAlert(observers()),get unitStore(){return unitStore},_spottedForTest:spotted,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
     dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],
     recruitKnight,assignCirclePatrol,addPatrol,removePatrol,withdrawPatrols,townRoundPoints,knightRecruitment:()=>{
