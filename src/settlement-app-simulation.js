@@ -16,6 +16,15 @@ let sceneDrawRequested=false;
 // Fire, damage and collapses mutate state immediately. The one simulation RAF
 // paints their combined result, including animated effects while paused.
 function requestSceneDraw(){sceneDrawRequested=true}
+// Camera moves (wheel zoom, pan and orbit drags, rotation) are drawn by the simulation frame, once
+// per frame and within the 30 FPS cadence. Drawn in the input handlers too, a camera gesture drew
+// the whole scene twice per frame, handler and simulation, and only one of the two was ever shown
+// (CAMPAL zoom analysis, 09/12: two draws in nearly every presented frame, the GPU saturated).
+// The Asset Lab has no simulation loop: there the camera draws at once.
+function cameraChanged(){
+  if(window.__CONQUER_ASSET_LAB__){draw();return}
+  sceneDrawRequested=true;
+}
 const COMPLETION_ROAD_BUDGET_MS=6;
 let completionRoadJob=null;
 function scheduleCompletionRoadMaintenance(completed){
@@ -157,6 +166,9 @@ function runSettlementMaintenance(reason='watchdog',completedStructures=[]){
 }
 function simulationFrame(now){
   try{
+  // Camera input still waiting for its own animation frame is applied first, so this frame
+  // draws it (the simulation frame runs before the input frames in the same batch).
+  if(typeof flushCameraInput==='function')flushCameraInput();
   const rawDtMs=now-simLast;
   window.__conquerAnalytics?.frame(now,rawDtMs);
   const dt=Math.min(.25,rawDtMs/1000);simLast=now;
@@ -238,7 +250,9 @@ function simulationFrame(now){
       simUiAt=now;
     }
 
-    if(now-simDrawAt>=adaptiveVisualFrameMs-FRAME_SLACK_MS){
+    // A camera move asks for a draw (cameraChanged): it is drawn at the 30 FPS cadence even when a
+    // heavy scene has slowed the steady cadence to 24 or 15.
+    if((sceneDrawRequested&&now-simDrawAt>=VISUAL_FRAME_FAST_MS-FRAME_SLACK_MS)||now-simDrawAt>=adaptiveVisualFrameMs-FRAME_SLACK_MS){
       const t0=performance.now();
       sceneDrawRequested=false;
       draw();

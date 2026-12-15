@@ -141,7 +141,7 @@ function setCameraRotation(turns,{pivot=visibleCanvasCenter(),anchor=null,snap=f
   State.view.rotation=turns;
   const after=w2s(a);
   State.view.x+=pivot.x-after.x;State.view.y+=pivot.y-after.y;
-  State.draft=null;invalidateSceneCache();draw();
+  State.draft=null;invalidateSceneCache();cameraChanged();
 }
 function syncPlanToggle(){
   const btn=document.getElementById('planToggle');
@@ -157,7 +157,7 @@ function togglePlanView(){
   status(isPlanView()?'Plan view: top-down, heights flattened':'Isometric view');
 }
 function panCamera(dx,dy){
-  State.view.x+=dx;State.view.y+=dy;invalidateSceneCache();saveLocal();draw();
+  State.view.x+=dx;State.view.y+=dy;invalidateSceneCache();saveLocal();cameraChanged();
 }
 function setTimeSpeed(speed){
   speed=Number(speed)||0;
