@@ -1,4 +1,11 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-15 — BATTLE-AI · IA di battaglia dei reggimenti
+
+- [ ] Merge della PR 331 dopo CI verde.
+- [ ] Mappa d'assedio di prova per il ripiegamento per settori (ora solo test Node).
+- [ ] Ritirata generale: verificare in partita che gli inseguitori sfruttino la fuga (oggi inseguono solo i reggimenti in Assalto, decisione 15/12).
+- [ ] Persistenza di reggimenti e stato IA nei salvataggi (oggi solo sessione).
+
 ## 2026-12-14 — TOP-VIEW · Unità viste dall'alto in Plan view
 
 - [x] Fanti, soldati, figure del combattimento e civili come cerchietti (elmo / testa) in Plan view.
