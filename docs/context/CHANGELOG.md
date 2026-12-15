@@ -1809,6 +1809,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-15 — ZOOM-WARMUP · Tre test CI riallineati al gioco (`perf/zoom-warmup`)
+
+Terzo test, nascosto finora dal guasto dei veicoli nello stesso job `browser`: `ui-combat-regression` non trovava visibile il pulsante «☀︎ Giorno» perché dalla #327 il pannello DEV ha sezioni chiudibili e «Luce, stagione, meteo» parte chiusa. Ora il test apre la sezione cliccandone il titolo, come un giocatore. Passa in locale.
+
 ### 2026-12-15 — ZOOM-WARMUP · Due test CI riallineati al gioco (`perf/zoom-warmup`)
 
 `vehicle-cards-browser` (job `browser`) e `builder-icons-browser` fallivano su tutte le PR e su main. Il primo chiedeva ancora la diligenza diretta a ovest specchiata, mentre dalla #314 un veicolo in diagonale usa la vista ruotata (NO o SO, carta spostata a sinistra): ora accetta l'una o l'altra. Il secondo chiedeva i tasti beige, mentre la #310 li ha voluti marroni (`--btn`) con l'icona resa beige da un filtro: ora controlla tasto marrone e filtro. Codice di gioco invariato; entrambi passano in locale.
