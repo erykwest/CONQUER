@@ -27,10 +27,10 @@
   function build(){
     root=document.createElement('div');
     root.id='regimentPanel';root.setAttribute('role','toolbar');root.setAttribute('aria-label','Comandi reggimento');
-    root.innerHTML='<style>#regimentPanel{position:fixed;left:64px;bottom:12px;z-index:40;display:flex;gap:6px;align-items:center;'+
+    root.innerHTML='<style>#regimentPanel{position:fixed;left:64px;bottom:12px;z-index:40;display:flex;flex-direction:column;gap:4px;align-items:flex-start;'+
       'background:rgba(28,24,20,.9);border:1px solid #6b5a43;border-radius:8px;padding:4px;box-shadow:0 3px 10px rgba(0,0,0,.4)}'+
       '#regimentPanel[hidden]{display:none}#regimentPanel .rp-group{display:flex;gap:2px}'+
-      '#regimentPanel .rp-sep{width:1px;align-self:stretch;background:#4a3f31}'+
+      '#regimentPanel .rp-sep{height:1px;align-self:stretch;background:#4a3f31}'+
       '#regimentPanel button{width:30px;height:30px;display:grid;place-items:center;padding:0;background:#3b3228;color:#e8dcc6;'+
       'border:1px solid #6b5a43;border-radius:5px;cursor:pointer}#regimentPanel button:hover{background:#4a3f31}'+
       '#regimentPanel button.on{background:#8a6a33;border-color:#d0a75a;color:#fff}</style>';
