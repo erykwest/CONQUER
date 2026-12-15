@@ -10,6 +10,9 @@ on:
     paths:
       - 'src/settlement-combat*.js'
       - 'src/settlement-camp.js'
+      - 'src/settlement-population-figures.js'
+      - 'src/heraldry-*.js'
+      - 'qa/heraldic-standards-regression.cjs'
       - 'src/settlement-wolves.js'
       - 'src/settlement-outlaws.js'
       - 'src/settlement-threats.js'
@@ -55,6 +58,9 @@ on:
     paths:
       - 'src/settlement-combat*.js'
       - 'src/settlement-camp.js'
+      - 'src/settlement-population-figures.js'
+      - 'src/heraldry-*.js'
+      - 'qa/heraldic-standards-regression.cjs'
       - 'src/settlement-wolves.js'
       - 'src/settlement-outlaws.js'
       - 'src/settlement-threats.js'
@@ -141,6 +147,7 @@ jobs:
           node qa/night-vision-regression.cjs
           node qa/zones-visual-regression.cjs
           node qa/camp-regression.cjs
+          node qa/heraldic-standards-regression.cjs
           node qa/infirmary-regression.cjs
           node qa/military-stables-regression.cjs
           node qa/wolves-regression.cjs

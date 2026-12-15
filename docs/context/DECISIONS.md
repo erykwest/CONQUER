@@ -1,5 +1,13 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-STANDARDS-261214 — Stendardi dei reggimenti: forme, icone e arme nemiche (14/12/2026)
+
+- **DECISO dal product owner (14/12/2026):** confermata la colonna A della tavola degli stendardi del 09/12 e, per i nemici, l'opzione E2.
+- **Forme e icone per ruolo:** leve con lancia, pennone e punta di lancia; leve con arco, pennone biforcuto e freccia; fanteria e picche, gonfalone e spada; arcieri, coda di rondine e freccia; uomini d'arme, vessillo quadro e alabarda; cavalleria, stendardo lungo e testa di cavallo. Senza ruolo: vessillo quadro e pomo.
+- **Nemici (E2):** ogni fazione porta un'arme sua nella livrea (`livery.arms`): Nero-Azzurro (DEV) partito nero-azzurro col corvo, fuorilegge scaglione con l'orso. Una livrea senza arme mostra il partito dei due colori senza carica.
+- **Dove:** `STANDARD_STYLES` in `settlement-population-figures.js` e `FACTIONS` in `settlement-combat-rules.js` (PR #332).
+- **APERTO:** a zoom 1,6 icona e carica restano di pochi pixel; non si ingrandiscono né si semplificano senza un'altra decisione.
+
 ## D-SHELTER-261124 — Rifugio in ogni Sala comune, capienza 3× il banchetto (24/11/2026)
 
 - **DECISO dal product owner:** all'allarme rosso donne, bambini e uomini L3/L4 si rifugiano in **ogni** Sala comune (mastio, torri, sezioni costruite, long house), non solo in quella del mastio; averne più d'una è voluto.
