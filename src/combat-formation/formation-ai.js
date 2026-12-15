@@ -16,7 +16,9 @@
 //   is the whole effect. Flank/rear only steers where cavalry hits.
 (function(root){
   const CFG=Object.freeze({
-    THINK_S:.5,            // each regiment decides every half second (staggered)
+    THINK_S:.5,
+    SIGHT_U:25,            // fog of war: a regiment sees enemy regiments this far (centre to centre);
+                           // the general sees farther (formation-commander SIGHT_U)            // each regiment decides every half second (staggered)
     ARMY_S:2,              // Army AI refresh (Coffee Battles ARMY_AI_REFRESH_S)
     CHARGE_U:Object.freeze({infantry:6,archer:4,cavalry:12}),   // auto-charge range, edge to edge
     COUNTER_U:4,           // defensive: counter-charge an enemy this close
@@ -54,7 +56,11 @@
     // edge-to-edge gap between two regiments (centres minus half sizes)
     const gap=(a,b)=>Math.max(0,Math.hypot(cx(a)-cx(b),cy(a)-cy(b))-size(a)-size(b));
     const usable=o=>!!o&&o.alive>0;
-    function enemies(r){return engine.regiments.filter(o=>o.side!==r.side&&usable(o))}
+    // what the regiment itself can see: enemy regiments within SIGHT_U of its centre (fog of war).
+    // A target given by the player or the general (lockId) is followed even beyond it.
+    function enemies(r){const x=cx(r),y=cy(r),R=CFG.SIGHT_U;return engine.regiments.filter(o=>o.side!==r.side&&usable(o)&&Math.hypot(cx(o)-x,cy(o)-y)<=R)}
+    const sees=(r,o)=>Math.hypot(cx(o)-cx(r),cy(o)-cy(r))<=CFG.SIGHT_U;
+    const objective={};   // side -> {x,y}: where the enemy is believed to be (general / army AI)
     function nearest(r,list,pred){
       let best=null,bd=Infinity;
       for(const o of list){if(pred&&!pred(o))continue;const d=gap(r,o);if(d<bd){bd=d;best=o}}
@@ -141,7 +147,7 @@
       if(lock&&usable(lock)&&lock.side!==r.side)return{reg:lock,d:gap(r,lock),locked:true};
       if(a.lockId!=null){say('bersaglio perso',r.id);a.lockId=null}
       const cur=a.targetId!=null?engine.get(a.targetId):null;
-      if(cur&&usable(cur)&&!cur.routed&&cur.side!==r.side)return{reg:cur,d:gap(r,cur)};
+      if(cur&&usable(cur)&&!cur.routed&&cur.side!==r.side&&sees(r,cur))return{reg:cur,d:gap(r,cur)};
       return nearest(r,enemies(r),o=>!o.routed)||nearest(r,enemies(r));
     }
 
@@ -149,7 +155,7 @@
     function pursue(r,a,t){
       if(!a.pursuit||a.pursuit.id!==t.id){a.pursuit={id:t.id,x:cx(r),y:cy(r),run:0,t0:time};say('insegue '+t.id,r.id)}
       const p=a.pursuit;p.run+=Math.hypot(cx(r)-p.x,cy(r)-p.y);p.x=cx(r);p.y=cy(r);
-      if(p.run>CFG.PURSUIT_U||time-p.t0>CFG.PURSUIT_S||!t.routed){
+      if(p.run>CFG.PURSUIT_U||time-p.t0>CFG.PURSUIT_S||!t.routed||!sees(r,t)){
         say(t.routed?'smette di inseguire':'il nemico si è radunato',r.id);
         a.pursuit=null;a.targetId=null;if(a.lockId===t.id)a.lockId=null;engine.orderStop(r.id);a.phase='hold';return;
       }
@@ -177,7 +183,16 @@
         if(a.stance==='hold'){if(Number.isFinite(p.h)&&Math.abs(Math.atan2(Math.sin(p.h-r.h),Math.cos(p.h-r.h)))>.3&&!r.phaseCount)engine.orderFace(r.id,p.h);a.phase='hold';return}
       }
       const st=a.moraleState;
-      const found=target(r,a);if(!found){halt(r,a);return}
+      const found=target(r,a);
+      if(!found){
+        // nothing in sight: an aggressive regiment marches on where the enemy is believed to be
+        const ob=objective[r.side];
+        if(a.stance==='aggressive'&&ob&&Math.hypot(ob.x-cx(r),ob.y-cy(r))>CFG.SIGHT_U*.5){
+          if(aimChanged(a,ob)||!r.phaseCount){markAim(a,ob);a.phase='search';engine.orderMove(r.id,{x:ob.x,y:ob.y},{heading:Math.atan2(ob.y-cy(r),ob.x-cx(r))})}
+          return;
+        }
+        halt(r,a);return;
+      }
       const t=found.reg,d=found.d,cls=r.unitClass;
       const voluntary=st==='steady'||st==='shaken';   // wavering men do not go looking for a fight
       if(t.routed){
@@ -282,8 +297,13 @@
       clearTarget(list){for(const id of ids(list)){const a=rec(engine.get(id));a.lockId=null;a.targetId=null}},
       // the player moved the regiment by hand: the stance waits until it arrives
       manualMove(list){for(const id of ids(list)){const a=rec(engine.get(id));a.manual=true;a.lockId=null;a.pursuit=null;a.post=null;a.phase='manual'}},
-      setDoctrine(side,d){for(const r of engine.regiments)if(r.side===side){const a=rec(r);a.pinned=false;a.post=null}if(d==='attack'||d==='defend'||d==='commander')doctrine[side]=d;else delete doctrine[side];armyT=time},
+      setDoctrine(side,d){for(const r of engine.regiments)if(r.side===side){const a=rec(r);a.pinned=false;a.post=null}if(d==='attack'||d==='defend'||d==='commander')doctrine[side]=d;else delete doctrine[side];
+        // initial intelligence (the enemy camp): where an attacking army without a general marches
+        if(d==='attack'&&!objective[side]){let n=0,x=0,y=0;for(const o of engine.regiments)if(o.side!==side&&usable(o)){x+=cx(o)*o.alive;y+=cy(o)*o.alive;n+=o.alive}if(n)objective[side]={x:x/n,y:y/n}}armyT=time},
       // orders from the army commander: the player's own stance, move or target still wins
+      // where the side believes the enemy to be (null clears): target of a blind advance
+      setObjective(side,p){if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))objective[side]={x:p.x,y:p.y};else delete objective[side]},
+      sees,
       command(list,o={}){
         let n=0;
         for(const id of ids(list)){

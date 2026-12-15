@@ -95,7 +95,7 @@
   function disband(id){
     const E=engine;if(!E)return false;
     const r=E.get(id);if(!r)return false;
-    for(const m of r.members){m.formationHold=false;m.standardBearer=false;m.formationMoving=false}
+    for(const m of r.members){m.formationHold=false;m.standardBearer=false;m.formationMoving=false;m.fleeing=false}
     return E.removeRegiment(id);
   }
   function owns(u){return!!engine&&engine.owns(u)}
@@ -121,6 +121,8 @@
       r.standardBearerId=bearer?.id||null;
       for(let i=0;i<r.members.length;i++){
         const m=r.members[i];m.standardBearer=m===bearer;
+        // a routed regiment's men are fleeing: the rules let pursuers strike them (no return blows)
+        m.fleeing=r.routed&&!m.defeated;
         m.formationMoving=!m.defeated&&!m.engaged&&(Math.abs(r.vx[i])+Math.abs(r.vy[i])>.02);
       }
     }

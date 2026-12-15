@@ -94,6 +94,21 @@ test('field battle: general withdraw at 50% strength lost, the army marches back
   assert.ok(cx(own[0])<x0-8,'marched back: '+x0.toFixed(1)+' -> '+cx(own[0]).toFixed(1));
 });
 
+test('withdraw: a regiment caught in melee does not step back in order, it flees',()=>{
+  const {e,ai,k,step}=setup();
+  const own=line(e,'blue',3,0);
+  line(e,'red',3,30,{heading:Math.PI});
+  ai.setDoctrine('blue','commander');k.configure('blue',{doctrine:'hold_line'});
+  step(1);
+  // own[1] is in melee (the rules' engaged flag on its men)
+  const stuck=()=>{for(const m of own[1].members)if(!m.defeated)m.engaged=true};
+  kill(own[0],1);kill(own[2],.6);
+  for(let t=0;t<60;t++){stuck();e.tick(.05);ai.tick(.05);k.tick(.05)}
+  assert.ok(k.info('blue').withdrawing);
+  assert.ok(own[1].routed,'the engaged regiment fled (regiment rout)');
+  assert.ok(!own[2].routed,'the one out of melee withdraws in order');
+  assert.equal(ai.info(own[2].id).stance,'elusive');
+});
 test('siege defender: never a general withdraw; a lost sector falls back inward; the keep holds',()=>{
   const {e,ai,k,step}=setup();
   const wall=spawnRegiment(e,{id:'W',n:20,x:30,y:0,frontage:10,side:'blue'});

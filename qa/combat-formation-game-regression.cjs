@@ -135,6 +135,23 @@ test('army commander in game: two AI generals fight with the real rules',()=>{
   assert.equal(AI.info('D').stance,'aggressive');assert.equal(AI.info('A').stance,'defensive');
   assert.ok(K.info('realm').known>0,'the general sees the enemy');
 });
+test('pursuit in the rules: a fleeing man does not strike back and takes double damage',()=>{
+  const R=context.window.ConquerCombatRules;
+  const hunter={id:'h',kind:'infantry',x:0,y:0},prey={id:'p',kind:'infantry',x:.8,y:0,fleeing:true};
+  R.ensure(hunter,'infantry');R.ensure(prey,'infantry');
+  let hits=0,dmg=0;
+  for(let i=0;i<200;i++){prey.stats.hp=8;prey.defeated=false;prey.stats.brain=R.MAX_B;const h=R.pursuitStrike(hunter,prey);hits+=h;dmg+=8-prey.stats.hp}
+  assert.ok(hits>100,'a pursuer lands most blows: '+hits+'/200');
+  assert.equal(dmg,hits*R.PURSUIT_DMG,'double damage: two hp per landed blow');
+  assert.equal(hunter.stats.hp,hunter.stats.maxHp,'the fleeing man never struck back');
+  // through update(): the fleeing man is no melee partner, the pursuer strikes him while running
+  const a={id:'a',kind:'infantry',faction:'realm',x:10,y:10},b={id:'b',kind:'infantry',faction:'dev_hostile',x:10.9,y:10,fleeing:true};
+  R.ensure(a,'infantry');R.ensure(b,'infantry');
+  for(let i=0;i<40&&!b.defeated;i++)R.update(.25,[a],[b],[],()=>true);
+  assert.ok(b.defeated||b.stats.hp<b.stats.maxHp,'pursuer hurt the fleeing man: '+b.stats.hp);
+  assert.equal(a.stats.hp,a.stats.maxHp,'no return blow');
+  assert.ok(!a.engaged,'pursuit is not a melee: the pursuer keeps running');
+});
 console.log('combat-formation-game: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
 `)(require,__dirname);

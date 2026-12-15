@@ -64,6 +64,10 @@
           g.known.set(o.id,{id:o.id,x:ox,y:oy,alive:o.alive,cls:o.unitClass,routed:o.routed,engaged:o.engagedCount>0,t:time});
       }
       for(const [id,k] of g.known){const o=engine.get(id);if(time-k.t>CFG.MEMORY_S||!o||o.alive<=0)g.known.delete(id)}
+      // the regiments see less than the general (formation-ai SIGHT_U): he tells them where the
+      // enemy is, so the aggressive ones that see nothing march on it
+      const foes=knownFoes(g);
+      if(foes.length){let n=0,x=0,y=0;for(const k of foes){x+=k.x*k.alive;y+=k.y*k.alive;n+=k.alive}ai.setObjective(g.side,{x:x/n,y:y/n})}
     }
     const knownFoes=g=>[...g.known.values()].filter(k=>!k.routed);
 
@@ -176,6 +180,9 @@
       const g=ctx.g,a=ctx.axis,h=Math.atan2(a.y,a.x),c=centroid(ctx.own),perp={x:-a.y,y:a.x};
       if(!g.withdrawing){g.withdrawing=true;g.withdrawTo={x:c.x-a.x*CFG.WITHDRAW_U,y:c.y-a.y*CFG.WITHDRAW_U};say(g.side,'perdite '+Math.round(ctx.lostShare*100)+'%: ritirata generale')}
       for(const r of ctx.own){
+        // a regiment caught in melee cannot step back in order: it breaks contact and flees
+        // (regiment rout; the pursuers then strike the fleeing men with a large advantage)
+        if(r.engagedCount>0&&!r.routed){engine.rout(r.id,'withdraw');say(g.side,r.id+' si sgancia e fugge');continue}
         const lat=(cx(r)-c.x)*perp.x+(cy(r)-c.y)*perp.y;
         ai.command(r.id,{stance:'elusive',post:{x:g.withdrawTo.x+perp.x*lat,y:g.withdrawTo.y+perp.y*lat,h,run:true}});
       }

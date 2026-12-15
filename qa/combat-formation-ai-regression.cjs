@@ -48,6 +48,7 @@ test('aggressive: walks up, charges inside the charge range, ends in melee',()=>
   const a=spawnRegiment(e,{id:'A',n:24,x:0,y:0,frontage:8,side:'blue'});
   spawnRegiment(e,{id:'B',n:24,x:30,y:0,heading:Math.PI,frontage:8,side:'red'});
   ai.setStance('A','aggressive');ai.setStance('B','hold');
+  ai.setObjective('blue',{x:30,y:0});   // B starts beyond sight: the side knows where it is
   let charged=-1,approach=false;
   const t=step(60,()=>{const i=ai.info('A');if(i.phase==='approach')approach=true;if(charged<0&&a.charging==='B')charged=dist(a,e.get('B'));return a.engagedCount>0});
   assert.ok(approach,'walked before charging');
@@ -75,6 +76,7 @@ test('archers: stop in bow range and face; fall back from melee that closes in',
   const ar=spawnRegiment(e,{id:'AR',n:20,x:0,y:0,frontage:10,unitClass:'archer',side:'blue'});
   const foe=spawnRegiment(e,{id:'F',n:20,x:40,y:0,heading:Math.PI,frontage:10,side:'red'});
   ai.setStance('AR','aggressive');ai.setStance('F','hold');
+  ai.setObjective('blue',{x:40,y:0});
   step(60,()=>ai.info('AR').phase==='shoot');
   assert.equal(ai.info('AR').phase,'shoot');
   assert.ok(dist(ar,foe)<=15,'within range: '+dist(ar,foe).toFixed(1));
@@ -203,6 +205,22 @@ test('cost: 28 regiments thinking for 30 s stay well under 1 ms per tick of AI',
   for(let t=0;t<600;t++){e.tick(.05);if(t%2)rules();const t0=performance.now();ai.tick(.05);aiMs+=performance.now()-t0}
   const per=aiMs/600;console.log('  AI ms/tick',per.toFixed(3),'route requests',e.stats.routeRequests);
   assert.ok(per<1,'AI '+per.toFixed(3)+' ms/tick');
+});
+
+test('fog of war: a regiment ignores enemies beyond its sight; with an objective it searches, then attacks what it sees',()=>{
+  const {e,ai,step}=setup();
+  const a=spawnRegiment(e,{id:'A',n:16,x:0,y:0,frontage:8,side:'blue'});
+  const far=spawnRegiment(e,{id:'FAR',n:16,x:A.CFG.SIGHT_U+15,y:0,heading:Math.PI,frontage:8,side:'red'});
+  ai.setStance('A','aggressive');ai.setStance('FAR','hold');
+  const x0=cx(a);step(5);
+  assert.ok(Math.abs(cx(a)-x0)<.6,'nothing in sight, no objective: stays');
+  assert.equal(ai.info('A').targetId,null);
+  ai.setObjective('blue',{x:cx(far),y:0});
+  let searched=false;
+  step(60,()=>{if(ai.info('A').phase==='search')searched=true;return a.charging==='FAR'||a.engagedCount>0});
+  assert.ok(searched,'marched on the objective');
+  assert.ok(a.charging==='FAR'||a.engagedCount>0,'attacked once in sight');
+  assert.ok(ai.sees(a,far));
 });
 
 done();

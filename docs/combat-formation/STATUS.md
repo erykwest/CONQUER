@@ -101,7 +101,9 @@ The loop is not strictly allocation-free:
 | Army AI per side (attack / defend) | ✅ | 2 s refresh; a stance set by the player is kept (`pinned`) until the doctrine changes |
 | DEV scenario CAMPAL·IA (AI vs AI) | ✅ | «Layout di prova»; checked in the browser: charges, melee, archers shooting |
 | Regiment panel | ✅ | `formation-panel.js`: stance, charge, fire at will, formation, halt/retreat/drop target, army AI. Checked in the browser |
-| Fog of war / visibility in target choice | ❌ | the AI sees every enemy regiment |
+| Fog of war for regiments | ✅ | decision 15/12: a regiment sees enemy regiments within 25 U (`SIGHT_U`), less than its general (45 U). Out of sight, an aggressive regiment marches on the side's objective (where the general believes the enemy is; without a general, the enemy camp at the start of an attack). Targets given by the player or the general are followed beyond sight. Pursuit stops when the fugitive is lost from sight |
+| Withdraw from melee = flight | ✅ | decision 15/12: in the general withdraw, a regiment in melee does not retire in order: it routs and flees |
+| Pursuers' advantage | ✅ | rules (`pursuitStrike`): a fleeing man (`routing`, or `fleeing` = his regiment routed) does not defend or strike back; a pursuer within 1.2 U lands a blow on d12+combat ≥ 4+armour (natural 6 always) for double damage, on its own clock, without stopping. Applies to every fugitive, wolves and outlaws included. CAMPAL·IA, 400 s: withdraw at 50 s, 6 fugitives killed, no return blows |
 | AI cost | ✅ | ≈0.1 ms per tick for 28 regiments (Node) |
 
 ## Army commander (2026-12-14, branch `feature/battle-ai`)
