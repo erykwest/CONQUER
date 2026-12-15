@@ -1798,6 +1798,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-15 — ZOOM-WARMUP · FPS con metà e doppio delle truppe (`perf/zoom-warmup`)
+
+Battaglia CAMPAL con reggimenti a metà, come ora e doppi: 250 uomini ~25 FPS, 490 ~17, 980 ~9. Con molte truppe il limite è il thread principale (`draw()` 55–110 ms per frame a 980 uomini, GPU al 18–41%). Codice invariato.
+
 ### 2026-12-14 — ZOOM-WARMUP · Cadute come carte ruotate (`perf/zoom-warmup`)
 
 Il soldato che cade non è più ridipinto a ogni frame: è la carta World 3D della sua posa a riposo, ruotata attorno ai piedi dell'angolo di caduta (con la capsula di profondità), e il sangue resta in 2D sotto. Stesso disegno a fotogramma fermo (salvo antialias e il lampo del colpo su tutta la figura, come le carte in piedi). In rotazione vicina in mischia: ~10 ms di GPU in meno per frame in media (8 coppie su 8), FPS sotto il tetto +3–6.
