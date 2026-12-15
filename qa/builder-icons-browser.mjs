@@ -28,7 +28,8 @@ try{
         const button=document.querySelector('.ux-catalog '+e.selector),image=button?.querySelector('img');
         await image?.decode();
         window.__builderIconButtons.set(e.selector,button);
-        return {id:button?.dataset.icon,name:button?.getAttribute('aria-label'),loaded:!!image?.naturalWidth,src:image?.getAttribute('src'),size:image?.getBoundingClientRect().width,background:button?getComputedStyle(button).backgroundColor:null};
+        return {id:button?.dataset.icon,name:button?.getAttribute('aria-label'),loaded:!!image?.naturalWidth,src:image?.getAttribute('src'),size:image?.getBoundingClientRect().width,background:button?getComputedStyle(button).backgroundColor:null,
+          filter:image?getComputedStyle(image).filter:null};
       }));
     },expected);
     for(let i=0;i<expected.length;i++){
@@ -36,7 +37,10 @@ try{
       assert.equal(actual[i].name,expected[i].label);
       assert(actual[i].loaded&&actual[i].src.includes('/'+expected[i].id+'.svg?'),expected[i].id+' loaded');
       assert.equal(actual[i].size,32);
-      assert.equal(actual[i].background,'rgb(232, 221, 198)');
+      // Brown buttons (--btn #33251d) with the icon turned beige by a CSS filter (PR #310, legacy look);
+      // before #310 the buttons were beige with black icons.
+      assert.equal(actual[i].background,'rgb(51, 37, 29)',expected[i].id+' brown button');
+      assert.match(actual[i].filter||'',/invert\(/,expected[i].id+' beige icon (filter)');
     }
     if(category==='economy'){
       await page.locator('[data-industry="windmill"]').click();

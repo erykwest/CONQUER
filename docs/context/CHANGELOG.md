@@ -1817,6 +1817,74 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-15 — ZOOM-WARMUP · Tre test CI riallineati al gioco (`perf/zoom-warmup`)
+
+Terzo test, nascosto finora dal guasto dei veicoli nello stesso job `browser`: `ui-combat-regression` non trovava visibile il pulsante «☀︎ Giorno» perché dalla #327 il pannello DEV ha sezioni chiudibili e «Luce, stagione, meteo» parte chiusa. Ora il test apre la sezione cliccandone il titolo, come un giocatore. Passa in locale.
+
+### 2026-12-15 — ZOOM-WARMUP · Due test CI riallineati al gioco (`perf/zoom-warmup`)
+
+`vehicle-cards-browser` (job `browser`) e `builder-icons-browser` fallivano su tutte le PR e su main. Il primo chiedeva ancora la diligenza diretta a ovest specchiata, mentre dalla #314 un veicolo in diagonale usa la vista ruotata (NO o SO, carta spostata a sinistra): ora accetta l'una o l'altra. Il secondo chiedeva i tasti beige, mentre la #310 li ha voluti marroni (`--btn`) con l'icona resa beige da un filtro: ora controlla tasto marrone e filtro. Codice di gioco invariato; entrambi passano in locale.
+
+### 2026-12-15 — ZOOM-WARMUP · Profilo del thread principale a 980 uomini (`perf/zoom-warmup`)
+
+Con 980 uomini il thread principale è pieno: simulazione ~25%, preparazione delle figure ~19%, passata 3D ~18%, chi vede chi ~16%. Direzione registrata in BACKLOG per una sessione dedicata: griglia spaziale, meno calcoli inutili, instancing, poi un pilota su GPU. Codice invariato.
+
+### 2026-12-15 — ZOOM-WARMUP · FPS con metà e doppio delle truppe (`perf/zoom-warmup`)
+
+Battaglia CAMPAL con reggimenti a metà, come ora e doppi: 250 uomini ~25 FPS, 490 ~17, 980 ~9. Con molte truppe il limite è il thread principale (`draw()` 55–110 ms per frame a 980 uomini, GPU al 18–41%). Codice invariato.
+
+### 2026-12-14 — ZOOM-WARMUP · Cadute come carte ruotate (`perf/zoom-warmup`)
+
+Il soldato che cade non è più ridipinto a ogni frame: è la carta World 3D della sua posa a riposo, ruotata attorno ai piedi dell'angolo di caduta (con la capsula di profondità), e il sangue resta in 2D sotto. Stesso disegno a fotogramma fermo (salvo antialias e il lampo del colpo su tutta la figura, come le carte in piedi). In rotazione vicina in mischia: ~10 ms di GPU in meno per frame in media (8 coppie su 8), FPS sotto il tetto +3–6.
+
+### 2026-12-14 — ZOOM-WARMUP · Figure dal vivo tra le passate 3D: solo cadute (`perf/zoom-warmup`)
+
+Tra le due passate 3D si dipingono dal vivo solo i soldati nei primi ~0,3 s della caduta (per scelta). In mischia sono 1–2,6 per frame e costano 2–10 ms di GPU per frame, quasi tutto nel corpo (path e ritagli); un canvas a parte non aiuta. Proposta in BACKLOG: la carta in piedi ruotata attorno ai piedi, da approvare. Codice invariato.
+
+### 2026-12-14 — ZOOM-WARMUP · Velature della luce ambiente misurate (`perf/zoom-warmup`)
+
+Di giorno la luce ambiente stende due velature a schermo intero per frame: 20 non costano in modo misurabile più di 2 (≤ ~0,2 ms l'una). Fonderle non serve; codice invariato.
+
+### 2026-12-14 — ZOOM-WARMUP · Canvas sovrapposti provati e ritirati (`perf/zoom-warmup`)
+
+Le passate 3D mostrate su canvas della pagina invece di essere copiate sul 2D costano 1–4 ms di GPU per frame in più (due giri in rotazione vicina, FPS uguali): ritirate, codice invariato. Misurato anche che nel 92% dei frame di battaglia c'è disegno 2D tra le due passate, e che la copia attuale è ricampionata di mezzo pixel a DPR 1,25.
+
+### 2026-12-14 — ZOOM-WARMUP · Proiettili in pochi tratti (`perf/zoom-warmup`)
+
+Frecce in volo in un solo tratto e lampi di mischia raggruppati per dissolvenza: da ~66 a ~5 tratti per frame sul canvas del combattimento a battaglia avanzata. Le cadute restano dal vivo: misurate 0–0,8 figure per frame.
+
+### 2026-12-14 — ZOOM-WARMUP · Sprite delle porte, costo delle copie WebGL (`perf/zoom-warmup`)
+
+Gli sprite di stendardo e portale delle porte non si ridipingono più a ogni frame mentre l’arme non è pronta. Misurato il costo delle copie del canvas WebGL sul canvas 2D: ~7–9 ms di GPU per frame in rotazione vicina.
+
+### 2026-12-09 — ZOOM-WARMUP · Cavalieri come carte (`perf/zoom-warmup`)
+
+I cavalieri in battaglia sono carte World 3D (atlante da 128 px, nitide fino a scala x dpr 8) accodate con i fanti prima della passata frontale: stesso disegno della tile 2D, ora con la profondità della scena. Nessun guadagno di FPS misurabile nella rotazione vicina.
+
+### 2026-12-09 — ZOOM-WARMUP · Fonti del raster 2D, cartelli in 3D (`perf/zoom-warmup`)
+
+Misurato fonte per fonte il lavoro del processo GPU in rotazione vicina (overlay, proiettili, cavalieri, ripiego 2D: ~11 ms su ~44 per frame). I cartelli stradali, che ridipingevano ~700 triangoli per palo a ogni movimento della camera, sono ora mesh World 3D: riempimenti 2D per frame 436 → 4, aspetto invariato.
+
+### 2026-12-09 — ZOOM-WARMUP · Meno tile per la mischia (`perf/zoom-warmup`)
+
+Uomini d'arme e leve con arco: il colpo sposta la carta invece di creare una tile nuova (stesso disegno, 0 pixel diversi); direzioni equivalenti unificate; cadaveri: riuso da fermi delle tile più nitide. Tile distinte in rotazione larga 1190 → 953. Anche l'arciere sposta la carta. Provati e ritirati i fanti a strati: stesso disegno ma nessun guadagno misurato.
+
+### 2026-12-09 — ZOOM-WARMUP · Revisione esterna verificata (`perf/zoom-warmup`)
+
+Corretto il precarico che non distingueva la stessa posa a 128 e 256 px. Smentiti con misure due suggerimenti (limite di tile più basso allo stop, cadaveri come causa); il collo di bottiglia della rotazione vicina è il raster 2D nel processo GPU, non le carte. Nuovi interruttori di prova per cadaveri e atlanti.
+
+### 2026-12-09 — ZOOM-WARMUP · (b) carte da 256 px a camera ferma (`perf/zoom-warmup`)
+
+Con la camera ferma tra scala × dpr 4 e 8 i soldati usano carte da 256 px (atlante 8192×8192, 1024 posti, ~335 MB di GPU; oltre restano le pagine 2D); in movimento la tile da 256 px se pronta, altrimenti quella da 128 px. Ritocchi: il limite di tile per frame si paga una volta per tile e non per figura; mip sulla GPU e una lettura per striscia (tile da 256 px 4,6 → ~1,2–2,5 ms); al più 64 tile da 256 px per frame. Prova: fermo vicino in mischia 5–15 → 19–29 FPS (alternanza nella stessa sessione), 2,2–2,7 → 7,4–11 con input vero su una macchina più carica.
+
+### 2026-12-09 — ZOOM-WARMUP · Carte dei soldati a risoluzione doppia, caduti come carte, 4× in movimento (`perf/zoom-warmup`)
+
+Decisioni dell'utente del 09/12 (DECISIONS D-BATTLE-DETAIL-261209). Le carte dei soldati in combattimento passano a un atlante da 128 px (nitide fino a scala × dpr 4, ~171 MB di GPU); i soldati caduti, finita la caduta e gli schizzi, sono carte che sfumano (la pozza è il decal del gore, nuova famiglia del Lab «Militari · caduti»); in movimento le carte dei soldati possono ingrandirsi fino a 4×, nitide 150 ms dopo lo stop. Corretto il precarico che dipingeva le tile di combattimento al doppio della dimensione. Prova (CAMPAL, input vero, 3 giri alternati): zoom con la rotella 14–18 → 29 FPS, fermo largo 15–17 → 30, rotazione larga 7–17 → 19, rotazione vicina 3–4 → 9; fermo vicino invariato (~4–7), dove (b) è misurato e in attesa di decisione. Tuniche nello shader e civili oltre scala 3,2: rifiutati.
+
+### 2026-12-09 — ZOOM-WARMUP · Analisi dello zoom in battaglia, un disegno per frame (`perf/zoom-warmup`)
+
+Analizzato lo zoom lento nella battaglia CAMPAL: GPU satura dal raster del Canvas 2D (soldati dipinti dal vivo oltre la risoluzione delle carte e soldati che muoiono), due disegni completi per frame durante i gesti, precarico a 2 livelli dannoso (ritirato). Confronto a parità di figure: i soldati fermi costano come i civili, il costo è la mischia. Corretto: un disegno per frame per i movimenti della camera, movimento deciso una volta per disegno, al massimo 16 tile di cadaveri nuove per frame in movimento. Aperte (STATUS, BACKLOG): soldati oltre 2× in movimento (scelta dell'utente), morti come carte, risoluzione delle carte, memoria dei cadaveri.
+
 ### 2026-12-02 — CAMPAL-BATTLE · Scenario DEV e battaglia 3,4× più fluida (`feature/combat-formation`)
 
 Integrata la PR #326; lo scenario simmetrico diventa il layout di prova DEV «CAMPAL» (selettore «Layout di prova» in fondo al pannello DEV). Profilata la battaglia: il collo di bottiglia era la rasterizzazione Canvas 2D nel processo GPU. Gore e frecce a terra in layer cotti, cache delle pose per i nuovi ruoli, avvistamenti indicizzati, controllo errori WebGL meno sincrono: 1,37 → 4,66 FPS. 04/12: atlante su canvas GPU provato e scartato (rotazione più lenta); mipmap delle pose calcolate per pezzo invece di rigenerare l'atlante 4096² a ogni invio (GPU 9,6–15,5 → 4,1–4,7 ms per 24 pezzi). Livree nello shader scartate dopo la misura (2 livree in CAMPAL); pose degli armigeri condivise per equipaggiamento (−5%). CI prima del merge: `wiki/catalog.json` rigenerato; test sul codice aggiornati (`dot.z??.10`, overlay del combattimento spostato in combat-render, atlante 2048 o 4096). Secondo passo: cavalieri montati e cartelli da tile, atlante LRU delle pose a piedi, layer gore senza ricostruzioni a ogni rimozione (A/B mischia 2,45 → 3,05 FPS). Arcieri: ricarica casuale per tiratore (1,3–2,7 s, media invariata a 2 s), fine delle raffiche sincrone; test di regressione dedicato. Terzo passo (03/12): figure a piedi WebGL anche in mischia, leve in 3 tuniche, stendardi e pozze da tile, mischia su griglia, contatore FPS accanto a Seleziona e cadenza di disegno corretta (prima 20–24 FPS con limite 30). Corretto il bug LOD: da vicino le figure tornano a pieno dettaglio invece di carte ingrandite; figure fuori schermo scartate; cache nitida per livello di zoom (draw a scala 10: 143 → 8,8 ms). Araldica del nemico nero-blu. Zoom e rotazione: cadaveri e stendardi per livello di zoom, cache figure multi-livello, strati a terra trasportati durante il movimento senza ingrandimento (zoom 4 → 6,5, rotazione 10 → 15 disegni/s). Le 3 proposte per lo zoom (autorizzate): raffinamento progressivo durante il movimento (≤2×, nitido 0,15 s dopo), prefetch del livello successivo solo a scena leggera, sangue/pozze/frecce a terra come decal WebGL coperti dagli edifici (A/B: rotazione 5,3 → 22, zoom 4,0 → 6,6 disegni/s). Cadaveri come card WebGL coperte da muri ed edifici. Profilo logica/grafica: la logica (pathfinding compreso) pesa 5–20% del thread, il limite è la grafica; in rotazione meno pose nuove per frame a camera in movimento, raster e invio delle altre nei tempi morti. Atlante delle pose 4096² (zero espulsioni in mischia). ROADMAP e DECISIONS invariate.

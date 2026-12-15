@@ -87,6 +87,28 @@
     return selected;
   }
   const postTiles=new Map();
+  // In World 3D the posts are meshes of the front pass (ConquerWorld3D.addMesh, depth-tested, the
+  // palette's own colours), queued with the vehicles before that pass; draw() then paints only their
+  // labels. Before, the ~700 triangles of each post were re-rasterised into its canvas tile at every
+  // camera change (pan included): ~2800 canvas fills per frame while the camera moved (09/12 profile).
+  const postMeshes=new Map();let meshesQueued=false,meshesOn=true;
+  function postMesh(sign){
+    const scatter=window.ConquerScatterModel,model=scatter?.assets?.signpost;if(!model)return null;
+    const h=typeof terrainElevation==='function'?terrainElevation(sign.point):0;
+    const key=[sign.point.x,sign.point.y,sign.angle,h].join('|'),hit=postMeshes.get(sign.edge);
+    if(hit&&hit.key===key&&hit.palette===scatter.palette)return hit.mesh;
+    const v=model.v,cs=Math.cos(sign.angle),sn=Math.sin(sign.angle),scale=1.6,P=[],pos=[],col=[];
+    for(let i=0;i<v.length;i+=3){const x=v[i]*scale,y=v[i+1]*scale,z=v[i+2]*scale;P.push([sign.point.x+x*cs-y*sn,sign.point.y+x*sn+y*cs,h+z])}
+    for(let i=0;i<model.c.length;i++){for(let k=0;k<3;k++)pos.push(...P[model.i[i*3+k]]);col.push(scatter.palette[model.c[i]])}
+    const mesh={pos,col,static:true,flat:true};postMeshes.set(sign.edge,{key,palette:scatter.palette,mesh});
+    return mesh;
+  }
+  function queuePostMeshes(){
+    const W=window.ConquerWorld3D;
+    if(!meshesOn||!W?.active?.()||!W.addMesh)return;
+    for(const sign of signs()){const m=postMesh(sign);if(m)W.addMesh(m)}
+    meshesQueued=true;
+  }
   function drawSign(sign){
     // Same signpost mesh the scatter props use (ConquerScatterModel.assets.signpost).
     const scatter=window.ConquerScatterModel,model=scatter?.assets?.signpost;if(!model)return;
@@ -114,7 +136,8 @@
       g.moveTo(t.a.x,t.a.y);g.lineTo(t.b.x,t.b.y);
       g.lineTo(t.c.x,t.c.y);g.closePath();g.fill();
     }};
-    if(typeof document==='undefined'||!(tw>0&&th>0&&tw<2048&&th<2048))paintTris(ctx);
+    if(meshesQueued){/* the post is a World 3D mesh this frame: only the label below */}
+    else if(typeof document==='undefined'||!(tw>0&&th>0&&tw<2048&&th<2048))paintTris(ctx);
     else{
       let tile=postTiles.get(sign.edge);
       if(!tile||tile.key!==key||tile.palette!==palette){
@@ -216,13 +239,14 @@
     if(!well())return;
     drawConvoy();drawLiveConvoys();
     window.ConquerVehicles?.drawTrips?.();
+    queuePostMeshes();
     vehiclesDrawn=true;
   }
   function draw(){
     if(!well())return;
     for(const sign of signs())drawSign(sign);
     if(!vehiclesDrawn)drawVehicles();
-    vehiclesDrawn=false;
+    vehiclesDrawn=false;meshesQueued=false;
   }
   // Read-only road continuity validation: do not teleport across unfinished
   // arterial branches, or charge anything before route can be followed.
@@ -437,6 +461,6 @@
       refreshPanel();
     };
   }
-  window.ConquerRoadSignTests=Object.freeze({signs,hit,open,draw,drawVehicles,tick,
+  window.ConquerRoadSignTests=Object.freeze({signs,hit,open,draw,drawVehicles,tick,_setMeshesForTest:on=>{meshesOn=!!on},
     routeFor,drivePath,liveConvoyLeg,launch,launchCoach,restore,active:testRecord,refreshPanel});
 })();

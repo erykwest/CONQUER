@@ -70,6 +70,18 @@ G.draw();assert.ok(!calls.includes('drawImage'),'no 2D corpse bodies when the 3D
 delete context.window.ConquerWorld3D;
 context.window.ConquerLOD={militaryTier:()=>'dot'};
 assert.equal(G.corpses3d(),null,'dot tier: corpses stay 2D');
+// Zooming 3x in while the camera moves: no tile within 2x, at most 16 new tiles per frame; the
+// others wait (not drawn, never enlarged further). At rest every corpse gets its exact tier.
+const all=cards.length,scale0=State.view.scale;
+assert.ok(all>16,'enough corpses to exceed the per-frame budget ('+all+')');
+State.view.scale=scale0*3;context.window.ConquerLOD={cameraMoving:()=>true,motionMaxMagnify:2};
+const d0=G.tileStats().deferred,moving=G.corpses3d();
+assert.equal(moving.length,16,'moving: 16 new corpse tiles per frame');
+assert.equal(G.tileStats().deferred-d0,all-16,'moving: the rest wait for a later frame');
+assert.equal(G.corpses3d().length,32,'next frame: 16 more');
+context.window.ConquerLOD={cameraMoving:()=>false};
+assert.equal(G.corpses3d().length,all,'at rest: every corpse at its exact tier');
+State.view.scale=scale0;
 delete context.window.ConquerLOD;}
 const count=G.count();
 State.clock.day=7.01;G.draw();

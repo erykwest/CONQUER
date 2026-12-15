@@ -56,6 +56,10 @@ try{
   // Procedural defaults must not prevent explicit DEV overrides or toggling
   // back to automatic behaviour. Exercise the actual controls.
   await page.locator('#devToggle').click();
+  // Since PR #327 the DEV panel has collapsible sections and light, season and weather sit in the
+  // "Luce, stagione, meteo" one, closed by default: open it as a player would.
+  const envGroup=page.locator('#devPanel details[data-dev-group="env"]');
+  if(!await envGroup.evaluate(d=>d.open))await envGroup.locator('summary').click();
   for(const [selector,key,forced] of [
     ['[data-light-override="day"]','daylightOverride','day'],
     ['[data-season="summer"]','seasonOverride','summer'],

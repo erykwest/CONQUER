@@ -8,6 +8,14 @@
 - **Dove:** `STANDARD_STYLES` in `settlement-population-figures.js` e `FACTIONS` in `settlement-combat-rules.js` (PR #332).
 - **APERTO:** a zoom 1,6 icona e carica restano di pochi pixel; non si ingrandiscono né si semplificano senza un'altra decisione.
 
+## D-BATTLE-DETAIL-261209 — Dettaglio dei soldati in battaglia: carte, caduti e ingrandimento in movimento (09/12/2026)
+
+- **REGOLA DEL PRODUCT OWNER (ribadita):** i livelli di dettaglio sono ammessi, un tetto al dettaglio no senza autorizzazione («puoi fare i lod, ma non puoi mettere un cap al dettaglio senza autorizzazione»): a camera ferma ogni figura è nitida almeno quanto lo schermo.
+- **ECCEZIONI AUTORIZZATE (solo a camera in movimento, di nuovo nitido 150 ms dopo lo stop):** tutte le cache fino a 2× (03/12); le carte dei soldati fino a 4× (09/12, opzione (a), «1 ok»). I cadaveri restano a 2×.
+- **DECISO 09/12:** carte dei soldati in combattimento a risoluzione doppia (atlante 128 px, ~171 MB di GPU, «4 ok»); soldati caduti come carte che sfumano, con la pozza del decal del gore e la caduta stessa dal vivo («3 ok»); (b) carte da 256 px a camera ferma tra scala × dpr 4 e 8 («1 ok», poi con costo misurato «Sì, costruisci (b)»: ~335 MB di GPU in più, totale atlanti delle figure ~590 MB); oltre 8 restano le pagine 2D.
+- **RIFIUTATO 09/12:** tuniche delle leve colorate nello shader (unificherebbe copricapo e viso per ruolo, «2 no»); nessun intervento sulle carte dei civili oltre scala 3,2 («5 no»).
+- **CODICE:** `perf/zoom-warmup`, [PR #328](https://github.com/erykwest/CONQUER/pull/328), unita su main il 15/12/2026 («arriviamo al merge»).
+
 ## D-HOUSE-ARCH-261209 — Archetipi casa: 8 su 12, come regole sulle piante (27/11 e 09/12/2026)
 
 - **DECISO dal product owner:** delle 12 combinazioni ceto L1–L4 × densità D1–D3 esistono solo 8: L1 D1–D3, L2 D2–D3, L3 D2–D3, L4 D1. Una combinazione mancante ripiega sulla densità esistente più vicina dello stesso ceto.
