@@ -79,7 +79,8 @@ assert.equal(vm.runInContext('sourceSees(source,target)',context),false,'nightti
 context.target={x:101.5,y:100};
 assert.equal(vm.runInContext('sourceSees(source,target)',context),true,'night forest sight works under 2U');
 // Detection cannot use a fog bit left over from daylight.
-assert.match(combat,/function spotted\(p,sources\)\{[\s\S]*?return !!sources\?\.some\(s=>sourceSees\(s,p\)\)/);
+// Both ways (the observer grid of MAIN-THREAD-LOAD and the plain scan) ask sourceSees at this instant.
+assert.match(combat,/function spotted\(p,sources\)\{[\s\S]*?return sources\.some\(s=>sourceSees\(s,p\)\);[\s\S]*?return g\.some\(p\.x,p\.y,g\.reach,s=>sourceSees\(s,p\)\);/);
 assert.match(combat,/s\.r\.toFixed\(2\)/,'fog refresh signature depends on current sight radius');
 assert.match(combat,/Math\.min\(rules\.shooterRange\(shooter,e\),combatVisionRadius\(height\)\)/,
  'tower archers acquire targets only inside night-adjusted observation radius');

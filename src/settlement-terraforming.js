@@ -88,6 +88,8 @@
       }
       cache.heightBins=bins;
     }
+    // No height edit (most maps): no key to build (terrain heights and slopes ask it per sample).
+    if(!cache.heightBins.size)return NO_EDITS;
     return cache.heightBins.get(Math.floor(point.x/HEIGHT_BIN)+','+
       Math.floor(point.y/HEIGHT_BIN))||NO_EDITS;
   }

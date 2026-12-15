@@ -2,6 +2,8 @@
 // Shared harness of the battle performance probes (qa/perf). Not part of CI: they need a real Chrome
 // with a window (channel 'chrome', 1440x900 at DPR 1.25), as the measuring method in
 // docs/context/STATUS.md (ZOOM-WARMUP, MAIN-THREAD-LOAD) requires.
+// A window covered by others is not treated as hidden (CalculateNativeWinOcclusion off): the PC may be
+// in use during a run. A minimized one still is (segments flagged throttled).
 // ROOT=<checkout> measures another checkout (e.g. a main worktree for the base) with this playwright.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const root=path.resolve(process.env.ROOT||path.join(__dirname,'..','..'));
@@ -12,7 +14,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function open(){
   const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,b)=>{if(e)return res.writeHead(404).end();res.setHeader('content-type',mime[path.extname(file)]||'application/octet-stream');res.end(b)})});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
-  const browser=await chromium.launch({channel:'chrome',headless:false,args:['--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling']});
+  const browser=await chromium.launch({channel:'chrome',headless:false,args:['--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling','--disable-features=CalculateNativeWinOcclusion']});
   const context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1.25});
   await context.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():r.continue());
   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));

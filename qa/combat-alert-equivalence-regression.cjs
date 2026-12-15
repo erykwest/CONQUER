@@ -6,7 +6,9 @@
 // observer (perf.alert off). Effective: sighted skips every seer that is neither a tower nor a patrol
 // (settlement-soldiers.js), so a call is compared by the seers it reads, and one with none is a no-op.
 // Random scenes (fixed seed): watching and idle towers, patrols, soldiers, hostile men, wolves, wildlife,
-// neutral and fallen men, yellow / green / white zones, a forest, day and night.
+// neutral and fallen men, yellow / green / white zones, a forest, day and night. With perf.sightGrid
+// (spotted from a grid of the observers, src/spatial-grid.js) the answer of ConquerCombat.visibilityAt
+// must also be the same on random points; the old code is every switch off, the new one every switch on.
 const fs=require('node:fs');
 const harness=fs.readFileSync(__dirname+'/urban-regression.cjs','utf8').split('let passed=0;')[0];
 new Function('require','__dirname',harness+`
@@ -20,11 +22,14 @@ sandbox.ConquerSoldiers={towerWatches:t=>!String(t.id).endsWith('-idle'),
     if(read.length)calls.push(intruder.id+'<'+read.join(','));
   }};
 run('window.ConquerSoldiers=ConquerSoldiers');
+run(fs.readFileSync(__dirname+'/../src/spatial-grid.js','utf8'));
+assert.ok(run('!!window.ConquerSpatialGrid'),'grid loaded');
+let points=0,gridScenes=0;
 const well={x:100,y:100};let scenes=0,alerts={clear:0,local:0,general:0},effective=0;
 for(let n=0;n<160;n++){
   const towers=[],units=[],enemy=[],strokes=[];
   for(let i=0,k=Math.floor(rnd()*4);i<k;i++){const p=near(well,30);towers.push({id:'t'+i+(rnd()<.3?'-idle':''),type:'tower',x:p.x,y:p.y,level:1+Math.floor(rnd()*3)})}
-  for(let i=0,k=2+Math.floor(rnd()*40);i<k;i++){const p=near(well,45),kind=pick(['infantry','infantry','archer','patrol','squad','knight']);
+  for(let i=0,k=2+Math.floor(rnd()*80);i<k;i++){const p=near(well,45),kind=pick(['infantry','infantry','archer','patrol','squad','knight']);
     units.push({id:'d'+i,kind,combatKind:kind==='squad'?'spearman':kind==='patrol'?'infantry':kind,faction:'realm',x:p.x,y:p.y,defeated:rnd()<.08||undefined})}
   for(let i=0,k=1+Math.floor(rnd()*30);i<k;i++){const p=near(well,60),r=rnd();
     const wild=r<.1,wolf=!wild&&r<.2;
@@ -36,18 +41,22 @@ for(let n=0;n<160;n++){
   run("State.environment=qaF;State.relief=null;State.clock={day:20.45,speed:1};State.daylightOverride="+(rnd()<.3?"'night'":"'day'")+";State.village={founded:true,wellId:'well'};"+
     "State.structures=[{id:'well',type:'well',x:100,y:100},...qaS];window.ConquerSiege.restore(null);window.ConquerCombatRules.reset();"+
     "window.ConquerCombat.restore({version:2,units:qaU,enemy:qaE,storms:[],strokes:qaK});invalidateNavigation()");
-  const result=[];
+  const result=[],probes=[];for(let i=0;i<30;i++)probes.push(near(well,70));
+  if(run('window.ConquerCombat.observers().length')>=24)gridScenes++;
   for(const on of [false,true]){
-    run('window.ConquerCombat.perf.alert='+on);calls.length=0;
+    run('window.ConquerCombat.perf.alert='+on+';window.ConquerCombat.perf.sightGrid='+on);calls.length=0;
     run('window.ConquerCombat._alertForTest()');
-    result.push({alert:run('window.ConquerCombat.uiState().alert'),calls:calls.join(' ')});
+    sandbox.qaP=probes;
+    result.push({alert:run('window.ConquerCombat.uiState().alert'),calls:calls.join(' '),seen:run('qaP.map(p=>window.ConquerCombat.visibilityAt(p)?1:0).join("")')});
   }
-  run('window.ConquerCombat.perf.alert=true');
+  run('window.ConquerCombat.perf.alert=true;window.ConquerCombat.perf.sightGrid=true');
+  assert.equal(result[1].seen,result[0].seen,'scene '+n+': who is seen');points+=probes.length;
   assert.equal(result[1].alert,result[0].alert,'scene '+n+': alert level');
   assert.equal(result[1].calls,result[0].calls,'scene '+n+': sighted calls');
   scenes++;alerts[result[0].alert]++;if(result[0].calls)effective++;
 }
 assert.ok(alerts.local>0&&alerts.general>0&&alerts.clear>0,'the scenes cover every alert level: '+JSON.stringify(alerts));
+assert.ok(gridScenes>40,'the scenes have enough observers for the grid: '+gridScenes);
 assert.ok(effective>20,'the scenes call sighted with towers or patrols: '+effective);
-console.log('PASS alert equivalence on '+scenes+' random scenes '+JSON.stringify(alerts)+', '+effective+' with effective sighted calls');
+console.log('PASS alert equivalence on '+scenes+' random scenes '+JSON.stringify(alerts)+', '+effective+' with effective sighted calls; '+points+' sight probes, '+gridScenes+' scenes with the observer grid');
 `)(require,__dirname);

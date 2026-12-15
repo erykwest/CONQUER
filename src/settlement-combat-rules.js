@@ -303,6 +303,9 @@
     // negative uphill, exactly symmetrical when shooter and target swap.
     return Math.max(1,PROFILES.archer.range+shooter.h-targetH);
   }
+  // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD.
+  const perf={shootGrid:true};
+  const GRID_MIN=24;let shootGrid=null;   // under GRID_MIN targets the plain scan is as quick
   const RELOAD_MEAN=2,RELOAD_SPREAD=.7;
   const reloadTime=()=>RELOAD_MEAN*(1-RELOAD_SPREAD/2+RELOAD_SPREAD*Math.random());
   function shoot(dt,shooters,targets,visibleFn){
@@ -323,11 +326,27 @@
       return h;
     };
     const base=PROFILES.archer.range;
+    // perf.shootGrid (MAIN-THREAD-LOAD): the targets in a grid, each archer tries them nearest first
+    // and takes the first one alive, in range and in sight: the same target as the scan of every
+    // target (the nearest valid one, ties to the first in the list), with a line of sight for a
+    // handful of them instead of every nearer-so-far one. Only when every target carries its height
+    // (e.h, set by the combat tick): then the farthest reach of any archer is known up front.
+    let grid=null,lowH=Infinity;
+    if(perf.shootGrid&&valid.length>=GRID_MIN&&shooters.length&&window.ConquerSpatialGrid){
+      for(const e of valid){const h=e.h;if(h==null||!Number.isFinite(h)){lowH=NaN;break}if(h<lowH)lowH=h}
+      if(lowH===lowH)grid=(shootGrid||(shootGrid=window.ConquerSpatialGrid.create(4))).build(valid);
+    }
     for(const shooter of shooters){
       const owner=shooter.owner;
       if(owner&&(!living(owner)||owner.defeated||owner.routing||owner.engaged||owner.climbing))continue;
       let target=null,best=Infinity;
-      for(const e of valid){
+      if(grid&&Number.isFinite(shooter.h)){
+        target=grid.nearest(shooter.x,shooter.y,Math.max(1,base+shooter.h-lowH),(e,d2)=>{
+          if(!e.post&&!living(e))return false;   // killed by an earlier shooter of this call
+          const range=Math.max(1,base+shooter.h-e.h);
+          return d2<=range*range&&!!visibleFn(e,shooter);
+        });
+      }else for(const e of valid){
         const dx=shooter.x-e.x,dy=shooter.y-e.y,d2=dx*dx+dy*dy;
         if(d2>=best)continue;
         if(!e.post&&!living(e))continue;   // killed by an earlier shooter of this call
@@ -491,7 +510,7 @@
     for(let i=meleeFlashes.length-1;i>=0;i--)if(elapsed>meleeFlashes[i].at+.65)meleeFlashes.splice(i,1);
     for(let i=stones.length-1;i>=0;i--)if(elapsed>stones[i].start+stones[i].duration+.25)stones.splice(i,1);
   }
-  window.ConquerCombatRules={PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,
+  window.ConquerCombatRules={perf,_shootForTest:shoot,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
     get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};

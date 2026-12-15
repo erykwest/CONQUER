@@ -29,6 +29,9 @@
   });
 
 
+  // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD
+  // (alert: updateAlert; sightGrid: spotted). Each is described where it is read.
+  const perf={alert:true,sightGrid:true};
   function defaults(){return{version:2,fog:true,zones:false,brushRadius:5,strokes:[],units:[],enemy:[],storms:[],recall:false,recallMode:'off',seen:''};}
   // Fog of war is ON in combat: a realistic battle hides what nobody sees (user decision 15/12/2026).
   // Turning it off is a DEV function (#devCombatFog in the DEV panel, Combattimento): a session switch
@@ -651,18 +654,31 @@
     if(fogMs>35)window.__conquerAnalytics?.event('COMBAT_FOG_SLOW',{ms:+fogMs.toFixed(1),observers:sources.length},'warn',3000);
     updateAlert(sources);
   }
+  // perf.sightGrid (MAIN-THREAD-LOAD): "does any of these observers see p?" asks only the observers
+  // whose sight can reach p, nearest first, from a grid of the list built once (observers() makes a
+  // new list per frame or refresh and nobody edits it afterwards). The same answer as the scan of the
+  // list: sourceSees has no side effect. In a battle every soldier is an observer (~490 a side), and
+  // every hostile figure of every frame was tested against all of them (fog of war on).
+  const seerGrids=[];   // the grids of the last two lists (a frame's figures, the alarm refresh)
+  function seerGrid(sources){
+    for(const g of seerGrids)if(g.list===sources)return g;
+    const g=seerGrids.length<2?window.ConquerSpatialGrid.create(8):seerGrids.pop();
+    g.build(sources);g.reach=0;for(const s of sources)if(s.r>g.reach)g.reach=s.r;
+    seerGrids.unshift(g);return g;
+  }
   function spotted(p,sources){
     // Enemy contacts must obey actual LOS at this instant, never a stale fog
     // bitmap from the previous day/night phase.
-    return !!sources?.some(s=>sourceSees(s,p));
+    if(!sources?.length)return false;
+    if(!perf.sightGrid||sources.length<24||!window.ConquerSpatialGrid)return sources.some(s=>sourceSees(s,p));
+    const g=seerGrid(sources);
+    return g.some(p.x,p.y,g.reach,s=>sourceSees(s,p));
   }
-  // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD.
-  // alert: updateAlert asks "who sees him?" only of the seers that can raise the alarm, and "does
+  // perf.alert: updateAlert asks "who sees him?" only of the seers that can raise the alarm, and "does
   // anyone see him?" (first seer found) only when he stands in a yellow or green zone. Before, every
   // intruder was tested against every observer (each soldier is one): with 490 a side that was ~490 x
   // 490 lines of sight every 500 ms, ~16% of the main thread (profile 15/12/2026). Same alarms, same
   // ConquerSoldiers.sighted calls in the same order.
-  const perf={alert:true};
   function updateAlert(sources){
     let next='clear';
     const soldiers=window.ConquerSoldiers;
@@ -2592,7 +2608,7 @@
   const priorDraw=draw;
   draw=function(){priorDraw();renderOverlay()};
   const initial=State.combat;restore(initial);
-  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,perf,_alertForTest:()=>updateAlert(observers()),mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
+  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,perf,_alertForTest:()=>updateAlert(observers()),_spottedForTest:spotted,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
     dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],
     recruitKnight,assignCirclePatrol,addPatrol,removePatrol,withdrawPatrols,townRoundPoints,knightRecruitment:()=>{
