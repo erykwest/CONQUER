@@ -896,7 +896,7 @@
     if(!units.length)return;
     // Clicking an enemy regiment with regiments selected is an attack order (battle AI lock
     // target: they approach, charge inside the range, pursue if it breaks).
-    const foe=combat.enemy.filter(u=>u.regimentId&&!u.defeated&&dist(u,target)<1.1).sort((a,b)=>dist(a,target)-dist(b,target))[0];
+    const foe=(combat.enemy||[]).filter(u=>u.regimentId&&!u.defeated&&dist(u,target)<1.1).sort((a,b)=>dist(a,target)-dist(b,target))[0];
     const attacked=foe&&window.ConquerFormationGame?.handleGroupAttack?.(units,foe);
     if(attacked){changed();status(attacked.ordered+' reggimenti all’attacco di '+attacked.target);return}
     // A selection made only of regiment soldiers is ordered as formations (shared route).
