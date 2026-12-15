@@ -167,32 +167,47 @@
   // quantised to STANDARD_SWAYS steps and each step drawn once per livery, arms and zoom tier
   // (steps of 2^(1/4), rounded up: drawn at most ~19% smaller, never enlarged; keyed on the exact
   // zoom, all 28 standards were repainted at every wheel step).
-  const standardTiles=new Map(),STANDARD_SWAYS=4,STANDARD_TILES_MAX=256;
+  // Heraldic standards (09/12/2026): the troop role picks the cloth shape and the finial, so it is part
+  // of the key; up to 6 roles x 2 sides x 9 sways per zoom tier, hence the larger cap.
+  // A heraldic bake costs ~0.5 ms (arms, folds, wave strips): crossing a zoom tier at the CAMPAL opening
+  // baked 26 at once (+13 ms in one frame, 10/12/2026). At most STANDARD_BAKES_PER_FRAME new tiles a
+  // frame; the other standards show their last tile, scaled, until their turn.
+  const standardTiles=new Map(),standardLatest=new Map(),STANDARD_SWAYS=4,STANDARD_TILES_MAX=512,STANDARD_BAKES_PER_FRAME=6;
+  let standardBakes=0;
   const zoomTier=s=>Math.pow(2,Math.ceil(Math.log2(Math.max(s,.05))*4-1e-6)/4);
-  function standardTile(id,livery,regiment){
+  function standardTile(id,livery,regiment,role=null){
     if(typeof heraldStandardWave!=='function'||typeof document==='undefined')return null;
     const sway=Math.round(heraldStandardWave(id,visualCycleDay()*18)*STANDARD_SWAYS)/STANDARD_SWAYS;
     const density=Math.max(1,Math.min(devicePixelRatio||1,2)),s=zoomTier(Math.max(State.view.scale,.2));
-    const key=[sway,JSON.stringify(livery),regiment,livery?'':window.__conquerHeraldryCanvas?.signature?.(),s,density].join('|');
+    const look=[sway,JSON.stringify(livery),regiment,role,livery?'':JSON.stringify(State.heraldry||null),density].join('|'),key=look+'|'+s;
     let tile=standardTiles.get(key);
-    if(tile){standardTiles.delete(key);standardTiles.set(key,tile);return tile}
-    // Room around the foot point: the mast stands at the spear hand, the cloth hangs to its left.
-    const ox=Math.ceil(30*s+12),oy=Math.ceil(46*s+12),w=Math.ceil(50*s+24),h=oy+8;
-    const canvas=document.createElement('canvas');canvas.width=Math.ceil(w*density);canvas.height=Math.ceil(h*density);
-    const tg=canvas.getContext('2d');tg.scale(density,density);
+    if(tile){standardTiles.delete(key);standardTiles.set(key,tile);standardLatest.set(look,tile);return tile}
+    const stale=standardLatest.get(look);
+    if(stale&&standardBakes>=STANDARD_BAKES_PER_FRAME)return stale;
+    standardBakes++;
     const view=State.view;
-    try{State.view={...view,scale:s};drawHeraldStandard(tg,{x:ox,y:oy},id,0,livery,regiment,sway)}
-    finally{State.view=view}
-    tile={canvas,ox,oy,w,h,s};
-    if(standardTiles.size>=STANDARD_TILES_MAX)standardTiles.delete(standardTiles.keys().next().value);
-    standardTiles.set(key,tile);return tile;
+    try{
+      State.view={...view,scale:s};
+      // Room around the foot point: the mast stands at the spear hand, the cloth flies to its left.
+      const e=typeof heraldStandardExtent==='function'?heraldStandardExtent(regiment,role):{left:30*s+12,up:46*s+12,right:20*s+12,down:8};
+      const ox=Math.ceil(e.left),oy=Math.ceil(e.up),w=ox+Math.ceil(e.right),h=oy+Math.ceil(e.down);
+      const canvas=document.createElement('canvas');canvas.width=Math.ceil(w*density);canvas.height=Math.ceil(h*density);
+      const tg=canvas.getContext('2d');tg.scale(density,density);
+      drawHeraldStandard(tg,{x:ox,y:oy},id,0,livery,regiment,sway,role);
+      tile={canvas,ox,oy,w,h,s,look};
+    }finally{State.view=view}
+    if(standardTiles.size>=STANDARD_TILES_MAX){
+      const [oldKey,old]=standardTiles.entries().next().value;standardTiles.delete(oldKey);
+      if(standardLatest.get(old.look)===old)standardLatest.delete(old.look);
+    }
+    standardTiles.set(key,tile);standardLatest.set(look,tile);return tile;
   }
-  function drawSquadStandard(p,id,z=.08,view='S',livery=null,regiment=false){
+  function drawSquadStandard(p,id,z=.08,view='S',livery=null,regiment=false,role=null){
     const base=w2s(p,z),t=typeof footTurn==='function'?footTurn(view):null;
-    const tile=standardTile(id,livery,regiment);
+    const tile=standardTile(id,livery,regiment,role);
     const k=tile?State.view.scale/tile.s:1;
     const draw=tile?()=>g.drawImage(tile.canvas,base.x-tile.ox*k,base.y-tile.oy*k,tile.w*k,tile.h*k)
-      :()=>drawHeraldStandard(g,base,id,visualCycleDay()*18,livery,regiment);
+      :()=>drawHeraldStandard(g,base,id,visualCycleDay()*18,livery,regiment,null,role);
     if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
   }
   // Foot soldiers' view (FOOT-VIEWS, settlement-population-figures.js): along the path while moving,
@@ -317,6 +332,9 @@
       helmet:unit.equipment?.helmet||(livery?null:State.policies?.unitHelmet||null),shield:unit.equipment?.shield||(livery?null:State.policies?.unitShield||null)};
     // Eight views (settlement-mounted2d.js drawView): the profile is the 2D art itself; the other six
     // come from the same art built in 3D. Short actions (guard, blow, flash, fall) keep the profile.
+    // Plan view (TOP-VIEW): World 3D draws the knight from above (stylised horse, rider's circle).
+    if(typeof isPlanView==='function'&&isPlanView()&&M2.card&&!(pose&&pose.fall>0)&&
+      M2.card(p,z,id,{kind:'knight',coat:opts.coat,livery:opts.livery,heading:{x:Math.cos(r.heading),y:Math.sin(r.heading)}}))return true;
     const view=M2.viewAt?M2.viewAt(p,{x:Math.cos(r.heading),y:Math.sin(r.heading)}):'E';
     const action=pose&&(pose.ready>.05||Math.abs(pose.attack||0)>.05||pose.flash>.05||pose.fall>0||(pose.alpha??1)<1);
     if(M2.drawView&&knightCard(M2,p,z,id,opts,action?(opts.facing>0?'E':'W'):view,r,pose,{x:Math.cos(r.heading),y:Math.sin(r.heading)}))return true;
@@ -429,10 +447,14 @@
     // for dozens of new poses: before the stand-in they all counted, and the unlimited budget painted
     // them in one 300-450 ms frame (late Campal battle).
     const foot=[];let missing=0;
+    // Plan view (TOP-VIEW): knights are World 3D cards too (horse from above), the captain a circle.
+    const plan=typeof isPlanView==='function'&&isPlanView();
     for(const c of worldCharacters){
-      if(c.wildlife||c.type==='captain')continue;
+      if(c.wildlife)continue;
+      if(c.type==='captain'&&!plan)continue;
       if(c.type==='knight'){
-        // Knights: a World 3D card when it can be one (knightCard), else the overlay draws them.
+        // Knights: a World 3D card when it can be one (knightCard; in plan view the horse from above,
+        // TOP-VIEW), else the overlay draws them.
         if(!c.unit.defeated){const foe=anim.foeOf(c.unit),pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
           if(drawMountedKnight(c.p,c.id,c.livery||null,c.unit,pose,foe,c.z,true))queuedFigures.add(c.id)}
         continue;
@@ -462,6 +484,7 @@
     ({combat,selected,selectedIds,selectionDrag}=readState());
     if(!combat)return;
     const overlayStart=performance.now();
+    standardBakes=0;
     const rect=wrap.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
     if(canvasLayer.width!==Math.round(rect.width*d)||canvasLayer.height!==Math.round(rect.height*d)){
       canvasLayer.width=Math.round(rect.width*d);canvasLayer.height=Math.round(rect.height*d);
@@ -489,7 +512,8 @@
         const view=queuedFigures.has(soldier.id)?soldier.type==='knight'?'S':footView(soldier.p,soldier.unit,anim.foeOf(soldier.unit)):drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
         if(soldier.unit.defeated||soldier.unit.stats?.hp<=0)continue;
         if(soldier.flag)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
-          drawSquadStandard(soldier.p,soldier.unit.id,soldier.z+(soldier.type==='knight'?.45:0),view||'S',soldier.livery||null,!!soldier.unit.regimentId));
+          drawSquadStandard(soldier.p,soldier.unit.id,soldier.z+(soldier.type==='knight'?.45:0),view||'S',soldier.livery||null,!!soldier.unit.regimentId,
+            typeof heraldStandardRole==='function'?heraldStandardRole(soldier.unit):null));
         if(soldier.hostile){
           const e=soldier.unit;
           if(e.torch)window.ConquerFire?.drawTorch(g,w2s(e,soldier.z),State.view.scale,e.id);
