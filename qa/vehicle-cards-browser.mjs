@@ -46,7 +46,10 @@ try{
   const byKind=k=>open.figs.find(f=>f.key.startsWith('civ|veh|'+k+'|'));
   assert.equal(byKind('wagon').mirror,false,'eastbound wagon faces right');
   assert.ok(byKind('wagon').ox>0,'card shifted towards the team');
-  assert.equal(byKind('carriage').mirror,true,'westbound coach is mirrored');
+  // Westbound the coach faces left: the mirrored profile on a horizontal road, or (since the 8 views of
+  // PR #314) the turned view toward the left on a diagonal one (key ends with the view, card shifted left).
+  const coach=byKind('carriage');
+  assert.ok(coach.mirror===true||(/\|(NW|SW)$/.test(coach.key)&&coach.ox<0),'westbound coach faces left: '+coach.key.split('|').pop()+' ox '+coach.ox);
   assert.match(byKind('cart').key,/\|still\|/,'a stopped cart uses the still pose');
   assert.equal(open.escorts,2,'escorts stay soldier billboards');
   assert.ok(open.pixels>2000,'vehicle cards render on open ground: '+open.pixels);
