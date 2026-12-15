@@ -364,6 +364,9 @@
     if(!M()||!Array.isArray(State.structures))return[];
     // Civic lot props (churchyard, inn tables) are placed first and kept clear of.
     const pre=window.ConquerCivic3D?.allLotProps?.()||[];
+    // Asset Lab: no random yard/road/field props around the staged structure; the catalog shows the
+    // asset alone (in game they are seeded per lot and vary). Civic lot furniture stays: it is the building's.
+    if(window.__CONQUER_ASSET_LAB__)return pre.map(p=>({...p,civic:true}));
     const obs=buildObstacles(),out=pre.map(p=>({...p,civic:true}));
     const done=s=>!underConstruction(s);
     const fields=State.structures.filter(s=>s.type==='field'&&done(s));
