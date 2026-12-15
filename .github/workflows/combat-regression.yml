@@ -128,6 +128,9 @@ jobs:
           node --check src/settlement-gore.js
           node --check src/combat-formation/formation-core.js
           node --check src/combat-formation/formation-game.js
+          node --check src/combat-formation/formation-ai.js
+          node --check src/combat-formation/formation-commander.js
+          node --check src/combat-formation/formation-panel.js
           node --check src/dev-campal-battle.js
           node qa/webgl-error-poll-regression.cjs
       - name: Rendering boundaries and combat behavior
@@ -175,3 +178,5 @@ jobs:
           node qa/combat-formation-navigation-regression.cjs
           node qa/combat-formation-combat-regression.cjs
           node qa/combat-formation-game-regression.cjs
+          node qa/combat-formation-ai-regression.cjs
+          node qa/combat-formation-commander-regression.cjs

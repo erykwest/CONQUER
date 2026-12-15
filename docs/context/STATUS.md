@@ -1,4 +1,11 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-15 — BATTLE-AI: IA di battaglia e comandi dei reggimenti (`feature/battle-ai`, PR 331, NON MERGE)
+
+- **Su branch, non in main.** `src/combat-formation/formation-ai.js` (IA di reparto), `formation-commander.js` (generale), `formation-panel.js` (barra a icone: 4 attitudini, 6 formazioni; nessuna scheda informativa, decisione 15/12).
+- Regole (`settlement-combat-rules.js`): un uomo in fuga (`routing` o `fleeing`) non si difende; chi insegue colpisce con 4+armatura e danno doppio. Vale per tutti i fuggitivi.
+- Test Node: suite `combat-formation-*` (6) verdi; provato nel browser con CAMPAL·IA. CI della PR da verificare.
+- Dettaglio funzioni e decisioni: `docs/combat-formation/STATUS.md`.
+
 ### 2026-12-14 — TOP-VIEW: unità viste dall'alto in Plan view (`feature/topdown-units`)
 
 - **CODICE:** `src/settlement-world3d.js` (`topLook`, `paintTopHead`, `paintTopHorse`; `buildSoldiers` in Plan view usa una carta centrata sui piedi), `settlement-combat-anim.js` (in Plan view le figure del combattimento restano carte, mai il disegno 2D di fianco), `settlement-combat-render.js` (cavalieri in Plan view come carte World 3D), `settlement-mounted2d.js` (la carta passa tipo, mantello e livrea).
