@@ -46,7 +46,7 @@
     State.policies={...State.policies,unitHelmet:'cap',unitShield:'oval'};
     ConquerFormationGame.reset();
     ConquerCombat.restore({version:2,units:team('D-',undefined,-1),enemy:team('A-','dev_hostile',1),
-      fog:false,zones:false,strokes:[],storms:[],wolvesSpawnedFor:State.seed+':battle-well:packs-v3'});
+      zones:false,strokes:[],storms:[],wolvesSpawnedFor:State.seed+':battle-well:packs-v3'});
     ConquerCombat.threatState().lastDay=1e9;   // no random waves during the match
     ConquerWallWalk.invalidate();invalidateNavigation();invalidateSceneCache();
     const sides=[State.combat.units,State.combat.enemy],soldiers=sides.flat(),regiments=[];
