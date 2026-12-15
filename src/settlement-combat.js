@@ -2612,7 +2612,18 @@
   const priorDraw=draw;
   draw=function(){priorDraw();renderOverlay()};
   const initial=State.combat;restore(initial);
-  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,perf,_alertForTest:()=>updateAlert(observers()),get unitStore(){return unitStore},_spottedForTest:spotted,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
+  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,perf,_alertForTest:()=>updateAlert(observers()),
+    // GPU pilot (qa/perf/gpu-fog-probe.cjs, src/gpu-visibility.js): the inputs of the fog raster (tile
+    // heights and forests, deep-forest cells, observers) and the CPU raster itself, freshly computed.
+    _fogInputsForTest:()=>{
+      if(!combat||!activeWell())return null;
+      refreshFog(true);
+      const sources=observers(),heights=new Float32Array(N*N),forests=new Float32Array(N*N),deep=new Uint8Array(N*N);
+      for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=idx(x,y),f=tileForest(x,y);heights[i]=tileHeight(x,y);forests[i]=f;
+        deep[i]=f>=0&&inForestDeep({x:(x+.5)*STEP,y:(y+.5)*STEP},f)?1:0}
+      return{N,STEP,heights,forests,deep,sightU:FOREST_SIGHT_U,sight:combatForestSight(),
+        observers:sources.map(s=>({x:s.x,y:s.y,h:s.h,r:s.r,forest:forestAt(s)})),cpuVisible:visible.slice(),cpuMs:window.__conquerPerf?.combatFogMs};
+    },get unitStore(){return unitStore},_spottedForTest:spotted,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
     dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],
     recruitKnight,assignCirclePatrol,addPatrol,removePatrol,withdrawPatrols,townRoundPoints,knightRecruitment:()=>{
