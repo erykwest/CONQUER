@@ -91,10 +91,11 @@
   const TILE_TYPES=new Set(['spearman','pikeman','herald','archer','axeman','levySpear','levyArcher','manAtArms']);
   // dying (World3D cards only, queueFigure): a fallen soldier is a card too once he is down
   // (fall >= FALLEN) and the blow's blood spray is over (SPRAY, 0.3 s; by then the fall is 99% done):
-  // the fall itself stays live and smooth. His tile is the body on the ground (fall 1) with no blood
-  // (the gore pool decal already lies under him from the blow) and full opacity: the fade-out is the
-  // card's own (World3D fade). The 2D paths keep painting him live. CAMPAL melee: ~10 fallen cards
-  // per frame instead of live paints (wheel zoom 20.6 -> 26.8 FPS, STATUS 2026-12-09).
+  // before that the fall itself is the resting card rolled about the feet (fallTile below), with a
+  // smooth angle. His tile is the body on the ground (fall 1) with no blood (the gore pool decal
+  // already lies under him from the blow) and full opacity: the fade-out is the card's own (World3D
+  // fade). The 2D paths keep painting him live. CAMPAL melee: ~10 fallen cards per frame instead of
+  // live paints (wheel zoom 20.6 -> 26.8 FPS, STATUS 2026-12-09).
   const FALLEN=.95;
   // Roles whose standing pose is only a shift of the whole figure (drawFigure: translate by the reach,
   // then the man-at-arms / levy archer drawn whole): direction, guard and blow phase leave their tile
@@ -106,6 +107,22 @@
   // was already shared by ~12 levies, and a figure then needs 2-3 tiles), up to twice the cards. Withdrawn.
   const SHIFT_ONLY=new Set(['manAtArms','levyArcher','archer']);
   let fallenCards=true;   // benchmark switch (_setFallenCardsForTest): false paints the dying live, as before
+  // The fall itself (until the fallen tile above takes over) is a card too: the soldier's resting tile
+  // (attack and guard 0: pose() zeroes them at death, so the live fall paints exactly this body) rolled
+  // about the feet by the fall angle (World3D card.roll), shifted by the hit recoil as drawFigure
+  // translates it; the blood stays 2D under it (drawFallBlood). Painted live, each falling soldier was
+  // ~1-3 ms of GPU-process time per frame (the body's paths and clips), 2-10 ms per frame in the
+  // CAMPAL melee (STATUS 2026-12-14). Same tile resolution as the standing cards, a smooth angle.
+  let fallCards=true;     // benchmark switch (_setFallCardsForTest): false paints the fall live, as before
+  const FALL_TURN=1.45;   // radians the body turns at fall 1 (drawFigure)
+  // drawFigure's thrust offset (militaryScale units, along the facing): blow, guard, hit recoil.
+  const poseReach=pose=>Math.max(0,pose.attack)*3.4-Math.max(0,-pose.attack)*1.2+pose.ready*.8-pose.flash*1.6;
+  function fallTile(type,livery,pose,view){
+    if(!fallCards||!(pose.fall>0)||!(pose.alpha>0))return null;
+    const rest=poseTile(type,livery,{...pose,fall:0,alpha:1,blood:0,spray:0,attack:0,ready:0,bob:0},view);if(!rest)return null;
+    const reach=poseReach(pose);
+    return{...rest,ox:(rest.ox||0)+pose.dirX*reach/64,oy:(rest.oy||0)+pose.dirY*reach*.6/64,roll:(pose.dirX>0?-1:1)*pose.fall*FALL_TURN};
+  }
   function poseTile(type,livery,pose,view,dying=false){
     if(!pose)return null;
     const down=pose.fall>0||pose.alpha<1||pose.blood>0;
@@ -193,8 +210,9 @@
     if(zoomCache.pages.length&&magnify===1&&!zoomPrefetchRange())releaseZoomCache();   // far from the zoom tiers: free the pages
     if(!world?.figure||window.ConquerLOD?.militaryTier()==='dot')return false;
     const tiers=cardTiers(magnify,world);if(!tiers.length)return false;
-    const tile=poseTile(type,livery,pose,view,true);if(!tile)return false;
     const dying=pose.fall>0;
+    // Down: the fallen tile; still falling: the resting tile rolled (fallTile).
+    const tile=poseTile(type,livery,pose,view,true)||(dying?fallTile(type,livery,pose,view):null);if(!tile)return false;
     if(!prepareOnly&&!dying)notePose(tile);
     let key=tile.key,tier=world.figureReady?tiers.find(t=>world.figureReady(key,t)):tiers[0];
     if(tier===undefined){
@@ -218,10 +236,25 @@
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
     const card={span:2,person:!dying,type,flash:pose.flash,hires:tier,ox:tile.ox||0,oy:tile.oy||0};
-    if(dying){card.fade=pose.alpha;card.collide=false;card.capsule=lyingCapsule(world,pose)}
+    if(dying){card.fade=pose.alpha;card.collide=false;if(tile.roll)card.roll=tile.roll;else card.capsule=lyingCapsule(world,pose)}
     const queued=world.figure(p,z+bobZ,key,tile.paint,id,false,card);
     if(queued)shownTile.set(id,{key,tier});
+    if(queued&&tile.roll)drawFallBlood(p,z,pose);
     return queued;
+  }
+  // The blood of a soldier falling as a rolled card: pool and spray exactly as drawFigure paints them
+  // under the body, here in the 2D between the World3D passes (a few fills, no clips); the front pass
+  // then draws his card over them.
+  function drawFallBlood(p,z,pose){
+    if(!(pose.blood>0)||!(pose.alpha>0)||window.ConquerGore?.enabled?.()===false)return;
+    const ground=terrainElevation(p);
+    withUrbanFigureOcclusion(p,z,()=>withProjectionGroundZ(ground,()=>{
+      const base=w2s(p,z),scale=militaryScale(),reach=poseReach(pose)*scale;
+      ctx.save();ctx.globalAlpha*=pose.alpha;
+      ctx.translate(pose.dirX*reach,pose.dirY*reach*.6-Math.abs(pose.bob)*.5*scale);
+      drawBlood(base,scale,8.0*scale,pose);
+      ctx.restore();
+    }));
   }
   // A fallen body lies along the screen's horizontal, head away from the foe (drawFigure turns it
   // ~83 degrees about the feet): a horizontal capsule from the feet to the head gives its card the
@@ -466,7 +499,7 @@
       const bodyW=5.4*scale,bodyH=8.0*scale,headR=2.2*scale;
       const bodyY=base.y-bodyH*.16,top=bodyY-bodyH/2,headY=top-headR*.72;
       const armed=type!=='archer'&&type!=='levyArcher'&&type!=='unarmed';
-      const reach=(Math.max(0,pose.attack)*3.4-Math.max(0,-pose.attack)*1.2+pose.ready*.8-pose.flash*1.6)*scale;
+      const reach=poseReach(pose)*scale;
       ctx.save();
       ctx.globalAlpha*=pose.alpha;
       ctx.translate(pose.dirX*reach,pose.dirY*reach*.6-Math.abs(pose.bob)*.5*scale);
@@ -584,6 +617,6 @@
   function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
   window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
     zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
-    setClock(t){clockOverride=Number.isFinite(t)?t:null},_setTier2PaintsForTest(n){TIER2_PAINTS_PER_FRAME=Math.max(0,n|0)},_setFallenCardsForTest(on){fallenCards=!!on},
+    setClock(t){clockOverride=Number.isFinite(t)?t:null},_setTier2PaintsForTest(n){TIER2_PAINTS_PER_FRAME=Math.max(0,n|0)},_setFallenCardsForTest(on){fallenCards=!!on},_setFallCardsForTest(on){fallCards=!!on},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};
 })();

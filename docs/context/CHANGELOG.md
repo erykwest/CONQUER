@@ -1798,6 +1798,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-14 — ZOOM-WARMUP · Cadute come carte ruotate (`perf/zoom-warmup`)
+
+Il soldato che cade non è più ridipinto a ogni frame: è la carta World 3D della sua posa a riposo, ruotata attorno ai piedi dell'angolo di caduta (con la capsula di profondità), e il sangue resta in 2D sotto. Stesso disegno a fotogramma fermo (salvo antialias e il lampo del colpo su tutta la figura, come le carte in piedi). In rotazione vicina in mischia: ~10 ms di GPU in meno per frame in media (8 coppie su 8), FPS sotto il tetto +3–6.
+
 ### 2026-12-14 — ZOOM-WARMUP · Figure dal vivo tra le passate 3D: solo cadute (`perf/zoom-warmup`)
 
 Tra le due passate 3D si dipingono dal vivo solo i soldati nei primi ~0,3 s della caduta (per scelta). In mischia sono 1–2,6 per frame e costano 2–10 ms di GPU per frame, quasi tutto nel corpo (path e ritagli); un canvas a parte non aiuta. Proposta in BACKLOG: la carta in piedi ruotata attorno ai piedi, da approvare. Codice invariato.

@@ -2352,7 +2352,9 @@
   // hires: the tile comes from the 128 px atlas (combat soldiers, see HI_TILE); fade < 1: the card is
   // see-through (a soldier fading out after his fall), drawn after the others without depth writes;
   // collide: false registers no collider (the dying). capsule.off (world units) moves a horizontal
-  // capsule off the feet point (a body lying to one side of them).
+  // capsule off the feet point (a body lying to one side of them). roll (radians, + = clockwise on
+  // screen, as ctx.rotate): the picture turns about its feet (the card's ox, oy point), and without a
+  // capsule of its own the person capsule turns with it (rolledCapsule): a soldier falling.
   let figuresOn=true;   // benchmark switch: false paints civilians in 2D as before
   // Unit world direction that the current view shows pointing right on screen (times facing):
   // the body axis of a side-on animal that has no heading of its own.
@@ -2369,7 +2371,7 @@
     const ground=Number.isFinite(structureProjectionGroundZ)?structureProjectionGroundZ:terrainElevation(p);
     const span=card&&card.span>0?card.span:1,ox=card&&Number.isFinite(card.ox)?card.ox:0,oy=card&&Number.isFinite(card.oy)?card.oy:0;
     collecting.push({p:{x:p.x,y:p.y},z:z+ground,key:'civ|'+key,paint,id,type:card?.type||'civilian',person:!!card?.person,flash:Number(card?.flash)||0,mirror:!!mirror,span,ox,oy,hires:card?.hires===2?2:!!card?.hires,capsule:card?.capsule||null,
-      fade:Number.isFinite(card?.fade)?Math.max(0,Math.min(1,card.fade)):1,collide:card?.collide!==false});
+      fade:Number.isFinite(card?.fade)?Math.max(0,Math.min(1,card.fade)):1,collide:card?.collide!==false,roll:Number(card?.roll)||0});
     return true;
   }
   // Prepare poses ahead ([{key,paint,span,hires}]): painted in idle time, a few at a time, so a phase
@@ -2437,8 +2439,18 @@
   // lies in a horizontal one along its heading (capsule.axis = half-length vector, z = axis height,
   // r = radius). The capsule gives the card its per-pixel depth (SRC.card) and the picking collider.
   const PERSON_CAPSULE={seg0:[0,0,CAPSULE.r],seg1:[0,0,CAPSULE.above],r:CAPSULE.r};
+  // A person card rolled about its feet (card.roll): the capsule turns with the picture toward the side
+  // the head goes on screen, keeping its length on screen (a world unit along the screen axis shows
+  // longer than one upright); its axis never sinks below the lying body's (.07, lyingCapsule in
+  // settlement-combat-anim.js), which takes over once the soldier is down.
+  function rolledCapsule(roll){
+    const a=screenAxis(roll>0?1:-1),o=w2sRaw({x:0,y:0},0),h=w2sRaw({x:a.x,y:a.y},0),v=w2sRaw({x:0,y:0},1);
+    const k=Math.hypot(v.x-o.x,v.y-o.y)/(Math.hypot(h.x-o.x,h.y-o.y)||1),sn=Math.abs(Math.sin(roll)),cs=Math.cos(roll);
+    const at=z=>[a.x*k*z*sn,a.y*k*z*sn,Math.max(.07,z*cs)];
+    return{seg0:at(CAPSULE.r),seg1:at(CAPSULE.above),r:CAPSULE.r};
+  }
   function cardCapsule(s){
-    const c=s.capsule;if(!c)return PERSON_CAPSULE;
+    const c=s.capsule;if(!c)return s.roll?rolledCapsule(s.roll):PERSON_CAPSULE;
     const ax=c.axis?.x||0,ay=c.axis?.y||0,z=c.z||0,ox=c.off?.x||0,oy=c.off?.y||0;
     return{seg0:[ox-ax,oy-ay,z],seg1:[ox+ax,oy+ay,z],r:c.r||.1};
   }
@@ -2456,7 +2468,10 @@
       const v=sets.get(A)[fade<1?'fade':'opaque'];
       let [u0,v0,u1,v1]=s.paint?atlasTile(s.key,s.paint,span,A):soldierTile(s.type,s.phase,s.livery,s.view);
       if(s.mirror)[u0,u1]=[u1,u0];
-      const C=[[ox-.5,oy-SOLDIER_FEET,u0,v0],[ox+.5,oy-SOLDIER_FEET,u1,v0],[ox+.5,oy+1-SOLDIER_FEET,u1,v1],[ox-.5,oy+1-SOLDIER_FEET,u0,v1]];
+      let C=[[ox-.5,oy-SOLDIER_FEET,u0,v0],[ox+.5,oy-SOLDIER_FEET,u1,v0],[ox+.5,oy+1-SOLDIER_FEET,u1,v1],[ox-.5,oy+1-SOLDIER_FEET,u0,v1]];
+      // Rolled card: the corners turn about the feet (ox, oy); corners are screen offsets in card
+      // widths on both axes, so this is the same turn as ctx.rotate about the feet.
+      if(s.roll){const c=Math.cos(s.roll),n=Math.sin(s.roll);C=C.map(([x,y,u,w])=>[ox+(x-ox)*c-(y-oy)*n,oy+(x-ox)*n+(y-oy)*c,u,w])}
       for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,SOLDIER_SIZE_U*span,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0,fade)}
       if(s.collide===false){/* the dying: no collider */}
       else if(!s.paint||s.person)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});

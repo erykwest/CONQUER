@@ -81,7 +81,19 @@ console.log('PASS combat rules emit strike, hurt and fall events');
   anim.queueFigure({x:0,y:0},.08,'spearman','hurt',0,null,{...still,flash:.7},'S');
   assert.equal(cards.at(-1)[2],cards[0][2],'hit flashes reuse the same complete pose tile');
   assert.equal(cards.at(-1)[6].flash,.7,'hit intensity travels as a per-card GPU attribute');
-  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','fall',0,null,{...still,fall:.2},'S'),false,'fall retains continuous procedural pose');
+  // The fall: the resting tile rolled about the feet by the fall angle (continuous), no collider.
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','fall',0,null,{...still,fall:.2},'S'),true,'a falling man is a card');
+  const fc=cards.at(-1)[6];
+  assert.equal(cards.at(-1)[2],cards[0][2],'the fall reuses the resting tile');
+  assert.ok(Math.abs(fc.roll+.2*1.45)<1e-9,'rolled by the fall angle, away from the foe (as drawFigure rotates)');
+  assert.ok(fc.collide===false&&fc.person===false&&!fc.capsule,'no collider; World3D rolls the person capsule with the card');
+  anim.queueFigure({x:0,y:0},0,'spearman','fall',0,null,{...still,dirX:-1,fall:.6,flash:.5},'S');
+  const fw=cards.at(-1)[6];
+  assert.ok(Math.abs(fw.roll-.6*1.45)<1e-9&&Math.abs(fw.ox-(-1*-.5*1.6/64))<1e-9,'facing west he falls the other way, shifted by the hit recoil');
+  anim._setFallCardsForTest(false);
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','fall',0,null,{...still,fall:.2},'S'),false,'switch off: the fall is painted live');
+  anim._setFallCardsForTest(true);
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','gone',0,null,{...still,fall:1,alpha:0},'S'),false,'a body faded out is no card');
   assert.equal(anim.queueFigure({x:0,y:0},0,'knight','mounted',0,null,still,'S'),false,'mounted renderer remains authoritative');
   const maa=(lookId,helmet,standardBearer=false)=>({...still,appearance:{troopRole:'manAtArms',lookId,standardBearer,equipment:null,kit:{helmet,weapon:'twoHandAxe'}}});
   const keyOf=pose=>{anim.queueFigure({x:0,y:0},.08,'manAtArms','m',0,null,pose,'S');return cards.at(-1)[2]};
@@ -100,7 +112,13 @@ console.log('PASS combat rules emit strike, hurt and fall events');
   window.ConquerWorld3D.screenAxis=f=>({x:.7071*f,y:-.7071*f});
   assert.ok(anim.queueFigure({x:0,y:0},.08,'spearman','h',0,null,still,'S')&&cards.at(-1)[6].hires===1,'combat cards ask for the 128 px atlas (tier 1)');
   const fallen=(alpha,dirX=1)=>({...still,dirX,fall:1,alpha,blood:1,spray:0});
-  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','d',0,null,{...fallen(1),spray:.4},'S'),false,'during the blood spray the fall stays live');
+  // During the blood spray he is still the rolled card; the blood is painted in 2D under it.
+  const blood=[];
+  Object.assign(context,{terrainElevation:()=>0,withProjectionGroundZ:(g,f)=>f(),withUrbanFigureOcclusion:(p,z,f)=>f(),w2s:p=>({x:p.x,y:p.y}),militaryScale:()=>1,
+    ctx:{globalAlpha:1,save(){},restore(){},translate(){},beginPath(){},ellipse(){},arc(){},fill(){blood.push(this.fillStyle)}}});
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','d',0,null,{...fallen(1),spray:.4},'S'),true,'during the blood spray the fall is a rolled card');
+  assert.ok(cards.at(-1)[6].roll&&blood.length===5,'pool (2 fills) and spray (3 drops) painted in 2D under the card');
+  for(const k of ['terrainElevation','withProjectionGroundZ','withUrbanFigureOcclusion','w2s','militaryScale','ctx'])delete context[k];
   assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','d',0,null,fallen(.6),'S'),true,'a fallen man is a card');
   const dead=cards.at(-1);
   assert.ok(String(dead[2]).endsWith('|fallen+')&&dead[2]!==cards[0][2],'the fallen tile has its own key');
@@ -117,6 +135,8 @@ console.log('PASS combat rules emit strike, hurt and fall events');
   anim.queueFigure({x:0,y:0},0,'spearman','s',0,null,still,'S',false,{left:1});ready.add(cards.at(-1)[2]);
   assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','s',0,null,{...still,attack:.5},'S',false,{left:0}),true,'a standing figure stands in on its last card');
   assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','s',0,null,fallen(.8),'S',false,{left:0}),false,'a dying figure past the budget is painted live, not left standing');
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','f2',0,null,{...still,fall:.5},'S',false,{left:0}),true,'a fall whose resting tile is ready needs no budget');
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','f3',0,null,{...still,dirX:0,dirY:1,fall:.5},'S',false,{left:0}),false,'past the budget, a fall whose resting tile is missing is painted live');
   assert.ok(prewarmed>=2,'missing tiles are prewarmed');
   window.ConquerWorld3D=null;
 }
