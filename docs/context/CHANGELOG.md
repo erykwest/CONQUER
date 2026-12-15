@@ -1798,6 +1798,10 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-15 — ZOOM-WARMUP · Profilo del thread principale a 980 uomini (`perf/zoom-warmup`)
+
+Con 980 uomini il thread principale è pieno: simulazione ~25%, preparazione delle figure ~19%, passata 3D ~18%, chi vede chi ~16%. Direzione registrata in BACKLOG per una sessione dedicata: griglia spaziale, meno calcoli inutili, instancing, poi un pilota su GPU. Codice invariato.
+
 ### 2026-12-15 — ZOOM-WARMUP · FPS con metà e doppio delle truppe (`perf/zoom-warmup`)
 
 Battaglia CAMPAL con reggimenti a metà, come ora e doppi: 250 uomini ~25 FPS, 490 ~17, 980 ~9. Con molte truppe il limite è il thread principale (`draw()` 55–110 ms per frame a 980 uomini, GPU al 18–41%). Codice invariato.
