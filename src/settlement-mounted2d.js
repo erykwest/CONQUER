@@ -377,7 +377,7 @@
     };
     // The horse and rider are a box collider (oriented, half-width = the body's radius), not a capsule.
     // Each view is traced in its own direction, so the tile is never mirrored.
-    return W.figure(p,z,key,paint,id,false,{span:1,capsule:{...A.capsule('horse',CARD_SIZE,h),box:true}});
+    return W.figure(p,z,key,paint,id,false,{span:1,capsule:{...A.capsule('horse',CARD_SIZE,h),box:true},top:{kind:o.kind||'knight',coat:o.coat||'',livery:o.livery||null}});
   }
   // drawView: one of the 8 views (Asset Lab, comparisons); E/W are the 2D art, the rest artView.
   // Vehicles (src/assets/mounted-views.js 'vehicle:cart|wagon|coach', tools/blender/wagon_views.py): one of

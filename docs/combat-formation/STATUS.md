@@ -84,6 +84,40 @@ The loop is not strictly allocation-free:
 - Order handling allocates by design: the Hungarian cost matrix, route arrays, sort comparators and preview.
 - Rout and rally allocate small objects.
 
+## Battle AI (2026-12-10, branch `feature/battle-ai`)
+
+`src/combat-formation/formation-ai.js`, ported from COFFEE_BATTLES (PROVENANCE #12). It sits above the engine and only issues its orders.
+
+| Feature | Status | Notes / test (`qa/combat-formation-ai-regression.cjs`, game: `qa/combat-formation-game-regression.cjs`) |
+|---|---|---|
+| Stances hold / defensive / aggressive / elusive | ✅ | hold never advances; defensive counter-charges within 4 U; aggressive walks up and charges inside 6 U (cavalry 12 U) |
+| Charge mode auto / always / never | ✅ | `setChargeMode`. No morale shock on impact (decision 09/12): damage stays with the rules |
+| Lock target (sticky), attack by clicking an enemy regiment | ✅ | `attack`, `handleGroupAttack`; the lock is dropped when the target is gone |
+| Archers: stop in range and face, fall back from melee, fire at will | ✅ | range from `PROFILES.archer.range` (15 U); the rules do the shooting |
+| Cavalry goes round an enemy already in melee (flank/rear) | ✅ | |
+| Pursuit with a cap (25 U or 20 s); no rally while pursued | ✅ | `world.canRally` veto in the core |
+| Regiment morale: steady / shaken / wavering / rout | ✅ | mean of the men's brain minus regiment `panic`. Wavering does not attack voluntarily; below 0.12 the regiment routs (`engine.rout`, flag only: the men's brain/routing are untouched) |
+| Allied rout contagion | ✅ | +0.15 panic to allied regiments within 14 U, decays out of melee |
+| Army AI per side (attack / defend) | ✅ | 2 s refresh; a stance set by the player is kept (`pinned`) until the doctrine changes |
+| DEV scenario CAMPAL·IA (AI vs AI) | ✅ | «Layout di prova»; checked in the browser: charges, melee, archers shooting |
+| Regiment command bar | ✅ | `formation-panel.js`: small icon bar bottom left, 4 stances + 6 formations, tooltips only; no info card (decision 15/12). Checked in the browser |
+| Fog of war for regiments | ✅ | decision 15/12: a regiment sees enemy regiments within 25 U (`SIGHT_U`), less than its general (45 U). Out of sight, an aggressive regiment marches on the side's objective (where the general believes the enemy is; without a general, the enemy camp at the start of an attack). Targets given by the player or the general are followed beyond sight. Pursuit stops when the fugitive is lost from sight |
+| Withdraw from melee = flight | ✅ | decision 15/12: in the general withdraw, a regiment in melee does not retire in order: it routs and flees |
+| Pursuers' advantage | ✅ | rules (`pursuitStrike`): a fleeing man (`routing`, or `fleeing` = his regiment routed) does not defend or strike back; a pursuer within 1.2 U lands a blow on d12+combat ≥ 4+armour (natural 6 always) for double damage, on its own clock, without stopping. Applies to every fugitive, wolves and outlaws included. CAMPAL·IA, 400 s: withdraw at 50 s, 6 fugitives killed, no return blows. Only aggressive regiments (or those with a target lock) chase fugitives; hold / defensive / elusive let them go (decision 15/12) |
+| AI cost | ✅ | ≈0.1 ms per tick for 28 regiments (Node) |
+
+## Army commander (2026-12-14, branch `feature/battle-ai`)
+
+`src/combat-formation/formation-commander.js` (`ConquerBattleCommander`): one AI general per side the player hands over (`ai.setDoctrine(side,'commander')`, panel button «IA comandante»; the player's own army has none unless asked). It thinks every second and orders regiments only through `ai.command` (stance + a post to hold), so the player's stance, move or target always wins.
+
+- **Fog of war:** it knows an enemy regiment only while one of its own is within 45 U, then remembers the last position for 30 s.
+- **Groups:** reserve = the rearmost close-combat regiments (doctrine share, archers excluded), trailing 16 U behind the line; the rest split into left wing, centre, right wing by lateral position.
+- **Plan** (first true method wins): general withdraw at 50% strength lost (field battle only) → commit the reserve when the line is in contact and its soldier-weighted morale drops → envelop with the wings at 1.5× known strength → doctrine (`center_wings`, `oblique`, `cavalry_flanks`, `defense_depth`, `hold_line`).
+- **Siege defender:** no general withdraw. Sectors `{id,x,y,r,fallback,keep}`: a sector below 50% of its men, or outnumbered 2:1 by known enemies, falls back to its `fallback` sector; the keep (`keep:true`) never falls back. No siege map drives this yet: tested in Node only.
+- **CAMPAL·IA** now runs two generals: hostile `center_wings`, realm `defense_depth`.
+- **Tests:** `qa/combat-formation-commander-regression.cjs` (7) and one in-game test; commander think < 1 ms for 28 regiments.
+- **Limits:** the unit AI under the general still picks the nearest enemy without fog of war; withdrawing regiments already in melee stay engaged.
+
 ## Remaining issues
 
 1. **No UI for regiments.** Forming regiments, front drag, line deploy and preview drawing need input/renderer work, which was kept out of scope by §3.

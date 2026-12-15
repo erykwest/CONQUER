@@ -28,10 +28,21 @@
   // A PVP team can supply its own palette / emblems later.
   const FACTIONS={
     realm:{livery:null},
-    dev_hostile:{livery:{main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e'}},
-    // Outlaws wear no colours of a lord: undyed wool and forest green.
-    outlaw:{livery:{main:'#4a5233',alt:'#7a6446',mainDark:'#2c3120',altDark:'#4c3e2b'}}
+    // arms: the faction's coat on its regiment standards (heraldry {pattern,c1,c2,symbol,c3,c4},
+    // heraldry-shapes.js / heraldry-symbols.js), in its livery colours (standards board, 09/12/2026).
+    dev_hostile:{livery:{main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e',
+      arms:{pattern:'perPale',c1:'#171716',c2:'#2f5fb3',symbol:'raven',c3:'#e8dcc0',c4:'#111111'}}},
+    // Outlaws wear no colours of a lord: undyed wool and forest green; a bear on their own rag.
+    outlaw:{livery:{main:'#4a5233',alt:'#7a6446',mainDark:'#2c3120',altDark:'#4c3e2b',
+      arms:{pattern:'chevron',c1:'#7a6446',c2:'#4a5233',symbol:'bear',c3:'#1d1a12',c4:'#d8c9a4'}}}
   };
+  const HEX=/^#[0-9a-f]{6}$/i;
+  // Optional arms of a configured faction: a partition id, four colours and a charge id (or 'none').
+  function validArms(a){
+    if(!a||typeof a!=='object'||typeof a.pattern!=='string'||!/^[a-zA-Z0-9]{1,24}$/.test(a.pattern))return null;
+    if(!['c1','c2','c3','c4'].every(k=>HEX.test(a[k]))||typeof a.symbol!=='string'||!/^[a-z-]{1,32}$/.test(a.symbol))return null;
+    return{pattern:a.pattern,c1:a.c1,c2:a.c2,c3:a.c3,c4:a.c4,symbol:a.symbol};
+  }
   const shots=[],meleeFlashes=[],stones=[];
   let elapsed=0;
   let attackTimers=new WeakMap();
@@ -40,9 +51,11 @@
     for(const c of String(u.id||profileKind(u))+'|'+sequence){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}
     return (h>>>0)/4294967296;
   }
-  function attackReady(u,dt){
-    let timer=attackTimers.get(u);
-    if(!timer){timer={remaining:.15+.8*attackPhase(u),sequence:0};attackTimers.set(u,timer)}
+  // timers: the melee clocks (reset when a man leaves contact) or, for pursuit, pursuitTimers
+  const pursuitTimers=new WeakMap();
+  function attackReady(u,dt,timers=attackTimers){
+    let timer=timers.get(u);
+    if(!timer){timer={remaining:.15+.8*attackPhase(u),sequence:0};timers.set(u,timer)}
     timer.remaining-=dt;
     if(timer.remaining>1e-8)return false;
     timer.remaining=.85+.3*attackPhase(u,++timer.sequence);
@@ -53,8 +66,10 @@
     for(const [id,entry] of Object.entries(data||{})){
       if(!/^[a-zA-Z0-9_-]{1,48}$/.test(id)||!entry||typeof entry!=='object')continue;
       const l=entry.livery;
-      if(l&&['main','alt'].every(k=>typeof l[k]==='string'&&/^#[0-9a-f]{6}$/i.test(l[k]))){
-        FACTIONS[id]={livery:{main:l.main,alt:l.alt,mainDark:l.mainDark||l.main,altDark:l.altDark||l.alt}};
+      if(l&&['main','alt'].every(k=>typeof l[k]==='string'&&HEX.test(l[k]))){
+        const livery={main:l.main,alt:l.alt,mainDark:l.mainDark||l.main,altDark:l.altDark||l.alt},arms=validArms(l.arms);
+        if(arms)livery.arms=arms;
+        FACTIONS[id]={livery};
       }
     }
   }
@@ -348,6 +363,39 @@
       }else window.ConquerGore?.miss(shot,target);   // the arrow stays stuck in the ground
     }
   }
+  // Pursuit (Coffee Battles tryPursuitStrikeOnContact): a man who is fleeing (routing in the rules,
+  // or his regiment routed: `fleeing`, set by formation-game.js) does not defend or strike back.
+  // A pursuer within PURSUIT_REACH lands a blow on roll+combat >= 4+armour (a natural 6 always)
+  // and each blow takes double damage.
+  const PURSUIT_REACH=1.2,PURSUIT_DMG=2;
+  const isFleeing=u=>!!u&&(u.routing||u.fleeing);
+  function pursuitStrike(a,b){
+    ensure(a,profileKind(a));ensure(b,profileKind(b));
+    const ca=effectiveCombat(a);if(ca<=0)return 0;
+    let hits=0;const n=Math.max(1,PROFILES[profileKind(a)].front);
+    for(let i=0;i<n;i++){const r=roll();if(r===6||r+ca>=4+b.stats.armor)hits++}
+    if(hits)applyDamage(b,hits*(PROFILES[profileKind(a)]?.dmg||1)*PURSUIT_DMG,a);
+    const anim=window.ConquerCombatAnim,delay=anim?.18*attackPhase(a):0,impact=anim?anim.TIMING.IMPACT:0;
+    anim?.strike(a,b,delay);
+    if(hits){anim?.hurt(b,impact+delay);window.ConquerGore?.hit(b,'melee',a,impact+delay)}
+    if(b.defeated)fallen(b,impact+delay,a);
+    return hits;
+  }
+  function pursue(dt,hunters,prey,canContact){
+    const grid=new Map();
+    for(const u of prey){
+      if(!living(u)||!isFleeing(u)||u.neutral||!Number.isFinite(u.x)||!Number.isFinite(u.y))continue;
+      const k=Math.floor(u.x)*CELL_ROW+Math.floor(u.y);let cell=grid.get(k);if(!cell){cell=[];grid.set(k,cell)}cell.push(u);
+    }
+    if(!grid.size)return;
+    for(const a of hunters){
+      if(!living(a)||isFleeing(a)||a.engaged||a.neutral)continue;
+      let best=null,gap=PURSUIT_REACH;
+      for(const b of nearby(grid,a)){if(!living(b))continue;const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<gap&&canContact(a,b)){best=b;gap=d}}
+      if(!best){pursuitTimers.delete(a);continue}
+      if(attackReady(a,dt,pursuitTimers))pursuitStrike(a,best);
+    }
+  }
   // One melee exchange between a defender a and an enemy b (dice, damage, animation).
   function exchange(a,b){
     const frontage=Math.min(PROFILES[profileKind(a)].front,PROFILES[profileKind(b)].front);
@@ -374,7 +422,7 @@
   function contactGrid(list,keep){
     const grid=new Map();
     for(const u of list){
-      if(!living(u)||u.routing||!keep(u)||!Number.isFinite(u.x)||!Number.isFinite(u.y))continue;
+      if(!living(u)||isFleeing(u)||!keep(u)||!Number.isFinite(u.x)||!Number.isFinite(u.y))continue;
       const k=Math.floor(u.x)*CELL_ROW+Math.floor(u.y);let cell=grid.get(k);
       if(!cell){cell=[];grid.set(k,cell)}cell.push(u);
     }
@@ -406,10 +454,10 @@
     // rout and canContact are still read at the time of the check, as the pair loop did.
     const enemyGrid=contactGrid(enemy,b=>!b.neutral),friendlyGrid=contactGrid(friendly,()=>true);
     for(const a of friendly){
-      if(!living(a)||a.routing)continue;
+      if(!living(a)||isFleeing(a))continue;
       let nearest=null,gap=1;
       for(const b of nearby(enemyGrid,a)){
-        if(!living(b)||b.routing||b.neutral)continue;
+        if(!living(b)||isFleeing(b)||b.neutral)continue;
         const distance=Math.hypot(a.x-b.x,a.y-b.y);
         if(distance<gap&&canContact(a,b)){nearest=b;gap=distance}
       }
@@ -423,10 +471,10 @@
     // Unselected enemies also keep their own exchange clock, so a group
     // surrounding one fighter continues to participate.
     for(const b of enemy){
-      if(!living(b)||b.routing||b.neutral||b.engaged)continue;
+      if(!living(b)||isFleeing(b)||b.neutral||b.engaged)continue;
       let nearest=null,gap=1;
       for(const a of nearby(friendlyGrid,b)){
-        if(!living(a)||a.routing)continue;
+        if(!living(a)||isFleeing(a))continue;
         const distance=Math.hypot(a.x-b.x,a.y-b.y);
         if(distance<gap&&canContact(a,b)){nearest=a;gap=distance}
       }
@@ -434,6 +482,8 @@
       nearest.engaged=b.engaged=true;
       if(attackReady(b,dt))exchange(nearest,b);
     }
+    // the men not in melee strike fleeing enemies within reach, both ways
+    pursue(dt,friendly,enemy,canContact);pursue(dt,enemy,friendly,(a,b)=>canContact(b,a));
     shoot(dt,shooters,enemy,visibleFn);
     // Staffed tower posts are targets too: the hostiles shoot at the archers behind the slits.
     shoot(dt,enemyShooters,friendly.concat(shooters.filter(s=>s.post)),enemyVisibleFn);
@@ -441,7 +491,7 @@
     for(let i=meleeFlashes.length-1;i>=0;i--)if(elapsed>meleeFlashes[i].at+.65)meleeFlashes.splice(i,1);
     for(let i=stones.length-1;i>=0;i--)if(elapsed>stones[i].start+stones[i].duration+.25)stones.splice(i,1);
   }
-  window.ConquerCombatRules={PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,
+  window.ConquerCombatRules={PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
     get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};

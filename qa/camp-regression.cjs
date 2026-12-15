@@ -16,7 +16,10 @@ assert.match(combat,/camp-guard/);
 // The herald's standard is drawn by drawHeraldStandard (settlement-population-figures.js, shared with the Lab).
 const figures=fs.readFileSync(path.join(root,'src/settlement-population-figures.js'),'utf8');
 assert.match(combat,/drawHeraldStandard\(g,/,'squad standard goes through the shared herald standard');
-assert.match(figures,/function drawHeraldStandard[\s\S]{0,1600}__conquerHeraldryCanvas\?\.paint\(g,/,'unit standard uses campaign heraldry');
+// Heraldic standards (09/12/2026): the arms are painted from the campaign heraldry on the spot
+// (qa/heraldic-standards-regression.cjs checks the charge, the shapes and the tiles).
+assert.match(figures,/function heraldStandardArms[\s\S]{0,300}State\.heraldry/,'unit standard uses campaign heraldry');
+assert.match(figures,/function drawHeraldStandard[\s\S]{0,1200}heraldStandardArms\(livery\)/,'the standard wears those arms');
 assert.match(combat,/drawSquadStandard\(soldier\.p,soldier\.unit\.id,soldier\.z[^\n]*view\|\|'S'/,'squad standard is rendered with each unit');
 assert.match(combat,/drawPatrolTorch\(soldier\.p,soldier\.id(,soldier\.z)?\)/,'patrol torch is bound to moving soldiers');
 assert.match(combat,/u\.kind==='patrol'&&i===0&&window\.ConquerCamp\?\.isNight\(\)/,'patrol carries a light only after dusk');

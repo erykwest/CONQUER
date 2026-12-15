@@ -1,4 +1,26 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-15 — BATTLE-AI · IA di battaglia dei reggimenti
+
+- [ ] Merge della PR 331 dopo CI verde.
+- [ ] Mappa d'assedio di prova per il ripiegamento per settori (ora solo test Node).
+- [ ] Ritirata generale: verificare in partita che gli inseguitori sfruttino la fuga (oggi inseguono solo i reggimenti in Assalto, decisione 15/12).
+- [ ] Persistenza di reggimenti e stato IA nei salvataggi (oggi solo sessione).
+
+## 2026-12-14 — TOP-VIEW · Unità viste dall'alto in Plan view
+
+- [x] Fanti, soldati, figure del combattimento e civili come cerchietti (elmo / testa) in Plan view.
+- [x] Cavalieri e messaggero: cavallo stilizzato dall'alto con il cerchietto del cavaliere.
+- [ ] Stendardi visti dall'alto; voce nel Lab figure e regressione dedicata; verifica dei civili in partita.
+## 2026-12-10 — HERALDIC-STANDARDS · Stendardi araldici dei reggimenti
+
+- [x] Arme completa con la carica sugli stendardi (regno da `State.heraldry`, nemici dalla fazione).
+- [x] Forma del drappo per ruolo e icona dorata in cima all'asta (tavola 09/12, colonna A, confermata il 14/12).
+- [x] Arme nemiche per fazione (opzione E2, confermata il 14/12).
+- [x] Onda presa dalle bandiere delle navi; stendardi sempre tile in cache.
+- [x] Voci nel Lab (8 viste per ruolo, arme delle fazioni) e regressione.
+- [ ] Decidere se a zoom 1,6 ingrandire solo l'icona in cima all'asta (oggi ~3 px, si legge da zoom 3).
+- [ ] Arme per le fazioni future (PVP, regni del mondo): `configureFactions` accetta già `livery.arms`.
+
 ## 2026-12-09 — URB-HEAT-02 · Sovrapposizione heatmap
 
 - [x] Selettore DEV con 7 canali e ceto/densità per casa, sorgenti dalle strutture.
@@ -2552,6 +2574,14 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-11-26 — THREAT-ALERTS-261126 · Minacce nel centro avvisi
+
+**FATTO sul branch `fix/threat-alerts-261126`, NON MERGE.**
+
+- [x] Banner delle minacce sostituito dal centro avvisi, con «Vai» e ×.
+- [x] Causa `open` per la sete: avviso «Insediamento non chiuso / protetto».
+- [ ] Verifica in gioco dell'avviso con una cinta reale e un nemico nei paraggi.
+
 ## 2026-12-02 — CAMPAL-BATTLE · Scenario DEV e prestazioni
 
 **FATTO sul branch `feature/combat-formation`, NON MERGE.**

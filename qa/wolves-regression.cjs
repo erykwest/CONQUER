@@ -117,7 +117,7 @@ for(const cameraScale of [.18,.72,1.5,3]){
 state.view.scale=1;
 assert.match(combatSrc,/if\(intruder\.neutral\|\|intruder\.defeated/,'neutral wolves never trigger settlement alert');
 assert.match(combatSrc,/if\(e\.neutral\|\|e\.defeated/,'neutral wolves do not appear as enemy contacts');
-assert.match(rulesSrc,/if\(!living\(b\)\|\|b\.routing\|\|b\.neutral/,'melee ignores neutral creatures');
+assert.match(rulesSrc,/if\(!living\(b\)\|\|(?:b\.routing|isFleeing\(b\))\|\|b\.neutral/,'melee ignores neutral creatures');
 assert.match(rulesSrc,/if\(!living\(e\)\|\|e\.routing\|\|e\.neutral/,'archers ignore neutral creatures');
 // Exercise the real combat rules so a wolf is inert by day, a melee target
 // at night. These checks don't depend on random dice damage.

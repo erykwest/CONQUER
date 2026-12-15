@@ -1,4 +1,15 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-15 — BATTLE-AI · IA di battaglia, generale e comandi dei reggimenti (`feature/battle-ai`, PR 331, NON MERGE)
+
+IA di reparto portata da COFFEE_BATTLES (attitudini, bersaglio fisso, carica, inseguimento, morale di reggimento e panico), generale IA (dottrine, ali/centro/riserva, ritirata generale al 50%, assedio per settori), nebbia di guerra (reggimenti 25 U, generale 45 U), ritirata dalla mischia come fuga con vantaggio di chi insegue nelle regole, layout di prova CAMPAL·IA, barra comandi a icone in basso a sinistra. DECISIONS aggiornate nelle note di STATUS del combattimento; ROADMAP invariata.
+
+### 2026-12-14 — TOP-VIEW · Unità viste dall'alto in Plan view (`feature/topdown-units`)
+
+In Plan view le unità non sono più carte viste di fianco: cerchietti per soldati e civili, cavallo stilizzato con il cavaliere per le unità a cavallo. ROADMAP e DECISIONS invariati.
+### 2026-12-10 — HERALDIC-STANDARDS · Stendardi araldici dei reggimenti (`feature/heraldic-standards`)
+
+Gli stendardi portano l'arme completa con la carica, dipinta subito dai dati araldici condivisi (come le bandiere delle navi) e mossa con l'onda delle navi; forma del drappo e icona dorata in cima all'asta per ruolo (tavola del 09/12, colonna A); i nemici hanno un'arme di fazione (E2). Scelte confermate dall'utente il 14/12 e registrate in DECISIONS (`D-STANDARDS-261214`). Restano tile in cache. ROADMAP invariata.
+
 ### 2026-12-09 — URB-HEAT-02 · Heatmap nel Builder (`feature/house-archetypes-d1d3`)
 
 Le heatmap urbane diventano visibili dal pannello DEV, calcolate dalle strutture della partita; nessun effetto sul gioco. ROADMAP e DECISIONS invariate.
@@ -1876,6 +1887,9 @@ I fanti a piedi passano dalla sola vista frontale a 8 viste, ruotando in tempo r
 ### 2026-11-27 — WAGON-VIEWS · Carri in 8 viste con collider (`feature/wagon-views`)
 
 Carretto, carro e carrozza seguono la strada in 8 viste: il profilo resta il disegno 2D, le altre 6 sono lo stesso veicolo costruito in Blender dai numeri del pittore (ruote che girano, tiro che cammina, conducente) con il carico come layer. Collider a scatola sulle card dei veicoli. ROADMAP e DECISIONS invariati.
+### 2026-11-26 — THREAT-ALERTS-261126 · Minacce nel centro avvisi, acqua e insediamento aperto (`fix/threat-alerts-261126`)
+
+Gli avvisi di minaccia (lupi, orso, briganti, banditi, predoni) non usano più il banner rosso separato: vanno nel centro avvisi con «Vai» (centra la mappa tramite `commands.focus`) e × standard. Il pannello log usa lo stesso comando. Con nemici in campo e pozzi fuori da ogni settore, la sete mostra «Insediamento non chiuso / protetto» (causa `open` in `water()`), invece di «Sete nel castello»; rottura di settore e assenza di pozzi restano sull'avviso precedente. Nessuna regola di gioco cambiata. QA: cistern-regression, threats-regression e ui-alerts-regression PASS in locale; CI remota da verificare.
 
 ### 2026-11-25 — MESSENGER-CARD · Il messaggero a cavallo è una card World 3D (`fix/messenger-card`)
 

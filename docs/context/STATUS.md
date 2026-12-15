@@ -1,4 +1,28 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-15 — BATTLE-AI: IA di battaglia e comandi dei reggimenti (`feature/battle-ai`, PR 331, NON MERGE)
+
+- **Su branch, non in main.** `src/combat-formation/formation-ai.js` (IA di reparto), `formation-commander.js` (generale), `formation-panel.js` (barra a icone: 4 attitudini, 6 formazioni; nessuna scheda informativa, decisione 15/12).
+- Regole (`settlement-combat-rules.js`): un uomo in fuga (`routing` o `fleeing`) non si difende; chi insegue colpisce con 4+armatura e danno doppio. Vale per tutti i fuggitivi.
+- Test Node: suite `combat-formation-*` (6) verdi; provato nel browser con CAMPAL·IA. CI della PR da verificare.
+- Dettaglio funzioni e decisioni: `docs/combat-formation/STATUS.md`.
+
+### 2026-12-14 — TOP-VIEW: unità viste dall'alto in Plan view (`feature/topdown-units`)
+
+- **CODICE:** `src/settlement-world3d.js` (`topLook`, `paintTopHead`, `paintTopHorse`; `buildSoldiers` in Plan view usa una carta centrata sui piedi), `settlement-combat-anim.js` (in Plan view le figure del combattimento restano carte, mai il disegno 2D di fianco), `settlement-combat-render.js` (cavalieri in Plan view come carte World 3D), `settlement-mounted2d.js` (la carta passa tipo, mantello e livrea).
+- **Aspetto:** fanti e soldati = cerchietto-elmo in acciaio con bordo in livrea (cappello di ferro con la tesa); civili = cerchietto della testa con bordo color stoffa; cavalieri/messaggero = cavallo stilizzato dall'alto, 16 direzioni, gualdrappa in livrea e cerchietto del cavaliere. Animali e carri invariati.
+- **Prove:** battaglia CAMPAL in Plan view nel browser (entrambi gli schieramenti, cavalli orientati). CI: «Main fixes regression» (carrozza verso ovest) e «Asset Lab regression» falliscono/si annullano anche su main.
+- **Non verificato:** civili in partita; nessuna voce Lab né regressione dedicata. Tile del cavallo ingrandita oltre ~4,5× di zoom; stendardi ancora in piedi.
+### 2026-12-10 — HERALDIC-STANDARDS: stendardi araldici dei reggimenti (`feature/heraldic-standards`)
+
+- **CODICE:** `settlement-population-figures.js`: `drawHeraldStandard` dipinge l'arme (partizione da `heraldry-shapes.js`, carica da `heraldry-symbols.js` ritagliata al suo viewBox) su un drappo piatto e lo posa a strisce con l'onda di `settlement-ships.js` (ferma all'asta, più ampia al battente, che cede); non usa più il raster SVG asincrono `__conquerHeraldryCanvas`, che schiacciava la carica e mancava nel Lab. Forma e icona per ruolo (`STANDARD_STYLES`): leve lancia pennone + punta di lancia, leve arco pennone biforcuto + freccia, fanteria/picche gonfalone + spada, arcieri coda di rondine + freccia, uomini d'arme vessillo quadro + alabarda, cavalleria stendardo lungo + testa di cavallo; senza ruolo vessillo quadro + pomo. `heraldStandardExtent` dà il riquadro del tile.
+- **Nemici:** `settlement-combat-rules.js`: arme di fazione nella livrea (`dev_hostile` partito nero-azzurro col corvo, fuorilegge scaglione con l'orso); `configureFactions` accetta `livery.arms` validata; senza arme, partito dei due colori senza carica.
+- **Battaglia:** `settlement-combat-render.js`: il ruolo (`heraldStandardRole`) entra nella chiave dei tile, il riquadro viene dalla forma (prima fisso: lo stendardo grande delle squadre ne usciva), cap dei tile 256 → 512. Nessun ridisegno vettoriale per fotogramma. Misure (10/12, browser con l'audit in parallelo): un tile costa ~0,5 ms (arme 0,4–2 ms una volta per forma, arme e misura, riusata dalle 9 oscillazioni; strisce dell'onda 0,3–1 ms); al passaggio di livello di zoom all'apertura CAMPAL si creavano 26 tile in un fotogramma (+12,9 ms): ora al massimo 6 per fotogramma (3,4–5,4 ms), gli altri mostrano il tile precedente riscalato.
+- **Lab:** 6 voci «Stendardo … · 8 viste» e «Stendardi · arme delle fazioni» (famiglia «Stendardi dei reggimenti»); il Lab carica `settlement-combat-rules.js` per le livree.
+- **Prove:** `qa/heraldic-standards-regression.cjs` (nuova, in `combat-regression.yml`): forme e icone per ruolo, carica dipinta per regno e nemici, arme configurate valide/scartate, disegno dentro il riquadro del tile a 4 zoom e 5 oscillazioni, arme dipinta una volta per le 9 oscillazioni, tile riusati tra fotogrammi e per livello di zoom, al massimo 6 tile nuovi per fotogramma. `camp-regression`, `combat-appearance`, `combat-render`, `foot-views`, `combat-anim`, `gore`, `asset-catalog` PASS. Battaglia CAMPAL verificata in partita (catture a zoom 1,6, 4 e 9).
+- **Audit Asset Lab (completo, 10/12):** 2063 render, 0 falliti. Baseline aggiornata a mano solo per le 8 voci riviste (6 «Stendardo · 8 viste», «Stendardi · arme delle fazioni», «Araldo · 8 viste» cambiato dallo stendardo nuovo). Le altre differenze (castelli, arredi, `gore:enemy`, voci nuove di altri rami) c'erano già su main e restano fuori dalla baseline.
+- **Decisione (14/12):** l'utente conferma la colonna A e le arme nemiche E2 (DECISIONS `D-STANDARDS-261214`).
+- **Non verificato:** leggibilità della carica e dell'icona a zoom 1,6 (circa 8 e 3 px: forma leggibile, dettaglio no; dimensioni invariate in attesa di decisione).
+
 ### 2026-12-09 — URB-HEAT-02: sovrapposizione heatmap nel Builder (`feature/house-archetypes-d1d3`, NON MERGE)
 
 - **CODICE:** `src/settlement-heatmap-overlay.js` (`window.ConquerHeatmapOverlay`): sorgenti dalle strutture vive (`sourcesFrom`: pozzi/piazze, mercato/taverna, civici, castello+guardie, addestramento, campi/vigneti, industrie, botteghe, strade ogni 3U), griglia sull'insediamento (`extentOf`, max 65.536 celle), livello `#heatmapCanvas` in `#wrap` ridisegnato solo quando cambiano vista o strutture. Selettore nel pannello DEV «Heatmap urbane»: 7 canali + ceto e densità per casa. Sola lettura.
@@ -2641,6 +2665,10 @@ Verifica iniziale 100 vs 100 fino a eliminazione, seed 12345, Chrome 158 visibil
 - **BUILD:** `tools/blender/wagon_views.py`: il veicolo è costruito dai numeri di `settlement-wagons.js` (sponde con assi e montanti, testate, pianale, sedile, timone, ruote con raggi che girano col passo, cabina della carrozza); tiro (un rig per cavallo, il cavallo lontano riportato alla sua profondità) e conducente/carrettiere dal disegno approvato; carico come layer per numero di colli, slot e merce (carretto 60, carro 126), resi da fermi. Correzioni comuni: colori ID unici oltre 211 parti; perni del ginocchio agganciati con la matrice aggiornata (il passo piegava le gambe attorno a un punto sbagliato, anche per messaggero e cavalieri: viste rigenerate).
 - **LIMITI:** il conducente usa il guardaroba della stagione d'estrazione; il carico non sobbalza col passo; scorte e passeggeri invariati.
 - **PROVE:** `qa/messenger-card-regression.cjs` esteso ai veicoli. Lab: «Carretto · 8 viste», «Carro · 8 viste», «Carrozza · 8 viste».
+### 2026-11-26 — THREAT-ALERTS-261126: minacce nel centro avvisi e sete per insediamento aperto (`fix/threat-alerts-261126`, NON MERGE)
+
+- **CODICE:** `settlement-threats.js` `banner()` invia ad `alerts.push` (chiave `threat-…`, azione `focus` «Vai»); rimosso `#threatBanner`. `shell.js` `ALERT_ACTIONS.focus`. `settlement-siege.js` `water()` aggiunge `cause` (`open`/`breach`/`nowell`/`null`); `ui/alert-watchers.js` usa «Insediamento non chiuso / protetto» per `open`.
+- **PROVE:** `qa/cistern-regression.cjs`, `qa/threats-regression.cjs`, `qa/ui-alerts-regression.mjs` PASS in locale; in browser il «Vai» centra la mappa e la × chiude l'avviso. Avviso di sete in gioco non verificato (manca una cinta con nemici).
 
 ### 2026-11-25 — MESSENGER-CARD: messaggero a cavallo come card World 3D (`fix/messenger-card`)
 
