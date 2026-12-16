@@ -1,5 +1,11 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-WIND-261216 — Un solo vento per tutte le bandiere (16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** la direzione delle bandiere deve essere coerente, come sotto un unico vento; orientamenti diversi tra bandiere vicine sembrano «senza vento».
+- **CONTRATTO:** il vento è uno per mappa, `ConquerShips.windHeading()` (dal seme della mappa, angolo nel mondo). Navi, bandiere delle torri 3D e stendardi dei reggimenti volano sottovento; lo stendardo tiene l'asta nella mano del portatore e mette il drappo sul lato sottovento, alla larghezza approvata.
+- **APERTO:** pennoni delle tende che girano con la tenda; scorcio dello stendardo col vento verso chi guarda.
+
 ## D-FOG-261215 — Nebbia di guerra accesa in combattimento; spegnerla è una funzione DEV (15/12/2026)
 
 - **DECISO dal product owner (15/12/2026):** «per avere un comportamento realistico è corretto che la fog sia attiva in combattimento»; «sposta lo spegnimento della fog nel dev (è una funzione dev)»; le zone «lasciale nel menù e va bene che siano spente di default».

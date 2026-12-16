@@ -1,4 +1,10 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-16 — STANDARD-WIND: un solo vento per tutte le bandiere (`fix/standard-wind`)
+
+- **CODICE:** `settlement-population-figures.js`: `withStandardWind` (con `standardWindHeading`, `standardWindScreenX`) posa lo stendardo con l'asta nella mano del portatore girata con lui e il drappo dal lato sottovento del vento della mappa (`ConquerShips.windHeading`, lo stesso delle navi e delle bandiere delle torri 3D). Prima lo stendardo era una carta girata con l'araldo: chi guardava a S lo aveva a sinistra, chi guardava a N a destra. Cambia solo il lato: il drappo tiene la larghezza approvata (non si stringe di scorcio). `settlement-combat-render.js` (`drawSquadStandard`), `asset-catalog.js` e `figures-lab.html` lo usano; i tile in cache restano gli stessi (solo una trasformazione al disegno).
+- **Prove:** `qa/heraldic-standards-regression.cjs` (vento da ovest e da est per le 8 viste, asta nella mano girata, stesso lato per tutte le viste, proiezione sugli assi normalizzati, ripiego senza navi, battaglia e Lab passano da `withStandardWind`; verificato che fallisce con il drappo girato con l'araldo); PASS anche `combat-render`, `combat-anim`, `camp`, `combat-appearance`, `foot-views`, `gore`, `asset-catalog`, `asset-audit-scope`. Lab: 8 viste con il vento del Lab e con un vento simulato verso est: tutte dallo stesso lato, e girano insieme. Audit mirato (9 voci stendardi/araldo): 0 falliti, 7 cambiate (viste girate), «Araldo» e «Stendardi · arme delle fazioni» identiche; baseline aggiornata a mano solo per le 7.
+- **Invariato:** bandiere delle navi e delle torri 3D (già sottovento); bandiere 2.5D delle torri (renderer in dismissione); pennoni delle tende degli eventi e dell'accampamento (girano con la tenda: vedi BACKLOG).
+
 ### 2026-12-15 — MAIN-THREAD-LOAD: meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE)
 
 - **Base (`main` `f697a532`, CAMPAL scalato, nebbia spenta come allora):** 250 uomini 19–24 FPS, 490 12–16, 980 6–8. A 980 uomini il thread principale è pieno: 1113 ms di lavoro al secondo. Le voci principali sono:
