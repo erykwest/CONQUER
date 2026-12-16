@@ -1,16 +1,66 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-15 — MAIN-THREAD-LOAD: meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE, IN CORSO)
+### 2026-12-15 — MAIN-THREAD-LOAD: meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE)
 
-- **Base (`main` `f697a532`, CAMPAL scalato, nebbia spenta come allora):** 250 uomini 19–24 FPS, 490 12–16, 980 6–8; a 980 thread pieno (1113 ms/s: allarmi 179, figure 176, regole 140, raster tile 120, carte 3D 93).
-- **Nebbia (D-FOG-261215):** accesa in combattimento; spegnimento nel pannello DEV (Combattimento, sessione); Zones nel menu, spento.
-- **Strumenti `qa/perf/` (fuori CI):** troopbench, cpuprof, troop-ab (A/B a coppie alternate, HOLD=1 mischia che tiene, coppie rallentate scartate), func-ab, pixel-ab, worker-probe, gpu-fog-probe. Banda A/A: mediane 0,96–1,03.
-- **Tappa 1:** updateAlert solo torri/pattuglie e zona prima (~96 → 0,8 ms a chiamata a 980), memo delle tile in queueFigure. A/B a 980: ×1,40 largo, ×1,32 vicino. Test di equivalenza su 160 scene.
-- **Tappa 2:** `src/spatial-grid.js` per shoot (stessi bersagli, 28k frecce) e spotted (4800 punti); chiavi numeriche dei dirupi, uscite rapide. A/B: 980 nel rumore, 1960 ×1,39 largo. Cache per cella di dirupi/ostacoli non fatta.
-- **Tappa 3:** non applicata (bersagli e viste ~40–50 ms/s; il costo è nel movimento delle formazioni).
-- **Tappa 4:** carte istanziate (`SRC.cardI`), 0 pixel diversi nella battaglia (pixel-ab); A/B a 980 largo ×1,29, GPU per frame in calo.
-- **Tappa 5:** `src/unit-store.js` (istantanea per tick, ~0,12 ms a 1960), canale verso worker 0,2–0,3 ms.
-- **Tappe 6–7:** pilota GPU `src/gpu-visibility.js` (non caricato dal gioco); decisione WebGPU PROPOSTA in D-GPU-COMPUTE-261215.
-- **Da completare:** misure finali (A/B con tutti gli interruttori, troopbench main contro ramo), BACKLOG e CHANGELOG, PR. Primo risultato finale: ×1 con tutti gli interruttori, largo ×1,04, vicino ×1,10 (vicino al tetto di 30).
+- **Base (`main` `f697a532`, CAMPAL scalato, nebbia spenta come allora):** 250 uomini 19–24 FPS, 490 12–16, 980 6–8. A 980 uomini il thread principale è pieno: 1113 ms di lavoro al secondo. Le voci principali sono:
+  - gli allarmi, 179 ms/s: ogni intruso controllato contro ogni osservatore;
+  - la preparazione delle figure, 176;
+  - le regole, 140;
+  - il raster delle tile nuove, 120;
+  - le carte 3D, 93.
+- **NEBBIA (decisione D-FOG-261215):** accesa in combattimento; lo spegnimento passa nel pannello DEV (Combattimento, «🌫 Nebbia», vale per la sessione); Zones resta nel menu, spento. Test aggiornati: `zones-visual`, `urban2-dev-controls`, `ui-combat` (clic sull'interruttore DEV).
+- **Strumenti (`qa/perf/`, fuori CI: servono Chrome vero e una finestra):**
+  - `troopbench` (FPS, CPU e GPU per numero di truppe) e `cpuprof` (profilo CPU);
+  - `troop-ab`: A/B di un interruttore nella stessa sessione, a coppie alternate AB/BA. Con HOLD=1 la mischia tiene (punti vita 1e6), perché senza la battaglia scalata passa da 980 a ~300 vivi in un minuto. Le coppie con la finestra rallentata da Chrome vengono scartate; l'occlusione nativa delle finestre è disattivata, così il PC si può usare durante la misura;
+  - `func-ab`: costo di una chiamata a battaglia congelata;
+  - `pixel-ab`: immagine con l'interruttore spento e acceso, nelle viste larga, vicina, ruotata e dall'alto;
+  - `worker-probe` e `gpu-fog-probe`.
+  - Ogni ottimizzazione ha un interruttore (`ConquerCombat.perf`, `ConquerCombatAnim.perf`, `ConquerCombatRules.perf`, `ConquerWorld3D.perfSwitch`). Senza interruttore: le chiavi numeriche e le uscite rapide della tappa 2 e l'istantanea della tappa 5.
+  - Banda di rumore A/A a coppie, con HOLD e nebbia: mediane 0,96–1,03; singole coppie tra 0,64 e 1,57.
+- **Tappa 1, calcoli inutili, comportamento invariato:**
+  - `updateAlert` chiede «chi lo vede?» solo a torri e pattuglie, le uniche che `ConquerSoldiers.sighted` legge, e «qualcuno lo vede?» solo se l'intruso è in zona gialla o verde. Costo per chiamata a 980 uomini: da ~96 a ~0,8 ms. Test di equivalenza su 160 scene: stessi livelli d'allarme e stesse chiamate a `sighted`, nello stesso ordine.
+  - `queueFigure` riusa tile e chiave tra le due chiamate per figura; il JSON della livrea si calcola una volta per oggetto.
+  - A/B a 980 uomini: vista larga da 8,4 a 11,3 FPS (mediana ×1,40), vicina da 6,7 a 9,3 (×1,32); ogni coppia sopra 1.
+- **Tappa 2, griglia spaziale (`src/spatial-grid.js`, `ConquerSpatialGrid`):**
+  - **La griglia:** uniforme a indici diretti, ricerca ad anelli con un heap (distanza, indice). «Il più vicino accettato» dà lo stesso risultato della scansione in ordine, pareggi compresi. Pensata anche per i cittadini.
+  - **`shoot`:** bersaglio dalla griglia; stessi bersagli della scansione su 200 scene e 28.269 frecce. In Node da 9 a 0,8 ms per chiamata a 490 bersagli, da 187 a 3 ms a 2000.
+  - **`spotted`:** osservatori in griglia; tutti i nemici di un frame da 3,4 a 0,4 ms. Stesse risposte su 4800 punti.
+  - **Chiavi numeriche e uscite rapide:** chiave numerica nella cache dei dirupi; macerie e modifiche del terreno escono subito quando non ce ne sono.
+  - **A/B:** a 980 uomini nel rumore (mediane 0,99/1,00); a 1960 vista larga ×1,39 (ogni coppia ≥ 1,17), vicina ×1,26.
+  - **Non fatta:** la cache per cella di dirupi e ostacoli prevista nel piano. I controlli dipendono dalla posizione continua e da stati che cambiano (fuoco, porte, macerie, recinti): una cache esatta per cella non esiste, e una prudente richiede un limite per ogni tipo di ostacolo. Resta in BACKLOG.
+- **Tappa 3 (aggiornamenti scaglionati): non applicata.** Dopo le tappe 1–2 bersagli e viste costano ~40–50 ms/s (`rules.update`). La simulazione resta alta (`tick` 273 ms/s a 980 uomini) per il movimento delle formazioni (`stepMembers`, `blocked`, `prepareFootMovement`), che è un altro lavoro. In BACKLOG.
+- **Tappa 4, carte World 3D istanziate (`SRC.cardI`):**
+  - un'istanza per figura (22 numeri), con angoli, rotazione attorno ai piedi e coordinate di texture calcolati nello shader; prima erano 6 vertici × 17 numeri costruiti in JS;
+  - immagine identica (`pixel-ab`): 0 pixel diversi nella battaglia in vista larga, vicina, ruotata e dall'alto, anche con soldati che cadono e gore spento. L'ultima riga del canvas cambia anche tra due disegni uguali ed è esclusa; con il gore acceso il rumore tra disegni è uguale nei due rami;
+  - `draw()` a battaglia congelata: da 29,7 a 24,2 ms a 980 uomini, da 22,7 a 19,8 a 1960;
+  - A/B a 980 uomini: vista larga da 20,8 a 27,7 FPS (×1,29, ogni coppia ≥ 1,10), vicina da 25,3 a 27,0 (vicino al tetto); tempo GPU per frame da 15,0 a 10,5 e da 21,0 a 19,8 ms;
+  - lo slot `indoor` (figure nelle stanze in cutaway, solo di notte) usa lo stesso shader e gli stessi dati ma non è coperto da `pixel-ab`;
+  - test browser delle carte (civili, veicoli, animali, eventi, perdita del contesto) PASS. Audit del Lab, Truppe: 35 render, 0 errori, 1 cambiato («Nemico decapitato», identico su `main`). Il Lab non carica `settlement-world3d.js`;
+  - osservato una volta: perdita del contesto WebGL durante una `pixel-ab` senza HOLD. Non riprodotta in 2 + 2 prove con l'instancing spento e acceso.
+- **Tappa 5, stato orientato ai dati, prima parte (`src/unit-store.js`, `ConquerUnitStore`):**
+  - **L'istantanea:** ogni uomo come array di numeri (posizione, lato, tipo, flag) in un solo ArrayBuffer, sincronizzata alla fine di ogni tick (`ConquerCombat.unitStore`, ~0,12 ms a 1960 uomini). È in sola lettura: gli oggetti restano la fonte per regole, render e salvataggi.
+  - **Nel worker:** `ConquerSpatialGrid.buildXY` costruisce la griglia da array di numeri, anche dentro un worker.
+  - **Il canale (`worker-probe`):** impacchettare e inviare costa al thread principale 0,2–0,3 ms anche a 9800 uomini. Il nemico più vicino per ogni uomo, calcolato in un worker, dà le stesse risposte del thread principale. Andata e ritorno: 29 ms a 980 uomini (calcolo 8,5 ms contro 12,3 sul thread principale) e 74 ms a 9800 (62 contro 88).
+- **Tappa 6, pilota GPU (`src/gpu-visibility.js`, non caricato dal gioco):** la bitmap della nebbia in uno shader WebGL2; numeri in D-GPU-COMPUTE-261215. Le case urbane che coprono la vista sono escluse dal pilota.
+- **Tappa 7:** decisione su WebGPU proposta in DECISIONS (D-GPU-COMPUTE-261215: non ora), da confermare.
+- **Misura finale (tutti gli interruttori insieme, nebbia accesa, A/B a coppie):**
+  - con la mischia che tiene:
+    - 490 uomini: vista larga da 27,4 a 28,5 FPS (×1,04), vicina da 26,6 a 28,8 (×1,10), vicino al tetto di 30;
+    - 980 uomini: vista larga da 12,6 a 16,0 (×1,24), vicina da 9,2 a 14,9 (×1,59);
+    - 1960 uomini: vista larga da 7,5 a 17,0 (×2,29), vicina da 6,9 a 15,6 (×2,34); CPU per `draw()` −61/−69%;
+  - battaglia vera, senza HOLD, 980 uomini: vista larga da 13,6 a 18,8 FPS (×1,47), vicina da 14,8 a 18,7 (×1,26);
+  - `troopbench` contro `main`, 980 uomini, nebbia accesa da entrambe le parti, contando anche le modifiche senza interruttore: `main` 12–20 FPS in due prove; il ramo 20–22 FPS nella prima prova. Nella seconda prova del ramo la GPU della macchina era satura (99–100%, 101–269 ms per frame) mentre si usavano altri programmi grafici: misura scartata.
+  - Macchina condivisa durante le misure (altre sessioni, scanner di sicurezza, AutoCAD): il carico è registrato prima di ogni prova.
+- **Dopo il profilo (980 uomini, nebbia accesa, mischia che tiene, tappe 1–4):**
+  - 26 FPS con il thread libero per ~114 ms/s; a 1960 uomini 15,6 FPS;
+  - le voci rimaste: preparazione delle figure (231 ms/s a 980 uomini), movimento delle formazioni (143), raster delle tile nuove (`getImageData` 94–106) e carte 3D (43–74).
+- **Prove:**
+  - test nuovi in `combat-regression.yml`: `combat-alert-equivalence` e `combat-shoot-grid-equivalence`;
+  - aggiornati: `night-vision`, `zones-visual`, `urban2-dev-controls`, `ui-combat`;
+  - suite del combattimento (46 test) PASS;
+  - 21 test che usano dirupi, terreno, macerie e passaggi PASS;
+  - `runtime-integrity` e `hardening` PASS;
+  - test browser delle carte con SwiftShader PASS.
+
 ### 2026-12-15 — BATTLE-AI: IA di battaglia e comandi dei reggimenti (`feature/battle-ai`, PR 331, NON MERGE)
 
 - **Su branch, non in main.** `src/combat-formation/formation-ai.js` (IA di reparto), `formation-commander.js` (generale), `formation-panel.js` (barra a icone: 4 attitudini, 6 formazioni; nessuna scheda informativa, decisione 15/12).
