@@ -9,7 +9,7 @@
   - durante la pittura nel worker il processo GPU non lavora di più.
 - **Documenti:** due decisioni sull'immagine da prendere prima di W1. ROADMAP e DECISIONS invariate.
 
-### 2026-12-15 — MAIN-THREAD-LOAD · Meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE)
+### 2026-12-15 — MAIN-THREAD-LOAD · Meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, unita su main il 16/12/2026, PR #341, squash `b027a4a3`)
 
 - **Cosa cambia nel gioco:**
   - **Nebbia:** la nebbia di guerra è accesa di default in combattimento e lo spegnimento passa nel pannello DEV (D-FOG-261215).

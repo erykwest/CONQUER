@@ -17,8 +17,9 @@
 - **Per W1 (da decidere con il product owner):** perché le tile del worker siano identiche a quelle che il thread principale dipinge ancora (figure senza carta, prima scena), il thread principale deve dipingere anche lui su `OffscreenCanvas`, e lo stemma deve venire dallo stesso raster da entrambe le parti. Sono due piccoli cambi dell'immagine (antialias ai bordi, stemma da raster): vanno mostrati e approvati.
 - **Prove:** `combat-anim`, `foot-views`, `heraldic-standards`, `mastio-drape-3d`, `combat-render`, `gore`, `figure-billboards-browser` e `vehicle-cards-browser` PASS.
 
-### 2026-12-15 — MAIN-THREAD-LOAD: meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE)
+### 2026-12-15 — MAIN-THREAD-LOAD: meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, unita su main il 16/12/2026: [PR #341](https://github.com/erykwest/CONQUER/pull/341), squash `b027a4a3`)
 
+- **Unione (16/12):** con il via del product owner, nonostante il gruppo «browser (1/4)» fermato al limite dei 30 minuti nell'audit visivo completo, come già su `main` (13/12, 06/12) e nelle PR #328 e #329; gli altri 25 controlli PASS.
 - **Base (`main` `f697a532`, CAMPAL scalato, nebbia spenta come allora):** 250 uomini 19–24 FPS, 490 12–16, 980 6–8. A 980 uomini il thread principale è pieno: 1113 ms di lavoro al secondo. Le voci principali sono:
   - gli allarmi, 179 ms/s: ogni intruso controllato contro ogni osservatore;
   - la preparazione delle figure, 176;
