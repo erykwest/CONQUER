@@ -2263,6 +2263,18 @@
     A.g=A.canvas.getContext('2d',{willReadFrequently:true});
   }
   // span > 1: a wider card (vehicles) painted at SOLDIER_SR/span into the same 64px tile.
+  // One tile painted into g at (px, py), T px wide: the figure painters see the view scale of this tile
+  // size and span and a projection reduced to the feet point; clip keeps the paint inside the slot.
+  // Shared by the atlases and the tile worker (src/figure-tile-worker.js does the same steps).
+  function paintTileAt(g,px,py,T,span,paint,clip){
+    const keepView=State.view,keepW2s=w2s;
+    State.view={...keepView,scale:SOLDIER_SR*(T/SOLDIER_TILE)/(span>0?span:1)};
+    w2s=()=>({x:px+T/2,y:py+T*SOLDIER_FEET});      // figure painters project only the feet
+    if(clip){g.save();g.beginPath();g.rect(px,py,T,T);g.clip()}
+    try{withRenderContext(g,()=>paint(g,px,py))}
+    catch(e){console.error(e)}
+    finally{State.view=keepView;w2s=keepW2s;if(clip)g.restore()}
+  }
   function atlasTile(key,paint,span=1,A=soldierAtlas){
     const hit=A.map.get(key);if(hit){hit.used=A.frame;return hit.uv}
     if(!A.canvas)createAtlas(A);
@@ -2271,14 +2283,8 @@
     // The 64 px atlas is painted in place; a 128 px tile in the staging strip (clipped to its slot).
     const px=A.staged?A.tiles.length*T:x,py=A.staged?0:y;
     const g=A.g;g.clearRect(px,py,T,T);   // CPU canvas: tile readback is cheap
-    const keepView=State.view,keepW2s=w2s;
-    State.view={...keepView,scale:SOLDIER_SR*(T/SOLDIER_TILE)/(span>0?span:1)};
-    w2s=()=>({x:px+T/2,y:py+T*SOLDIER_FEET});      // figure painters project only the feet
-    if(A.staged){g.save();g.beginPath();g.rect(px,py,T,T);g.clip()}
     const t0=performance.now();
-    try{withRenderContext(g,()=>paint(g,px,py))}
-    catch(e){console.error(e)}
-    finally{State.view=keepView;w2s=keepW2s;if(A.staged)g.restore()}
+    paintTileAt(g,px,py,T,span,paint,A.staged);
     A.paintMs=(A.paintMs||0)+performance.now()-t0;
     const uv=[x/A.w,y/A.h,(x+T)/A.w,(y+T)/A.h];
     A.map.set(key,{uv,slot:i,used:A.frame});A.tiles.push([x,y,px,py]);
@@ -2887,7 +2893,13 @@
     }
     draw();
   }
-  window.ConquerWorld3D={perfSwitch,active,supported,drawBack,drawFront,registerPerson,figureReady:(key,hires=false)=>atlasFor(hires).map.has('civ|'+key),
+  window.ConquerWorld3D={perfSwitch,
+    // Tile worker pilot (qa/perf/tile-worker-probe.cjs): the constants of a tile and one tile painted on
+    // this thread exactly as the atlas paints it (fresh CPU canvas at 0, 0), its RGBA pixels.
+    tileSpec:()=>({SOLDIER_SR,SOLDIER_TILE,SOLDIER_FEET}),
+    _paintTileForTest(paint,hires=1,span=2){const A=atlasFor(hires),T=A.tile,c=document.createElement('canvas');c.width=T;c.height=T;
+      const g=c.getContext('2d',{willReadFrequently:true});paintTileAt(g,0,0,T,span,paint,!!A.staged);return{T,staged:!!A.staged,data:g.getImageData(0,0,T,T).data}},
+    active,supported,drawBack,drawFront,registerPerson,figureReady:(key,hires=false)=>atlasFor(hires).map.has('civ|'+key),
     // View scale x dpr up to which a combat card is sharp: 4 from the 128 px atlas, else 2.
     // tier 2 (the 256 px atlas): 8, or 0 when this GPU cannot hold it.
     cardViewScale:(tier=1)=>tier===2?(hiAvailable(2)?SOLDIER_SR*2:0):hiAvailable()?SOLDIER_SR:SOLDIER_SR/2,

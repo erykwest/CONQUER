@@ -167,7 +167,8 @@
       window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
       typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|')+fallKey;
     const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
-    return{key,paint,ox,oy};
+    // job: the same paint as plain data (no closure), for a tile worker (src/figure-tile-worker.js).
+    return{key,paint,ox,oy,job:{type,livery,pose:tilePose,view}};
   }
   // budget (optional, {left}): how many missing tiles this frame may still paint into the World3D
   // atlas; past it the tile is prewarmed in idle time and the figure keeps, for those frames, the
@@ -640,6 +641,7 @@
   }
   function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
   window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,perf,
+    _tileForTest:(type,livery,pose,view,dying=false)=>poseTile(type,livery,pose,view,dying),
     zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
     setClock(t){clockOverride=Number.isFinite(t)?t:null},_setTier2PaintsForTest(n){TIER2_PAINTS_PER_FRAME=Math.max(0,n|0)},_setFallenCardsForTest(on){fallenCards=!!on},_setFallCardsForTest(on){fallCards=!!on},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};

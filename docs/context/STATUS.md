@@ -1,4 +1,22 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-16 — WORKERS-W0: pilota della pittura delle pose dei soldati in un worker (`perf/worker-tiles`, NON MERGE)
+
+- **Perché:** dopo MAIN-THREAD-LOAD la voce più grande rimasta sul thread principale sono le pose nuove dei soldati (pittura, lettura dei pixel e invio alla texture): 170–310 ms/s a 980–1960 uomini, 58–73 tile nuove al secondo, misurate su una macchina carica. Decisione D-GPU-COMPUTE-261215: si procede sui worker.
+- **CODICE (pilota, il gioco non lo usa ancora):**
+  - `src/figure-tile-worker.js`: carica con `importScripts` gli stessi sei script dei pittori (`settlement-util`, `settlement-wardrobe`, `heraldry-shapes`, `settlement-population-figures`, `settlement-combat-appearance`, `settlement-combat-anim`, con le versioni della pagina). Riceve dalla pagina costanti, funzioni pure, elmo e scudo del regno, parte di `State` e lo stemma come ImageBitmap. Dipinge su `OffscreenCanvas` su CPU (`willReadFrequently`) e restituisce i pixel trasferiti.
+  - `settlement-world3d.js`: la preparazione di una tile esce da `atlasTile` in `paintTileAt`, a comportamento invariato; in più `tileSpec` e `_paintTileForTest`.
+  - `settlement-combat-anim.js`: `poseTile` restituisce anche la posa come dati semplici (`job`).
+  - `settlement-heraldry.js`: `__conquerHeraldryCanvas.image()`.
+  - Sonda `qa/perf/tile-worker-probe.cjs`; opzione `CPU_CANVAS=1` in `qa/perf/lib.cjs`.
+- **Risultati (`tile-worker-probe`, 160 pose reali × 128 e 256 px, tutti i tipi di fanti dei due eserciti):**
+  - **Funziona:** il worker dipinge ogni posa con i pittori del gioco.
+  - **Identità al pixel:** su 320 tile, 196 sono identiche a quelle dipinte su `OffscreenCanvas` nel thread principale; tutte quelle senza lo stemma del regno (nemici, arcieri delle leve) coincidono. Le altre differiscono solo nello stemma: nella pagina è un'immagine SVG disegnata vettoriale, nel worker un raster di 320×200.
+  - **Tipo di canvas:** il canvas della pagina (quello dell'atlante oggi) e un `OffscreenCanvas` rasterizzano le stesse chiamate con piccole differenze di antialias: 0,18% dei pixel delle tile, circa 2 pixel per tile oltre 32 livelli. Le primitive semplici coincidono; la sequenza delle chiamate di disegno è identica.
+  - **Tempo:** nel worker 0,12–0,56 ms per tile; sul thread principale 0,8–2,25 ms per tile tra pittura e lettura. Andata e ritorno di un lotto: 105–396 ms per 48–320 tile.
+  - **GPU:** durante raffiche di 360–480 tile da 256 px nel worker il processo GPU è occupato 0–2 ms, contro 10–154 ms in 2 s a riposo. Il raster resta sulla CPU: non è l'atlante su canvas GPU ritirato il 04/12.
+- **Per W1 (da decidere con il product owner):** perché le tile del worker siano identiche a quelle che il thread principale dipinge ancora (figure senza carta, prima scena), il thread principale deve dipingere anche lui su `OffscreenCanvas`, e lo stemma deve venire dallo stesso raster da entrambe le parti. Sono due piccoli cambi dell'immagine (antialias ai bordi, stemma da raster): vanno mostrati e approvati.
+- **Prove:** `combat-anim`, `foot-views`, `heraldic-standards`, `mastio-drape-3d`, `combat-render`, `gore`, `figure-billboards-browser` e `vehicle-cards-browser` PASS.
+
 ### 2026-12-15 — MAIN-THREAD-LOAD: meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE)
 
 - **Base (`main` `f697a532`, CAMPAL scalato, nebbia spenta come allora):** 250 uomini 19–24 FPS, 490 12–16, 980 6–8. A 980 uomini il thread principale è pieno: 1113 ms di lavoro al secondo. Le voci principali sono:

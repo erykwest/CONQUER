@@ -17,6 +17,9 @@ async function open(){
   const browser=await chromium.launch({channel:'chrome',headless:false,args:['--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling','--disable-features=CalculateNativeWinOcclusion']});
   const context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1.25});
   await context.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():r.continue());
+  // CPU_CANVAS=1: every 2D canvas of the page rasterizes on the CPU (willReadFrequently), the game's own canvas
+  // too (tile worker pilot: cache canvases the GPU backs are resampled differently when copied).
+  if(process.env.CPU_CANVAS==='1')await context.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,o){return get.call(this,type,type==='2d'?{...(o||{}),willReadFrequently:true}:o)}});
   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.goto(origin+'/index.html?world3d=1',{waitUntil:'networkidle',timeout:90000});
   await page.waitForFunction(()=>window.ConquerCampalBattle&&typeof draw==='function',null,{timeout:60000});

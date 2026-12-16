@@ -2637,6 +2637,10 @@ Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e
   - pilota GPU della visibilità (`src/gpu-visibility.js`, non caricato dal gioco);
   - nebbia accesa di default.
   - Risultato a 980 uomini, nebbia accesa: da 12,6 a 16,0 FPS nella vista larga e da 9,2 a 14,9 nella vicina; a 1960 uomini da 7,5 a 17,0 e da 6,9 a 15,6.
+- [ ] WORKERS-W1, pose dei soldati in un worker (dopo il pilota W0, `perf/worker-tiles`): le pose mancanti vanno al worker (`src/figure-tile-worker.js`) e la figura tiene la sua ultima carta finché non arrivano. Dietro un interruttore. Prima, due decisioni del product owner:
+  - pittura delle tile su `OffscreenCanvas` anche sul thread principale (antialias diverso sullo 0,18% dei pixel);
+  - stemma da raster condiviso.
+  - Misura di uscita: A/B a 980 e 1960 uomini, immagine identica a camera ferma, tempo GPU per frame non in aumento, ritardo delle pose misurato.
 - [ ] Movimento delle formazioni con molte truppe (dopo MAIN-THREAD-LOAD): `stepMembers`, `blocked` di `formation-game` e `prepareFootMovement` pesano ~140 ms/s a 980 uomini. È ora la parte più grande della simulazione: separazione e controlli del passo sui dati della `SpatialHash` o di `ConquerUnitStore`.
 - [ ] Raster su CPU delle tile di pose nuove (`getImageData` in `uploadAtlas`, ~95–105 ms/s a 980–1960 uomini), la voce più grande rimasta. Candidata: dipingere le tile in un worker con OffscreenCanvas, portando lì i pittori delle figure. Non è l'atlante su canvas GPU, già scartato il 04/12.
 - [ ] Cache prudente per cella di dirupi e ostacoli per `safeMilitarySegment` e `pointBlockedForPeasant` (~35 ms/s a 980 uomini). Una cache esatta non esiste: i controlli dipendono dalla posizione continua e da fuoco, porte, macerie e recinti. Serve una maschera «cella sicuramente libera», invalidata da navigazione, terreno e costruzioni, con un test di equivalenza.

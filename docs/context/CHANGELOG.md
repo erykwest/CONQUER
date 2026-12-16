@@ -1,4 +1,14 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-16 — WORKERS-W0 · Pilota della pittura delle pose dei soldati in un worker (`perf/worker-tiles`, NON MERGE)
+
+- **Cosa fa il pilota:** un worker carica i pittori delle figure del gioco e dipinge le pose dei soldati su un `OffscreenCanvas` su CPU. Il gioco non lo usa ancora.
+- **Risultati:**
+  - identico al thread principale su `OffscreenCanvas` per tutte le pose senza lo stemma del regno; lo stemma differisce perché nella pagina è vettoriale;
+  - il canvas della pagina differisce da `OffscreenCanvas` sullo 0,18% dei pixel;
+  - la pittura nel worker costa 0,12–0,56 ms per tile, contro 0,8–2,25 ms sul thread principale;
+  - durante la pittura nel worker il processo GPU non lavora di più.
+- **Documenti:** due decisioni sull'immagine da prendere prima di W1. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-15 — MAIN-THREAD-LOAD · Meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE)
 
 - **Cosa cambia nel gioco:**
