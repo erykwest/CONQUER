@@ -1,4 +1,4 @@
-name: Unwired domain regressions
+name: Domain regressions
 
 # Regression scripts that had no workflow until 2026-12 (they all passed locally on main).
 # Grouped by area and run in parallel; path filter = engine sources, their QA and this file.
@@ -26,6 +26,8 @@ jobs:
         include:
           - group: fortifications
             scripts: >-
+              qa/wood3d-regression.cjs
+              qa/mastio-drape-3d-regression.cjs
               qa/built-portico-regression.cjs
               qa/gate-tower-entrance-regression.cjs
               qa/keep-w4-regression.cjs
@@ -45,6 +47,9 @@ jobs:
               qa/wallwalk-regression.cjs
           - group: buildings
             scripts: >-
+              qa/house3d-regression.cjs
+              qa/houses3d-regression.cjs
+              qa/industries3d-regression.cjs
               qa/cistern-regression.cjs
               qa/civic-annex-regression.cjs
               qa/civic-event-effects-regression.cjs
@@ -60,6 +65,7 @@ jobs:
               qa/well-civics-regression.cjs
           - group: people-events
             scripts: >-
+              qa/events3d-regression.cjs
               qa/event-people-regression.cjs
               qa/events-builder-regression.cjs
               qa/joust-regression.cjs
@@ -76,6 +82,7 @@ jobs:
               qa/trebuchet-regression.cjs
           - group: world
             scripts: >-
+              qa/wagons3d-regression.cjs
               qa/boundaries-regression.cjs
               qa/boundary-river-regression.cjs
               qa/environment-contains-perf-regression.cjs
