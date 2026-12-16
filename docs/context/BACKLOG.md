@@ -3,7 +3,7 @@
 ## 2026-12-16 — DEV-SDD-01 · Spec Kit pilot
 
 - **SU BRANCH / NON MERGE:** integrare preset, adapter, skill Codex e bootstrap isolato senza duplicare la piramide.
-- **DA VALIDARE:** regressione bootstrap, installazione reale della release pin, risoluzione preset e un primo caso di feature sostanziale approvata. Non rende obbligatorio SDD per tutti i fix; nessuna nuova feature gameplay.
+- **PROVATO su `b5e3370`:** regressione bootstrap 4/4 PASS, installazione reale della release pin e risoluzione preset PASS ([smoke](https://github.com/erykwest/CONQUER/actions/runs/49869958464)). **DA VALIDARE:** CI finale della [PR #347](https://github.com/erykwest/CONQUER/pull/347) dopo fix concurrency e primo caso di feature sostanziale approvata. Non rende obbligatorio SDD per tutti i fix; nessuna nuova feature gameplay.
 ## 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere
 
 - [x] Stendardi dei reggimenti sottovento (vento della mappa delle navi), qualunque sia la direzione del portatore; Lab e battaglia.
