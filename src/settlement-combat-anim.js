@@ -223,6 +223,9 @@
   // painted live, those figures cost far more. Stop after a rotation at scale 4, cold atlas, worst
   // frame: 963 ms with 6, 562 with 24, 244 with 64 (09/12).
   let TIER2_PAINTS_PER_FRAME=64;   // benchmark switch: _setTier2PaintsForTest
+  // Figures drawn with an older pose (stand-in) while the new one waits, summed over frames
+  // (__conquerPerf.figureStandIns; qa/perf/troop-ab.cjs prints it per frame).
+  const countStandIn=()=>{const p=window.__conquerPerf;if(p)p.figureStandIns=(p.figureStandIns||0)+1};
   function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
     const world=window.ConquerWorld3D;
     const magnify=motionMagnify();
@@ -256,11 +259,11 @@
       // WORKERS-W1: a figure that can keep its last card leaves the new pose to the tile worker
       // (ConquerWorld3D.paintLater) and keeps that card until the pose arrives, spending no budget. One
       // with no card at all is painted here as before (perfSwitch.tileWorkerAll: tests only).
-      else if((standIn||world.perfSwitch?.tileWorkerAll)&&world.paintLater?.(key,tile.job,2,tier)){if(!standIn)return false;key=last.key;tier=last.tier}
+      else if((standIn||world.perfSwitch?.tileWorkerAll)&&world.paintLater?.(key,tile.job,2,tier)){if(!standIn)return false;key=last.key;tier=last.tier;countStandIn()}
       else if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)&&(tier!==2||hi2Left>0)){
         budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--;if(tier===2)budget.hi2Left=hi2Left-1;
         planned.add(key+'@'+tier);
-      }else{world.prewarmFigures([{...tile,span:2,hires:tiers[0]}]);if(!standIn)return false;key=last.key;tier=last.tier}
+      }else{world.prewarmFigures([{...tile,span:2,hires:tiers[0]}]);if(!standIn)return false;key=last.key;tier=last.tier;countStandIn()}
     }
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);

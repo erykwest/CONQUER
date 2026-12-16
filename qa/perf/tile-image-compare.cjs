@@ -11,16 +11,17 @@
 // W1 (16/12): the arms as Canvas paths (ConquerHeraldryShapes.paintArms), outline STROKES wide, in the
 // caller's space (paths<w>) or in tile pixels (pathsDev<w>); each also against the canvas-only variant
 // (the same canvas, the SVG arms): what the paths alone change. TILE=128 for the 128 px tiles.
-// [MAX=12] [TILE=256] [STROKES=1,1.5] [VARIANT=raster320|raster1280|paths1.5|...] [OUT=<dir>] [ROOT=<checkout>] node qa/perf/tile-image-compare.cjs
+// VIEWS: the views of each pose (still, then a blow, alternating), S and SW by default.
+// [MAX=12] [TILE=256] [STROKES=1,1.5] [VIEWS=S,SW] [VARIANT=raster320|raster1280|paths1.5|...] [OUT=<dir>] [ROOT=<checkout>] node qa/perf/tile-image-compare.cjs
 const fs=require('node:fs'),path=require('node:path');
 const {open,startBattle,waitContact,pause}=require('./lib.cjs');
-const MAX=+(process.env.MAX||12),VARIANT=process.env.VARIANT||'raster1280',OUT=process.env.OUT||'',TILE=+(process.env.TILE||256),STROKES=(process.env.STROKES||'1,1.5').split(',').map(Number);
+const MAX=+(process.env.MAX||12),VARIANT=process.env.VARIANT||'raster1280',OUT=process.env.OUT||'',TILE=+(process.env.TILE||256),STROKES=(process.env.STROKES||'1,1.5').split(',').map(Number),VIEWS=(process.env.VIEWS||'S,SW').split(',');
 (async()=>{
   const h=await open();
   try{
     await startBattle(h.page,1,'on');await waitContact(h.page,true);await pause(1500);
     await h.page.waitForFunction(()=>ConquerWorld3D.atlasStats().hi.on,null,{timeout:30000});   // World 3D has drawn: the 128/256 px atlases are known
-    const out=await h.page.evaluate(async([MAX,VARIANT,T,STROKES])=>{
+    const out=await h.page.evaluate(async([MAX,VARIANT,T,STROKES,VIEWS])=>{
       State.clock.speed=0;
       const anim=ConquerCombatAnim,w3=ConquerWorld3D,look=window.ConquerCombatAppearance,spec=w3.tileSpec();
       // today: the page canvas and the SVG arms (perfSwitch.tileImage off); game: the tile as the game paints it now.
@@ -31,9 +32,10 @@ const MAX=+(process.env.MAX||12),VARIANT=process.env.VARIANT||'raster1280',OUT=p
         const hostile=State.combat.enemy.includes(u),base=u.kind==='archer'?'archer':'spearman',type=look?.typeOf(u,base)||base,k=(hostile?'enemy ':'')+type+(u.standardBearer?' (standard)':'');
         if(!groups.has(k))groups.set(k,{u,hostile,type,label:k})}
       const jobs=[];
-      for(const g of groups.values())for(const [view,attack] of [['S',0],['SW',.5]]){
+      const DEG={E:0,SE:45,S:90,SW:135,W:180,NW:225,N:270,NE:315};
+      for(const g of groups.values())for(const [view,attack] of VIEWS.map((v,i)=>[v,i%2?.5:0])){
         if(jobs.length>=MAX)break;
-        const livery=g.hostile?window.ConquerCombatRules?.liveryOf(g.u.faction||'dev_hostile'):null,a=view==='S'?Math.PI/2:Math.PI*.75;
+        const livery=g.hostile?window.ConquerCombatRules?.liveryOf(g.u.faction||'dev_hostile'):null,a=DEG[view]*Math.PI/180;
         const pose={dirX:Math.cos(a),dirY:Math.sin(a),attack,flash:0,ready:1,bob:0,fall:0,alpha:1,blood:0,spray:0,appearance:look?.lookOf(g.u)};
         const tile=anim._tileForTest(g.type,livery,pose,view,false);if(tile)jobs.push({tile,label:g.label+' · '+view+(attack?' colpo':'')});
       }
@@ -93,7 +95,7 @@ const MAX=+(process.env.MAX||12),VARIANT=process.env.VARIANT||'raster1280',OUT=p
       const tiles=jobs.length,pixels=tiles*T*T;
       w3.perfSwitch.tileImage=keepImage;
       return{tiles,pixels,stats,vsCanvas,gameVsPaths,labels:rows.map(r=>r.label),png:await url(comp),actual:await url(act)};
-    },[MAX,VARIANT,TILE,STROKES]);
+    },[MAX,VARIANT,TILE,STROKES,VIEWS]);
     console.log('poses',out.tiles,'('+TILE+' px):',out.labels.join(' | '));
     for(const [k,s] of Object.entries(out.stats)){const c=out.vsCanvas[k];console.log(' ',k.padEnd(13),'against today',(100*s.px/out.pixels).toFixed(3)+'%','max',s.max,'beyond 32:',s.over32,'px (',(s.over32/out.tiles).toFixed(1),'per pose) | against canvas only',(100*c.px/out.pixels).toFixed(3)+'%','max',c.max,'beyond 32:',(c.over32/out.tiles).toFixed(1),'per pose')}
     console.log('  the game now (perfSwitch.tileImage) against paths1.5: differing pixels',out.gameVsPaths.px,'max',out.gameVsPaths.max);

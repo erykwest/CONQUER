@@ -2512,8 +2512,9 @@
       const ms=performance.now()-t0;tw.stats.uploadMs+=ms;
       const p=perf();p.figureWorkerTilesUploaded=(p.figureWorkerTilesUploaded||0)+[...sent.values()].reduce((n,l)=>n+l.length,0);
       p.figureAtlasUploadMsTotal=(p.figureAtlasUploadMsTotal||0)+ms;
-      // The figures that stood in switch to their new cards at the next draw, also with the game paused.
-      if(typeof requestSceneDraw==='function')requestSceneDraw();
+      // The figures that stood in switch to their new cards at the next draw. Paused, that draw is asked
+      // for here; running, the loop draws anyway (a request would lift its adaptive cadence).
+      if(!(State.clock?.speed>0)&&typeof requestSceneDraw==='function')requestSceneDraw();
     }
     twIdle();
   }

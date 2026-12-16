@@ -87,37 +87,41 @@
   // outline has a fixed width on screen (vector-effect non-scaling-stroke): here strokeWidth is in
   // the units of g when paintArms is called, the caller's own space (see ARMS_STROKE).
   // The charge sources (heraldry-symbols.js) are whole sheets holding every charge: each charge keeps
-  // only the contours whose box meets its viewBox (plus a margin for the outline), as absolute path
-  // data. Under the nonzero rule a contour outside the viewBox fills nothing inside it, so the crop
-  // draws the same pixels as the whole sheet clipped, with a fraction of the path.
+  // only the contours whose box meets its viewBox (plus a margin for the outline). Under the nonzero
+  // rule a contour outside the viewBox fills nothing inside it, so the crop draws the same pixels as
+  // the whole sheet clipped, with a fraction of the path. Each kept contour is its own source text with
+  // only its start made absolute, at the single-precision point the browser's path parser reaches there
+  // (it adds relative coordinates in float): the same points to the bit (qa/tile-worker-browser.mjs).
   const ARMS_STROKE=1.5;
-  function absoluteContours(d){
-    const tok=d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g)||[];
-    const out=[];let i=0,cmd='',cx=0,cy=0,sx=0,sy=0,qx=0,qy=0,last='',cur=null;
-    const num=()=>+tok[i++];
+  function sheetContours(d){
+    const re=/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g,tok=[];let t;
+    while((t=re.exec(d)))tok.push([t[0],t.index]);
+    const f=Math.fround,isCmd=v=>/[a-zA-Z]/.test(v),out=[];
+    let i=0,cmd='',cx=0,cy=0,sx=0,sy=0,cur=null;
+    const num=()=>f(+tok[i++][0]);
     const box=(x,y)=>{if(x<cur.b[0])cur.b[0]=x;if(y<cur.b[1])cur.b[1]=y;if(x>cur.b[2])cur.b[2]=x;if(y>cur.b[3])cur.b[3]=y};
-    const open=(x,y)=>{cur={d:['M',x,y],b:[x,y,x,y]};out.push(cur)};
-    const seg=(c,...v)=>{if(!cur)open(cx0,cy0);cur.d.push(c,...v);for(let k=0;k+1<v.length;k+=2)box(v[k],v[k+1])};
-    let cx0=0,cy0=0;
     while(i<tok.length){
-      if(/[a-zA-Z]/.test(tok[i]))cmd=tok[i++];
+      if(isCmd(tok[i][0]))cmd=tok[i++][0];
       else if(!cmd)return null;
-      const rel=cmd===cmd.toLowerCase(),C=cmd.toUpperCase(),ox=rel?cx:0,oy=rel?cy:0;
-      cx0=cx;cy0=cy;
-      if(C==='Z'){if(cur)cur.d.push('Z');cx=sx;cy=sy;cur=null;last='Z';continue}
-      if(C==='M'){cx=ox+num();cy=oy+num();sx=cx;sy=cy;open(cx,cy);cmd=rel?'l':'L';last='M';continue}
-      if(C==='L'){cx=ox+num();cy=oy+num();seg('L',cx,cy)}
-      else if(C==='H'){cx=ox+num();seg('L',cx,cy)}
-      else if(C==='V'){cy=oy+num();seg('L',cx,cy)}
-      else if(C==='C'){const x1=ox+num(),y1=oy+num(),x2=ox+num(),y2=oy+num();cx=ox+num();cy=oy+num();seg('C',x1,y1,x2,y2,cx,cy);qx=x2;qy=y2}
-      else if(C==='S'){const x1=last==='C'?2*cx0-qx:cx0,y1=last==='C'?2*cy0-qy:cy0,x2=ox+num(),y2=oy+num();cx=ox+num();cy=oy+num();seg('C',x1,y1,x2,y2,cx,cy);qx=x2;qy=y2}
-      else if(C==='Q'){const x1=ox+num(),y1=oy+num();cx=ox+num();cy=oy+num();seg('Q',x1,y1,cx,cy);qx=x1;qy=y1}
-      else if(C==='T'){const x1=last==='Q'?2*cx0-qx:cx0,y1=last==='Q'?2*cy0-qy:cy0;cx=ox+num();cy=oy+num();seg('Q',x1,y1,cx,cy);qx=x1;qy=y1}
-      else return null;   // arcs: not in the sources; the caller falls back to the whole sheet
+      const rel=cmd===cmd.toLowerCase(),C=cmd.toUpperCase(),ox=cx,oy=cy;
+      const pt=()=>{const x=num(),y=num();return rel?[f(x+ox),f(y+oy)]:[x,y]};
+      if(C==='Z'){if(!cur)return null;cur.end=tok[i-1][1]+1;cx=sx;cy=sy;cur=null;continue}
+      if(C==='M'){
+        if(cur)return null;   // a contour left open: the whole sheet
+        [cx,cy]=pt();sx=cx;sy=cy;
+        cur={start:[cx,cy],from:i<tok.length?tok[i][1]:d.length,implicit:i<tok.length&&!isCmd(tok[i][0]),b:[cx,cy,cx,cy]};
+        out.push(cur);cmd=rel?'l':'L';continue;
+      }
+      if(!cur)return null;   // drawing after a close without a move: the whole sheet
+      const n={L:1,C:3,S:2,Q:2,T:1}[C];
+      if(n){for(let k=0;k<n;k++){const q=pt();box(q[0],q[1]);if(k===n-1)[cx,cy]=q}}
+      else if(C==='H'){const x=num();cx=rel?f(x+ox):x;box(cx,cy)}
+      else if(C==='V'){const y=num();cy=rel?f(y+oy):y;box(cx,cy)}
+      else return null;   // arcs: not in the sources
       if(!Number.isFinite(cx)||!Number.isFinite(cy))return null;
-      last=C==='S'?'C':C==='T'?'Q':C;
     }
-    return out;
+    if(cur)return null;
+    return out.map(c=>({b:c.b,d:'M'+c.start[0]+' '+c.start[1]+(c.implicit?'l':'')+d.slice(c.from,c.end)}));
   }
   const charges=new Map();
   // The cropped charge of a symbol, a Path2D in its source's coordinates, with its viewBox (null: none).
@@ -126,10 +130,11 @@
     const sym=(window.CONQUER_HERALDRY_SYMBOLS||[]).find(s=>s.id===id),src=sym&&window.CONQUER_HERALDRY_SOURCES?.[sym.source];
     let entry=null;
     if(src?.path&&Array.isArray(sym.viewBox)&&sym.viewBox.length===4&&typeof Path2D!=='undefined'){
-      const [bx,by,bw,bh]=sym.viewBox,m=.5*Math.max(bw,bh),list=absoluteContours(src.path);
+      const [bx,by,bw,bh]=sym.viewBox,m=.5*Math.max(bw,bh),list=sheetContours(src.path);
       const keep=list?list.filter(c=>c.b[2]>=bx-m&&c.b[0]<=bx+bw+m&&c.b[3]>=by-m&&c.b[1]<=by+bh+m):null;
-      const d=keep?keep.map(c=>c.d.join(' ')).join(' '):src.path;
-      entry={path:new Path2D(d),d,viewBox:sym.viewBox,contours:keep?keep.length:-1,of:list?list.length:-1};
+      const d=keep?keep.map(c=>c.d).join(''):src.path;
+      // cut: the contours left out (qa/tile-worker-browser.mjs checks that they paint nothing inside).
+      entry={path:new Path2D(d),d,viewBox:sym.viewBox,contours:keep?keep.length:-1,of:list?list.length:-1,cut:()=>list?list.filter(c=>!keep.includes(c)).map(c=>c.d).join(''):''};
     }
     charges.set(id,entry);return entry;
   }

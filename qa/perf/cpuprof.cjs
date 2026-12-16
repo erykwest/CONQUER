@@ -2,7 +2,7 @@
 // Main-thread CPU profile of the CAMPAL battle with every regiment scaled by <factor> (lib.cjs), after
 // first contact: 5 s wide still + 5 s close rotation. Self and inclusive ms per second, by function and
 // by module. [SET='<js using on>' ON=1|0] applies a perf switch before profiling (see troop-ab.cjs).
-// [HOLD=1 steady melee, see lib.cjs] [ROOT=<checkout>] [FOG=on|off|keep] node qa/perf/cpuprof.cjs <factor>
+// [HOLD=1 steady melee, see lib.cjs] [ROOT=<checkout>] [FOG=on|off|keep] [CALLERS=<function>] node qa/perf/cpuprof.cjs <factor>
 const {open,startBattle,waitContact,installSegments}=require('./lib.cjs');
 const FACTOR=+(process.argv[2]||2),FOG=process.env.FOG||'keep',SET=process.env.SET||'',ON=process.env.ON!=='0';
 (async()=>{
@@ -31,6 +31,10 @@ const FACTOR=+(process.argv[2]||2),FOG=process.env.FOG||'keep',SET=process.env.S
     console.log('--- self by module');console.log(top(modSelf,18));
     console.log('--- self by function');console.log(top(self,30));
     console.log('--- inclusive by function');console.log(top(incl,50));
+    // CALLERS=<name>: the self time of that function by its caller, two levels up (who still pays it).
+    if(process.env.CALLERS){const by=new Map();profile.samples.forEach((id,i)=>{const n=byId.get(id);if(!key(n).startsWith(process.env.CALLERS))return;
+      const p1=parent.get(id),p2=p1!==undefined?parent.get(p1):undefined,k=(p1!==undefined?key(byId.get(p1)):'?')+' <- '+(p2!==undefined?key(byId.get(p2)):'?');by.set(k,(by.get(k)||0)+(profile.timeDeltas[i]||0)/1000)});
+      console.log('--- '+process.env.CALLERS+' by caller');console.log(top(by,12))}
     console.log('ERRORS',JSON.stringify(h.errors.slice(0,3)).slice(0,300));
   }finally{await h.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
