@@ -3,7 +3,8 @@
 // The CAMPAL battle (lib.cjs, HOLD) after first contact. Poses of real men (types, looks, liveries of
 // both sides) in 8 views, still / guard / blow / full blow / fallen, become tile jobs
 // (ConquerCombatAnim._tileForTest). Each tile is painted on the main thread as the atlas paints it
-// (ConquerWorld3D._paintTileForTest: 128 px and 256 px) and in the worker; the RGBA pixels are compared.
+// (ConquerWorld3D._paintTileForTest: 128 px and 256 px; since W1 on an OffscreenCanvas with the arms as
+// Canvas paths, perfSwitch.tileImage) and in the worker; the RGBA pixels are compared.
 // Then a burst of worker painting is traced: the GPU process must not get busier than at rest (the
 // worker's canvas rasterizes on the CPU, not in the GPU process).
 // Prints: tiles, identical / differing (by type, the largest channel difference), main-thread ms per tile,
@@ -46,18 +47,12 @@ const FACTOR=+(process.argv[2]||1),MAX=+(process.env.MAX||400),FOG=process.env.F
       const ref=new Map();let mainMs=0;
       for(const hires of [1,2])for(const j of jobs){const t0=performance.now();const r=w3._paintTileForTest(j.tile.paint,hires,2);mainMs+=performance.now()-t0;ref.set(j.tile.key+'@'+hires,r)}
       let offMs=0;for(const hires of [1,2])for(const j of jobs){const r=ref.get(j.tile.key+'@'+hires);const t0=performance.now();offRef.set(j.tile.key+'@'+hires,paintOff(j.tile.paint,r.T,r.staged));offMs+=performance.now()-t0}
-      // Worker: same scripts (page ?v=), the page's constants and helpers, the heraldry raster.
-      const src=name=>[...document.scripts].map(s=>s.src).find(s=>s.includes('/src/'+name+'?')||s.endsWith('/src/'+name));
-      const scripts=['settlement-util.js','settlement-wardrobe.js','heraldry-shapes.js','settlement-population-figures.js','settlement-combat-appearance.js','settlement-combat-anim.js'].map(src);
-      const values={devicePixelRatio:window.devicePixelRatio};for(const n of ['U','VILLAGER_SKIN','HAIR_COLORS','REIGN_COLOR_1','REIGN_COLOR_2','REIGN_COLOR_1_DARK','REIGN_COLOR_2_DARK']){try{values[n]=(0,eval)(n)}catch{}}
-      const fns={};for(const n of ['peasantHash','biomeHash','villagerHair','hashString']){try{const f=(0,eval)(n);if(typeof f==='function')fns[n]=f.toString()}catch{}}
-      const returns={};for(const n of ['unitHelmet','unitShield']){try{const f=(0,eval)(n);if(typeof f==='function')returns[n]=f()}catch{}}
-      const state={view:{...State.view},heraldry:State.heraldry,policies:State.policies,clock:{...State.clock},seed:State.seed,biome:State.biome};
-      const img=window.__conquerHeraldryCanvas?.image?.(),heraldry=img?await createImageBitmap(img):null;
-      const workerUrl=src('figure-tile-worker.js')||'/src/figure-tile-worker.js';
-      const w=new Worker(workerUrl);
+      // Worker: the game's own init message (ConquerWorld3D._tileWorkerInitForTest: painter scripts at the
+      // page's ?v=, constants, helpers, arms as Canvas paths since W1).
+      const init=w3._tileWorkerInitForTest(),scripts=init.message.scripts,heraldry='paths';
+      const w=new Worker(init.url);
       const call=(msg,transfer=[])=>new Promise((res,rej)=>{w.onmessage=e=>e.data.type==='error'?rej(Error(e.data.message)):res(e.data);w.postMessage(msg,transfer)});
-      await call({type:'init',scripts,values,fns,returns,state,spec:w3.tileSpec(),heraldry},heraldry?[heraldry]:[]);
+      await call(init.message);
       const compare=[],byType={},dumps=[];let sameAsOff=0,offVsHtml=0;const offDiffByType={};let pxDiff=0,pxMax=0,pxTotal=0,bigPx=0;let workerMs=0,rt=0;
       for(const hires of [1,2]){
         const batch=jobs.map(j=>{const r=ref.get(j.tile.key+'@'+hires);return{key:j.tile.key,T:r.T,span:2,clip:r.staged,job:j.tile.job}});
@@ -78,10 +73,10 @@ const FACTOR=+(process.argv[2]||1),MAX=+(process.env.MAX||400),FOG=process.env.F
     },MAX);
     await h.browser.stopTracing();
     const gpu=await gpuBusy(tf);try{fs.unlinkSync(tf)}catch{}
-    console.log('factor',FACTOR,'soldiers',setup.soldiers,'| jobs',out.jobs,'| scripts',out.scripts,'| heraldry raster',out.heraldry);
+    console.log('factor',FACTOR,'soldiers',setup.soldiers,'| jobs',out.jobs,'| scripts',out.scripts,'| arms',out.heraldry);
     console.log('  tiles compared',out.tiles,'(128 and 256 px) | identical',out.identical,'| differing',out.tiles-out.identical);
-    console.log('  worker tiles identical to the main thread painting on an OffscreenCanvas:',out.sameAsOff,'of',out.tiles,'| main OffscreenCanvas vs main page canvas: differing',out.offVsHtml,'| main OffscreenCanvas ms per tile',(out.offMs/out.tiles).toFixed(2),'| still differing by type',JSON.stringify(out.offDiffByType));
-    console.log('  page canvas vs OffscreenCanvas on the main thread: pixels differing',(100*out.pxDiff/out.pxTotal).toFixed(3)+'% of all tile pixels, largest difference',out.pxMax,'levels,',out.bigPx,'pixels beyond 32 levels');
+    console.log('  worker tiles identical to the main thread on an OffscreenCanvas with the SVG arms (before W1):',out.sameAsOff,'of',out.tiles,'| game tile vs that: differing',out.offVsHtml,'| ms per tile',(out.offMs/out.tiles).toFixed(2),'| differing by type',JSON.stringify(out.offDiffByType));
+    console.log('  game tile (perfSwitch.tileImage) vs OffscreenCanvas with the SVG arms: pixels differing',(100*out.pxDiff/out.pxTotal).toFixed(3)+'% of all tile pixels, largest difference',out.pxMax,'levels,',out.bigPx,'pixels beyond 32 levels');
     for(const [t,s] of Object.entries(out.byType))console.log('   ',t.padEnd(12),'tiles',s.tiles,'differing',s.differ,s.differ?'(largest channel difference '+s.max+')':'');
     console.log('  ms per tile: main thread (paint + read)',(out.mainMs/out.tiles).toFixed(2),'| worker (paint)',(out.workerMs/out.tiles).toFixed(2),'| batch round trip',out.rt.toFixed(0),'ms for',out.tiles,'tiles');
     console.log('  GPU process busy: 2 s at rest',gpu(0).toFixed(0),'ms | worker burst',out.burstTiles,'tiles of 256 px in',out.burst.toFixed(0),'ms:',gpu(1).toFixed(0),'ms busy');

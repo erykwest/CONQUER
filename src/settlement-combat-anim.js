@@ -253,6 +253,10 @@
       // paint (World3D paints a key once per frame); before, each of them spent the budget again.
       const hi2Left=budget?.hi2Left??TIER2_PAINTS_PER_FRAME,planned=budget?(budget.planned||(budget.planned=new Set())):null;
       if(planned?.has(key+'@'+tier)){/* painted for another figure this frame */}
+      // WORKERS-W1: a figure that can keep its last card leaves the new pose to the tile worker
+      // (ConquerWorld3D.paintLater) and keeps that card until the pose arrives, spending no budget. One
+      // with no card at all is painted here as before (perfSwitch.tileWorkerAll: tests only).
+      else if((standIn||world.perfSwitch?.tileWorkerAll)&&world.paintLater?.(key,tile.job,2,tier)){if(!standIn)return false;key=last.key;tier=last.tier}
       else if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)&&(tier!==2||hi2Left>0)){
         budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--;if(tier===2)budget.hi2Left=hi2Left-1;
         planned.add(key+'@'+tier);

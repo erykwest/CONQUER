@@ -78,5 +78,82 @@
     if(id==='cross')return Math.abs(x-50)<11||Math.abs(y-50)<11;
     return false;
   }
-  window.ConquerHeraldryShapes=Object.freeze({DEFAULT,PATTERNS,sample});
+  // ---- The arms as Canvas paths (WORKERS-W1, 16/12/2026) ----
+  // A soldier pose tile is painted on the main thread or in a tile worker (src/figure-tile-worker.js),
+  // where an SVG image cannot be decoded; both draw the arms with these paths, so the two tiles are
+  // the same to the pixel. The layout is the SVG rectangle of settlement-heraldry.js: a 160x100 box,
+  // the field stretched 1.6:1, the charge in a 66x66 box at (47,17), its viewBox fitted "meet" and
+  // cropped (overflow hidden), filled with c3 and outlined with c4 (round joins and caps). The SVG's
+  // outline has a fixed width on screen (vector-effect non-scaling-stroke): here strokeWidth is in
+  // the units of g when paintArms is called, the caller's own space (see ARMS_STROKE).
+  // The charge sources (heraldry-symbols.js) are whole sheets holding every charge: each charge keeps
+  // only the contours whose box meets its viewBox (plus a margin for the outline), as absolute path
+  // data. Under the nonzero rule a contour outside the viewBox fills nothing inside it, so the crop
+  // draws the same pixels as the whole sheet clipped, with a fraction of the path.
+  const ARMS_STROKE=1.5;
+  function absoluteContours(d){
+    const tok=d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g)||[];
+    const out=[];let i=0,cmd='',cx=0,cy=0,sx=0,sy=0,qx=0,qy=0,last='',cur=null;
+    const num=()=>+tok[i++];
+    const box=(x,y)=>{if(x<cur.b[0])cur.b[0]=x;if(y<cur.b[1])cur.b[1]=y;if(x>cur.b[2])cur.b[2]=x;if(y>cur.b[3])cur.b[3]=y};
+    const open=(x,y)=>{cur={d:['M',x,y],b:[x,y,x,y]};out.push(cur)};
+    const seg=(c,...v)=>{if(!cur)open(cx0,cy0);cur.d.push(c,...v);for(let k=0;k+1<v.length;k+=2)box(v[k],v[k+1])};
+    let cx0=0,cy0=0;
+    while(i<tok.length){
+      if(/[a-zA-Z]/.test(tok[i]))cmd=tok[i++];
+      else if(!cmd)return null;
+      const rel=cmd===cmd.toLowerCase(),C=cmd.toUpperCase(),ox=rel?cx:0,oy=rel?cy:0;
+      cx0=cx;cy0=cy;
+      if(C==='Z'){if(cur)cur.d.push('Z');cx=sx;cy=sy;cur=null;last='Z';continue}
+      if(C==='M'){cx=ox+num();cy=oy+num();sx=cx;sy=cy;open(cx,cy);cmd=rel?'l':'L';last='M';continue}
+      if(C==='L'){cx=ox+num();cy=oy+num();seg('L',cx,cy)}
+      else if(C==='H'){cx=ox+num();seg('L',cx,cy)}
+      else if(C==='V'){cy=oy+num();seg('L',cx,cy)}
+      else if(C==='C'){const x1=ox+num(),y1=oy+num(),x2=ox+num(),y2=oy+num();cx=ox+num();cy=oy+num();seg('C',x1,y1,x2,y2,cx,cy);qx=x2;qy=y2}
+      else if(C==='S'){const x1=last==='C'?2*cx0-qx:cx0,y1=last==='C'?2*cy0-qy:cy0,x2=ox+num(),y2=oy+num();cx=ox+num();cy=oy+num();seg('C',x1,y1,x2,y2,cx,cy);qx=x2;qy=y2}
+      else if(C==='Q'){const x1=ox+num(),y1=oy+num();cx=ox+num();cy=oy+num();seg('Q',x1,y1,cx,cy);qx=x1;qy=y1}
+      else if(C==='T'){const x1=last==='Q'?2*cx0-qx:cx0,y1=last==='Q'?2*cy0-qy:cy0;cx=ox+num();cy=oy+num();seg('Q',x1,y1,cx,cy);qx=x1;qy=y1}
+      else return null;   // arcs: not in the sources; the caller falls back to the whole sheet
+      if(!Number.isFinite(cx)||!Number.isFinite(cy))return null;
+      last=C==='S'?'C':C==='T'?'Q':C;
+    }
+    return out;
+  }
+  const charges=new Map();
+  // The cropped charge of a symbol, a Path2D in its source's coordinates, with its viewBox (null: none).
+  function chargePath(id){
+    if(charges.has(id))return charges.get(id);
+    const sym=(window.CONQUER_HERALDRY_SYMBOLS||[]).find(s=>s.id===id),src=sym&&window.CONQUER_HERALDRY_SOURCES?.[sym.source];
+    let entry=null;
+    if(src?.path&&Array.isArray(sym.viewBox)&&sym.viewBox.length===4&&typeof Path2D!=='undefined'){
+      const [bx,by,bw,bh]=sym.viewBox,m=.5*Math.max(bw,bh),list=absoluteContours(src.path);
+      const keep=list?list.filter(c=>c.b[2]>=bx-m&&c.b[0]<=bx+bw+m&&c.b[3]>=by-m&&c.b[1]<=by+bh+m):null;
+      const d=keep?keep.map(c=>c.d.join(' ')).join(' '):src.path;
+      entry={path:new Path2D(d),d,viewBox:sym.viewBox,contours:keep?keep.length:-1,of:list?list.length:-1};
+    }
+    charges.set(id,entry);return entry;
+  }
+  // The arms h ({pattern,c1..c4,symbol}) into the box (x, y, w, hh) of g, where drawImage would put
+  // the SVG rectangle.
+  function paintArms(g,x,y,w,hh,h,strokeWidth=ARMS_STROKE){
+    h={...DEFAULT,...(h||{})};
+    g.save();
+    try{
+      g.translate(x,y);g.scale(w/160,hh/100);
+      g.save();g.scale(1.6,1);g.fillStyle=h.c2;g.fillRect(0,0,100,100);
+      const field=PATTERNS[h.pattern];if(field){g.fillStyle=h.c1;g.fill(path2d(field))}
+      g.restore();
+      const charge=chargePath(h.symbol);
+      if(charge){
+        const [bx,by,bw,bh]=charge.viewBox,s=Math.min(66/bw,66/bh),ox=47+(66-bw*s)/2-bx*s,oy=17+(66-bh*s)/2-by*s;
+        g.beginPath();g.rect(47,17,66,66);g.clip();
+        // The charge mapped into the caller's space, drawn there: its outline is strokeWidth wide in it.
+        const p=new Path2D();p.addPath(charge.path,new DOMMatrix([w/160*s,0,0,hh/100*s,x+w/160*ox,y+hh/100*oy]));
+        g.scale(160/w,100/hh);g.translate(-x,-y);
+        g.fillStyle=h.c3;g.fill(p);
+        g.strokeStyle=h.c4;g.lineWidth=strokeWidth;g.lineJoin='round';g.lineCap='round';g.stroke(p);
+      }
+    }finally{g.restore()}
+  }
+  window.ConquerHeraldryShapes=Object.freeze({DEFAULT,PATTERNS,sample,paintArms,chargePath,ARMS_STROKE});
 })();
