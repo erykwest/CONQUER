@@ -21,6 +21,8 @@
 
 **Nuovo filone MARCH (30/10/2026):** [specifica modalità attacco](../march.md). Skeleton su branch feature/march-skeleton: prototipo locale su fixture, non world map/feudi integrati. Il ritiro lascia danni e bottino persistenti nello scenario, la conquista è volontaria.
 
+**Filone P2 WORLD (PRD #333, 15/12/2026):** motore di campagna #334 → [docs/campaign.md](../campaign.md), su branch `feature/campaign-engine` (non in main). Seguono #335–#340.
+
 
 > **Riferimento tecnico corrente: 30/10/2026, `main` `cf569992` — [AUDIT-2026-10-30](AUDIT-2026-10-30.md)**. Riconcilia 53 branch e 3 PR ancora aperte (#109/#110/#111), **15 core Builder su 23**, PR #98–108 economiche, #103 pannelli MERGED. Le note del 21/22/23 ottobre sono **snapshot storici**, non stato live. Usare [STATUS](STATUS.md), [BACKLOG](BACKLOG.md) e [ROADMAP](ROADMAP.md) aggiornati prima di proporre nuovo lavoro.
 

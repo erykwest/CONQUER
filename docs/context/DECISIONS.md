@@ -1,5 +1,12 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-CAMPAIGN-261215 — Motore di campagna: stato autorevole del mondo per la partita (15/12/2026)
+
+- **DECISO dal product owner nel PRD #333 (15/12/2026):** il motore di campagna è lo **stato autorevole del mondo per la partita**. È puro e deterministico, evoluzione di MARCH (lo skeleton V0 resta invariato), con stato JSON versionato, RNG con seme salvato nello stato e un unico oggetto di bilanciamento. Si vince quando la fazione avversaria non possiede più insediamenti; la conquista non è mai automatica: il proprietario cambia solo con `transferSettlement`, che chiamerà l'annessione volontaria di #336.
+- **PROPOSTA TECNICA #334, da confermare:** distanza in leghe intere e costo per lega secondo il terreno; 40/80 punti al giorno per fanteria/cavalleria (rapporti D-WORLD-SPEED-261115 vincolanti, scala assoluta APERTA; carri 60 definiti ma non usati); l'esercito procede al passo del reggimento più lento; un allarme per invasione distinta, emesso subito come evento (il messaggero non è simulato nella P2 locale); movimento giornaliero in due passi, indipendente dall'ordine degli eserciti: un esercito si ferma solo entrando in una regione tenuta tutto il giorno da un esercito ostile (chi si muove lo stesso giorno non ferma nessuno), poi stallo senza perdite fino a #335; limiti di grandezza (override, uomini per reggimento, scorte) perché ogni descrittore accettato produca una partita valida; nello stato solo override scalari della configurazione (le tabelle seguono il codice, compromesso da rivedere per il server WORLD-08); 2 fazioni in v1; un esercito mangia prima dal granaio del proprio insediamento, poi dalle provviste.
+- **APERTO:** produzione delle scorte o rendita; tempo di arruolamento; consumo delle guarnigioni; carri 1,5× nei convogli; più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità (voci in [BACKLOG](BACKLOG.md), CAMPAIGN-01).
+- **STATO:** codice su branch `feature/campaign-engine`, non in main. Specifica: [docs/campaign.md](../campaign.md).
+
 ## D-STANDARDS-261214 — Stendardi dei reggimenti: forme, icone e arme nemiche (14/12/2026)
 
 - **DECISO dal product owner (14/12/2026):** confermata la colonna A della tavola degli stendardi del 09/12 e, per i nemici, l'opzione E2.
