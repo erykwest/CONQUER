@@ -2395,10 +2395,12 @@
   // Still painted here, within the frame budget: figures with no card at all (the dying among them),
   // so the first scene too. epoch: what the worker paints with (arms, kingdom helmet and shield,
   // policies) is sent again when it changes; tiles painted with the old one are dropped.
-  const TW_CHUNK=12,TW_RING=4096;
+  // TW_MAX_PENDING: poses in flight at most; past it a figure keeps its card and asks again next frame
+  // (no paint here, no queue of poses that may be stale by the time the worker reaches them).
+  const TW_CHUNK=12,TW_RING=4096,TW_MAX_PENDING=256;
   const tw={worker:null,state:'off',epoch:0,env:'',mode:null,queue:[],pending:new Map(),frame:0,errors:0,waiters:[],
     stats:null};
-  function twResetStats(){tw.stats={requested:0,arrived:0,dropped:0,batches:0,uploadMs:0,maxPending:0,delayFrames:[],delayMs:[]}}
+  function twResetStats(){tw.stats={requested:0,arrived:0,dropped:0,busy:0,batches:0,uploadMs:0,maxPending:0,delayFrames:[],delayMs:[]}}
   twResetStats();
   const pageValue=n=>{try{return(0,eval)(n)}catch{return undefined}};   // page constants and helpers (const/function)
   function workerEnv(){
@@ -2447,6 +2449,7 @@
     if(A.map.has(k)||tw.pending.has(pk))return true;
     if(tw.state==='off')startTileWorker();
     if(tw.state==='failed')return false;
+    if(tw.pending.size>=TW_MAX_PENDING){tw.stats.busy++;return true}
     tw.pending.set(pk,{A,frame:tw.frame,t:performance.now()});
     tw.queue.push({pk,key:k,T:A.tile,span,clip:true,job});
     tw.stats.requested++;if(tw.pending.size>tw.stats.maxPending)tw.stats.maxPending=tw.pending.size;
@@ -2529,7 +2532,7 @@
   function tileWorkerStats(reset=false){
     const q=(a,f)=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);return+s[Math.min(s.length-1,Math.floor(f*s.length))].toFixed(1)};
     const st=tw.stats,out={state:tw.state,on:!!perfSwitch.tileWorker,requested:st.requested,arrived:st.arrived,dropped:st.dropped,batches:st.batches,
-      pending:tw.pending.size,queued:tw.queue.length,maxPending:st.maxPending,errors:tw.errors,uploadMs:+st.uploadMs.toFixed(1),
+      pending:tw.pending.size,queued:tw.queue.length,maxPending:st.maxPending,busy:st.busy,errors:tw.errors,uploadMs:+st.uploadMs.toFixed(1),
       delayFrames:{p50:q(st.delayFrames,.5),p90:q(st.delayFrames,.9),max:q(st.delayFrames,1),mean:st.delayFrames.length?+(st.delayFrames.reduce((a,b)=>a+b,0)/st.delayFrames.length).toFixed(2):null},
       delayMs:{p50:q(st.delayMs,.5),p90:q(st.delayMs,.9),max:q(st.delayMs,1)}};
     if(reset)twResetStats();

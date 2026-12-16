@@ -1,4 +1,14 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-16 — WORKERS-W1 · Le pose dei soldati dipinte da un worker nel gioco (`perf/worker-tiles`, NON MERGE)
+
+- **Cosa cambia nel gioco:**
+  - un fante che ha già una carta lascia la posa nuova al worker delle tile e la mostra quando arriva, di solito al frame dopo;
+  - il thread principale non dipinge e non legge più quei pixel;
+  - dietro gli interruttori `ConquerWorld3D.perfSwitch.tileImage` e `tileWorker`, accesi.
+- **Immagine:** con l'OK del product owner (16/12), le tile da 128 e 256 px si dipingono su `OffscreenCanvas` e lo stemma del regno è in percorsi Canvas: il leone resta crema. Il worker dà le stesse tile al pixel.
+- **Prove:** test nuovo `qa/tile-worker-browser.mjs` nel job browser di `main-fixes`; blocco W1 in `combat-anim-regression`.
+- **Documenti:** BACKLOG con W2 e due proposte da approvare (W1b, bordo delle carte). ROADMAP e DECISIONS invariate: le due scelte sull'immagine sono registrate nella voce STATUS.
+
 ### 2026-12-16 — WORKERS-W0 · Pilota della pittura delle pose dei soldati in un worker (`perf/worker-tiles`, NON MERGE)
 
 - **Cosa fa il pilota:** un worker carica i pittori delle figure del gioco e dipinge le pose dei soldati su un `OffscreenCanvas` su CPU. Il gioco non lo usa ancora.

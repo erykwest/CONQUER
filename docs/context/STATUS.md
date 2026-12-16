@@ -1,4 +1,41 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-16 — WORKERS-W1: le pose dei soldati dipinte da un worker nel gioco (`perf/worker-tiles`, NON MERGE)
+
+- **Perché:** dopo il pilota W0, il gioco usa davvero il worker. Una figura che ha già una carta lascia al worker la posa nuova e tiene la carta finché la posa non arriva; il thread principale non dipinge e non legge più quei pixel.
+- **Decisioni del product owner (16/12):**
+  - **stemma «crema, in percorsi Canvas»:** lo stemma del regno sulle pose è disegnato con percorsi Canvas, perché nel worker uno SVG non si può decodificare. Il contorno è di 1,5 nello spazio del chiamante, come il `non-scaling-stroke` dello SVG, e il leone resta crema come oggi. Cambio approvato dopo il confronto con 16 pose reali (`qa/perf/tile-image-compare.cjs`):
+    - viste S e SO, contro lo SVG: a 256 px 0,12% dei pixel, al massimo 31 livelli, nessuno oltre 32; a 128 px 0,41%, ~3 pixel per posa oltre 32, solo sui bordi;
+    - verificate dopo l'approvazione anche le viste O ed E, a 256 px: 0,020% dei pixel contro lo stesso canvas con lo SVG, al massimo 42 livelli, 0,3 pixel per posa oltre 32;
+    - il contorno in pixel della tile, invece che nello spazio del chiamante, era peggiore (5,9 pixel per posa oltre 32);
+  - **cambio di canvas approvato:** le tile da 128 e 256 px si dipingono su `OffscreenCanvas` anche sul thread principale (antialias diverso sullo 0,09% dei pixel, al massimo 26 livelli).
+  - Castello, porte, Mastio, pagine di zoom e figure dipinte dal vivo restano sullo SVG.
+- **CODICE:**
+  - `src/heraldry-shapes.js`, `paintArms`: lo stesso schema del rettangolo SVG (campo 1,6:1, carica in un riquadro 66×66 ritagliato). Ogni carica tiene solo i contorni del foglio sorgente vicini al suo riquadro (5–22 su 32–39). Ogni contorno tenuto è il suo testo originale, con la sola partenza resa assoluta in float come la calcola il parser del browser: stessi punti al bit.
+  - `src/settlement-world3d.js`:
+    - `perfSwitch.tileImage`: atlanti da 128 e 256 px su `OffscreenCanvas`, stemma a percorsi;
+    - `perfSwitch.tileWorker`, che richiede `tileImage`: `paintLater` mette in coda la posa e i lotti di 12 partono a fine frame;
+    - all'arrivo, lo slot si prende in quel momento e i pixel vanno nella texture con `texSubImage2D`, poi le mip sulla GPU come la striscia;
+    - un'epoca scarta le pose dipinte con stemma, elmo, scudo o politiche vecchi; al più 256 pose in volo;
+    - contatori e ritardo delle pose (`tileWorkerStats`), `tileWorkerIdle` per i test;
+    - `tileWorkerAll` e `tileWorkerLocal` solo per i test.
+  - `src/figure-tile-worker.js`: stemma a percorsi (carica anche `heraldry-symbols.js`), messaggio `state`, epoca e orologio per lotto.
+  - `src/settlement-combat-anim.js`, `queueFigure`: chi può tenere la sua carta passa la posa al worker senza spendere budget; contatore delle pose vecchie mostrate (`__conquerPerf.figureStandIns`).
+- **Resta sul thread principale, come prima:**
+  - le figure senza nessuna carta: la prima scena, chi entra in vista;
+  - i morenti;
+  - la camera ferma dopo uno zoom: la tile da 256 px manca e una carta da 128 a riposo non fa da controfigura (regola esistente sul dettaglio);
+  - i cavalieri (W2);
+  - l'atlante da 64 px, sulle GPU senza texture da 8192, che a volte si invia intero dal suo canvas.
+- **Immagine:**
+  - **tile:** `tile-worker-probe`, 320 tile (160 pose reali × 128 e 256 px), tile del worker identiche al pixel a quelle del gioco, senza `CPU_CANVAS`.
+  - **`pixel-ab`, battaglia a camera ferma** (490 uomini; viste larga, vicina, ruotata e dall'alto), confrontando ogni posa ridipinta dal worker con lo stesso percorso dipinto sul thread principale (`tileWorkerLocal`): **0 pixel diversi** in tutte le viste, esclusa l'ultima riga del canvas.
+  - **Contro il percorso sincrono:** differenze solo sul bordo delle carte (173–1433 pixel, al massimo 65 livelli). Senza nessun worker, il percorso sincrono contro quello locale asincrono dà le stesse differenze (283–1004 pixel, al massimo 21 livelli). Vengono dall'ordine degli slot nell'atlante: il filtro lineare legge la tile vicina sul bordo. Con il gioco in corso lo stesso accade già a ogni sfratto di slot.
+- **Misure (A/B a coppie alternate, `HOLD=1`, nebbia accesa, carico della macchina registrato prima di ogni prova):** vedi sotto, sezione «Misure finali».
+- **Prove:**
+  - suite del combattimento (47 test) PASS, con un blocco W1 nuovo in `combat-anim-regression`;
+  - `qa/tile-worker-browser.mjs` (nuovo, nel job browser di `main-fixes`) PASS: i contorni scartati non disegnano nulla, tile del worker identiche a 128 e 256 px, battaglia identica al pixel a scala 1,6 e 6;
+  - `runtime-integrity` e `hardening` (16 test), `mastio-drape-3d`, `heraldic-standards` PASS.
+
 ### 2026-12-16 — WORKERS-W0: pilota della pittura delle pose dei soldati in un worker (`perf/worker-tiles`, NON MERGE)
 
 - **Perché:** dopo MAIN-THREAD-LOAD la voce più grande rimasta sul thread principale sono le pose nuove dei soldati (pittura, lettura dei pixel e invio alla texture): 170–310 ms/s a 980–1960 uomini, 58–73 tile nuove al secondo, misurate su una macchina carica. Decisione D-GPU-COMPUTE-261215: si procede sui worker.
