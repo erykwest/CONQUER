@@ -115,6 +115,24 @@
   // CAMPAL melee (STATUS 2026-12-14). Same tile resolution as the standing cards, a smooth angle.
   let fallCards=true;     // benchmark switch (_setFallCardsForTest): false paints the fall live, as before
   const FALL_TURN=1.45;   // radians the body turns at fall 1 (drawFigure)
+  // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD.
+  // tileMemo: drawWorldFigures calls queueFigure twice per figure and frame ("can it be a card?", then
+  // the card) with the same fresh pose object: the second call reuses the tile and key of the first
+  // instead of building them again; a livery's JSON is computed once per livery object (factions
+  // replace their livery, never edit it in place: configureFactions).
+  const perf={tileMemo:true};
+  const tileMemo=new WeakMap(),liveryJSON=new WeakMap();
+  const liveryKey=l=>{
+    if(!perf.tileMemo||!l||typeof l!=='object')return JSON.stringify(l);
+    let k=liveryJSON.get(l);if(k===undefined){k=JSON.stringify(l);liveryJSON.set(l,k)}
+    return k;
+  };
+  function figureTile(type,livery,pose,view,dying){
+    if(perf.tileMemo){const m=tileMemo.get(pose);if(m&&m.type===type&&m.livery===livery&&m.view===view)return m.tile}
+    const tile=poseTile(type,livery,pose,view,true)||(dying?fallTile(type,livery,pose,view):null);
+    if(perf.tileMemo)tileMemo.set(pose,{type,livery,view,tile});
+    return tile;
+  }
   // drawFigure's thrust offset (militaryScale units, along the facing): blow, guard, hit recoil.
   const poseReach=pose=>Math.max(0,pose.attack)*3.4-Math.max(0,-pose.attack)*1.2+pose.ready*.8-pose.flash*1.6;
   function fallTile(type,livery,pose,view){
@@ -145,7 +163,7 @@
       tilePose.dirX=side*Math.max(1e-6,Math.abs(tilePose.dirX));
       Object.assign(tilePose,{fall:1,alpha:1,blood:0,spray:0});fallKey='|fallen'+(side>0?'+':'-');
     }
-    const key=['combat',type,view,keyDir,keyAttack,keyReady,JSON.stringify(livery),
+    const key=['combat',type,view,keyDir,keyAttack,keyReady,liveryKey(livery),
       window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
       typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|')+fallKey;
     const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
@@ -218,7 +236,7 @@
     const tiers=cardTiers(magnify,world);if(!tiers.length)return false;
     const dying=pose.fall>0;
     // Down: the fallen tile; still falling: the resting tile rolled (fallTile).
-    const tile=poseTile(type,livery,pose,view,true)||(dying?fallTile(type,livery,pose,view):null);if(!tile)return false;
+    const tile=figureTile(type,livery,pose,view,dying);if(!tile)return false;
     if(!prepareOnly&&!dying)notePose(tile);
     let key=tile.key,tier=world.figureReady?tiers.find(t=>world.figureReady(key,t)):tiers[0];
     if(tier===undefined){
@@ -621,7 +639,7 @@
     ctx.restore();
   }
   function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
-  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
+  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,perf,
     zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
     setClock(t){clockOverride=Number.isFinite(t)?t:null},_setTier2PaintsForTest(n){TIER2_PAINTS_PER_FRAME=Math.max(0,n|0)},_setFallenCardsForTest(on){fallenCards=!!on},_setFallCardsForTest(on){fallCards=!!on},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};

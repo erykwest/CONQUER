@@ -229,6 +229,7 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
           <button type="button" data-siege-test="ram">Ariete</button>
           <button type="button" data-siege-test="trebuchet">Trabucco</button>
         </div>
+        <div class="dev-row"><button type="button" class="full" id="devCombatFog" aria-pressed="true" title="Nebbia di guerra del combattimento: accesa nel gioco; spegnerla vale per la sessione">🌫 Nebbia ON</button></div>
         <div class="dev-row" id="devGore"><button type="button" class="full" id="goreToggle" aria-pressed="true" title="Sangue, frecce, cadaveri e mutilazioni (svaniscono in 2 giorni). Preferenza salvata nel browser">🩸 Gore ON</button></div>
       </details>
       <details class="dev-group" data-dev-group="ships"><summary>Navi</summary>
@@ -388,8 +389,8 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 <script src="./src/settlement-world.js?v=mountains-scale-130-1-organic-relief-2-hills-real-zone-1-hill-quantities-2-valley-hills-alias-1-coastal-shores-2-coastal-hills-1-wooded-relief-1-landscape-order-1-sporadic-hills-1-swamp-balance-1-marsh-1-primary-t-2-streams-0-3-1-bridge-magnet-1-wc1-mare-regional-eight-coast-3-mountains-irregular-3-water-network-1-water-surface-3-plains-woods-20-1-merge-ecdd630-wall-road-gate-1-p261116-mfix2-moatroad1-freshwater-261124-star1"></script>
 <script src="./src/settlement-hydrology.js?v=retain-inland-reach-1-organic-relief-2-coastal-shores-2-landscape-order-1-flow-30-1-primary-t-2-streams-0-3-1-network-2-sea-delta-30-4"></script>
 <script src="./src/settlement-regional-landscape.js?v=hills-real-zone-1-hill-quantities-2-valley-hills-alias-1-coastal-shores-2-coastal-hills-1-wooded-relief-1-landscape-order-1-sporadic-hills-1-organic-coast-1-swamp-balance-1-marsh-1-streams-0-3-1-regional-coast-3-mountains-uniform-4-water-network-2-coast-ends-1-plains-woods-20-1"></script>
-<script src="./src/settlement-castle.js?v=nooverhang1-stair-hl-1-floors1-longhouse2-mare-stonecolor2-merge-ecdd630-p261116-mfix2-grid3"></script>
-<script src="./src/settlement-terraforming.js?v=terraform-blockers-flat-cut-1-stonecolor2-merge-ecdd630"></script>
+<script src="./src/settlement-castle.js?v=nooverhang1-stair-hl-1-floors1-longhouse2-mare-stonecolor2-merge-ecdd630-p261116-mfix2-grid3-mtl1"></script>
+<script src="./src/settlement-terraforming.js?v=terraform-blockers-flat-cut-1-stonecolor2-merge-ecdd630-mtl1"></script>
 <script src="./src/settlement-landscape.js?v=mtnbush1-mtnfacet3-forestedge3-ragged3-shore-below-relief-1-canopy-query-2-shrubs-half-1-upright-shrubs-flip-1-real-forest-shrubs-1-trees-250-underbrush-1-wooded-relief-1-marsh-1-woodland-density-2-refactor-1-mare-autumn1-bark1-stonecolor1-regional-water-1-water-surface-3-merge-ecdd630-p261116-crags2"></script>
 <script src="./src/settlement-castle-placement.js?v=small-gate-1-longhouse1-mare-sites2-upgrades1-merge-ecdd630-wall-road-gate-1-q261116-roadgate1-moatroad1"></script>
 <script src="./src/settlement-castle-structures.js?v=tower-hoarding-2-dove1-bell1-longhouse1-mare-lhroof1-mfix1-combatai1-brz3d3-chim1"></script>
@@ -409,7 +410,7 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 <script src="./src/settlement-construction-assembly.js?v=wood3d-3-longhouse1-mare-stonecolor2-milres1"></script>
 <script src="./src/settlement-placement.js?v=canopy-query-1-wall-slopes-1-wc1-mare-sites2-merge-ecdd630-moatroad1"></script>
 <script src="./src/settlement-collapse.js?v=collapse-1"></script>
-<script src="./src/settlement-siege.js?v=keep-entrance-2-circle3-hoard1-p0-infirmary1-dove1-portico6-prepared1-milres1-barg1-wallpatrol1-slots1-a261113-q261116-combatai1-slim1-m2"></script>
+<script src="./src/settlement-siege.js?v=keep-entrance-2-circle3-hoard1-p0-infirmary1-dove1-portico6-prepared1-milres1-barg1-wallpatrol1-slots1-a261113-q261116-combatai1-slim1-m2-mtl1"></script>
 <script src="./src/settlement-infirmary.js?v=infirmary-1-a261113"></script>
 <script src="./src/settlement-soldiers.js?v=milres1-wallpatrol1-a261113-upg2-slim1-msgcard1-perf30"></script>
 <script src="./src/settlement-earthworks.js?v=knights2d-1"></script>
@@ -466,7 +467,7 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 <script src="./src/settlement-house-archetypes.js?v=arch-3"></script>
 <script src="./src/settlement-house3d.js?v=house3d-4-rules261209"></script>
 <script src="./src/settlement-graphics.js?v=graphics5"></script>
-<script src="./src/settlement-world3d.js?v=mtngrad1-mtnbush1-mtnfacet3-ragcoast1-forestedge1-ragged3-canopy-callback-1-shrubs-half-1-upright-shrubs-flip-1-keep-entrance-1-wc1-floors1-house3d-portico6-longhouse2-mare-autumn1-stonecolor1-stonecolor2-milres1-regional-water-1-main-95e8dd2-merge-ecdd630-a261113-mfix3-brz3d2-no25d1-framed1-wallsheds4-leanframe3-bifora2-crags1-msgcard1-wagon1-footviews1-perf30-gore3d1-corpse3d2-atlas4k1-tilemips1-hicards1-fallcards1-tier2-review1-review2-postmesh1-rollfall1"></script>
+<script src="./src/settlement-world3d.js?v=mtngrad1-mtnbush1-mtnfacet3-ragcoast1-forestedge1-ragged3-canopy-callback-1-shrubs-half-1-upright-shrubs-flip-1-keep-entrance-1-wc1-floors1-house3d-portico6-longhouse2-mare-autumn1-stonecolor1-stonecolor2-milres1-regional-water-1-main-95e8dd2-merge-ecdd630-a261113-mfix3-brz3d2-no25d1-framed1-wallsheds4-leanframe3-bifora2-crags1-msgcard1-wagon1-footviews1-perf30-gore3d1-corpse3d2-atlas4k1-tilemips1-hicards1-fallcards1-tier2-review1-review2-postmesh1-rollfall1-mtl1"></script>
 <script src="./src/settlement-facade-polish.js?v=portico6-mare"></script>
 <script src="./src/settlement-economy.js?v=subpalettes-l2-garrisons-261109-upgrades1-milres1-fisco1-chiesa1-scol1-gilda1-a261113"></script>
 <script src="./src/settlement-storage-yard.js?v=stockyard-1-upgrades1-a261113"></script>
@@ -505,17 +506,19 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 <script src="./src/settlement-wall-sheds.js?v=wallsheds6"></script>
 <script src="./src/assets/mounted-views.js?v=mounted-views-7"></script>
 <script src="./src/settlement-mounted2d.js?v=knights2d-1-hands1-msgcard2-wagon2-drv1"></script>
-<script src="./src/settlement-combat-anim.js?v=anim-1-outlaws3-gore1-hands1-footviews1-perf30d-zr3-rot1-maakit1-prefetch2-hicards1-fallcards1-tier2-review2-archer1-rollfall1"></script>
+<script src="./src/settlement-combat-anim.js?v=anim-1-outlaws3-gore1-hands1-footviews1-perf30d-zr3-rot1-maakit1-prefetch2-hicards1-fallcards1-tier2-review2-archer1-rollfall1-mtl1"></script>
 <script src="./src/settlement-work-anim.js?v=work-1-fig3d-26111-fig3d-2611111-a261113-hands1-work1"></script>
-<script src="./src/settlement-combat-rules.js?v=knights2d-1-render-split1-outlaws1-outlaws3-combatai1-gore1-perf30-blackblue-heraldic1-pursuit1"></script>
+<script src="./src/spatial-grid.js?v=mtl1"></script>
+<script src="./src/unit-store.js?v=mtl1"></script>
+<script src="./src/settlement-combat-rules.js?v=knights2d-1-render-split1-outlaws1-outlaws3-combatai1-gore1-perf30-blackblue-heraldic1-pursuit1-mtl1"></script>
 <script src="./src/settlement-combat-render.js?v=combat-render-1-milres1-outlaws1-outlaws3-combatai1-msgcard2-viewat1-footviews1-perf30c-zr1-rotbudget1-knightcard2-effects1-heraldic2"></script>
 <script src="./src/combat-formation/formation-core.js?v=formation1"></script>
 <script src="./src/combat-formation/formation-ai.js?v=battleai4"></script>
 <script src="./src/combat-formation/formation-commander.js?v=battlecmd3"></script>
 <script src="./src/combat-formation/formation-game.js?v=formation1-cmd2"></script>
 <script src="./src/combat-formation/formation-panel.js?v=battleai5"></script>
-<script src="./src/dev-campal-battle.js?v=campal1-cmd1"></script>
-<script src="./src/settlement-combat.js?v=zones-hd-off-1-circle-macro-261109-milres1-fig3d-261111-fisco1-outlaws1-threats1-movelag1-combatai1"></script>
+<script src="./src/dev-campal-battle.js?v=campal1-cmd1-mtl1"></script>
+<script src="./src/settlement-combat.js?v=zones-hd-off-1-circle-macro-261109-milres1-fig3d-261111-fisco1-outlaws1-threats1-movelag1-combatai1-mtl1"></script>
 <script src="./src/settlement-wolves.js?v=outlaws1-threats1-animalviews1"></script>
 <script src="./src/settlement-outlaws.js?v=outlaws2-outlaws3-threats1"></script>
 <script src="./src/settlement-threats.js?v=threats2"></script>

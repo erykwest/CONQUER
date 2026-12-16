@@ -31,6 +31,9 @@ on:
       - 'src/settlement-alarm-bells.js'
       - 'src/settlement-soldiers.js'
       - 'qa/caserma-avamposto-regression.cjs'
+      - 'qa/combat-alert-equivalence-regression.cjs'
+      - 'qa/combat-shoot-grid-equivalence-regression.cjs'
+      - 'src/spatial-grid.js'
       - 'qa/wall-patrol-regression.cjs'
       - 'qa/palisade-patrol-regression.cjs'
       - 'src/settlement-castle-structures.js'
@@ -74,6 +77,9 @@ on:
       - 'src/settlement-alarm-bells.js'
       - 'src/settlement-soldiers.js'
       - 'qa/caserma-avamposto-regression.cjs'
+      - 'qa/combat-alert-equivalence-regression.cjs'
+      - 'qa/combat-shoot-grid-equivalence-regression.cjs'
+      - 'src/spatial-grid.js'
       - 'qa/wall-patrol-regression.cjs'
       - 'qa/palisade-patrol-regression.cjs'
       - 'src/settlement-castle-structures.js'
@@ -128,6 +134,7 @@ jobs:
           node --check src/settlement-combat.js
           node --check src/settlement-combat-render.js
           node --check src/settlement-combat-rules.js
+          node --check src/spatial-grid.js
           node --check src/settlement-soldiers.js
           node --check src/settlement-wall-patrols.js
           node --check src/settlement-wolves.js
@@ -179,6 +186,8 @@ jobs:
           node qa/cutaway-floors-regression.cjs
           node qa/alarm-bell-regression.cjs
           node qa/caserma-avamposto-regression.cjs
+          node qa/combat-alert-equivalence-regression.cjs
+          node qa/combat-shoot-grid-equivalence-regression.cjs
           node qa/wall-patrol-regression.cjs
           node qa/palisade-patrol-regression.cjs
       - name: Formation engine (simulation only)

@@ -216,6 +216,25 @@
         gl_FragDepth=clamp(1.0-(d-uDepth.x)/(uDepth.y-uDepth.x),0.0,1.0);
         o=c*uAlpha;}`]
   };
+  // Instanced figure cards (MAIN-THREAD-LOAD, 15/12/2026): one instance per figure (CARD_INST_FLOATS),
+  // the six corners made here from the quad corner aQuad (0/1 on each axis): the card's corner in card
+  // widths (feet at fy, shifted by ox, oy), turned about the feet by the roll (cos, sin in aR) and its
+  // texture corner; then exactly SRC.card. Before, buildSoldiers wrote those six vertices of 17 numbers
+  // in JS for every figure and frame. aA: anchor xyz, size; aUVR: u0 v0 u1 v1 (u swapped when
+  // mirrored); aO: ox, oy, fy, fade; aS0: capsule seg0, radius; aS1: seg1, flash.
+  SRC.cardI=[`#version 300 es
+      ${CAMERA}
+      in vec2 aQuad;in vec4 aA;in vec4 aUVR;in vec4 aO;in vec2 aR;in vec4 aS0;in vec4 aS1;
+      out vec2 vUV;out vec2 vPx;out vec2 vS0;out vec2 vS1;out float vD0;out float vD1;out float vBias;out float vFlash;out float vFade;
+      vec3 sd(vec3 w){vec2 q=rotq(w.xy);
+        if(uPlan>0.5)return vec3(uV+q*uS,w.z);
+        return vec3(uV.x+(q.x-q.y)*uS*0.8660254,uV.y+(q.x+q.y)*uS*0.5-w.z*uS*0.9,q.x+q.y+0.9*w.z);}
+      void main(){
+        vec2 rel=vec2(aQuad.x-0.5,aQuad.y-aO.z),corner=aO.xy+vec2(rel.x*aR.x-rel.y*aR.y,rel.x*aR.y+rel.y*aR.x);
+        vec3 a=sd(aA.xyz),b0=sd(aA.xyz+aS0.xyz),b1=sd(aA.xyz+aS1.xyz);
+        vPx=corner*aA.w*uS;vS0=b0.xy-a.xy;vS1=b1.xy-a.xy;vD0=b0.z;vD1=b1.z;
+        vBias=uPlan>0.5?aS0.w:aS0.w*1.2;vFlash=aS1.w;vFade=aO.w;
+        gl_Position=cam(aA.xyz,vPx);vUV=vec2(mix(aUVR.x,aUVR.z,aQuad.x),mix(aUVR.y,aUVR.w,aQuad.y));}`,SRC.card[1]];
 
   function ensureGL(){
     if(S.gl)return S.gl;
@@ -2539,8 +2558,19 @@
   // One opaque and one fading set of cards per atlas (64, 128 and 256 px): one draw per atlas
   // texture (alpha-tested opaque cards, so the order between the draws does not matter); the
   // fading cards are drawn after all of them.
-  function buildSoldiers(list){
-    const sets=new Map(ATLASES.map(A=>[A,{opaque:[],fade:[]}])),out=[];
+  // Benchmark switch (qa/perf/troop-ab.cjs): false writes the six vertices per card as before
+  // MAIN-THREAD-LOAD. cardInstancing: one instance of CARD_INST_FLOATS per figure (SRC.cardI), written
+  // into buffers kept from frame to frame, one per caller slot, atlas and kind (each result is drawn
+  // before the same slot builds again).
+  const perfSwitch={cardInstancing:true};
+  const CARD_INST_FLOATS=22,instPools=new Map();
+  function instPool(key){
+    let p=instPools.get(key);if(!p){p={data:new Float32Array(64*CARD_INST_FLOATS),n:0};instPools.set(key,p)}
+    p.n=0;return p;
+  }
+  function buildSoldiers(list,slot='front'){
+    const inst=perfSwitch.cardInstancing;
+    const sets=new Map(ATLASES.map(A=>[A,inst?{opaque:instPool(slot+A.tex+'o'),fade:instPool(slot+A.tex+'f')}:{opaque:[],fade:[]}])),out=[];
     const herald=JSON.stringify(State.heraldry||null);
     if(soldierAtlas.heraldry!==herald){for(const A of ATLASES)clearAtlas(A);soldierAtlas.heraldry=herald}
     for(const A of ATLASES)A.frame++;
@@ -2553,11 +2583,19 @@
       let [u0,v0,u1,v1]=top?atlasTile(top.key,top.paint,1,A):s.paint?atlasTile(s.key,s.paint,span,A):soldierTile(s.type,s.phase,s.livery,s.view);
       if(s.mirror&&!top)[u0,u1]=[u1,u0];
       const fy=top?.5:SOLDIER_FEET,size=top?top.size:SOLDIER_SIZE_U*span;
+      if(inst){
+        const F=CARD_INST_FLOATS;if((v.n+1)*F>v.data.length){const d=new Float32Array(v.data.length*2);d.set(v.data);v.data=d}
+        const d=v.data,o=v.n*F,roll=s.roll&&!top?s.roll:0,a=cap.seg0,b=cap.seg1;v.n++;
+        d[o]=s.p.x;d[o+1]=s.p.y;d[o+2]=s.z;d[o+3]=size;d[o+4]=u0;d[o+5]=v0;d[o+6]=u1;d[o+7]=v1;
+        d[o+8]=ox;d[o+9]=oy;d[o+10]=fy;d[o+11]=fade;d[o+12]=roll?Math.cos(roll):1;d[o+13]=roll?Math.sin(roll):0;
+        d[o+14]=a[0];d[o+15]=a[1];d[o+16]=a[2];d[o+17]=cap.r;d[o+18]=b[0];d[o+19]=b[1];d[o+20]=b[2];d[o+21]=s.flash||0;
+      }else{
       let C=[[ox-.5,oy-fy,u0,v0],[ox+.5,oy-fy,u1,v0],[ox+.5,oy+1-fy,u1,v1],[ox-.5,oy+1-fy,u0,v1]];
       // Rolled card: the corners turn about the feet (ox, oy); corners are screen offsets in card
       // widths on both axes, so this is the same turn as ctx.rotate about the feet.
       if(s.roll&&!top){const c=Math.cos(s.roll),n=Math.sin(s.roll);C=C.map(([x,y,u,w])=>[ox+(x-ox)*c-(y-oy)*n,oy+(x-ox)*n+(y-oy)*c,u,w])}
       for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,size,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0,fade)}
+      }
       if(s.collide===false){/* the dying: no collider */}
       else if(!s.paint||s.person)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
       else if(s.capsule){
@@ -2570,6 +2608,7 @@
       }
     }
     out.push(...overlayColliders);colliders=out;
+    if(inst)return{inst:true,sets:[...sets].map(([A,o])=>({A,opaque:o.opaque.data.subarray(0,o.opaque.n*CARD_INST_FLOATS),fade:o.fade.data.subarray(0,o.fade.n*CARD_INST_FLOATS)}))};
     return{sets:[...sets].map(([A,o])=>({A,opaque:new Float32Array(o.opaque),fade:new Float32Array(o.fade)}))};
   }
   // One upload and one draw per atlas that has cards this frame (prefix: buffer names of the pass).
@@ -2587,9 +2626,23 @@
       if(fading){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
       let b=S.buf[name];if(!b){b=gl.createBuffer();S.buf[name]=b}
       gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
-      drawCards(gl,r,b,data.length,S.tex[A.tex]);
+      if(cards.inst)drawCardsInst(gl,r,b,data.length/CARD_INST_FLOATS,S.tex[A.tex]);
+      else drawCards(gl,r,b,data.length,S.tex[A.tex]);
       if(fading){gl.disable(gl.BLEND);gl.depthMask(maskAfter)}
     }
+  }
+  // The instanced cards (SRC.cardI): a static quad of six corners, one instance per figure.
+  const CARD_QUAD=new Float32Array([0,0,1,0,1,1,0,0,1,1,0,1]);
+  function drawCardsInst(gl,r,b,count,tex){
+    const sp=S.prog.cardI,L=sp.loc,st=CARD_INST_FLOATS*4;useProgram(gl,sp);setCamera(gl,sp,r);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(L.uAtlas,0);
+    if(!S.buf.cardQuad){S.buf.cardQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,S.buf.cardQuad);gl.bufferData(gl.ARRAY_BUFFER,CARD_QUAD,gl.STATIC_DRAW)}
+    bindAttrib(gl,sp,'aQuad',S.buf.cardQuad,2,8,0);
+    const inst=[['aA',4,0],['aUVR',4,16],['aO',4,32],['aR',2,48],['aS0',4,56],['aS1',4,72]];
+    for(const [name,size,off] of inst)bindAttrib(gl,sp,name,b,size,st,off);
+    if(!sp.divisors){for(const [name] of inst){const loc=L[name];if(loc!=null&&loc>=0)gl.vertexAttribDivisor(loc,1)}sp.divisors=true}   // kept by the program's own VAO
+    gl.drawArraysInstanced(gl.TRIANGLES,0,6,count);
+    const p=perf();p.cardInstances=(p.cardInstances||0)+count;
   }
   function drawCards(gl,r,b,floats,tex=S.tex.soldierAtlas){
     const sp=S.prog.card,st=CARD_FLOATS*4;useProgram(gl,sp);setCamera(gl,sp,r);
@@ -2751,7 +2804,7 @@
     // Figures inside the open rooms (occupants, archers at the slits) share the room light.
     const inside=(S.frameFigures||[]).filter(f=>/-room-|:slit:/.test(String(f.id)));
     if(inside.length&&ATLASES.some(A=>S.tex[A.tex])){
-      drawCardSets(gl,r,buildSoldiers(inside),'indoor','both',false);
+      drawCardSets(gl,r,buildSoldiers(inside,'indoor'),'indoor','both',false);
       colliders=S.frameColliders||colliders;
     }
     gl.depthMask(true);
@@ -2834,7 +2887,7 @@
     }
     draw();
   }
-  window.ConquerWorld3D={active,supported,drawBack,drawFront,registerPerson,figureReady:(key,hires=false)=>atlasFor(hires).map.has('civ|'+key),
+  window.ConquerWorld3D={perfSwitch,active,supported,drawBack,drawFront,registerPerson,figureReady:(key,hires=false)=>atlasFor(hires).map.has('civ|'+key),
     // View scale x dpr up to which a combat card is sharp: 4 from the 128 px atlas, else 2.
     // tier 2 (the 256 px atlas): 8, or 0 when this GPU cannot hold it.
     cardViewScale:(tier=1)=>tier===2?(hiAvailable(2)?SOLDIER_SR*2:0):hiAvailable()?SOLDIER_SR:SOLDIER_SR/2,

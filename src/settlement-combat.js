@@ -29,17 +29,23 @@
   });
 
 
-  function defaults(){return{version:2,fog:false,zones:false,brushRadius:5,strokes:[],units:[],enemy:[],storms:[],recall:false,recallMode:'off',seen:''};}
+  // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD
+  // (alert: updateAlert; sightGrid: spotted). Each is described where it is read.
+  const perf={alert:true,sightGrid:true};
+  function defaults(){return{version:2,fog:true,zones:false,brushRadius:5,strokes:[],units:[],enemy:[],storms:[],recall:false,recallMode:'off',seen:''};}
+  // Fog of war is ON in combat: a realistic battle hides what nobody sees (user decision 15/12/2026).
+  // Turning it off is a DEV function (#devCombatFog in the DEV panel, Combattimento): a session switch
+  // that outlives restores (loading a layout keeps it), never saved.
+  let devFogOff=false;
   function restore(raw){
     combat=Object.assign(defaults(),raw&&[1,2].includes(raw.version)?raw:{});
     // This builder starts with the terrain explored (known) but not currently
     // visible. The fog still hides unseen contacts and darkens unobserved areas.
     if(combat.version!==2){combat.seen='';combat.version=2}
-    // DEV view defaults to fog OFF even for old snapshots saved with fog ON.
-    // The player can still enable it with the Fog button at any time.
-    combat.fog=false;
+    // Fog follows the DEV session switch, whatever an old snapshot saved.
+    combat.fog=!devFogOff;
     // Visibility toggle only: preserve zone geometry and simulation rules.
-    // Like Fog, Zones starts hidden for both fresh and restored games.
+    // Zones starts hidden for both fresh and restored games (the Zones button of the combat menu shows them).
     combat.zones=false;
     combat.recallMode=['off','green','hall'].includes(raw?.recallMode)?raw.recallMode:(combat.recall?'green':'off');
     combat.recall=combat.recallMode!=='off';
@@ -548,12 +554,14 @@
       // A tower watches only with a lookout on duty (MIL-RES-01, settlement-soldiers.js).
       if(soldiers&&!soldiers.towerWatches(tower))continue;
       const h=clamp(Math.round(terrainElevation(tower)+structureLevel(tower)),0,8);
-      out.push({x:tower.x,y:tower.y,h,r:combatVisionRadius(h),id:tower.id});
+      // watch: a seer that can raise or relay the alarm (ConquerSoldiers.sighted reads only towers
+      // and patrols; any other seer is skipped there).
+      out.push({x:tower.x,y:tower.y,h,r:combatVisionRadius(h),id:tower.id,watch:true});
     }
     for(const unit of combat.units){
       const h=clamp(Math.round(terrainElevation(unit)),0,8);
       if(unit.defeated||unit.stats?.hp<=0||unit.campState==='barracks')continue;
-      out.push({x:unit.x,y:unit.y,h,r:combatVisionRadius(h),id:unit.id});
+      out.push({x:unit.x,y:unit.y,h,r:combatVisionRadius(h),id:unit.id,watch:unit.kind==='patrol'});
     }
     return out;
   }
@@ -646,14 +654,52 @@
     if(fogMs>35)window.__conquerAnalytics?.event('COMBAT_FOG_SLOW',{ms:+fogMs.toFixed(1),observers:sources.length},'warn',3000);
     updateAlert(sources);
   }
+  // perf.sightGrid (MAIN-THREAD-LOAD): "does any of these observers see p?" asks only the observers
+  // whose sight can reach p, nearest first, from a grid of the list built once (observers() makes a
+  // new list per frame or refresh and nobody edits it afterwards). The same answer as the scan of the
+  // list: sourceSees has no side effect. In a battle every soldier is an observer (~490 a side), and
+  // every hostile figure of every frame was tested against all of them (fog of war on).
+  const seerGrids=[];   // the grids of the last two lists (a frame's figures, the alarm refresh)
+  function seerGrid(sources){
+    for(const g of seerGrids)if(g.list===sources)return g;
+    const g=seerGrids.length<2?window.ConquerSpatialGrid.create(8):seerGrids.pop();
+    g.build(sources);g.reach=0;for(const s of sources)if(s.r>g.reach)g.reach=s.r;
+    seerGrids.unshift(g);return g;
+  }
   function spotted(p,sources){
     // Enemy contacts must obey actual LOS at this instant, never a stale fog
     // bitmap from the previous day/night phase.
-    return !!sources?.some(s=>sourceSees(s,p));
+    if(!sources?.length)return false;
+    if(!perf.sightGrid||sources.length<24||!window.ConquerSpatialGrid)return sources.some(s=>sourceSees(s,p));
+    const g=seerGrid(sources);
+    return g.some(p.x,p.y,g.reach,s=>sourceSees(s,p));
   }
+  // perf.alert: updateAlert asks "who sees him?" only of the seers that can raise the alarm, and "does
+  // anyone see him?" (first seer found) only when he stands in a yellow or green zone. Before, every
+  // intruder was tested against every observer (each soldier is one): with 490 a side that was ~490 x
+  // 490 lines of sight every 500 ms, ~16% of the main thread (profile 15/12/2026). Same alarms, same
+  // ConquerSoldiers.sighted calls in the same order.
   function updateAlert(sources){
     let next='clear';
     const soldiers=window.ConquerSoldiers;
+    if(perf.alert){
+      const watchers=soldiers?sources.filter(s=>s.watch):null;
+      for(const intruder of combat.enemy){
+        if(intruder.neutral||intruder.defeated||intruder.stats?.hp<=0)continue;
+        let seen=false;
+        if(soldiers&&intruder.kind!=='wolf'&&intruder.faction!=='wildlife'){
+          const seers=watchers.filter(s=>sourceSees(s,intruder));
+          if(seers.length){seen=true;soldiers.sighted(intruder,seers)}
+        }
+        const a=areaState(intruder);
+        if(!a.green&&!a.yellow)continue;
+        if(!seen&&!spotted(intruder,sources))continue;
+        if(a.green){next='general';break}
+        next='local';
+      }
+      setAlertState(next);
+      return;
+    }
     for(const intruder of combat.enemy){
       if(intruder.neutral||intruder.defeated||intruder.stats?.hp<=0)continue;
       // Lookouts, patrols and outposts raise the alarm themselves (settlement-soldiers.js).
@@ -666,6 +712,9 @@
       if(a.green){next='general';break}
       if(a.yellow)next='local';
     }
+    setAlertState(next);
+  }
+  function setAlertState(next){
     if(next!==alertState){
       alertState=next;
       if(next==='general')status('GENERAL ALARM — hostile unit spotted in safe zone');
@@ -2291,7 +2340,11 @@
       if(window.__conquerPerf)window.__conquerPerf.combatRulesMs=ruleMs;
       if(ruleMs>25)window.__conquerAnalytics?.event('COMBAT_RULES_SLOW',{ms:+ruleMs.toFixed(1),archers:hostiles.length?archerRoster.length:0,hostiles:hostiles.length},'warn',3000);
     }
+    // Data-oriented snapshot of every man after this tick (src/unit-store.js): typed arrays in one
+    // transferable buffer for tight loops, a worker or the GPU. Read-only copy; the objects stay the truth.
+    if(window.ConquerUnitStore){unitStore||(unitStore=window.ConquerUnitStore.create());unitStore.sync([combat.units,combat.enemy])}
   }
+  let unitStore=null;
   function paint(p,mode){
     const q=point(p.x,p.y),r=clamp(Number(combat.brushRadius)||5,1,16);
     if(lastPaint&&dist(lastPaint,q)>r*.55){
@@ -2462,8 +2515,8 @@
   document.head.appendChild(styles);
   const ui=document.createElement('div');
   ui.id='combatControls';
-  ui.innerHTML='<h3>COMBAT · Fog / Command</h3>'+
-    '<div class="combat-row"><button id="combatFog">Fog ON</button><button id="combatZones">Zones OFF</button><button id="combatRecall" title="Bell: green safe zones, then red: nearest Common Hall" aria-label="Raise alarm">🔔</button><button id="combatMute" title="Release all recalled civilians and recruits" aria-label="Release">🔕</button></div>'+
+  ui.innerHTML='<h3>COMBAT · Command</h3>'+
+    '<div class="combat-row"><button id="combatZones">Zones OFF</button><button id="combatRecall" title="Bell: green safe zones, then red: nearest Common Hall" aria-label="Raise alarm">🔔</button><button id="combatMute" title="Release all recalled civilians and recruits" aria-label="Release">🔕</button></div>'+
     '<div class="combat-row"><button data-combat-brush="allow">White +</button><button data-combat-brush="deny">White −</button><button data-combat-brush="yellow">Yellow</button><button data-combat-brush="green">Green</button></div>'+
     '<div class="combat-row"><button data-combat-brush="eraseYellow">− Yellow</button><button data-combat-brush="eraseGreen">− Green</button><button id="combatOrders">Orders</button><button id="combatDeselect" title="Clear selection (Esc)">Deselect</button><button id="combatMoor" title="Selected warships tie up at the nearest free military pier">Attracca</button></div>'+
     '<div class="combat-row"><button id="combatRecruit" title="Enlist an L1 man in the Barracks (15 gold, then an L2 wage a day)">Arruola +1</button><button id="combatDismiss" title="Send a free soldier back to L1 work">Congeda −1</button></div>'+
@@ -2481,8 +2534,9 @@
   document.querySelector('#builder h2').insertAdjacentElement('afterend',ui);
   const $=id=>document.getElementById(id);
   function syncButtons(){
-    if(!combat||!$('combatFog'))return;
-    $('combatFog').textContent='Fog '+(combat.fog?'ON':'OFF');
+    if(!combat||!$('combatZones'))return;
+    const devFog=$('devCombatFog');
+    if(devFog){devFog.textContent='🌫 Nebbia '+(combat.fog?'ON':'OFF');devFog.setAttribute('aria-pressed',String(!!combat.fog))}
     $('combatZones').textContent='Zones '+(combat.zones?'ON':'OFF');
     if($('combatBuckets'))$('combatBuckets').textContent='Buckets '+(window.ConquerFire?.brigade.on()===false?'OFF':'ON');
     $('combatRecall').textContent='🔔';
@@ -2509,7 +2563,7 @@
     $('combatOrders').classList.toggle('active',State.tool.kind==='combat-orders');
     $('combatDeselect').disabled=selectedIds.size===0;
   }
-  $('combatFog').onclick=()=>{combat.fog=!combat.fog;changed();draw()};
+  if($('devCombatFog'))$('devCombatFog').onclick=()=>{if(!combat)return;combat.fog=!combat.fog;devFogOff=!combat.fog;visibilityDirty=true;changed();draw()};
   $('combatZones').onclick=()=>{combat.zones=!combat.zones;changed();draw()};
   $('combatRecall').onclick=()=>setAlarmMode(alarmMode()==='green'?'hall':'green');
   $('combatMute').onclick=()=>setAlarmMode('off');
@@ -2558,7 +2612,18 @@
   const priorDraw=draw;
   draw=function(){priorDraw();renderOverlay()};
   const initial=State.combat;restore(initial);
-  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
+  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,perf,_alertForTest:()=>updateAlert(observers()),
+    // GPU pilot (qa/perf/gpu-fog-probe.cjs, src/gpu-visibility.js): the inputs of the fog raster (tile
+    // heights and forests, deep-forest cells, observers) and the CPU raster itself, freshly computed.
+    _fogInputsForTest:()=>{
+      if(!combat||!activeWell())return null;
+      refreshFog(true);
+      const sources=observers(),heights=new Float32Array(N*N),forests=new Float32Array(N*N),deep=new Uint8Array(N*N);
+      for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=idx(x,y),f=tileForest(x,y);heights[i]=tileHeight(x,y);forests[i]=f;
+        deep[i]=f>=0&&inForestDeep({x:(x+.5)*STEP,y:(y+.5)*STEP},f)?1:0}
+      return{N,STEP,heights,forests,deep,sightU:FOREST_SIGHT_U,sight:combatForestSight(),
+        observers:sources.map(s=>({x:s.x,y:s.y,h:s.h,r:s.r,forest:forestAt(s)})),cpuVisible:visible.slice(),cpuMs:window.__conquerPerf?.combatFogMs};
+    },get unitStore(){return unitStore},_spottedForTest:spotted,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
     dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],
     recruitKnight,assignCirclePatrol,addPatrol,removePatrol,withdrawPatrols,townRoundPoints,knightRecruitment:()=>{
