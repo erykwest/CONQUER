@@ -250,6 +250,8 @@ function worldPointVisible(p,z=0,pad=48){
   return s.x>=-pad&&s.y>=-pad&&s.x<=r.width+pad&&s.y<=r.height+pad;
 }
 function drawPeasants(){
+  // Asset Lab: the catalog shows the building alone, without the residents walking around it.
+  if(window.__CONQUER_ASSET_LAB__)return;
   const houses=completedSettlement('house'),fields=completedSettlement('field');
   const founders=window.ConquerEconomy?.foundingWorkers?.()||0;
   if(!houses.length&&!founders)return;
