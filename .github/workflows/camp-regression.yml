@@ -21,11 +21,13 @@ on:
       - qa/camp-regression.cjs
       - qa/patrol-regression.cjs
       - .github/workflows/camp-regression.yml
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   camp-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -55,4 +57,3 @@ jobs:
           node qa/night-vision-regression.cjs
           node qa/patrol-regression.cjs
           node qa/combat-selection-regression.cjs
-          # Routing/spawn is already checked on every PR by settlement-qa.

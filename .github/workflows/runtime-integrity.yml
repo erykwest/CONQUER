@@ -21,6 +21,7 @@ on:
       - 'qa/construction-priority-regression.cjs'
       - '.github/workflows/runtime-integrity.yml'
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -28,8 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Runtime syntax (src/**/*.js, src/**/*.mjs, api/*.js)
