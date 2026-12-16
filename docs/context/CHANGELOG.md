@@ -6,9 +6,9 @@
   - **Battaglie grandi:** gli allarmi non confrontano più ogni intruso con ogni osservatore. Una griglia spaziale condivisa sceglie i bersagli degli arcieri e risponde a «chi vede chi». Le carte dei soldati sono istanziate. Una istantanea per tick in array tipizzati prepara worker e GPU.
   - **Risultato** a 980 uomini con nebbia accesa e mischia che tiene: da 12,6 a 16,0 FPS nella vista larga e da 9,2 a 14,9 nella vicina; a 1960 uomini da 7,5 a 17,0 e da 6,9 a 15,6.
   - **Equivalenza:** gli stessi allarmi, bersagli e viste sono verificati da test di equivalenza; le stesse immagini da `qa/perf/pixel-ab`.
-- **Pilota GPU della visibilità in WebGL2:** non è caricato dal gioco; la proposta su WebGPU («non ora») è in D-GPU-COMPUTE-261215, da confermare.
+- **Pilota GPU della visibilità in WebGL2:** non è caricato dal gioco; la decisione su WebGPU («non ora», confermata il 16/12; si procede sui worker) è in D-GPU-COMPUTE-261215.
 - **Strumenti di misura:** in `qa/perf/`, fuori dalla CI.
-- **Documenti:** ROADMAP invariata; DECISIONS con due voci nuove (D-FOG-261215 decisa, D-GPU-COMPUTE-261215 proposta).
+- **Documenti:** ROADMAP invariata; DECISIONS con due voci nuove (D-FOG-261215 e D-GPU-COMPUTE-261215, entrambe decise).
 
 ### 2026-12-15 — BATTLE-AI · IA di battaglia, generale e comandi dei reggimenti (`feature/battle-ai`, PR 331, NON MERGE)
 

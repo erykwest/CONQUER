@@ -41,7 +41,7 @@
   - **Nel worker:** `ConquerSpatialGrid.buildXY` costruisce la griglia da array di numeri, anche dentro un worker.
   - **Il canale (`worker-probe`):** impacchettare e inviare costa al thread principale 0,2–0,3 ms anche a 9800 uomini. Il nemico più vicino per ogni uomo, calcolato in un worker, dà le stesse risposte del thread principale. Andata e ritorno: 29 ms a 980 uomini (calcolo 8,5 ms contro 12,3 sul thread principale) e 74 ms a 9800 (62 contro 88).
 - **Tappa 6, pilota GPU (`src/gpu-visibility.js`, non caricato dal gioco):** la bitmap della nebbia in uno shader WebGL2; numeri in D-GPU-COMPUTE-261215. Le case urbane che coprono la vista sono escluse dal pilota.
-- **Tappa 7:** decisione su WebGPU proposta in DECISIONS (D-GPU-COMPUTE-261215: non ora), da confermare.
+- **Tappa 7:** decisione su WebGPU in DECISIONS (D-GPU-COMPUTE-261215: non ora), confermata dal product owner il 16/12; si procede sui worker.
 - **Misura finale (tutti gli interruttori insieme, nebbia accesa, A/B a coppie):**
   - con la mischia che tiene:
     - 490 uomini: vista larga da 27,4 a 28,5 FPS (×1,04), vicina da 26,6 a 28,8 (×1,10), vicino al tetto di 30;

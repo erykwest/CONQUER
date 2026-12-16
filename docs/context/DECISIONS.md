@@ -7,9 +7,9 @@
 - **CONSEGUENZA:** i nemici e la fauna fuori dalla vista di ogni osservatore restano nascosti e le aree non viste sono scurite. Lo scenario DEV CAMPAL segue la regola, con la nebbia accesa. Il lavoro di vista (allarmi, `spotted`) non si salta mai a nebbia spenta: si rende più economico (PR MAIN-THREAD-LOAD).
 - **CODICE:** `perf/main-thread-load` (`settlement-combat.js` `defaults`/`restore`/`devFogOff`, `index.html`).
 
-## D-GPU-COMPUTE-261215 — WebGPU per folla, campi di flusso e visibilità: non ora (PROPOSTO, 15/12/2026)
+## D-GPU-COMPUTE-261215 — WebGPU per folla, campi di flusso e visibilità: non ora (DECISO 16/12/2026)
 
-- **PROPOSTO (da confermare dal product owner):** nessuna migrazione a WebGPU adesso. Prossimi passi su WebGL2 e worker, con WebGPU da rivalutare alle condizioni sotto.
+- **DECISO dal product owner (16/12/2026):** «sì, conferma non ora»; «procediamo sui worker». Nessuna migrazione a WebGPU adesso: i prossimi passi sono su worker e WebGL2, con WebGPU da rivalutare alle condizioni sotto.
 - **Numeri (pilota `src/gpu-visibility.js`, `qa/perf/gpu-fog-probe.cjs`, Iris Xe, 15/12):**
   - la bitmap della nebbia (10.000 celle) in uno shader WebGL2 coincide con la CPU: a 980 uomini 0 celle diverse su 10.000 in tre scene (piano, colline e bosco di giorno e di notte); a 490 uomini 6 e 1 celle diverse (0,06%, quota sulla soglia in float32);
   - tempi per aggiornamento: CPU da 2,2 a 26,4 ms (colline), GPU da 1,9 a 4,0 ms con lettura immediata; con lettura asincrona il thread principale non attende e il risultato arriva in 17–33 ms (1–2 frame); con 7840 osservatori la GPU impiega 8–33 ms;
