@@ -48,7 +48,10 @@
     - 980 uomini: vista larga da 12,6 a 16,0 (×1,24), vicina da 9,2 a 14,9 (×1,59);
     - 1960 uomini: vista larga da 7,5 a 17,0 (×2,29), vicina da 6,9 a 15,6 (×2,34); CPU per `draw()` −61/−69%;
   - battaglia vera, senza HOLD, 980 uomini: vista larga da 13,6 a 18,8 FPS (×1,47), vicina da 14,8 a 18,7 (×1,26);
-  - `troopbench` contro `main`, 980 uomini, nebbia accesa da entrambe le parti, contando anche le modifiche senza interruttore: `main` 12–20 FPS in due prove; il ramo 20–22 FPS nella prima prova. Nella seconda prova del ramo la GPU della macchina era satura (99–100%, 101–269 ms per frame) mentre si usavano altri programmi grafici: misura scartata.
+  - `troopbench` contro `main`, 980 uomini, nebbia accesa da entrambe le parti, battaglia vera, contando anche le modifiche senza interruttore, sei misure alternate per parte:
+    - primo segmento della vista larga: `main` 12,1 / 12,5 / 10,5 / 8,8 / 9,8 / 15,5 FPS; il ramo 22,1 / 17,5 / 28,0 / 25,6 nelle quattro misure valide;
+    - su tutti i segmenti: `main` 7–20 FPS, il ramo 12–28;
+    - due misure del ramo sono scartate: GPU della macchina satura al 99–100% (101–1100 ms per frame) mentre altri programmi grafici erano aperti. Con questi programmi chiusi, due misure del ramo hanno dato GPU occupata al 26–65% e nessuna saturazione.
   - Macchina condivisa durante le misure (altre sessioni, scanner di sicurezza, AutoCAD): il carico è registrato prima di ogni prova.
 - **Dopo il profilo (980 uomini, nebbia accesa, mischia che tiene, tappe 1–4):**
   - 26 FPS con il thread libero per ~114 ms/s; a 1960 uomini 15,6 FPS;
