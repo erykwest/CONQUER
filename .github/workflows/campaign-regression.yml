@@ -1,0 +1,36 @@
+name: Campaign engine regression
+
+# Abort superseded PR runs of this workflow (never cancel scheduled/main runs).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+on:
+  pull_request:
+    paths:
+      - 'march/campaign-*.js'
+      - 'qa/campaign-regression.cjs'
+      - '.github/workflows/campaign-regression.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'march/campaign-*.js'
+      - 'qa/campaign-regression.cjs'
+      - '.github/workflows/campaign-regression.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  campaign-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test campaign engine (P2-a, #334)
+        run: node qa/campaign-regression.cjs
+      - name: MARCH skeleton unchanged
+        run: node qa/march-regression.cjs
