@@ -1,4 +1,9 @@
 # Livello 2 — Stato tecnico e prove
+
+### 2026-12-16 — DEV-SDD-01 · Spec Kit pilot (branch `feature/spec-kit-context`, NON MERGE)
+
+- **CODICE/CONFIG:** preset CONQUER, adapter constitution, skill Codex `conquer-sdd`, bootstrap pin v1.5.1 e regressione isolata. La piramide resta canonica; nessuna modifica al gioco, ai salvataggi o al deploy.
+- **VERIFICA:** test offline e smoke CI previsti; non dichiarati PASS prima dell'esecuzione. CLI upstream non disponibile nella sessione di authoring; prima feature reale da selezionare dopo validazione. Non installata l'estensione Git. ROADMAP e DECISIONS di prodotto invariate.
 ### 2026-12-16 — STANDARD-WIND: un solo vento per tutte le bandiere (`fix/standard-wind`)
 
 - **CODICE:** `settlement-population-figures.js`: `withStandardWind` (con `standardWindHeading`, `standardWindScreenX`) posa lo stendardo con l'asta nella mano del portatore girata con lui e il drappo dal lato sottovento del vento della mappa (`ConquerShips.windHeading`, lo stesso delle navi e delle bandiere delle torri 3D). Prima lo stendardo era una carta girata con l'araldo: chi guardava a S lo aveva a sinistra, chi guardava a N a destra. Cambia solo il lato: il drappo tiene la larghezza approvata (non si stringe di scorcio). `settlement-combat-render.js` (`drawSquadStandard`), `asset-catalog.js` e `figures-lab.html` lo usano; i tile in cache restano gli stessi (solo una trasformazione al disegno).

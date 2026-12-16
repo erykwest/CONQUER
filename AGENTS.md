@@ -1,5 +1,8 @@
 # CONQUER — Working method for changes and deployments
 
+## Spec Kit pilot — substantial changes only
+- Use the repository skill `$conquer-sdd` and [pilot workflow](docs/context/SPEC-KIT.md) for a bounded approved feature. The Context Pyramid remains canonical; upstream Spec Kit is bootstrapped explicitly, never installs the optional Git extension, and must not overwrite agent rules. Clarify and analyze before implementation, converge against acceptance evidence before merge. Minor fixes retain existing QA/PR workflow.
+
 - Start every implementation on a feature/fix branch created from an updated `main`. Make as many incremental commits as needed for development and debugging; do not push work-in-progress directly to `main`.
 - Run relevant checks and GitHub Actions CI on the development branch. Fix failures there before proposing a merge. CI checks do **not** require a Vercel deployment.
 - When a feature is ready and verified, open a pull request to `main` and merge it (prefer a squash merge to keep the release history legible). Avoid multiple intermediate merges for the same iteration.

@@ -1,4 +1,9 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+
+## 2026-12-16 — DEV-SDD-01 · Spec Kit pilot
+
+- **SU BRANCH / NON MERGE:** integrare preset, adapter, skill Codex e bootstrap isolato senza duplicare la piramide.
+- **DA VALIDARE:** regressione bootstrap, installazione reale della release pin, risoluzione preset e un primo caso di feature sostanziale approvata. Non rende obbligatorio SDD per tutti i fix; nessuna nuova feature gameplay.
 ## 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere
 
 - [x] Stendardi dei reggimenti sottovento (vento della mappa delle navi), qualunque sia la direzione del portatore; Lab e battaglia.
