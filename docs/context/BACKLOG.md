@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere
+
+- [x] Stendardi dei reggimenti sottovento (vento della mappa delle navi), qualunque sia la direzione del portatore; Lab e battaglia.
+- [x] Pennoni liberi dei modelli degli eventi (tende, circo, banco, tribuna coperta, aste dell'arena) girati sottovento attorno all'asta; drappi appesi e festoni invariati.
+- [ ] Decidere se lo stendardo si stringe di scorcio quando il vento va verso chi guarda (oggi tiene sempre la larghezza approvata).
+
 ## 2026-12-15 — BATTLE-AI · IA di battaglia dei reggimenti
 
 - [ ] Merge della PR 331 dopo CI verde.
