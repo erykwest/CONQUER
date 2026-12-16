@@ -1,4 +1,20 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-16 — CAMPAIGN-02 · Battaglie di campagna (P2-b #335, PRD #333)
+
+Branch `feature/campaign-battles`, impilata su `feature/campaign-engine` (PR #342), NON MERGE. Specifica: [docs/campaign.md](../campaign.md) («Battaglie (P2-b, #335)»), proposta tecnica `D-CAMPAIGN-BATTLE-261216`.
+
+- [x] Interfaccia `resolveBattle` con contratto di formato unico (`validateBattleInput`, `validateBattleOutcome`) e risolutore automatico deterministico (numeri, ruolo, morale, terreno) in `CONFIG.battle`.
+- [x] Fase battaglie dopo il movimento: perdite, morale e ritirata applicati allo stato; sconfitto nella regione amica adiacente più economica o distrutto; più eserciti per lato; indipendente dall'ordine degli eserciti (vitto compreso); terreno neutro senza bonus del difensore.
+- [x] Hook `advance(s, days, hooks)` a tre stati con rollback; esiti esterni con `applyBattle` / comando `battle-outcome` dallo stesso codice.
+- [x] Suite di scenari condivisa `qa/campaign-battle-suite.cjs` (riusabile da #338) e regressione `qa/campaign-battle-regression.cjs` nel workflow `campaign-regression.yml`.
+- [ ] Merge di PR #342 (#334), poi rebase e PR di questa branch con CI verde.
+- [ ] Taratura dei numeri del risolutore (oggi a forze pari l'attaccante perde circa 3 volte su 4 in pianura).
+- [ ] Inseguimento e fuga prima della battaglia; perdita di bagagli e provviste nella ritirata.
+- [ ] Ritirata dentro le mura e guarnigione nelle campali (con l'assedio di #336).
+- [ ] Profili per ruolo in CAMPAL (leve, fanti e uomini d'arme oggi condividono `infantry`) e mappatura morale ↔ `brain` (#338).
+- [ ] Controllo d'autorità fra ospite e motore e verifica del seme degli esiti esterni di `applyBattle` (WORLD-08; oggi un `factionId` è rifiutato e il seme è solo dichiarato).
+- [ ] Difensore «per posizione» su terreno neutro (chi teneva la regione), se servirà: richiede un campo di stato.
+
 ## 2026-12-15 — CAMPAIGN-01 · Motore di campagna (P2-a #334, PRD #333)
 
 Branch `feature/campaign-engine`, NON MERGE. Specifica: [docs/campaign.md](../campaign.md), decisione `D-CAMPAIGN-261215`.
@@ -10,7 +26,7 @@ Branch `feature/campaign-engine`, NON MERGE. Specifica: [docs/campaign.md](../ca
 - [x] Allarme per invasione distinta; arresto al contatto con `contested`/`battleInput` per gli scontri.
 - [x] Vittoria e sconfitta tramite il seam `transferSettlement`.
 - [x] `serialize`/`restore` versionati con continuazione identica; regressione e workflow CI `campaign-regression.yml`.
-- [ ] #335 risoluzione automatica delle battaglie e applicazione degli esiti.
+- [x] #335 risoluzione automatica delle battaglie e applicazione degli esiti (su `feature/campaign-battles`, non in main: vedi CAMPAIGN-02).
 - [ ] #336 assedio astratto, resa, assalto e annessione volontaria.
 - [ ] #337 avversario scriptato.
 - [ ] #338 adattatore CAMPAL.

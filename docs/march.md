@@ -72,6 +72,7 @@ Lo skeleton descritto sopra resta il **prototipo V0, invariato** (`march/engine.
 - un allarme `region-invaded` per **invasione distinta**, emesso subito (messaggero non ancora simulato);
 - conquista sempre **volontaria**: il proprietario cambia solo con il seam `transferSettlement`, che chiamerà l'annessione di #336;
 - `movement-arrived` già emesso; `raid-resolved`, `siege-started`, `assault-resolved`, `operation-withdrawn` e `fief-annexed` restano nomi riservati a #336.
+- Battaglie (P2-b, #335, branch `feature/campaign-battles` impilata su #334, non in main): `battle-resolved` e `army-retreated` ora sono emessi (risoluzione automatica nella fase dopo il movimento, sconfitto in ritirata o distrutto); una battaglia vinta non cambia mai proprietario: la conquista resta volontaria.
 
 Specifica completa, API, scenario e limiti: [campaign.md](campaign.md).
 
