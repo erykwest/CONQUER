@@ -92,8 +92,9 @@ jobs:
         env:
           AUDIT_MODE: ${{ steps.scope.outputs.audit_mode }}
         run: |
-          # A full audit is split into 4 parallel jobs by whole families; anything else is one job.
-          if [[ "$AUDIT_MODE" == "full" ]]; then echo 'list=["1/4","2/4","3/4","4/4"]'; else echo 'list=["all"]'; fi >> "$GITHUB_OUTPUT"
+          # A full audit is split into 6 parallel jobs by whole families; anything else is one job.
+          # (4 shards ran 2-30+ min apart: shard 1 hit the 30 min timeout on 2026-12-13.)
+          if [[ "$AUDIT_MODE" == "full" ]]; then echo 'list=["1/6","2/6","3/6","4/6","5/6","6/6"]'; else echo 'list=["all"]'; fi >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -115,8 +116,8 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.asset-lab.outputs.shards) }}
-    # One shard of the full audit renders a quarter of the engine captures (SwiftShader on CI).
-    timeout-minutes: 30
+    # One shard of the full audit renders a sixth of the engine captures (SwiftShader on CI).
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -134,7 +135,7 @@ jobs:
       - name: Install cached Chromium and pinned Playwright
         uses: ./.github/actions/playwright-setup
       - name: Run gallery browser QA (boots the engine sandbox from index.html)
-        if: matrix.shard == 'all' || matrix.shard == '1/4'
+        if: matrix.shard == 'all' || matrix.shard == '6/6'
         run: node qa/asset-catalog-browser.mjs
       - name: Visual audit (incremental, complete shard; skipped for interface-only changes)
         if: needs.asset-lab.outputs.audit_mode != 'smoke'
@@ -156,7 +157,7 @@ jobs:
         run: test -f artifacts/asset-audit/report.md && cat artifacts/asset-audit/report.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: Save visual diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: asset-lab-visual-qa-${{ strategy.job-index }}
           if-no-files-found: ignore
@@ -192,7 +193,7 @@ jobs:
         run: node qa/stonecolor-snapshots.mjs
       - name: Publish Stonecolor visual comparison
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: stonecolor-five-palettes
           path: artifacts/stonecolor/
