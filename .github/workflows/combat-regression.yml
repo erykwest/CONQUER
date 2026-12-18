@@ -58,6 +58,7 @@ on:
       - 'qa/camera-single-draw-regression.cjs'
       - 'qa/melee-outnumbered-regression.cjs'
       - 'qa/archer-cadence-regression.cjs'
+      - 'qa/crossbow-armor-piercing-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -115,6 +116,7 @@ on:
       - 'qa/camera-single-draw-regression.cjs'
       - 'qa/melee-outnumbered-regression.cjs'
       - 'qa/archer-cadence-regression.cjs'
+      - 'qa/crossbow-armor-piercing-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -175,6 +177,7 @@ jobs:
           node qa/threats-regression.cjs
           node qa/melee-outnumbered-regression.cjs
           node qa/archer-cadence-regression.cjs
+          node qa/crossbow-armor-piercing-regression.cjs
           node qa/diplomacy-regression.cjs
           node qa/messenger-card-regression.cjs
           node qa/foot-views-regression.cjs

@@ -22,7 +22,12 @@
     infantry:Object.freeze({hp:8,combat:2,armor:1,aim:null,front:1,dmg:1}),
     knight:Object.freeze({hp:20,combat:3,armor:3,aim:null,front:1,dmg:2}),
     captain:Object.freeze({hp:16,combat:3,armor:3,aim:null,front:1,dmg:1}),
-    archer:Object.freeze({hp:6,combat:1,armor:0,aim:2,front:1,range:15,dmg:1})
+    archer:Object.freeze({hp:6,combat:1,armor:0,aim:2,front:1,range:15,dmg:1}),
+    // Crossbowman (Coffee Battles 'crossbow'): kind 'archer' to shoot, profile 'crossbow'. Shorter reach
+    // than the bow (13 against 15), surer aim (3), a padded jack (armour 1), a slow reload (7 s against
+    // the bow's 3 there: 2 s x 7/3 here) and armorPiercing 1: the bolt counts one point less of the
+    // target's armour (never below 0).
+    crossbow:Object.freeze({hp:7,combat:1,armor:1,aim:3,front:1,range:13,dmg:1,reload:14/3,armorPiercing:1})
   });
   // Faction IDs are data, not a render-side "enemy = black" conditional.
   // A PVP team can supply its own palette / emblems later.
@@ -260,10 +265,18 @@
     }
     return {hitA,hitB};
   }
+  // The ranged profile a shooter looses with: his own when it shoots (archer, outlaw bowman,
+  // crossbowman), else his owner's (a man at a tower post), else the realm archer's.
+  function rangedProfile(shooter){
+    for(const u of [shooter,shooter?.owner]){const p=u&&PROFILES[profileKind(u)];if(p&&p.range)return p}
+    return PROFILES.archer;
+  }
+  // Armour a missile meets: armorPiercing takes points off, never below 0.
+  const armorAgainst=(armor,profile)=>Math.max(0,(armor||0)-(profile?.armorPiercing||0));
   function shotHit(shooter,target){
     // Same profile rule as melee (an outlaw bowman shot first must not get the realm archer's 100 hp).
-    const v=ensure(target,profileKind(target));
-    const die=roll(),aim=PROFILES.archer.aim,armor=v.armor;
+    const v=ensure(target,profileKind(target)),p=rangedProfile(shooter);
+    const die=roll(),aim=p.aim??PROFILES.archer.aim,armor=armorAgainst(v.armor,p);
     return die===6||(die!==1&&die+aim>=6+armor);
   }
   function arrow(shooter,target,damage){
@@ -301,13 +314,13 @@
     const targetH=Number.isFinite(target.h)?target.h:target.height??0;
     // +1/-1 range for every relative altitude level. Positive downhill,
     // negative uphill, exactly symmetrical when shooter and target swap.
-    return Math.max(1,PROFILES.archer.range+shooter.h-targetH);
+    return Math.max(1,rangedProfile(shooter).range+shooter.h-targetH);
   }
   // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD.
   const perf={shootGrid:true};
   const GRID_MIN=24;let shootGrid=null;   // under GRID_MIN targets the plain scan is as quick
   const RELOAD_MEAN=2,RELOAD_SPREAD=.7;
-  const reloadTime=()=>RELOAD_MEAN*(1-RELOAD_SPREAD/2+RELOAD_SPREAD*Math.random());
+  const reloadTime=(mean=RELOAD_MEAN)=>mean*(1-RELOAD_SPREAD/2+RELOAD_SPREAD*Math.random());
   function shoot(dt,shooters,targets,visibleFn){
     // The valid targets and their ground heights are the same for every shooter of this call: found
     // once, not per shooter-target pair (140 archers x 245 foes in the Campal battle, where the
@@ -325,7 +338,6 @@
       let h=heights.get(e);if(h===undefined){h=shooter.terrainAt(e);heights.set(e,h)}
       return h;
     };
-    const base=PROFILES.archer.range;
     // perf.shootGrid (MAIN-THREAD-LOAD): the targets in a grid, each archer tries them nearest first
     // and takes the first one alive, in range and in sight: the same target as the scan of every
     // target (the nearest valid one, ties to the first in the list), with a line of sight for a
@@ -340,6 +352,7 @@
       const owner=shooter.owner;
       if(owner&&(!living(owner)||owner.defeated||owner.routing||owner.engaged||owner.climbing))continue;
       let target=null,best=Infinity;
+      const profile=rangedProfile(shooter),base=profile.range;
       if(grid&&Number.isFinite(shooter.h)){
         target=grid.nearest(shooter.x,shooter.y,Math.max(1,base+shooter.h-lowH),(e,d2)=>{
           if(!e.post&&!living(e))return false;   // killed by an earlier shooter of this call
@@ -363,11 +376,11 @@
       // Each archer draws, aims and nocks at his own pace: the reload is rolled per shot in
       // [1.3, 2.7] s (mean 2 s, the profile's rate), so archers who find the target together
       // drift apart instead of loosing in synchronous volleys.
-      if(!Number.isFinite(shooter.reload))shooter.reload=reloadTime();
+      if(!Number.isFinite(shooter.reload))shooter.reload=reloadTime(profile.reload);
       shooter.clock+=dt;
       if(shooter.clock<shooter.reload)continue;
       shooter.clock=Math.min(shooter.clock-shooter.reload,1);
-      shooter.reload=reloadTime();
+      shooter.reload=reloadTime(profile.reload);
       // Cover against arrows: a slit stops 90% of the hits, merlons on a wall walk 70%.
       // A covered ram's shed covers its crew at their posts (90%).
       const cover=target.post?target.post.cover??SLIT_COVER:target.underRoof?ROOF_COVER:target.wall?MERLON_COVER:0;
@@ -510,7 +523,7 @@
     for(let i=meleeFlashes.length-1;i>=0;i--)if(elapsed>meleeFlashes[i].at+.65)meleeFlashes.splice(i,1);
     for(let i=stones.length-1;i>=0;i--)if(elapsed>stones[i].start+stones[i].duration+.25)stones.splice(i,1);
   }
-  window.ConquerCombatRules={perf,_shootForTest:shoot,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,
+  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
     get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};
