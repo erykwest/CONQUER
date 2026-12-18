@@ -49,3 +49,14 @@ const rateB=B.hits/B.looses,rateA=A.hits/A.looses;
 assert.ok(rateB>.15&&rateB<.36,'bolt vs knight ~25%: '+rateB.toFixed(2));
 assert.ok(rateA<.15,'arrow vs knight ~8%: '+rateA.toFixed(2));
 console.log('crossbow-armor-piercing: PASS (bolts '+B.looses+' hit '+rateB.toFixed(2)+', arrows '+A.looses+' hit '+rateA.toFixed(2)+' vs knight)');
+// Trajectory: a bolt flies straight (shot.flat), an arrow arcs.
+{
+  const Rx=rules(3),o1={id:'f1',kind:'archer',profile:'crossbow',x:0,y:0},o2={id:'f2',kind:'archer',x:0,y:1},t={id:'tt',kind:'infantry',x:6,y:0};
+  [o1,o2].forEach(o=>Rx.ensure(o,o.profile||'archer'));Rx.ensure(t,'infantry');
+  const sh=[o1,o2].map(owner=>({id:owner.id,owner,x:owner.x,y:owner.y,h:0,clock:0,terrainAt:()=>0}));
+  const seen={};
+  for(let i=0;i<100;i++){t.stats.hp=t.stats.maxHp;t.defeated=false;Rx.update(.1,[o1,o2],[t],sh,()=>true,()=>false);
+    for(const s of Rx.visualEffects().shots)seen[s.from.y===0?'bolt':'arrow']=s.flat}
+  assert.equal(seen.bolt,true,'crossbow bolt is flat');assert.equal(seen.arrow,false,'arrow arcs');
+  console.log('crossbow-armor-piercing: trajectory PASS (bolt flat, arrow arced)');
+}

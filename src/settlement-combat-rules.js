@@ -26,8 +26,8 @@
     // Crossbowman (Coffee Battles 'crossbow'): kind 'archer' to shoot, profile 'crossbow'. Shorter reach
     // than the bow (13 against 15), surer aim (3), a padded jack (armour 1), a slow reload (7 s against
     // the bow's 3 there: 2 s x 7/3 here) and armorPiercing 1: the bolt counts one point less of the
-    // target's armour (never below 0).
-    crossbow:Object.freeze({hp:7,combat:1,armor:1,aim:3,front:1,range:13,dmg:1,reload:14/3,armorPiercing:1})
+    // target's armour (never below 0). The bolt flies straight (trajectory 'flat'), the arrow arcs.
+    crossbow:Object.freeze({hp:7,combat:1,armor:1,aim:3,front:1,range:13,dmg:1,reload:14/3,armorPiercing:1,trajectory:'flat'})
   });
   // Faction IDs are data, not a render-side "enemy = black" conditional.
   // A PVP team can supply its own palette / emblems later.
@@ -279,13 +279,13 @@
     const die=roll(),aim=p.aim??PROFILES.archer.aim,armor=armorAgainst(v.armor,p);
     return die===6||(die!==1&&die+aim>=6+armor);
   }
-  function arrow(shooter,target,damage){
+  function arrow(shooter,target,damage,flat=false){
     if(shots.length>150)shots.splice(0,shots.length-150);
     const shot={
       from:{x:shooter.x,y:shooter.y,z:shooter.visualZ},
       to:{x:target.x,y:target.y,z:target.visualZ??0},
       start:elapsed,duration:.35+.018*Math.hypot(shooter.x-target.x,shooter.y-target.y),
-      hit:damage
+      hit:damage,flat
     };
     shots.push(shot);
     return shot;
@@ -384,7 +384,7 @@
       // Cover against arrows: a slit stops 90% of the hits, merlons on a wall walk 70%.
       // A covered ram's shed covers its crew at their posts (90%).
       const cover=target.post?target.post.cover??SLIT_COVER:target.underRoof?ROOF_COVER:target.wall?MERLON_COVER:0;
-      const hit=(target.post?postHit():shotHit(shooter,target))&&!(cover&&Math.random()<cover),shot=arrow(shooter,target,hit);
+      const hit=(target.post?postHit():shotHit(shooter,target))&&!(cover&&Math.random()<cover),shot=arrow(shooter,target,hit,profile.trajectory==='flat');
       shooter.onLoose?.(target,hit);
       if(hit&&target.post){target.post.hit?.();continue}
       if(hit){

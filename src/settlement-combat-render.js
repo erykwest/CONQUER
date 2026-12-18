@@ -11,12 +11,14 @@
     if(shots.length){g.strokeStyle='#d7c6a1';g.lineWidth=2;g.beginPath()}
     for(const p of shots){
       const t=Math.min(1,(elapsed-p.start)/p.duration);
-      const rise=Math.sin(Math.PI*t)*Math.min(3,Math.hypot(p.to.x-p.from.x,p.to.y-p.from.y)*.20);
+      // An arrow arcs; a crossbow bolt (flat) flies in a straight line.
+      const lift=p.flat?0:Math.min(3,Math.hypot(p.to.x-p.from.x,p.to.y-p.from.y)*.20);
+      const rise=Math.sin(Math.PI*t)*lift;
       const x=p.from.x+(p.to.x-p.from.x)*t,y=p.from.y+(p.to.y-p.from.y)*t;
       const z=p.from.z+(p.to.z-p.from.z)*t+rise;
       const pos=project({x,y},z);
       const end=project({x:p.from.x+(p.to.x-p.from.x)*Math.min(1,t+.045),y:p.from.y+(p.to.y-p.from.y)*Math.min(1,t+.045)},
-        p.from.z+(p.to.z-p.from.z)*Math.min(1,t+.045)+Math.sin(Math.PI*Math.min(1,t+.045))*Math.min(3,Math.hypot(p.to.x-p.from.x,p.to.y-p.from.y)*.20));
+        p.from.z+(p.to.z-p.from.z)*Math.min(1,t+.045)+Math.sin(Math.PI*Math.min(1,t+.045))*lift);
       g.moveTo(pos.x,pos.y);g.lineTo(end.x,end.y);
     }
     if(shots.length)g.stroke();
