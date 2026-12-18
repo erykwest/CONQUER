@@ -1,4 +1,11 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-18 — CI-ALIGN · Controlli CI allineati
+
+- [x] Versioni delle action uniformi, avvio manuale e timeout su tutti i workflow.
+- [x] Asset Lab su 6 shard (lo shard 1 su 4 andava in timeout).
+- [x] 70 regressioni orfane collegate in `domain-regressions.yml`; rimosso `animals3d`.
+- [ ] Test ripetuti in più workflow (17): tenuti perché i filtri dei percorsi non coincidono; rivedere se si accorpano i workflow.
+
 ## 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere
 
 - [x] Stendardi dei reggimenti sottovento (vento della mappa delle navi), qualunque sia la direzione del portatore; Lab e battaglia.

@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-18 — CI-ALIGN · Controlli CI allineati e regressioni orfane collegate (`ci/align-checks`)
+
+Solo CI, nessun cambio nel gioco: action alle stesse versioni, Asset Lab su 6 shard, 70 script `qa/` prima mai eseguiti ora in `domain-regressions.yml`, rimosso il test obsoleto `animals3d`. ROADMAP e DECISIONS invariati.
+
 ### 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere (`fix/standard-wind`)
 
 Gli stendardi volano dal lato sottovento del vento della mappa, come le bandiere delle navi e delle torri, invece di girare con l'araldo; i pennoni delle tende e delle tribune degli eventi e degli accampamenti girano sottovento attorno all'asta invece di seguire la tenda. Regola registrata in DECISIONS (`D-WIND-261216`); ROADMAP invariata.
