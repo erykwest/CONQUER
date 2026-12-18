@@ -29,8 +29,23 @@
 - **Immagine:**
   - **tile:** `tile-worker-probe`, 320 tile (160 pose reali × 128 e 256 px), tile del worker identiche al pixel a quelle del gioco, senza `CPU_CANVAS`.
   - **`pixel-ab`, battaglia a camera ferma** (490 uomini; viste larga, vicina, ruotata e dall'alto), confrontando ogni posa ridipinta dal worker con lo stesso percorso dipinto sul thread principale (`tileWorkerLocal`): **0 pixel diversi** in tutte le viste, esclusa l'ultima riga del canvas.
-  - **Contro il percorso sincrono:** differenze solo sul bordo delle carte (173–1433 pixel, al massimo 65 livelli). Senza nessun worker, il percorso sincrono contro quello locale asincrono dà le stesse differenze (283–1004 pixel, al massimo 21 livelli). Vengono dall'ordine degli slot nell'atlante: il filtro lineare legge la tile vicina sul bordo. Con il gioco in corso lo stesso accade già a ogni sfratto di slot.
-- **Misure (A/B a coppie alternate, `HOLD=1`, nebbia accesa, carico della macchina registrato prima di ogni prova):** vedi sotto, sezione «Misure finali».
+  - **Contro il percorso sincrono:** differenze solo sul bordo delle carte (173–1433 pixel, al massimo 65 livelli). Senza nessun worker, il percorso sincrono contro quello locale asincrono dà le stesse differenze (283–1004 pixel, al massimo 21 livelli). Vengono dall'ordine degli slot nell'atlante: il filtro lineare legge la tile vicina sul bordo. Con il gioco in corso lo stesso accade già a ogni sfratto di slot. Il criterio letterale «0 pixel diversi contro il percorso sincrono» quindi non vale: vale contro lo stesso percorso dipinto sul thread principale.
+  - **Audit del Lab** (Truppe 35 render, Araldica 23, Popolazione 115; 0 errori, 0 avvisi; cambiato solo «Nemico decapitato», già così su `main`; 9 nuovi di altri rami): il Lab non carica `settlement-world3d.js`, quindi non vede le tile delle carte. Per l'immagine valgono `tile-image-compare`, `pixel-ab` e `tile-worker-browser`.
+- **Misure** (`troop-ab`, interruttore `tileWorker`, A/B a coppie alternate, `HOLD=1`, nebbia accesa; carico registrato prima e dopo ogni prova):
+  - **980 uomini, 18/12, carico 52→72%, 10 coppie, tutti i segmenti validi** (World3D attivo, worker pronto):
+    - vista larga: FPS A/B mediana 0,990 (media 1,022);
+    - vista vicina: FPS mediana 1,031 (media 1,058), CPU per `draw()` −5%, **GPU per frame 35,5 contro 38,4 ms**.
+  - **1960 uomini, 18/12, carico 28→60%, 10 coppie, tutti validi:**
+    - vista larga: FPS mediana 1,009 (media 1,029), GPU 27,6 contro 28,1 ms;
+    - vista vicina: FPS mediana 1,013 (media 1,078), CPU −3%, **GPU 47,2 contro 51,0 ms**.
+  - **Banda A/A, con il worker acceso in entrambi i bracci:** mediane 0,971 e 0,967 a 980 uomini; 1,025 e 0,880 a 1960. Singole coppie 0,64–1,45.
+  - **Esito: il guadagno di FPS oltre la banda A/A non c'è.** Il criterio di uscita non è raggiunto. Le prove dei giorni 16–17 con la macchina meno carica indicavano la vista vicina a +7–10% (mediana), ma non si sono ripetute.
+  - **Tempo GPU per frame:** non aumenta; nella vista vicina scende del 7–8%.
+  - **Pose vecchie mostrate per frame** (figure che tengono la carta precedente): nella vista vicina 8,3 contro 20,8 a 980 uomini e 6,5 contro 24,3 a 1960. Senza worker, in alcuni segmenti si arriva a 97–195.
+  - **Ritardo delle pose dal worker:** mediana 1–2 frame, p90 2–3, al massimo 3 con la macchina sotto il 72% (fino a 6–8 con la macchina satura). In tempo, mediana 13–200 ms, p90 fino a ~460 ms con la macchina satura. Al più 128 pose in volo osservate (limite 256).
+  - **Thread principale** (`cpuprof`, 980 uomini, un profilo per braccio, carico 43%): tempo libero 150 ms/s con il worker contro 84; `getImageData` da 65 a 39 ms/s.
+  - **Cosa paga ancora le tile sul thread principale** (1960 uomini): nella vista larga quasi solo i cavalieri (W2); nella vista vicina le tile da 256 px alla fermata della camera (~150/s), che restano sincrone per la regola del dettaglio (proposta W1b in BACKLOG).
+  - **Prove scartate:** 16/12 con la macchina al 88–97%. Anche il braccio senza worker andava a 6–12 FPS e la traccia GPU era illeggibile, quindi non era un effetto di W1. Da allora `troop-ab` stampa per segmento World3D attivo, lo stato del worker e il contesto perso, e `lib.cjs` raccoglie anche gli errori di console.
 - **Prove:**
   - suite del combattimento (47 test) PASS, con un blocco W1 nuovo in `combat-anim-regression`;
   - `qa/tile-worker-browser.mjs` (nuovo, nel job browser di `main-fixes`) PASS: i contorni scartati non disegnano nulla, tile del worker identiche a 128 e 256 px, battaglia identica al pixel a scala 1,6 e 6;

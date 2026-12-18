@@ -2637,11 +2637,11 @@ Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e
   - pilota GPU della visibilità (`src/gpu-visibility.js`, non caricato dal gioco);
   - nebbia accesa di default.
   - Risultato a 980 uomini, nebbia accesa: da 12,6 a 16,0 FPS nella vista larga e da 9,2 a 14,9 nella vicina; a 1960 uomini da 7,5 a 17,0 e da 6,9 a 15,6.
-- [x] WORKERS-W1, pose dei soldati in un worker (`perf/worker-tiles`, 16/12, STATUS WORKERS-W1): una figura che ha una carta lascia la posa nuova al worker (`src/figure-tile-worker.js`) e tiene la carta finché non arriva. Interruttori `ConquerWorld3D.perfSwitch.tileImage` e `tileWorker`. Decisioni del product owner del 16/12:
+- [ ] WORKERS-W1, pose dei soldati in un worker (`perf/worker-tiles`, 16–18/12, STATUS WORKERS-W1). CODICE su branch e prove verdi; il criterio di uscita sulle FPS (guadagno oltre la banda A/A) non è dimostrato. Una figura che ha una carta lascia la posa nuova al worker (`src/figure-tile-worker.js`) e tiene la carta finché non arriva. Interruttori `ConquerWorld3D.perfSwitch.tileImage` e `tileWorker`. Decisioni del product owner del 16/12:
   - tile su `OffscreenCanvas` anche sul thread principale (approvato);
   - stemma «crema, in percorsi Canvas» (approvato dopo il confronto).
   - Immagine: le tile del worker sono identiche al pixel a quelle del thread principale. La battaglia a camera ferma è identica al pixel allo stesso percorso dipinto sul thread principale.
-  - Ritardo delle pose: 1 frame di mediana, al massimo 2–4.
+  - Ritardo delle pose: 1–2 frame di mediana. Con la macchina carica arriva fino a 3 frame (p90), al massimo 8; in tempo, p90 fino a ~460 ms con la macchina satura.
 - [ ] WORKERS-W2: cavalieri, cadaveri e civili nel worker. A 1960 uomini, nella vista larga, i cavalieri sono quasi tutte le tile che il thread principale dipinge ancora con W1 acceso (le loro carte cambiano col passo del cavallo).
 - [ ] WORKERS-W1b (PROPOSTO, serve l'OK del product owner): camera ferma dopo uno zoom. Le tile da 256 px mancano tutte insieme e oggi si dipingono sul thread principale, perché a riposo una carta da 128 non fa da controfigura (regola sul dettaglio). Proposta: la carta da 128 resta per i 1–3 frame che il worker impiega. È una riduzione temporanea del dettaglio a riposo, quindi va autorizzata.
 - [ ] Bordo delle carte dipendente dallo slot (PROPOSTO): con il filtro lineare il bordo di una carta legge la tile vicina nell'atlante. Due ordini di slot diversi danno qualche centinaio di pixel diversi sul bordo delle carte (`pixel-ab`, 16/12), anche senza worker. Un margine trasparente di un texel o le coordinate rientrate di mezzo texel lo toglierebbero; è un cambio dell'immagine, da approvare.

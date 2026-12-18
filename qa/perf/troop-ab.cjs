@@ -26,6 +26,8 @@ const mean=a=>a.reduce((s,x)=>s+x,0)/Math.max(1,a.length);
       Object.assign(s,await h.page.evaluate(([v,ms])=>window.__perfSeg(v,ms),[s.v,SEG]));
       s.tw=await h.page.evaluate(()=>window.ConquerWorld3D?.tileWorkerStats?.()||null);
       s.standIns=await h.page.evaluate(()=>(window.__conquerPerf?.figureStandIns||0)-window.__standIn0);
+      // World 3D still drawing, the tile worker's state, a lost WebGL context: a segment without them is not a measure of the switch.
+      s.w3=await h.page.evaluate(()=>({active:!!window.ConquerWorld3D?.active?.(),worker:window.ConquerWorld3D?.tileWorkerStats?.()?.state||'-',lost:/context-lost|WebGL2 required/i.test(document.body.innerText)}));
     }
     await h.page.evaluate(set=>new Function('on',set)(true),SET);
     if(GPU)await h.browser.stopTracing();
@@ -33,7 +35,7 @@ const mean=a=>a.reduce((s,x)=>s+x,0)/Math.max(1,a.length);
     for(const s of segs){const fr=Math.max(1,s.frames);s.fps=s.frames/s.secs;s.cpu=s.cpuMs/fr;s.gpu=gpu(s.i)/fr}
     console.log('factor',FACTOR,'soldiers',setup.soldiers,'fog',setup.fog?'on':'off','contact after',contact.ms,'ms; held',contact.held,'; switch:',SET);
     const twText=t=>t&&t.requested?'| worker poses '+t.arrived+'/'+t.requested+' delay frames p50 '+t.delayFrames.p50+' p90 '+t.delayFrames.p90+' max '+t.delayFrames.max+', ms p50 '+t.delayMs.p50+' p90 '+t.delayMs.p90+', upload '+t.uploadMs+' ms, in flight max '+t.maxPending+(t.busy?', busy '+t.busy:''):'';
-    for(const s of segs)console.log('  r'+s.r,s.v.padEnd(5),s.arm,'alive',String(s.alive).padStart(4),'fps',s.fps.toFixed(1),'cpuMs/draw',s.cpu.toFixed(1),'gpuMs/frame',s.gpu.toFixed(1),'old poses/frame',(s.standIns/Math.max(1,s.frames)).toFixed(1),twText(s.tw),s.throttled?'THROTTLED (window hidden or covered: segment not valid)':'');
+    for(const s of segs)console.log('  r'+s.r,s.v.padEnd(5),s.arm,'alive',String(s.alive).padStart(4),'fps',s.fps.toFixed(1),'cpuMs/draw',s.cpu.toFixed(1),'gpuMs/frame',s.gpu.toFixed(1),'old poses/frame',(s.standIns/Math.max(1,s.frames)).toFixed(1),'w3',s.w3.active?'on':'OFF','worker',s.w3.worker,s.w3.lost?'CONTEXT LOST':'',twText(s.tw),s.throttled?'THROTTLED (window hidden or covered: segment not valid)':'');
     for(const v of ['wide','close']){
       // A pair with a throttled segment is left out (lib.cjs: the window was hidden or covered).
       const valid=r=>!segs.some(s=>s.v===v&&s.r===r&&s.throttled),skipped=ROUNDS-[...Array(ROUNDS).keys()].filter(valid).length;
