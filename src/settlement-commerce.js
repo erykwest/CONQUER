@@ -88,11 +88,6 @@
     const heads=SC?.householdHeadIds?SC.householdHeadIds(h):[String(h.id)+':m:0',String(h.id)+':m:1'];
     return heads.length>=2?heads[1]:null;
   }
-  const l4House=id=>{
-    const h=structure(id);
-    return h?.type==='house'&&completed(h)&&
-      (typeof houseLevel==='function'?houseLevel(h):Number(h.houseLevel||1))===4?h:null;
-  };
   function state(){
     const econ=window.ConquerEconomy?.state?.();
     if(!econ)return null;

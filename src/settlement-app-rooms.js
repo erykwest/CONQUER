@@ -6,7 +6,6 @@ function roomEsc(v){return window.ConquerPanels?.escapeHtml?.(v)??String(v).repl
 // Inspector layout: the panel title names the selection (no "Selected" row), explanatory legends
 // stay hidden until the ⓘ header button shows them, and only `.legend.live` (current state) is
 // always visible. Prototype test controls (siege damage) need a DEV build switch on.
-function inspectorDev(){return typeof State!=='undefined'&&Object.values(State.devBuild||{}).some(Boolean)}
 function inspectorTitle(html){
   const panel=document.getElementById('functionPanel'),head=panel?.querySelector?.('.panel-head');
   if(!head)return;

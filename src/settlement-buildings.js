@@ -13,9 +13,6 @@ function civicEntranceInfo(s){
   const inside={x:surface.x-normal.x*.18,y:surface.y-normal.y*.18};
   return{surface,outside,inside,tangent,normal,width,height};
 }
-function drawFlatRect(s,fill,stroke){
-  pathPolygon(projectPath(rectWorldPoints(s.x,s.y,s.w,s.h,s.angle||0)),fill,stroke,1);
-}
 function fieldGrid(field){return fieldLayout(field)}
 function drawField(field){drawFieldGround(field)}
 // L1 cottages are thatched (straw); L2+ use anthracite slate. Gables stay timber/plaster.

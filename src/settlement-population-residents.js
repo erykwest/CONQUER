@@ -1,10 +1,5 @@
 'use strict';
 // Resident families, demographics and appearance. Extracted verbatim from settlement-population.js.
-function peasantAnimationActive(){
-  const day=peasantVisualDay(),frac=day-Math.floor(day);
-  // Men's leisure runs until 23:00 (ConquerMaleRoutines).
-  return frac>=.035&&frac<=.96&&completedSettlement('house').length>0;
-}
 function housePopulationCapacity(house){
   const total=window.ConquerSocialClasses?.capacity?.(house)??houseLevel(house)*3;
   const male=Math.ceil(total/3),female=Math.floor((total+1)/3);
@@ -44,12 +39,6 @@ function houseResidents(house){
 }
 function residentTimeOffset(id){
   return (((peasantHash(id+'-time')>>>8)%1000)/1000-.5)*.055;
-}
-function residentScatter(p,id,child=false){
-  if(!p)return null;
-  const h=peasantHash(id+'-scatter'),a=(h%360)*Math.PI/180;
-  const r=(child?.10:.075)+(((h>>>9)%1000)/1000)*(child?.08:.07);
-  return{x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r};
 }
 function familyPosition(house,day){
   const frac=day-Math.floor(day),hash=peasantHash(house.id+'-family'),stagger=(((hash>>>8)%1000)/1000-.5)*.022;
