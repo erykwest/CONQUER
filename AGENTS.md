@@ -39,3 +39,6 @@ Goal: many development commits and CI checks, **one automatic production deploym
 - Before estimating scope or starting implementation, read [docs/context/README.md](docs/context/README.md) and follow its links to the relevant vision, roadmap, branch-specific status, decisions, and subsystem backlog sections, using the progressive-disclosure procedure above. Verify the live branch/HEAD and actual source before declaring a feature complete.
 - Preserve the pyramid in the same PR whenever priorities, implementation status, architectural contracts or design decisions change; keep proposals distinct from code, and code distinct from executed tests.
 - The [docs/feature-backlog.md](docs/feature-backlog.md) remains the detailed Builder/Manager backlog; the context pyramid links it instead of duplicating ownership.
+
+## Spec Kit pilot — substantial changes only
+- Use the repository skill `$conquer-sdd` and [pilot workflow](docs/context/SPEC-KIT.md) for a bounded approved feature. The Context Pyramid remains canonical; upstream Spec Kit is bootstrapped explicitly, never installs the optional Git extension, and must not overwrite agent rules. Clarify and analyze before implementation, converge against acceptance evidence before merge. Minor fixes retain existing QA/PR workflow.

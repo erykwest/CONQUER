@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+
+### 2026-12-16 — DEV-SDD-01 · Pilot Spec Kit
+
+Aggiunti adapter della costituzione, preset per specifiche/piano/task e skill Codex; bootstrap isolato pin v1.5.1, test offline e smoke CI. Branch `feature/spec-kit-context`, non merge. Test offline 4/4 e smoke ufficiale PASS sul commit `b5e3370`; guardia CI ha rilevato concurrency mancante (fix `08e9628`). Evidenze e CI finale nella [PR #347](https://github.com/erykwest/CONQUER/pull/347). Nessun cambiamento runtime, roadmap o decisioni di prodotto.
 ### 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere (`fix/standard-wind`)
 
 Gli stendardi volano dal lato sottovento del vento della mappa, come le bandiere delle navi e delle torri, invece di girare con l'araldo; i pennoni delle tende e delle tribune degli eventi e degli accampamenti girano sottovento attorno all'asta invece di seguire la tenda. Regola registrata in DECISIONS (`D-WIND-261216`); ROADMAP invariata.

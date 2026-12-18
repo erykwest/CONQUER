@@ -1,0 +1,26 @@
+schema_version: "1.0"
+preset:
+  id: "conquer-context"
+  name: "CONQUER Context Pyramid"
+  version: "0.1.0"
+  description: "Preserve the canonical CONQUER Context Pyramid and require traceable acceptance."
+  repository: "https://github.com/erykwest/CONQUER"
+requires:
+  speckit_version: "==1.5.1"
+provides:
+  templates:
+    - type: "template"
+      name: "spec-template"
+      file: "templates/spec-addendum.md"
+      description: "Canonical references and approved change boundaries"
+      strategy: "append"
+    - type: "template"
+      name: "plan-template"
+      file: "templates/plan-addendum.md"
+      description: "Existing architecture and compatibility checks"
+      strategy: "append"
+    - type: "template"
+      name: "tasks-template"
+      file: "templates/tasks-addendum.md"
+      description: "Requirement traceability and convergence evidence"
+      strategy: "append"

@@ -1,0 +1,37 @@
+name: Spec Kit smoke
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/spec-kit-smoke.yml'
+      - '.specify/memory/constitution.md'
+      - '.agents/skills/conquer-sdd/**'
+      - 'docs/context/spec-kit-preset/**'
+      - 'tools/spec-kit-bootstrap.cjs'
+      - 'qa/spec-kit-bootstrap.test.cjs'
+permissions:
+  contents: read
+jobs:
+  spec-kit-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: astral-sh/setup-uv@v6
+      - name: Offline bootstrap regression
+        run: node --test qa/spec-kit-bootstrap.test.cjs
+      - name: Initialize official Spec Kit in disposable checkout
+        run: |
+          git switch -c spec-kit-ci-smoke
+          node tools/spec-kit-bootstrap.cjs
+          git diff --exit-code
+          test -f .agents/skills/speckit-converge/SKILL.md
+          test -f .specify/init-options.json
