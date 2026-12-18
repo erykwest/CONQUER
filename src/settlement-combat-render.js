@@ -208,7 +208,9 @@
     const k=tile?State.view.scale/tile.s:1;
     const draw=tile?()=>g.drawImage(tile.canvas,base.x-tile.ox*k,base.y-tile.oy*k,tile.w*k,tile.h*k)
       :()=>drawHeraldStandard(g,base,id,visualCycleDay()*18,livery,regiment,null,role);
-    if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
+    // STANDARD-WIND: the mast turns with the herald, the cloth flies downwind (one wind for all flags).
+    if(typeof withStandardWind==='function')withStandardWind(g,t,base,p,5.4*militaryScale()*.1,draw);
+    else if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
   }
   // Foot soldiers' view (FOOT-VIEWS, settlement-population-figures.js): along the path while moving,
   // toward the foe while engaged, else facing the viewer (S, the approved art).
