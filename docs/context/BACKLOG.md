@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-16 — BUILDER-FLASH · Flash del vecchio menù e codice zombie
+
+- [x] Vecchio menù Builder invisibile fino alla barra a icone.
+- [x] Rimossi link Codex morto, pulsanti `data-lean-material` e 31 funzioni mai chiamate.
+- [ ] Valutare il vecchio ispettore `#functionPanel` e i resti del renderer 2.5D.
+
 ## 2026-12-15 — BATTLE-AI · IA di battaglia dei reggimenti
 
 - [ ] Merge della PR 331 dopo CI verde.

@@ -1,4 +1,9 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-16 — BUILDER-FLASH: niente flash del vecchio menù; codice zombie rimosso (`fix/builder-flash-zombies`, PR 343)
+
+- **CODICE:** `src/settlement.css` (`#builder:not(.ux-builder){visibility:hidden}`: il markup legacy resta come fonte dei pulsanti della barra a icone), `src/codex-host.js/.css` (via il link «Voce nel Codex» mai mostrato), `index.html` (via i pulsanti nascosti `data-lean-material`), 31 funzioni mai chiamate rimosse in 13 file `src/`.
+- **Prove:** `node --check`; avvio nel browser senza errori, simulazione a 100x; access-roads, builder-menu, commerce-skeleton, palisade-slope, terraforming, terrace-bridge PASS; `wiki/catalog.json` rigenerato.
+
 ### 2026-12-15 — BATTLE-AI: IA di battaglia e comandi dei reggimenti (`feature/battle-ai`, PR 331, NON MERGE)
 
 - **Su branch, non in main.** `src/combat-formation/formation-ai.js` (IA di reparto), `formation-commander.js` (generale), `formation-panel.js` (barra a icone: 4 attitudini, 6 formazioni; nessuna scheda informativa, decisione 15/12).

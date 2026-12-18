@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-16 — BUILDER-FLASH · Niente flash del vecchio menù; codice zombie rimosso (`fix/builder-flash-zombies`)
+
+All'avvio non compare più il vecchio menù testuale del Builder; rimossi link, pulsanti e 31 funzioni mai usati. ROADMAP e DECISIONS invariati.
+
 ### 2026-12-15 — BATTLE-AI · IA di battaglia, generale e comandi dei reggimenti (`feature/battle-ai`, PR 331, NON MERGE)
 
 IA di reparto portata da COFFEE_BATTLES (attitudini, bersaglio fisso, carica, inseguimento, morale di reggimento e panico), generale IA (dottrine, ali/centro/riserva, ritirata generale al 50%, assedio per settori), nebbia di guerra (reggimenti 25 U, generale 45 U), ritirata dalla mischia come fuga con vantaggio di chi insegue nelle regole, layout di prova CAMPAL·IA, barra comandi a icone in basso a sinistra. DECISIONS aggiornate nelle note di STATUS del combattimento; ROADMAP invariata.
