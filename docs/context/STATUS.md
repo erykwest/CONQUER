@@ -18,10 +18,12 @@
   | Uomini vivi alla fine (regno / nemico) | 142–144 / 112–114 | 175–177 / 114–118 |
   | Morale più basso | 0,91–0,94 | 0 |
 
+- **La spinta da sola (ramo, 60 s):** la linea spinge nel 64% del tempo in mischia, in media a 0,04 U/s, e ogni reggimento si sposta di 0,3–1,2 U prima delle rotte. Le forze sono di solito quasi pari, e i 0,2 U/s pieni arrivano solo con una superiorità netta: la linea si muove, ma poco.
 - **Chi corre via (stessa battaglia, 50–60 s):**
-  - nessun soldato fugge da solo, né su main né sul ramo;
-  - su main il 92% di chi corre via sono reggimenti decimati in ritirata generale, ridotti anche a 3 uomini su 20;
-  - sul ramo l'83% sono reggimenti in rotta, che fuggono compatti: mediamente a 0,5 U dal loro centro, al massimo 2 U.
+  - nessun uomo con la fuga personale (`routing`), né su main né sul ramo;
+  - su main il 92% degli uomini che corrono lontano dal nemico appartiene a reggimenti non in rotta, quasi tutti in marcia (`marching`); i due reggimenti in rotta avevano 3 e 9 uomini;
+  - sul ramo l'83% appartiene a reggimenti in rotta, che fuggono compatti (in media 0,5 U dal loro centro, al massimo 2 U); il resto a reggimenti in marcia, in riallineamento o in carica, e 33 su 412 a reggimenti radunati da meno di 5 s;
+  - in CAMPAL la nebbia è accesa (D-FOG-261215): i nemici fuori vista non si disegnano, quindi un gruppo in fuga che passa il bordo della vista può apparire come pochi uomini sparsi.
 - **Test:**
   - `qa/combat-formation-push-regression.cjs` (8);
   - le altre suite delle formazioni (combat, ai, commander, game, movement, navigation), aggiornate dove leggevano il morale dei singoli;
