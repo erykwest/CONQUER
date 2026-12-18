@@ -1,4 +1,11 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-18 — WORKERS-W2 · Anche i cavalieri dal worker (`perf/worker-tiles`, NON MERGE)
+
+- **Cosa cambia nel gioco:** la posa nuova di un cavaliere che ha già una carta la dipinge il worker; il cavaliere tiene la carta finché non arriva.
+- **Immagine:** le carte dei cavalieri passano a `OffscreenCanvas` con lo stemma a percorsi. Il cambio è approvato dal product owner il 18/12: a dimensione reale è indistinguibile.
+- **Prove:** in `qa/tile-worker-browser.mjs`, 24 pose di cavaliere identiche al pixel tra worker e thread principale. Nuova sonda `qa/perf/knight-tile-compare.cjs`.
+- **Documenti:** ROADMAP e DECISIONS invariate.
+
 ### 2026-12-16 — WORKERS-W1 · Le pose dei soldati dipinte da un worker nel gioco (`perf/worker-tiles`, NON MERGE)
 
 - **Cosa cambia nel gioco:**

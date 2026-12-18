@@ -1,4 +1,31 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-18 — WORKERS-W2: anche le pose dei cavalieri dal worker (`perf/worker-tiles`, NON MERGE)
+
+- **Perché:** con W1 attivo, a 1960 uomini nella vista larga quasi tutte le tile ancora dipinte sul thread principale erano cavalieri: le loro carte cambiano col passo del cavallo, e ogni posa nuova si dipingeva nel frame senza budget. Il product owner ha scelto di farlo su questo ramo prima della PR («Prima W2 su questo ramo», 18/12).
+- **Decisione del product owner (18/12): cambio approvato.** Le carte dei cavalieri (128 px) si dipingono su `OffscreenCanvas` con lo stemma a percorsi. Confronto su 12 carte vere (`qa/perf/knight-tile-compare.cjs`):
+  - contro `main`: 2,82% dei pixel, al massimo 106 livelli, ~29 pixel per tile oltre 32;
+  - di cui il solo cambio di canvas: 2,56%, ~27 pixel per tile oltre 32, sui bordi di gambe e frange. Nei cavalieri pesa più che nei fanti (0,09%), ed era già entrato con W1 perché i cavalieri usano l'atlante da 128 px;
+  - lo stemma a percorsi aggiunge lo 0,29%, ~1 pixel per tile oltre 32; il leone resta crema;
+  - a dimensione reale le coppie sono indistinguibili.
+- **CODICE:**
+  - `settlement-combat-render.js`, `knightCard`: ricorda l'ultima carta di ogni cavaliere. Una posa nuova mancante va al worker (`paintLater`, lavoro `{kind:'knight', sizeU, o}`) e il cavaliere tiene la carta. Senza carta si dipinge sul thread principale, come prima. Lo stemma si risolve quando si dipinge la tile.
+  - `settlement-world3d.js`: il worker carica anche `settlement-animals.js`, `assets/mounted-views.js` e `settlement-mounted2d.js`, se la pagina li ha; `jobPaint` per fanti e cavalieri; `_paintJobForTest`.
+  - `figure-tile-worker.js`: lavori di cavaliere (`ConquerMounted2D.drawView`).
+- **Verifica:**
+  - `qa/tile-worker-browser.mjs`: 24 pose di cavaliere (8 viste, passo e carica, stemma del regno e livrea) identiche al pixel tra worker e thread principale.
+  - Nel gioco a 1960 uomini, vista larga: 425 tile su 438 arrivano dal worker, cavalieri compresi; sul thread principale restano solo figure senza carta.
+  - Suite del combattimento (47 test) PASS.
+- **Misure W1+W2** (`troop-ab`, interruttore `tileWorker`, che ora vale per fanti e cavalieri; 10 coppie alternate, `HOLD=1`, nebbia accesa, 18/12; tutti i segmenti validi, con World3D attivo e worker pronto):
+  - **980 uomini (carico 30→91%):**
+    - vista larga: FPS A/B mediana 1,009 (media 0,990);
+    - vista vicina: FPS mediana 1,046 (media 1,028), CPU per `draw()` −7%, GPU per frame invariata (29,2 contro 29,1 ms).
+  - **1960 uomini (carico 30→74%):**
+    - vista larga: FPS mediana 1,041 (media 1,000), GPU 27,0 contro 27,7 ms;
+    - vista vicina: FPS mediana 1,049 (media 1,125), CPU −3%, **GPU 42,6 contro 46,9 ms (−9%)**.
+  - **Esito:** tre mediane su quattro superano di poco il bordo alto della banda A/A (1,03), ma non nettamente, e le medie oscillano (0,99–1,13). Il guadagno di FPS resta piccolo rispetto al rumore della macchina condivisa. Il tempo GPU per frame non aumenta e nella vista vicina scende.
+  - **Pose vecchie mostrate per frame**, nella vista vicina: 5,1 contro 20,5 a 980 uomini; 10,9 contro 48,3 a 1960.
+  - **Ritardo delle pose dal worker:** mediana 1–2 frame, p90 2–5, al massimo 7 nei segmenti con più pose (fino a 158 in volo).
+
 ### 2026-12-16 — WORKERS-W1: le pose dei soldati dipinte da un worker nel gioco (`perf/worker-tiles`, NON MERGE)
 
 - **Perché:** dopo il pilota W0, il gioco usa davvero il worker. Una figura che ha già una carta lascia al worker la posa nuova e tiene la carta finché la posa non arriva; il thread principale non dipinge e non legge più quei pixel.
