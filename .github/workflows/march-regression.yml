@@ -18,6 +18,7 @@ on:
       - 'march/**'
       - 'qa/march-regression.cjs'
       - '.github/workflows/march-regression.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,9 +26,10 @@ permissions:
 jobs:
   march-regression:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Test military campaign skeleton

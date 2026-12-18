@@ -27,8 +27,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Validate management history and views
@@ -54,7 +54,7 @@ jobs:
           node qa/upgrades-dev-browser.mjs
       - name: Upload construction screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: construction-ui-screenshots
           path: |
@@ -63,7 +63,7 @@ jobs:
           retention-days: 21
       - name: Upload six screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: panels-ui-screenshots
           path: artifacts/panels-preview/

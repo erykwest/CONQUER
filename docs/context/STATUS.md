@@ -1,4 +1,11 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-18 — CI-ALIGN: controlli CI allineati e regressioni orfane collegate (`ci/align-checks`)
+
+- **CODICE (solo CI):** action alle stesse versioni in tutti i workflow (`checkout`/`setup-node`/`upload-artifact` v7, `cache` v6); `workflow_dispatch` e `timeout-minutes` dove mancavano; Asset Lab su 6 shard (timeout 40 min, galleria sullo shard 6/6).
+- **Nuovo `domain-regressions.yml`:** 70 script `qa/` che nessun workflow eseguiva, in 5 gruppi paralleli (fortificazioni, edifici, persone-eventi, assedio-mare, mondo). `clay-browser-regression.mjs` nel job browser di Main fixes.
+- **Rimosso:** `qa/animals3d-regression.cjs` (testava `settlement-animals3d.js`, non più caricato: animali 2D).
+- **Prove:** tutti gli script collegati PASS in locale su `main`; `ci-p0`, `ci-p1`, `context-guard` PASS; CI della PR verde sui nuovi gruppi e sui 6 shard.
+
 ### 2026-12-16 — STANDARD-WIND: un solo vento per tutte le bandiere (`fix/standard-wind`)
 
 - **CODICE:** `settlement-population-figures.js`: `withStandardWind` (con `standardWindHeading`, `standardWindScreenX`) posa lo stendardo con l'asta nella mano del portatore girata con lui e il drappo dal lato sottovento del vento della mappa (`ConquerShips.windHeading`, lo stesso delle navi e delle bandiere delle torri 3D). Prima lo stendardo era una carta girata con l'araldo: chi guardava a S lo aveva a sinistra, chi guardava a N a destra. Cambia solo il lato: il drappo tiene la larghezza approvata (non si stringe di scorcio). `settlement-combat-render.js` (`drawSquadStandard`), `asset-catalog.js` e `figures-lab.html` lo usano; i tile in cache restano gli stessi (solo una trasformazione al disegno).
