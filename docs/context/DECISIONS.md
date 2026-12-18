@@ -1,5 +1,35 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-WIND-261216 — Un solo vento per tutte le bandiere (16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** la direzione delle bandiere deve essere coerente, come sotto un unico vento; orientamenti diversi tra bandiere vicine sembrano «senza vento».
+- **CONTRATTO:** il vento è uno per mappa, `ConquerShips.windHeading()` (dal seme della mappa, angolo nel mondo). Navi, bandiere delle torri 3D, stendardi dei reggimenti e pennoni liberi di tende e tribune volano sottovento (i pennoni girano attorno all'asta; drappi appesi e festoni restano come modellati); lo stendardo tiene l'asta nella mano del portatore e mette il drappo sul lato sottovento, alla larghezza approvata.
+- **APERTO:** scorcio dello stendardo col vento verso chi guarda.
+
+## D-FOG-261215 — Nebbia di guerra accesa in combattimento; spegnerla è una funzione DEV (15/12/2026)
+
+- **DECISO dal product owner (15/12/2026):** «per avere un comportamento realistico è corretto che la fog sia attiva in combattimento»; «sposta lo spegnimento della fog nel dev (è una funzione dev)»; le zone «lasciale nel menù e va bene che siano spente di default».
+- **CONTRATTO:** `combat.fog` è acceso in ogni partita, nuova o caricata. Il pulsante «Fog» lascia il menu del combattimento. Lo spegne l'interruttore «🌫 Nebbia» del pannello DEV, gruppo Combattimento (`#devCombatFog`), che vale per la sessione e resta valido anche caricando un layout; non viene salvato. «Zones» resta nel menu del combattimento, spento di default.
+- **CONSEGUENZA:** i nemici e la fauna fuori dalla vista di ogni osservatore restano nascosti e le aree non viste sono scurite. Lo scenario DEV CAMPAL segue la regola, con la nebbia accesa. Il lavoro di vista (allarmi, `spotted`) non si salta mai a nebbia spenta: si rende più economico (PR MAIN-THREAD-LOAD).
+- **CODICE:** `perf/main-thread-load` (`settlement-combat.js` `defaults`/`restore`/`devFogOff`, `index.html`).
+
+## D-GPU-COMPUTE-261215 — WebGPU per folla, campi di flusso e visibilità: non ora (DECISO 16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** «sì, conferma non ora»; «procediamo sui worker». Nessuna migrazione a WebGPU adesso: i prossimi passi sono su worker e WebGL2, con WebGPU da rivalutare alle condizioni sotto.
+- **Numeri (pilota `src/gpu-visibility.js`, `qa/perf/gpu-fog-probe.cjs`, Iris Xe, 15/12):**
+  - la bitmap della nebbia (10.000 celle) in uno shader WebGL2 coincide con la CPU: a 980 uomini 0 celle diverse su 10.000 in tre scene (piano, colline e bosco di giorno e di notte); a 490 uomini 6 e 1 celle diverse (0,06%, quota sulla soglia in float32);
+  - tempi per aggiornamento: CPU da 2,2 a 26,4 ms (colline), GPU da 1,9 a 4,0 ms con lettura immediata; con lettura asincrona il thread principale non attende e il risultato arriva in 17–33 ms (1–2 frame); con 7840 osservatori la GPU impiega 8–33 ms;
+  - passare il lavoro a un worker costa al thread principale 0,2–0,3 ms anche a 9800 uomini (`qa/perf/worker-probe.cjs`).
+- **Perché non ora:**
+  - dopo la PR il costo del thread principale non è più in kernel di calcolo, ma nel movimento delle formazioni, nella preparazione delle figure e nel raster su CPU delle tile nuove, cose che WebGPU non tocca;
+  - WebGL2 basta già per la visibilità;
+  - WebGPU e il renderer WebGL2 non condividono i buffer: tenere i risultati sulla GPU vorrebbe dire portare anche il renderer;
+  - c'è il nodo del determinismo tra GPU diverse (salvataggi, replay) e serve comunque una via di riserva.
+- **Rivalutare quando:**
+  - i cittadini arrivano a migliaia, con evitamento di folla e campi di flusso calcolati più volte al secondo;
+  - oppure la vista va calcolata per più di ~2000 osservatori a 10 Hz.
+  - Le regole (danno, morale, eventi, economia) restano comunque sulla CPU.
+
 ## D-STANDARDS-261214 — Stendardi dei reggimenti: forme, icone e arme nemiche (14/12/2026)
 
 - **DECISO dal product owner (14/12/2026):** confermata la colonna A della tavola degli stendardi del 09/12 e, per i nemici, l'opzione E2.
@@ -15,6 +45,12 @@
 - **DECISO 09/12:** carte dei soldati in combattimento a risoluzione doppia (atlante 128 px, ~171 MB di GPU, «4 ok»); soldati caduti come carte che sfumano, con la pozza del decal del gore e la caduta stessa dal vivo («3 ok»); (b) carte da 256 px a camera ferma tra scala × dpr 4 e 8 («1 ok», poi con costo misurato «Sì, costruisci (b)»: ~335 MB di GPU in più, totale atlanti delle figure ~590 MB); oltre 8 restano le pagine 2D.
 - **RIFIUTATO 09/12:** tuniche delle leve colorate nello shader (unificherebbe copricapo e viso per ruolo, «2 no»); nessun intervento sulle carte dei civili oltre scala 3,2 («5 no»).
 - **CODICE:** `perf/zoom-warmup`, [PR #328](https://github.com/erykwest/CONQUER/pull/328), unita su main il 15/12/2026 («arriviamo al merge»).
+
+## D-HOUSE-ARCH-261209 — Archetipi casa: 8 su 12, come regole sulle piante (27/11 e 09/12/2026)
+
+- **DECISO dal product owner:** delle 12 combinazioni ceto L1–L4 × densità D1–D3 esistono solo 8: L1 D1–D3, L2 D2–D3, L3 D2–D3, L4 D1. Una combinazione mancante ripiega sulla densità esistente più vicina dello stesso ceto.
+- **DECISO dal product owner:** un archetipo è un insieme di **regole** (stile, piani, sbalzi, muri in aderenza, finestre, tetto, vetrina, comignolo) applicato alla pianta procedurale del lotto, non un modello fisso: dimensioni e forma (ali, torrette) restano variabili per casa.
+- **Ambito:** solo case. Attivo per ora nel Lab e nelle anteprime; l'uso in partita richiede la ricostruzione residenziale.
 
 ## D-SHELTER-261124 — Rifugio in ogni Sala comune, capienza 3× il banchetto (24/11/2026)
 

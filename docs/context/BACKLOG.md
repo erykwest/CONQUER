@@ -5,6 +5,12 @@
 - [x] Rimossi link Codex morto, pulsanti `data-lean-material` e 31 funzioni mai chiamate.
 - [ ] Valutare il vecchio ispettore `#functionPanel` e i resti del renderer 2.5D.
 
+## 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere
+
+- [x] Stendardi dei reggimenti sottovento (vento della mappa delle navi), qualunque sia la direzione del portatore; Lab e battaglia.
+- [x] Pennoni liberi dei modelli degli eventi (tende, circo, banco, tribuna coperta, aste dell'arena) girati sottovento attorno all'asta; drappi appesi e festoni invariati.
+- [ ] Decidere se lo stendardo si stringe di scorcio quando il vento va verso chi guarda (oggi tiene sempre la larghezza approvata).
+
 ## 2026-12-15 — BATTLE-AI · IA di battaglia dei reggimenti
 
 - [ ] Merge della PR 331 dopo CI verde.
@@ -26,6 +32,18 @@
 - [x] Voci nel Lab (8 viste per ruolo, arme delle fazioni) e regressione.
 - [ ] Decidere se a zoom 1,6 ingrandire solo l'icona in cima all'asta (oggi ~3 px, si legge da zoom 3).
 - [ ] Arme per le fazioni future (PVP, regni del mondo): `configureFactions` accetta già `livery.arms`.
+
+## 2026-12-09 — URB-HEAT-02 · Sovrapposizione heatmap
+
+- [x] Selettore DEV con 7 canali e ceto/densità per casa, sorgenti dalle strutture.
+- [ ] Sorgenti di criminalità e guardie dal sistema Crime/pattuglie; assegnazione ceti/densità da heatmap in gioco (ora solo prova manuale).
+- [ ] Crescita del villaggio senza strade secondarie (`candidateBranchOrigins` mai chiamata): le case si fermano a ~60 sulle 4 arterie.
+
+## 2026-12-09 — HOUSE-ARCH-03 · Archetipi casa come regole
+
+- [x] 8 archetipi L1–L4 × D1–D3 come regole sulle piante procedurali, nel Lab con 3 lotti ciascuno.
+- [ ] Collegare in partita `socialTier`+`densityLevel` (ricostruzione residenziale) e collisioni/occlusione per i D3 più alti.
+- [ ] Audit Asset Lab e baseline; fallback 2.5D; fumo dei comignoli nelle catture del Lab.
 
 ## 2026-12-04 — DEV-MENU · Menù DEV riorganizzato
 
@@ -2623,7 +2641,19 @@ Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e
 - [x] ~~Copie del canvas WebGL sul 2D sostituite da canvas sovrapposti~~: provato e ritirato il 14/12 («Sì, canvas sovrapposti»). Passate su canvas della pagina senza copia (contesto su OffscreenCanvas, framebuffer multicampione proprio, `transferToImageBitmap` verso canvas `bitmaprenderer`, 2D dopo la passata frontale su un terzo canvas): in rotazione vicina +1–4 ms di GPU per frame in due giri (16,1 → 17,3 e 23,0 → 27,2, quattro coppie alternate ciascuno, FPS uguali): i tre livelli in più costano al compositore più delle due copie. Patch conservata fuori dal repository. Neanche la copia unica regge: nel 92% dei frame di battaglia c'è 2D tra le due passate (~63 operazioni per frame: figure dipinte dal vivo, sangue).
 - [x] ~~Velature della luce ambiente fuse in un solo riempimento~~: misurato il 14/12 («Sì, misura»), non è una leva. Di giorno sono due riempimenti a schermo intero (stagione, meteo); in rotazione vicina, alternando 2, 20 e 0 riempimenti, i 20 non costano in modo misurabile più dei 2 (≤ ~0,2 ms l'uno, sotto la deriva della battaglia). Lasciate come sono.
 - [x] Cadute come carte ruotate attorno ai piedi, costruite il 14/12 («Sì, costruiscila»): carta della posa a riposo ruotata (`card.roll`, capsula ruotata), rinculo come spostamento, sangue in 2D sotto; A/B in rotazione vicina −2…−28 ms di GPU per frame (~−10 in media, 8 coppie su 8), FPS sotto il tetto +3–6; stesso disegno a fotogramma fermo salvo antialias e lampo del colpo su tutta la figura (come le carte in piedi). Indagine e proposta (14/12, «Sì, indaga»): tra le due passate 3D si dipingono dal vivo solo i soldati nei primi ~0,3 s della caduta (per scelta: la carta arriva a caduta ≥ 0,95 e spruzzo finito); in mischia 1–2,6 per frame, 2–10 ms di GPU per frame (A/B saltandole), ~1–3 ms l'una; il costo è il corpo (path e i 3–5 ritagli propri dell'arte del soldato), non il sangue né il ritaglio di occlusione urbana (in CAMPAL non scatta mai: toglierlo non cambia nulla), e un canvas a parte non lo toglie (software: 2–3 ms a figura sul thread principale; GPU: peggio). Proposta: carta della posa a riposo (attacco e guardia a 0, come la dipinge la caduta) ruotata in World 3D attorno ai piedi dell'angolo di caduta, capsula di profondità ruotata con lei, sangue e spruzzo in 2D. Stesso dettaglio delle carte in piedi; poche tile nuove (in mischia l'ultima carta di un soldato è di solito in guardia, la posa a riposo può mancare); da approvare. Le cadute a scatti (poche pose di caduta come carte) toglierebbero fluidità e servirebbero ~8 tile nuove per morte: sconsigliate.
-- [ ] Thread principale con molte truppe (misura del 15/12): a 980 uomini `draw()` costa 55–110 ms per frame con la GPU occupata solo al 18–41% (~9 FPS; 490 → ~17, 250 → ~25). Profilato il 15/12 (STATUS): simulazione ~25%, preparazione delle figure ~19%, passata 3D ~18% (tile nuove e vertici), chi vede chi ~16%. Da fare in una sessione dedicata (migrazione del carico, verso la GPU): griglia spaziale per vicini, bersagli e viste; saltare le viste con nebbia e zone spente; aggiornamenti a 5–10 Hz scaglionati; instancing delle carte; stato in array di numeri (prerequisito per worker e GPU); pilota della visibilità su GPU in WebGL2; poi valutare WebGPU per folla, campi di flusso e cittadini.
+- [x] Thread principale con molte truppe (`perf/main-thread-load`, 15/12, STATUS MAIN-THREAD-LOAD):
+  - allarmi senza scansione di tutti gli osservatori;
+  - griglia spaziale condivisa (`src/spatial-grid.js`) per i bersagli degli arcieri e per «chi vede chi»;
+  - carte World 3D istanziate;
+  - istantanea per tick in array tipizzati (`src/unit-store.js`) con il canale verso un worker;
+  - pilota GPU della visibilità (`src/gpu-visibility.js`, non caricato dal gioco);
+  - nebbia accesa di default.
+  - Risultato a 980 uomini, nebbia accesa: da 12,6 a 16,0 FPS nella vista larga e da 9,2 a 14,9 nella vicina; a 1960 uomini da 7,5 a 17,0 e da 6,9 a 15,6.
+- [ ] Movimento delle formazioni con molte truppe (dopo MAIN-THREAD-LOAD): `stepMembers`, `blocked` di `formation-game` e `prepareFootMovement` pesano ~140 ms/s a 980 uomini. È ora la parte più grande della simulazione: separazione e controlli del passo sui dati della `SpatialHash` o di `ConquerUnitStore`.
+- [ ] Raster su CPU delle tile di pose nuove (`getImageData` in `uploadAtlas`, ~95–105 ms/s a 980–1960 uomini), la voce più grande rimasta. Candidata: dipingere le tile in un worker con OffscreenCanvas, portando lì i pittori delle figure. Non è l'atlante su canvas GPU, già scartato il 04/12.
+- [ ] Cache prudente per cella di dirupi e ostacoli per `safeMilitarySegment` e `pointBlockedForPeasant` (~35 ms/s a 980 uomini). Una cache esatta non esiste: i controlli dipendono dalla posizione continua e da fuoco, porte, macerie e recinti. Serve una maschera «cella sicuramente libera», invalidata da navigazione, terreno e costruzioni, con un test di equivalenza.
+- [ ] Aggiornamenti scaglionati di bersagli e viste (tappa 3 del piano): non applicati, perché dopo la griglia costano ~40–50 ms/s. Da riprendere solo se servono, con l'OK del product owner: cambiano di poco chi viene colpito.
+- [ ] Nebbia calcolata sulla GPU nel gioco: il pilota WebGL2 coincide con la CPU. Va deciso se collegarlo al render della nebbia, con la bitmap tenuta sulla GPU e lettura asincrona per `spotted`, e se gestire le case urbane. Decisione su WebGPU in D-GPU-COMPUTE-261215 (PROPOSTO: non ora).
 - [ ] Copia del canvas WebGL sfocata di mezzo pixel: con `#wrap` alto 842 px a DPR 1,25 l'immagine 3D (1053 righe) è copiata in 1052,5 righe e ricampionata (bordi ~4% meno contrastati). Copia 1:1 in pixel quando le dimensioni coincidono: più nitida, scarto ≤ 0,5 px tra 2D e 3D in fondo allo schermo.
 - [x] Uomini d'arme e leve con arco animati spostando la carta (tile −67% per gli uomini d'arme), direzioni −4/+4 unificate, riuso da fermi delle tile più nitide dei cadaveri.
 - [x] ~~Leve con lancia a strati~~ (corpo e armi su carte separate): provato e ritirato il 09/12 («Ritira gli strati»): disegno identico (0 pixel diversi su 40 casi nel Lab) ma tile nuove a camera ferma 67/81 → 91/63 al secondo e FPS invariati, con fino al doppio delle carte (ogni aspetto era già condiviso da ~12 leve). Tenuto: anche l'arciere animato spostando la carta (0 pixel diversi).

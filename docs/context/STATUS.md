@@ -3,6 +3,77 @@
 
 - **CODICE:** `src/settlement.css` (`#builder:not(.ux-builder){visibility:hidden}`: il markup legacy resta come fonte dei pulsanti della barra a icone), `src/codex-host.js/.css` (via il link «Voce nel Codex» mai mostrato), `index.html` (via i pulsanti nascosti `data-lean-material`), 31 funzioni mai chiamate rimosse in 13 file `src/`.
 - **Prove:** `node --check`; avvio nel browser senza errori, simulazione a 100x; access-roads, builder-menu, commerce-skeleton, palisade-slope, terraforming, terrace-bridge PASS; `wiki/catalog.json` rigenerato.
+### 2026-12-16 — STANDARD-WIND: un solo vento per tutte le bandiere (`fix/standard-wind`)
+
+- **CODICE:** `settlement-population-figures.js`: `withStandardWind` (con `standardWindHeading`, `standardWindScreenX`) posa lo stendardo con l'asta nella mano del portatore girata con lui e il drappo dal lato sottovento del vento della mappa (`ConquerShips.windHeading`, lo stesso delle navi e delle bandiere delle torri 3D). Prima lo stendardo era una carta girata con l'araldo: chi guardava a S lo aveva a sinistra, chi guardava a N a destra. Cambia solo il lato: il drappo tiene la larghezza approvata (non si stringe di scorcio). `settlement-combat-render.js` (`drawSquadStandard`), `asset-catalog.js` e `figures-lab.html` lo usano; i tile in cache restano gli stessi (solo una trasformazione al disegno).
+- **Prove:** `qa/heraldic-standards-regression.cjs` (vento da ovest e da est per le 8 viste, asta nella mano girata, stesso lato per tutte le viste, proiezione sugli assi normalizzati, ripiego senza navi, battaglia e Lab passano da `withStandardWind`; verificato che fallisce con il drappo girato con l'araldo); PASS anche `combat-render`, `combat-anim`, `camp`, `combat-appearance`, `foot-views`, `gore`, `asset-catalog`, `asset-audit-scope`. Lab: 8 viste con il vento del Lab e con un vento simulato verso est: tutte dallo stesso lato, e girano insieme. Audit mirato (9 voci stendardi/araldo): 0 falliti, 7 cambiate (viste girate), «Araldo» e «Stendardi · arme delle fazioni» identiche; baseline aggiornata a mano solo per le 7.
+- **Pennoni:** `settlement-events3d.js`: `freePennants` riconosce nei modelli degli eventi i pennoni liberi (stoffa che vola di lato dall'asta: asta e battente alla stessa altezza) e `downwind` li gira attorno all'asta sottovento, qualunque sia l'orientamento della tenda o della tribuna (tende, padiglioni del circo, banco, tribuna coperta, aste dell'arena). Drappi appesi e festoni restano come modellati (palco dell'araldo e degli attori, podio, tribuna d'onore e porta dell'arena, festoni). Vale in `triangles()` (scena fissa, strato animato, bivacchi) e nelle composizioni del Lab (`bivouacModel`). `qa/events3d-regression.cjs`: 276 pennoni sottovento su ogni modello e orientamento, drappi e festoni invariati al cambio di vento, due tende girate con i pennoni nello stesso verso, scena del Lab uguale al gioco (verificato che fallisce senza la rotazione). Lab: tre padiglioni girati di 0°, 180° e 90° col pennone dallo stesso lato, che gira col vento. Audit mirato «Eventi»: 45 render, 0 falliti, 0 cambiati (i pennoni sono pochi pixel: scene di accampamento a distanza ≤ 0,0006).
+- **Invariato:** bandiere delle navi e delle torri 3D (già sottovento); bandiere 2.5D delle torri (renderer in dismissione).
+
+### 2026-12-15 — MAIN-THREAD-LOAD: meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE)
+
+- **Base (`main` `f697a532`, CAMPAL scalato, nebbia spenta come allora):** 250 uomini 19–24 FPS, 490 12–16, 980 6–8. A 980 uomini il thread principale è pieno: 1113 ms di lavoro al secondo. Le voci principali sono:
+  - gli allarmi, 179 ms/s: ogni intruso controllato contro ogni osservatore;
+  - la preparazione delle figure, 176;
+  - le regole, 140;
+  - il raster delle tile nuove, 120;
+  - le carte 3D, 93.
+- **NEBBIA (decisione D-FOG-261215):** accesa in combattimento; lo spegnimento passa nel pannello DEV (Combattimento, «🌫 Nebbia», vale per la sessione); Zones resta nel menu, spento. Test aggiornati: `zones-visual`, `urban2-dev-controls`, `ui-combat` (clic sull'interruttore DEV).
+- **Strumenti (`qa/perf/`, fuori CI: servono Chrome vero e una finestra):**
+  - `troopbench` (FPS, CPU e GPU per numero di truppe) e `cpuprof` (profilo CPU);
+  - `troop-ab`: A/B di un interruttore nella stessa sessione, a coppie alternate AB/BA. Con HOLD=1 la mischia tiene (punti vita 1e6), perché senza la battaglia scalata passa da 980 a ~300 vivi in un minuto. Le coppie con la finestra rallentata da Chrome vengono scartate; l'occlusione nativa delle finestre è disattivata, così il PC si può usare durante la misura;
+  - `func-ab`: costo di una chiamata a battaglia congelata;
+  - `pixel-ab`: immagine con l'interruttore spento e acceso, nelle viste larga, vicina, ruotata e dall'alto;
+  - `worker-probe` e `gpu-fog-probe`.
+  - Ogni ottimizzazione ha un interruttore (`ConquerCombat.perf`, `ConquerCombatAnim.perf`, `ConquerCombatRules.perf`, `ConquerWorld3D.perfSwitch`). Senza interruttore: le chiavi numeriche e le uscite rapide della tappa 2 e l'istantanea della tappa 5.
+  - Banda di rumore A/A a coppie, con HOLD e nebbia: mediane 0,96–1,03; singole coppie tra 0,64 e 1,57.
+- **Tappa 1, calcoli inutili, comportamento invariato:**
+  - `updateAlert` chiede «chi lo vede?» solo a torri e pattuglie, le uniche che `ConquerSoldiers.sighted` legge, e «qualcuno lo vede?» solo se l'intruso è in zona gialla o verde. Costo per chiamata a 980 uomini: da ~96 a ~0,8 ms. Test di equivalenza su 160 scene: stessi livelli d'allarme e stesse chiamate a `sighted`, nello stesso ordine.
+  - `queueFigure` riusa tile e chiave tra le due chiamate per figura; il JSON della livrea si calcola una volta per oggetto.
+  - A/B a 980 uomini: vista larga da 8,4 a 11,3 FPS (mediana ×1,40), vicina da 6,7 a 9,3 (×1,32); ogni coppia sopra 1.
+- **Tappa 2, griglia spaziale (`src/spatial-grid.js`, `ConquerSpatialGrid`):**
+  - **La griglia:** uniforme a indici diretti, ricerca ad anelli con un heap (distanza, indice). «Il più vicino accettato» dà lo stesso risultato della scansione in ordine, pareggi compresi. Pensata anche per i cittadini.
+  - **`shoot`:** bersaglio dalla griglia; stessi bersagli della scansione su 200 scene e 28.269 frecce. In Node da 9 a 0,8 ms per chiamata a 490 bersagli, da 187 a 3 ms a 2000.
+  - **`spotted`:** osservatori in griglia; tutti i nemici di un frame da 3,4 a 0,4 ms. Stesse risposte su 4800 punti.
+  - **Chiavi numeriche e uscite rapide:** chiave numerica nella cache dei dirupi; macerie e modifiche del terreno escono subito quando non ce ne sono.
+  - **A/B:** a 980 uomini nel rumore (mediane 0,99/1,00); a 1960 vista larga ×1,39 (ogni coppia ≥ 1,17), vicina ×1,26.
+  - **Non fatta:** la cache per cella di dirupi e ostacoli prevista nel piano. I controlli dipendono dalla posizione continua e da stati che cambiano (fuoco, porte, macerie, recinti): una cache esatta per cella non esiste, e una prudente richiede un limite per ogni tipo di ostacolo. Resta in BACKLOG.
+- **Tappa 3 (aggiornamenti scaglionati): non applicata.** Dopo le tappe 1–2 bersagli e viste costano ~40–50 ms/s (`rules.update`). La simulazione resta alta (`tick` 273 ms/s a 980 uomini) per il movimento delle formazioni (`stepMembers`, `blocked`, `prepareFootMovement`), che è un altro lavoro. In BACKLOG.
+- **Tappa 4, carte World 3D istanziate (`SRC.cardI`):**
+  - un'istanza per figura (22 numeri), con angoli, rotazione attorno ai piedi e coordinate di texture calcolati nello shader; prima erano 6 vertici × 17 numeri costruiti in JS;
+  - immagine identica (`pixel-ab`): 0 pixel diversi nella battaglia in vista larga, vicina, ruotata e dall'alto, anche con soldati che cadono e gore spento. L'ultima riga del canvas cambia anche tra due disegni uguali ed è esclusa; con il gore acceso il rumore tra disegni è uguale nei due rami;
+  - `draw()` a battaglia congelata: da 29,7 a 24,2 ms a 980 uomini, da 22,7 a 19,8 a 1960;
+  - A/B a 980 uomini: vista larga da 20,8 a 27,7 FPS (×1,29, ogni coppia ≥ 1,10), vicina da 25,3 a 27,0 (vicino al tetto); tempo GPU per frame da 15,0 a 10,5 e da 21,0 a 19,8 ms;
+  - lo slot `indoor` (figure nelle stanze in cutaway, solo di notte) usa lo stesso shader e gli stessi dati ma non è coperto da `pixel-ab`;
+  - test browser delle carte (civili, veicoli, animali, eventi, perdita del contesto) PASS. Audit del Lab, Truppe: 35 render, 0 errori, 1 cambiato («Nemico decapitato», identico su `main`). Il Lab non carica `settlement-world3d.js`;
+  - osservato una volta: perdita del contesto WebGL durante una `pixel-ab` senza HOLD. Non riprodotta in 2 + 2 prove con l'instancing spento e acceso.
+- **Tappa 5, stato orientato ai dati, prima parte (`src/unit-store.js`, `ConquerUnitStore`):**
+  - **L'istantanea:** ogni uomo come array di numeri (posizione, lato, tipo, flag) in un solo ArrayBuffer, sincronizzata alla fine di ogni tick (`ConquerCombat.unitStore`, ~0,12 ms a 1960 uomini). È in sola lettura: gli oggetti restano la fonte per regole, render e salvataggi.
+  - **Nel worker:** `ConquerSpatialGrid.buildXY` costruisce la griglia da array di numeri, anche dentro un worker.
+  - **Il canale (`worker-probe`):** impacchettare e inviare costa al thread principale 0,2–0,3 ms anche a 9800 uomini. Il nemico più vicino per ogni uomo, calcolato in un worker, dà le stesse risposte del thread principale. Andata e ritorno: 29 ms a 980 uomini (calcolo 8,5 ms contro 12,3 sul thread principale) e 74 ms a 9800 (62 contro 88).
+- **Tappa 6, pilota GPU (`src/gpu-visibility.js`, non caricato dal gioco):** la bitmap della nebbia in uno shader WebGL2; numeri in D-GPU-COMPUTE-261215. Le case urbane che coprono la vista sono escluse dal pilota.
+- **Tappa 7:** decisione su WebGPU in DECISIONS (D-GPU-COMPUTE-261215: non ora), confermata dal product owner il 16/12; si procede sui worker.
+- **Misura finale (tutti gli interruttori insieme, nebbia accesa, A/B a coppie):**
+  - con la mischia che tiene:
+    - 490 uomini: vista larga da 27,4 a 28,5 FPS (×1,04), vicina da 26,6 a 28,8 (×1,10), vicino al tetto di 30;
+    - 980 uomini: vista larga da 12,6 a 16,0 (×1,24), vicina da 9,2 a 14,9 (×1,59);
+    - 1960 uomini: vista larga da 7,5 a 17,0 (×2,29), vicina da 6,9 a 15,6 (×2,34); CPU per `draw()` −61/−69%;
+  - battaglia vera, senza HOLD, 980 uomini: vista larga da 13,6 a 18,8 FPS (×1,47), vicina da 14,8 a 18,7 (×1,26);
+  - `troopbench` contro `main`, 980 uomini, nebbia accesa da entrambe le parti, battaglia vera, contando anche le modifiche senza interruttore, sei misure alternate per parte:
+    - primo segmento della vista larga: `main` 12,1 / 12,5 / 10,5 / 8,8 / 9,8 / 15,5 FPS; il ramo 22,1 / 17,5 / 28,0 / 25,6 nelle quattro misure valide;
+    - su tutti i segmenti: `main` 7–20 FPS, il ramo 12–28;
+    - due misure del ramo sono scartate: GPU della macchina satura al 99–100% (101–1100 ms per frame) mentre altri programmi grafici erano aperti. Con questi programmi chiusi, due misure del ramo hanno dato GPU occupata al 26–65% e nessuna saturazione.
+  - Macchina condivisa durante le misure (altre sessioni, scanner di sicurezza, AutoCAD): il carico è registrato prima di ogni prova.
+- **Dopo il profilo (980 uomini, nebbia accesa, mischia che tiene, tappe 1–4):**
+  - 26 FPS con il thread libero per ~114 ms/s; a 1960 uomini 15,6 FPS;
+  - le voci rimaste: preparazione delle figure (231 ms/s a 980 uomini), movimento delle formazioni (143), raster delle tile nuove (`getImageData` 94–106) e carte 3D (43–74).
+- **Prove:**
+  - test nuovi in `combat-regression.yml`: `combat-alert-equivalence` e `combat-shoot-grid-equivalence`;
+  - aggiornati: `night-vision`, `zones-visual`, `urban2-dev-controls`, `ui-combat`;
+  - suite del combattimento (46 test) PASS;
+  - 21 test che usano dirupi, terreno, macerie e passaggi PASS;
+  - `runtime-integrity` e `hardening` PASS;
+  - test browser delle carte con SwiftShader PASS.
 
 ### 2026-12-15 — BATTLE-AI: IA di battaglia e comandi dei reggimenti (`feature/battle-ai`, PR 331, NON MERGE)
 
@@ -27,6 +98,20 @@
 - **Audit Asset Lab (completo, 10/12):** 2063 render, 0 falliti. Baseline aggiornata a mano solo per le 8 voci riviste (6 «Stendardo · 8 viste», «Stendardi · arme delle fazioni», «Araldo · 8 viste» cambiato dallo stendardo nuovo). Le altre differenze (castelli, arredi, `gore:enemy`, voci nuove di altri rami) c'erano già su main e restano fuori dalla baseline.
 - **Decisione (14/12):** l'utente conferma la colonna A e le arme nemiche E2 (DECISIONS `D-STANDARDS-261214`).
 - **Non verificato:** leggibilità della carica e dell'icona a zoom 1,6 (circa 8 e 3 px: forma leggibile, dettaglio no; dimensioni invariate in attesa di decisione).
+
+### 2026-12-09 — URB-HEAT-02: sovrapposizione heatmap nel Builder (`feature/house-archetypes-d1d3`, NON MERGE)
+
+- **CODICE:** `src/settlement-heatmap-overlay.js` (`window.ConquerHeatmapOverlay`): sorgenti dalle strutture vive (`sourcesFrom`: pozzi/piazze, mercato/taverna, civici, castello+guardie, addestramento, campi/vigneti, industrie, botteghe, strade ogni 3U), griglia sull'insediamento (`extentOf`, max 65.536 celle), livello `#heatmapCanvas` in `#wrap` ridisegnato solo quando cambiano vista o strutture. Selettore nel pannello DEV «Heatmap urbane»: 7 canali + ceto e densità per casa. Sola lettura.
+- **Limiti:** criminalità e sicurezza senza sorgenti territoriali oltre a castello/addestramento (Crime globale); colori normalizzati per canale.
+- **Prove:** `qa/heatmap-overlay-regression.cjs` (nuova, in `urban-regression`) PASS; verifica nel browser su una città di prova in pianura.
+
+### 2026-12-09 — HOUSE-ARCH-03: archetipi casa L1–L4 × D1–D3 come regole (`feature/house-archetypes-d1d3`, NON MERGE)
+
+- **CODICE:** `src/settlement-house-archetypes.js` (`window.ConquerHouseArchetypes`): 8 archetipi esistenti (L1 D1–D3, L2 D2–D3, L3 D2–D3, L4 D1; esclusi L2-D1, L3-D1, L4-D2, L4-D3), ognuno un insieme di regole (stile muri, piani, sbalzi, muri in aderenza, passo finestre, tetto, vetrina, comignolo). `settlement-house3d.js` `buildArchetype` applica le regole a ogni corpo della pianta procedurale del lotto (`urbanHouseGeometry`): dimensioni, ali e torrette restano quelle generate per la casa. D3: sbalzi a gradoni, muri laterali ciechi in pietra, finestre fitte; D2 un solo sbalzo; D1 finestre rade.
+- **Attivazione:** solo case con `archetype` (Asset Lab e anteprime). Le case in partita non cambiano finché la ricostruzione residenziale non collega `socialTier`+`densityLevel`.
+- **Lab:** famiglia «Case L1–L4 × D1–D3», 24 voci (8 archetipi × 3 lotti). Ritaglio sulla mesh dell'archetipo (prima buchi bianchi); scatter e popolani spenti nel Lab.
+- **Prove:** `qa/house-archetypes-regression.cjs` (nuova), `house3d`, `urban`, `scatter`: PASS. Verifica visiva nel Lab e in una scena di prova.
+- **Non verificato:** audit `qa/asset-audit.mjs` e baseline; CI. Collisioni/occlusione usano le piante originali (D3 più alti del piano).
 
 ### 2026-12-04 — DEV-MENU: menù DEV a sezioni collassabili (`feat/dev-menu-collapsible`)
 

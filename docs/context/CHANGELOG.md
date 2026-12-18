@@ -2,6 +2,20 @@
 ### 2026-12-16 — BUILDER-FLASH · Niente flash del vecchio menù; codice zombie rimosso (`fix/builder-flash-zombies`)
 
 All'avvio non compare più il vecchio menù testuale del Builder; rimossi link, pulsanti e 31 funzioni mai usati. ROADMAP e DECISIONS invariati.
+### 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere (`fix/standard-wind`)
+
+Gli stendardi volano dal lato sottovento del vento della mappa, come le bandiere delle navi e delle torri, invece di girare con l'araldo; i pennoni delle tende e delle tribune degli eventi e degli accampamenti girano sottovento attorno all'asta invece di seguire la tenda. Regola registrata in DECISIONS (`D-WIND-261216`); ROADMAP invariata.
+
+### 2026-12-15 — MAIN-THREAD-LOAD · Meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE)
+
+- **Cosa cambia nel gioco:**
+  - **Nebbia:** la nebbia di guerra è accesa di default in combattimento e lo spegnimento passa nel pannello DEV (D-FOG-261215).
+  - **Battaglie grandi:** gli allarmi non confrontano più ogni intruso con ogni osservatore. Una griglia spaziale condivisa sceglie i bersagli degli arcieri e risponde a «chi vede chi». Le carte dei soldati sono istanziate. Una istantanea per tick in array tipizzati prepara worker e GPU.
+  - **Risultato** a 980 uomini con nebbia accesa e mischia che tiene: da 12,6 a 16,0 FPS nella vista larga e da 9,2 a 14,9 nella vicina; a 1960 uomini da 7,5 a 17,0 e da 6,9 a 15,6.
+  - **Equivalenza:** gli stessi allarmi, bersagli e viste sono verificati da test di equivalenza; le stesse immagini da `qa/perf/pixel-ab`.
+- **Pilota GPU della visibilità in WebGL2:** non è caricato dal gioco; la decisione su WebGPU («non ora», confermata il 16/12; si procede sui worker) è in D-GPU-COMPUTE-261215.
+- **Strumenti di misura:** in `qa/perf/`, fuori dalla CI.
+- **Documenti:** ROADMAP invariata; DECISIONS con due voci nuove (D-FOG-261215 e D-GPU-COMPUTE-261215, entrambe decise).
 
 ### 2026-12-15 — BATTLE-AI · IA di battaglia, generale e comandi dei reggimenti (`feature/battle-ai`, PR 331, NON MERGE)
 
@@ -13,6 +27,14 @@ In Plan view le unità non sono più carte viste di fianco: cerchietti per solda
 ### 2026-12-10 — HERALDIC-STANDARDS · Stendardi araldici dei reggimenti (`feature/heraldic-standards`)
 
 Gli stendardi portano l'arme completa con la carica, dipinta subito dai dati araldici condivisi (come le bandiere delle navi) e mossa con l'onda delle navi; forma del drappo e icona dorata in cima all'asta per ruolo (tavola del 09/12, colonna A); i nemici hanno un'arme di fazione (E2). Scelte confermate dall'utente il 14/12 e registrate in DECISIONS (`D-STANDARDS-261214`). Restano tile in cache. ROADMAP invariata.
+
+### 2026-12-09 — URB-HEAT-02 · Heatmap nel Builder (`feature/house-archetypes-d1d3`)
+
+Le heatmap urbane diventano visibili dal pannello DEV, calcolate dalle strutture della partita; nessun effetto sul gioco. ROADMAP e DECISIONS invariate.
+
+### 2026-12-09 — HOUSE-ARCH-03 · Archetipi casa come regole (`feature/house-archetypes-d1d3`)
+
+Gli 8 archetipi ceto × densità diventano regole applicate alle piante procedurali delle case, che conservano dimensioni e forma per lotto. Solo Lab e anteprime; case in partita invariate. Nuova decisione in DECISIONS non ancora scritta; ROADMAP invariata.
 
 ### 2026-12-04 — DEV-MENU · Menù DEV a sezioni collassabili (`feat/dev-menu-collapsible`)
 

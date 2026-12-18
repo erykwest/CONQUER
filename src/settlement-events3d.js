@@ -178,6 +178,41 @@
   // wind-blown cloth (part.f) is split: its fixed triangles, and the cloth triangles
   // with a flutter weight w (per vertex) and wave direction d (3 per vertex).
   const expanded=new Map();
+  // D-WIND-261216: one wind for every flag (settlement-ships.js windHeading, as the ships, the tower
+  // flags and the regiment standards). A free-flying pennant, cloth streaming sideways from its pole
+  // (hoist and fly at about the same height), is turned about its hoist to fly downwind whatever way
+  // its tent or stand faces: the camp's tents face its banner, so their pennants pointed every way.
+  // Hanging drapes and strung bunting (hoist above the fly) stay as modelled.
+  const flagWind=()=>{const w=window.ConquerShips?.windHeading?.();return Number.isFinite(w)?w:Math.PI*.25};
+  // Vertex index -> {x, y: hoist (model space), a: the fly's direction} for each free pennant of a part.
+  function freePennants(part,fk){
+    const up=new Map(),find=a=>{while(up.get(a)!==a){up.set(a,up.get(up.get(a)));a=up.get(a)}return a};
+    for(let t=0;t<part.c.length;t++){
+      const c=[part.i[t*3],part.i[t*3+1],part.i[t*3+2]];
+      if(!c.some(j=>fk.has(j)))continue;
+      for(const j of c)if(!up.has(j))up.set(j,j);
+      up.set(find(c[1]),find(c[0]));up.set(find(c[2]),find(c[0]));
+    }
+    const groups=new Map();
+    for(const j of up.keys()){const r=find(j);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(j)}
+    const out=new Map(),W=j=>fk.has(j)?part.f.w[fk.get(j)]:0,P=part.p;
+    const mean=list=>{const m=[0,0,0];for(const j of list)for(let q=0;q<3;q++)m[q]+=P[j*3+q]/list.length;return m};
+    for(const vs of groups.values()){
+      const ws=vs.map(W),lo=Math.min(...ws),hi=Math.max(...ws);
+      if(hi-lo<=.5)continue;
+      const H=mean(vs.filter(j=>W(j)<=lo+.05)),F=mean(vs.filter(j=>W(j)>=hi-.05));
+      if(!(Math.hypot(F[0]-H[0],F[1]-H[1])>1.5*Math.abs(F[2]-H[2])))continue;
+      const pin={x:H[0],y:H[1],a:Math.atan2(F[1]-H[1],F[0]-H[0])};
+      for(const j of vs)out.set(j,pin);
+    }
+    return out;
+  }
+  // A pennant vertex (model space) turned about its hoist to fly downwind; heading: the model's
+  // angle in the world.
+  function downwind(pin,x,y,heading,wind){
+    const r=wind-heading-pin.a,c=Math.cos(r),s=Math.sin(r),dx=x-pin.x,dy=y-pin.y;
+    return[pin.x+dx*c-dy*s,pin.y+dx*s+dy*c];
+  }
   function parts(ref){
     let out=expanded.get(ref);if(out)return out;
     const {data,key}=catalog(ref),model=data?.models?.[key];
@@ -185,20 +220,24 @@
     out=[];
     for(const [name,part] of Object.entries(model.parts)){
       const fk=new Map();if(part.f)part.f.i.forEach((j,k)=>fk.set(j,k));
+      const pins=part.f?freePennants(part,fk):null;
       const fixed=[],cloth=[];
       for(let t=0;t<part.c.length;t++)(fk.size&&[0,1,2].some(q=>fk.has(part.i[t*3+q]))?cloth:fixed).push(t);
       const build=(tris,isCloth)=>{
         const v=new Float32Array(tris.length*9),c=new Array(tris.length);
         const w=isCloth?new Float32Array(tris.length*3):null,d=isCloth?new Float32Array(tris.length*9):null;
+        // pin: per corner, the free pennant it belongs to (turned downwind), else null.
+        const pin=isCloth&&pins.size?new Array(tris.length*3).fill(null):null;
         tris.forEach((t,n)=>{
           c[n]=part.c[t];
           for(let q=0;q<3;q++){
             const j=part.i[t*3+q],o=n*9+q*3;
             v[o]=part.p[j*3];v[o+1]=part.p[j*3+1];v[o+2]=part.p[j*3+2];
             if(isCloth&&fk.has(j)){const k=fk.get(j);w[n*3+q]=part.f.w[k];d[o]=part.f.d[k*3];d[o+1]=part.f.d[k*3+1];d[o+2]=part.f.d[k*3+2]}
+            if(pin)pin[n*3+q]=pins.get(j)||null;
           }
         });
-        return{name,v,c,w,d,cloth:isCloth};
+        return{name,v,c,w,d,pin,cloth:isCloth};
       };
       if(fixed.length)out.push(build(fixed,false));
       if(cloth.length)out.push(build(cloth,true));
@@ -249,7 +288,7 @@
     const ps=parts(ref);if(!ps)return null;
     const pal=palette(ref,pair||(liveryOf(ref)==='pair'?pairFor(place.key||ref):null)),a=Number(place.angle)||0,c=Math.cos(a),sn=Math.sin(a),k=place.scale||1,z0=ground||0;
     const pos=[],col=[],gi=[],groups=[],groupBias=[];
-    const wave=opts.wave,ph=(place.x||0)*.7+(place.y||0)*1.3;
+    const wave=opts.wave,ph=(place.x||0)*.7+(place.y||0)*1.3,wind=flagWind();
     for(const part of ps){
       if(opts.only==='fixed'&&part.cloth||opts.only==='cloth'&&!part.cloth)continue;
       const g=groups.length,start=pos.length,v=part.v,flap=wave&&part.cloth;
@@ -263,6 +302,8 @@
             lx+=part.d[i]*off;ly+=part.d[i+1]*off;lz+=part.d[i+2]*off-wave.amp*.25*w*w;
           }
         }
+        const pin=part.pin?.[i/3];
+        if(pin)[lx,ly]=downwind(pin,lx,ly,a,wind);
         const x=lx*k,y=ly*k;
         pos.push(place.x+x*c-y*sn,place.y+x*sn+y*c,z0+lz*k);
       }
@@ -896,11 +937,15 @@
   // A bivouac as one catalog model (event palette, origin at the camp centre) for the Lab.
   // pal: the scene registry palette, extended with each pavilion's livery colours.
   function bivouacModel(camp,pal){
-    const p=[],c=[],index=hex=>{let k=pal.indexOf(hex);if(k<0){k=pal.length;pal.push(hex)}return k};
+    const p=[],c=[],index=hex=>{let k=pal.indexOf(hex);if(k<0){k=pal.length;pal.push(hex)}return k},wind=flagWind();
     for(const it of camp.items){
       const co=Math.cos(it.a||0),sn=Math.sin(it.a||0),s=it.s||1;
       for(const part of parts(it.m)||[]){
-        for(let k=0;k<part.v.length;k+=3){const x=part.v[k]*s,y=part.v[k+1];p.push(it.x-camp.x+x*co-y*sn,it.y-camp.y+x*sn+y*co,part.v[k+2])}
+        for(let k=0;k<part.v.length;k+=3){
+          let lx=part.v[k],ly=part.v[k+1];const pin=part.pin?.[k/3];
+          if(pin)[lx,ly]=downwind(pin,lx,ly,it.a||0,wind);   // pennants downwind, as in the game
+          const x=lx*s,y=ly;p.push(it.x-camp.x+x*co-y*sn,it.y-camp.y+x*sn+y*co,part.v[k+2]);
+        }
         const own=palette(it.m,it.pair||(liveryOf(it.m)==='pair'?pairFor(it.m):null));
         for(const ci of part.c)c.push(index(own[ci]));
       }

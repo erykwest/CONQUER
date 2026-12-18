@@ -112,7 +112,9 @@ const cliffSampleCache=new Map();
 let cliffSampleRelief=null;
 function cliffSampleAt(p){
   if(cliffSampleRelief!==State.relief){cliffSampleRelief=State.relief;cliffSampleCache.clear()}
-  const gx=Math.round(p.x*10),gy=Math.round(p.y*10),key=gx+','+gy;
+  // A numeric key for a sample within +-1638 U (any map): no string to build per sample; the same
+  // samples and results as the 'gx,gy' key, which stays for points beyond.
+  const gx=Math.round(p.x*10),gy=Math.round(p.y*10),key=gx>=-16384&&gx<16384&&gy>=-16384&&gy<16384?(gx+16384)*32768+(gy+16384):gx+','+gy;
   if(cliffSampleCache.has(key))return cliffSampleCache.get(key);
   const blocked=terrainSlopeKind({x:gx/10,y:gy/10})==='steep';
   if(cliffSampleCache.size>120000)cliffSampleCache.clear();

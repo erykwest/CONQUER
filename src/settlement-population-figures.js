@@ -250,6 +250,8 @@ function worldPointVisible(p,z=0,pad=48){
   return s.x>=-pad&&s.y>=-pad&&s.x<=r.width+pad&&s.y<=r.height+pad;
 }
 function drawPeasants(){
+  // Asset Lab: the catalog shows the building alone, without the residents walking around it.
+  if(window.__CONQUER_ASSET_LAB__)return;
   const houses=completedSettlement('house'),fields=completedSettlement('field');
   const founders=window.ConquerEconomy?.foundingWorkers?.()||0;
   if(!houses.length&&!founders)return;
@@ -796,6 +798,39 @@ function drawHeraldStandard(g,base,id,wavePhase=0,livery=null,regiment=false,swa
   }
   drawStandardFinial(g,style.finial,mastX,mastTop,scale);
   g.restore();
+}
+// STANDARD-WIND (16/12/2026): one wind for every flag. Turned with its bearer as a card, a standard
+// flew left for men facing S and right for men facing N, as if there were no wind. The map's wind is
+// the ships' (settlement-ships.js windHeading, also the tower flags of settlement-tower-fittings.js),
+// a world angle in radians; the same fallback as the tower flags without the ships.
+function standardWindHeading(){
+  const w=window.ConquerShips?.windHeading?.();
+  return Number.isFinite(w)?w:Math.PI*.25;
+}
+// Screen-x share of the wind at p, -1..1 (+ = toward screen right), on footViewOf's normalised axes
+// (the flattened ground does not shrink it).
+function standardWindScreenX(p){
+  const w=standardWindHeading(),hx=Math.cos(w),hy=Math.sin(w);
+  if(typeof w2sRaw!=='function')return hx;
+  const q=p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?p:{x:0,y:0};
+  const o=w2sRaw(q,0),X=w2sRaw({x:q.x+1,y:q.y},0),Y=w2sRaw({x:q.x,y:q.y+1},0);
+  const a=X.x-o.x,b=Y.x-o.x,A=Math.hypot(a,b)||1;
+  return(a*hx+b*hy)/A;
+}
+// Draws a standard laid as drawHeraldStandard lays it (fn: mast at base's spear hand, cloth flying
+// to the left): the mast turned with its bearer (t and lz as withFootCard: null t = facing the
+// viewer, or no bearer), the cloth on the downwind side of the mast. Only the side changes: the
+// cloth keeps its approved width (not narrowed as a card seen edge-on, which would cut the arms'
+// detail). A transform only: the cached tiles stay as they are. w2sRaw is affine (iso or plan, turned
+// with the view), so every standard on screen gets the same side.
+function withStandardWind(g,t,base,p,lz,fn){
+  const mastX=soldierSpearHandX(base,5.4*militaryScale());
+  const k=!t?1:Math.abs(t.c)<FOOT_CARD_MIN?(t.c<0?-FOOT_CARD_MIN:FOOT_CARD_MIN):t.c;
+  const hand=t?base.x+lz*t.s+k*(mastX-base.x):mastX;
+  // A wind straight toward or away from the viewer (rounding noise only) keeps the drawn side, left.
+  const fly=standardWindScreenX(p)>1e-6?-1:1;
+  g.save();g.translate(hand,0);g.scale(fly,1);g.translate(-mastX,0);
+  try{return fn()}finally{g.restore()}
 }
 // L3 man-at-arms (product owner, 17/11/2026): between the levy and the knight. Fights on foot,
 // quilted leather gambeson, armoured arms and feet, no cloak, no shield. Livery (chosen: variant F):
