@@ -27,7 +27,7 @@ const engine = ConquerFormation.createEngine({ world, seed, maxBrain });
 | `speedAt(x, y)` | Terrain speed multiplier for the anchor. |
 | `nearestFoe(x, y, R, side, member)` | Nearest hostile not in a regiment (game: `combat.enemy`). |
 | `nearestThreat(x, y, side)` | Used for flight direction and rally distance. |
-| `restoreMorale(member)` | Called on rally for each living man. It must clear `routing` for men fit to rally. The engine never writes morale or `routing` itself; without this hook a routed regiment never rallies. |
+| `canRally(regiment)` / `canRout(regiment)` | Optional vetoes: the battle AI blocks a rally while the regiment is pursued; the commander blocks a morale rout of a siege keep garrison. (`restoreMorale` is gone since 16/12/2026: morale is the regiment's own.) |
 | `rallyDistance`, `rallyDelay` | Rally rule (default 18 U, 8 s). |
 | `squeeze: false` | Disables frontage squeeze. |
 
@@ -68,9 +68,11 @@ Formations: `line`, `block`, `column`, `wedge`, `square`, `loose`. `ConquerForma
 3. Regiment phase: rotate, wheel, about-face, march, sidestep; frontage squeeze.
 4. Soldiers: slot seek/arrive or individual engagement, detour, separation through a spatial hash, world collision.
 
-Morale is read only. A regiment routs when ≥ 50% of its living men are `routing`. Events go to `engine.events` (`rout`, `rally`).
+Morale is one value per regiment (`r.morale`, 0..1, decision D-REG-MORALE-261216), held by the engine and drained as in `ConquerFormation.MORALE`; `engine.shakeMorale(id, amount)` takes some away (the AI's allied-rout contagion). A regiment routs as one at `MORALE.ROUT` (unless `world.canRout` vetoes it) and rallies at `MORALE.RALLY`. Events go to `engine.events` (`rout`, `rally`). Regiments in contact push each other (`ConquerFormation.PUSH`): `pressure` is a regiment's balance (> 0 winning), `push` its speed this tick, `flank` its share of flank/rear contacts.
 
-`engine.state(id)` → `{state, x, y, heading, frontage, ranks, width, depth, alive, type, squeeze, unreachable, routed, morale, lag, speed, engaged, losses, frontageChanges, deadlockBreaks, phases}`.
+`engine.state(id)` → `{state, x, y, heading, frontage, ranks, width, depth, alive, type, squeeze, unreachable, routed, morale, pressure, push, flank, lag, speed, engaged, losses, frontageChanges, deadlockBreaks, phases}`.
+
+`ConquerFormationGame.moraleOf(unit)` → the regiment's morale for a regiment member, `null` for any other unit: the combat rules use it in place of the man's own `brain`.
 States: `idle`, `turning`, `wheeling`, `marching`, `dressing`, `reforming`, `charging`, `engaged`, `retreating`, `routing`, `rallying`, `halting`.
 
 `engine.metrics(id?)` → `{slotErrorMean, slotErrorMax, members, stuck, overlaps, deadlocked}`. `overlaps` is O(n²): use it in tests only. `engine.stats` holds the counters `routeRequests`, `blockedMoves`, `separationPairs`, `clearanceSamples`.

@@ -1,4 +1,35 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-16 — BATTLE-PUSH: morale per reggimento e spinta della linea (`feature/battle-push`, NON MERGE)
+
+- **Cosa cambia** (decisione D-REG-MORALE-261216):
+  - **Morale:** ogni reggimento ha un solo morale (`formation-core.js`, `ConquerFormation.MORALE`, provvisorio). Gli uomini dei reggimenti non hanno più un morale proprio e non fuggono da soli; le regole leggono quello del reggimento (`ConquerFormationGame.moraleOf`). Il reggimento va in rotta tutto insieme a 0,12 o meno e si raduna a 0,4. Il raduno non scrive più nello stato delle regole.
+  - **Spinta:** due reggimenti a contatto si spingono (`ConquerFormation.PUSH`). Chi vince la pressione avanza, chi perde cede terreno senza voltarsi, fino a 0,2 U/s; con un ostacolo alle spalle del perdente nessuno si muove. Gli uomini in mischia si spostano con la propria linea.
+  - **Contagio della rotta:** attenuato con la distanza e al massimo una volta ogni 4 s per reggimento. Senza limite, con il morale per reggimento, una catena di rotte faceva crollare tutto l'esercito del regno in un secondo.
+  - **Assedio:** la guarnigione del mastio non va in rotta per morale (veto del generale).
+  - **Salvataggi:** `fleeing` non viene più salvato.
+- **CAMPAL·IA, 300 s simulati a 3×, due partite per versione:**
+
+  | | main `b027a4a3` | ramo |
+  |---|---|---|
+  | Prima rotta | 46 s, per la ritirata generale | 13,7 s, per morale (le leve del regno in prima linea) |
+  | Rotte | 3–4, tutte per ritirata | 14–16, quasi tutte per morale |
+  | Raduni | 1 | 13–15 |
+  | Spostamento medio dei reggimenti in mischia | 0,03–0,04 U/s | 0,05–0,09 U/s |
+  | Uomini vivi alla fine (regno / nemico) | 142–144 / 112–114 | 175–177 / 114–118 |
+  | Morale più basso | 0,91–0,94 | 0 |
+
+- **La spinta da sola (ramo, 60 s):** la linea spinge nel 64% del tempo in mischia, in media a 0,04 U/s, e ogni reggimento si sposta di 0,3–1,2 U prima delle rotte. Le forze sono di solito quasi pari, e i 0,2 U/s pieni arrivano solo con una superiorità netta: la linea si muove, ma poco.
+- **Chi corre via (stessa battaglia, 50–60 s):**
+  - nessun uomo con la fuga personale (`routing`), né su main né sul ramo;
+  - su main il 92% degli uomini che corrono lontano dal nemico appartiene a reggimenti non in rotta, quasi tutti in marcia (`marching`); i due reggimenti in rotta avevano 3 e 9 uomini;
+  - sul ramo l'83% appartiene a reggimenti in rotta, che fuggono compatti (in media 0,5 U dal loro centro, al massimo 2 U); il resto a reggimenti in marcia, in riallineamento o in carica, e 33 su 412 a reggimenti radunati da meno di 5 s;
+  - in CAMPAL la nebbia è accesa (D-FOG-261215): i nemici fuori vista non si disegnano, quindi un gruppo in fuga che passa il bordo della vista può apparire come pochi uomini sparsi.
+- **Test:**
+  - `qa/combat-formation-push-regression.cjs` (8);
+  - le altre suite delle formazioni (combat, ai, commander, game, movement, navigation), aggiornate dove leggevano il morale dei singoli;
+  - 37 test Node che caricano regole e combattimento: tutti verdi.
+- **Non verificato:** la partita vera oltre CAMPAL·IA. Il bilanciamento resta provvisorio.
+
 ### 2026-12-16 — STANDARD-WIND: un solo vento per tutte le bandiere (`fix/standard-wind`)
 
 - **CODICE:** `settlement-population-figures.js`: `withStandardWind` (con `standardWindHeading`, `standardWindScreenX`) posa lo stendardo con l'asta nella mano del portatore girata con lui e il drappo dal lato sottovento del vento della mappa (`ConquerShips.windHeading`, lo stesso delle navi e delle bandiere delle torri 3D). Prima lo stendardo era una carta girata con l'araldo: chi guardava a S lo aveva a sinistra, chi guardava a N a destra. Cambia solo il lato: il drappo tiene la larghezza approvata (non si stringe di scorcio). `settlement-combat-render.js` (`drawSquadStandard`), `asset-catalog.js` e `figures-lab.html` lo usano; i tile in cache restano gli stessi (solo una trasformazione al disegno).

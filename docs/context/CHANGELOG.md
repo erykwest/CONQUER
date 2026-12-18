@@ -1,4 +1,11 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-16 — BATTLE-PUSH · Morale per reggimento e spinta della linea (`feature/battle-push`, NON MERGE)
+
+- **Morale per reggimento** (D-REG-MORALE-261216, «deve essere per reggimento»): un solo valore per reggimento; i suoi uomini non fuggono mai da soli e il reggimento va in rotta tutto insieme. Lupi, fuorilegge, pattuglie, squadre e capitano tengono il morale personale.
+- **Spinta della linea** («si fai 1»): in mischia chi vince avanza e chi perde cede terreno, ogni reggimento con la sua spinta. Con le costanti attuali è poca: in media 0,04 U/s, 0,3–1,2 U per reggimento prima delle rotte.
+- **Contagio della rotta** attenuato e limitato a un colpo ogni 4 s per reggimento; la guarnigione del mastio non va in rotta; `fleeing` non si salva più.
+- **In CAMPAL·IA:** prima rotta per morale a 13,7 s invece della sola ritirata generale a 46 s; 14–16 rotte e 13–15 raduni in 300 s; il regno chiude con 175–177 uomini invece di 142–144.
+
 ### 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere (`fix/standard-wind`)
 
 Gli stendardi volano dal lato sottovento del vento della mappa, come le bandiere delle navi e delle torri, invece di girare con l'araldo; i pennoni delle tende e delle tribune degli eventi e degli accampamenti girano sottovento attorno all'asta invece di seguire la tenda. Regola registrata in DECISIONS (`D-WIND-261216`); ROADMAP invariata.

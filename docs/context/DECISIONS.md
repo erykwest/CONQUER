@@ -1,5 +1,27 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-REG-MORALE-261216 — Morale per reggimento; spinta della linea in mischia (16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** «deve essere per reggimento», alla domanda se il morale fosse per reggimento o per singolo soldato; «si fai 1», cioè la spinta della linea, fase 1 della proposta su sfondamenti, spinta e arretramento.
+- **CONTRATTO — morale:**
+  - ogni reggimento ha un solo morale da 0 a 1, tenuto dal motore delle formazioni (`formation-core.js`, `r.morale`);
+  - gli uomini di un reggimento non hanno un morale proprio. Le regole (`settlement-combat-rules.js`) leggono quello del reggimento tramite `ConquerFormationGame.moraleOf`: −1 al combattimento a 0,5 o meno, nessun colpo a 0. Un colpo non tocca più il loro `brain` e nessuno di loro fugge da solo;
+  - il reggimento va in rotta tutto insieme a morale 0,12 o meno;
+  - cala con le ferite e i caduti del reggimento, con la spinta persa e con il contatto su fianco o retro. Fuori dalla mischia risale, ma non oltre 1 − 0,6 × quota di caduti; il raduno lo riporta a 0,4;
+  - la rotta di un reggimento alleato entro 14 U toglie fino a 0,15, meno quanto più è lontano, e ogni reggimento subisce questo colpo al massimo una volta ogni 4 s. Senza il limite, in CAMPAL·IA una catena di rotte faceva crollare un esercito intero in un secondo;
+  - nessuno shock all'impatto della carica: la decisione del 09/12 resta;
+  - il raduno non scrive più nello stato delle regole: chiude il punto aperto «rally writes rules-owned state»;
+  - le unità fuori dai reggimenti (lupi, fuorilegge, pattuglie, squadre, capitano) tengono il loro `brain` come prima.
+- **CONTRATTO — spinta:**
+  - due reggimenti a contatto si spingono lungo la retta che unisce i loro centri. Vince chi ha più forza (uomini a contatto × qualità × massa × morale × file dietro × fianco) e meno perdite recenti;
+  - il perdente cede terreno all'indietro senza voltarsi, al massimo a 0,2 U/s; se alle spalle ha un ostacolo, nessuno dei due si muove;
+  - ogni coppia di reggimenti ha la sua spinta, quindi la linea si piega.
+- **ASSEDIO:** la guarnigione del mastio non va mai in rotta per morale. È un veto del generale (`world.canRout`), secondo la regola del 14/12: dal mastio nessuna ritirata.
+- **SUPERA**, per i soli uomini nei reggimenti, il «Morale (brain) invariato» del contratto di mischia e la rotta del reggimento al 50% di uomini in fuga.
+- **PROVVISORIO:** le costanti (`ConquerFormation.MORALE`, `ConquerFormation.PUSH`, `ConquerBattleAI.CFG.ALLY_ROUT_*`) sono da bilanciare.
+- **NON INCLUSO:** fase 2 (l'IA fa arretrare un reggimento quando il nemico è superiore) e fase 3 (sfondamento della carica).
+- **CODICE:** `feature/battle-push`.
+
 ## D-WIND-261216 — Un solo vento per tutte le bandiere (16/12/2026)
 
 - **DECISO dal product owner (16/12/2026):** la direzione delle bandiere deve essere coerente, come sotto un unico vento; orientamenti diversi tra bandiere vicine sembrano «senza vento».
