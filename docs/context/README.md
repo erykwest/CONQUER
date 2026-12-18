@@ -38,6 +38,8 @@
 
 ## Accesso progressivo al contesto
 
+[**Mappa dei domini del gioco**](domains/AGENTS.md) — World, Settlement, Military, Engine, Interface, Development. Seleziona il dominio e scendi nelle sue istruzioni prima di consultare il dettaglio storico. La struttura è logica e documentale, non sposta file sorgente né route pubbliche.
+
 Per un intervento locale, usa questa pagina come indice: conferma HEAD e PR aperte, leggi le istruzioni `AGENTS.md` del percorso toccato e cerca nella piramide le sezioni complete pertinenti a ID backlog, decisioni, moduli e test. Non caricare automaticamente tutti i registri storici. Per lavori trasversali, esplora ogni dominio interessato; per un audit/riesame completo, amplia la lettura a tutti i livelli. La gerarchia di seguito è un ordine di autorità e navigazione, non un obbligo di lettura integrale per ogni patch. Procedura: [PROTOCOL.md](PROTOCOL.md) e [AGENTS.md](../../AGENTS.md).
 
 ## Leggere in quest'ordine

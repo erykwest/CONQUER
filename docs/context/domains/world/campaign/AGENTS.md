@@ -1,0 +1,7 @@
+# Campaign — strategic simulation
+
+Own campaign entities, army movement between strategic locations and resolution/transfer of results. Validate current integration rather than assuming a campaign feature from an open PR is on main.
+
+- [March / attack expedition](march/AGENTS.md)
+
+Consult the canonical campaign, multiplayer, feudal and roadmap decisions as applicable; use Military for combat and Engine/Persistence for durable state. Do not invent a second army identity or state ledger.

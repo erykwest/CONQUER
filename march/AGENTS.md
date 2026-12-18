@@ -1,4 +1,3 @@
-# March lab
+# March public entry point
 
-- Review [March design](../docs/march.md) and the current `engine.js`/`ui.js`; validate the live boundary with combat, campaign and persistence rather than assuming old branch notes are current.
-- Keep engine logic separate from presentation, and do not equate fixture results with integrated feudal/world gameplay. Run `node qa/march-regression.cjs` plus affected integration checks.
+This path remains public for compatibility. March belongs to [World](../docs/context/domains/world/AGENTS.md) → [Campaign](../docs/context/domains/world/campaign/AGENTS.md) → [March](../docs/context/domains/world/campaign/march/AGENTS.md). Read this domain chain and actual engine/UI contracts. Do not move the public route without a separate approved migration.

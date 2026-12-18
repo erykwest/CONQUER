@@ -1,4 +1,3 @@
-# Crime lab
+# Crime public entry point
 
-- Review [crime design](../docs/crime.md), `engine.js` and `ui.js`. Check what currently integrates with Builder; do not infer integration from the isolated lab/fixtures or independently invent the population/justice ledger.
-- Keep deterministic simulation distinct from UI. Run `node qa/crime-regression.cjs` and `node qa/crime-buildings-regression.cjs` for relevant changes; record the actual integration limits.
+This path remains public for compatibility. Crime belongs to [Settlement](../docs/context/domains/settlement/AGENTS.md) → [Governance](../docs/context/domains/settlement/governance/AGENTS.md) → [Crime](../docs/context/domains/settlement/governance/crime/AGENTS.md). Read this chain and actual engine/UI contracts. Do not move the public route without a separate approved migration.

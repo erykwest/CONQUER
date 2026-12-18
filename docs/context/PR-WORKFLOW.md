@@ -8,7 +8,7 @@ Ogni PR può cambiare la realtà del progetto. Se lo stato documentale rimane fe
 
 ## Requisiti per ogni PR che modifica codice, test o asset
 
-1. **Prima del lavoro:** consultare [README](README.md) e gli `AGENTS.md` dei percorsi interessati; seguire [PROTOCOL](PROTOCOL.md) per leggere le sezioni pertinenti di [ROADMAP](ROADMAP.md), [STATUS](STATUS.md), [DECISIONS](DECISIONS.md), [BACKLOG](BACKLOG.md), poi confrontare `main` e PR aperte. La lettura selettiva non elimina alcun obbligo di aggiornamento.
+1. **Prima del lavoro:** consultare [README](README.md), il [routing dei domini](domains/AGENTS.md) e gli `AGENTS.md` dei percorsi interessati; seguire [PROTOCOL](PROTOCOL.md) per leggere le sezioni pertinenti di [ROADMAP](ROADMAP.md), [STATUS](STATUS.md), [DECISIONS](DECISIONS.md), [BACKLOG](BACKLOG.md), poi confrontare `main` e PR aperte. La lettura selettiva non elimina alcun obbligo di aggiornamento.
 2. **Nel medesimo branch/PR:** aggiornare obbligatoriamente:
    - [STATUS.md](STATUS.md): cosa è implementato *nel branch*, prove QA (eseguite/non eseguite), limiti, PR e commit. **Non scrivere “su main” prima del merge**.
    - [BACKLOG.md](BACKLOG.md): stato ID esistente, requisiti chiusi/ancora aperti, dipendenze, eventuali nuovi ID; aggiornare anche [docs/feature-backlog.md](../feature-backlog.md) quando l'ID del Builder è posseduto da lì.
