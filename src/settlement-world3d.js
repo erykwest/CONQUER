@@ -2414,11 +2414,14 @@
     const src=name=>[...document.scripts].map(s=>s.src).find(s=>s.includes('/src/'+name+'?')||s.endsWith('/src/'+name));
     const scripts=['settlement-util.js','settlement-wardrobe.js','heraldry-symbols.js','heraldry-shapes.js','settlement-population-figures.js','settlement-combat-appearance.js','settlement-combat-anim.js'].map(src);
     if(!scripts.every(Boolean)||!SCRIPT_URL)return null;
+    // WORKERS-W2: the knights' painters (horse, the eight views, the rider), when the page has them.
+    const riders=['settlement-animals.js','assets/mounted-views.js','settlement-mounted2d.js'].map(src),knights=riders.every(Boolean);
+    if(knights)scripts.push(...riders);
     const values={devicePixelRatio:window.devicePixelRatio};
     for(const n of ['U','VILLAGER_SKIN','HAIR_COLORS','REIGN_COLOR_1','REIGN_COLOR_2','REIGN_COLOR_1_DARK','REIGN_COLOR_2_DARK']){const v=pageValue(n);if(v!==undefined)values[n]=v}
     const fns={};for(const n of ['peasantHash','biomeHash','villagerHair','hashString']){const f=pageValue(n);if(typeof f==='function')fns[n]=f.toString()}
     const env=workerEnv();
-    return{url:new URL('figure-tile-worker.js?v=wk1',SCRIPT_URL).href,env:env.sig,
+    return{url:new URL('figure-tile-worker.js?v=wk2',SCRIPT_URL).href,env:env.sig,knights,
       message:{type:'init',scripts,values,fns,returns:env.returns,state:env.state,spec:{SOLDIER_SR,SOLDIER_TILE,SOLDIER_FEET}}};
   }
   function failTileWorker(reason){
@@ -2432,7 +2435,7 @@
     const init=typeof Worker==='function'&&typeof OffscreenCanvas==='function'?tileWorkerInit():null;
     if(!init){tw.state='failed';return}
     try{tw.worker=new Worker(init.url)}catch(e){tw.state='failed';console.warn('World 3D: no tile worker',e);return}
-    tw.state='starting';tw.env=init.env;
+    tw.state='starting';tw.env=init.env;tw.knights=init.knights;
     tw.worker.onmessage=onTileWorker;
     tw.worker.onerror=e=>{e.preventDefault?.();failTileWorker(e.message||'worker error')};
     tw.worker.postMessage(init.message);
@@ -2448,7 +2451,7 @@
     const k='civ|'+key,pk=A.tex+'|'+k;
     if(A.map.has(k)||tw.pending.has(pk))return true;
     if(tw.state==='off')startTileWorker();
-    if(tw.state==='failed')return false;
+    if(tw.state==='failed'||(job.kind==='knight'&&!tw.knights))return false;
     if(tw.pending.size>=TW_MAX_PENDING){tw.stats.busy++;return true}
     tw.pending.set(pk,{A,frame:tw.frame,t:performance.now()});
     tw.queue.push({pk,key:k,T:A.tile,span,clip:true,job});
@@ -2476,9 +2479,13 @@
   // perfSwitch.tileWorkerLocal (tests only): the batch painted on this thread, as the atlas paints a tile,
   // and received through the same path (slot on arrival, direct upload): the picture then differs from
   // the worker's only if the worker paints other pixels.
+  // A job as the page paints it: a foot soldier (drawFigure) or a knight (ConquerMounted2D.drawView, kind 'knight').
+  const jobPaint=j=>j.kind==='knight'
+    ?g=>{const s=w2s({x:0,y:0},0);window.ConquerMounted2D.drawView(g,s.x,s.y,Math.max(1.5,State.view.scale*j.sizeU),{...j.o,paint:j.o.paint?window.__conquerHeraldryCanvas?.paint:null})}
+    :()=>window.ConquerCombatAnim.drawFigure({x:0,y:0},0,j.type,'COMBAT_TILE',0,j.livery,j.pose,j.view,true);
   function paintHere(msg){
-    const tiles=msg.tiles.map(t=>{const c=new OffscreenCanvas(t.T,t.T),g=c.getContext('2d',{willReadFrequently:true}),j=t.job;
-      paintTileAt(g,0,0,t.T,t.span,()=>window.ConquerCombatAnim.drawFigure({x:0,y:0},0,j.type,'COMBAT_TILE',0,j.livery,j.pose,j.view,true),t.clip,true);
+    const tiles=msg.tiles.map(t=>{const c=new OffscreenCanvas(t.T,t.T),g=c.getContext('2d',{willReadFrequently:true});
+      paintTileAt(g,0,0,t.T,t.span,jobPaint(t.job),t.clip,true);
       return{pk:t.pk,key:t.key,T:t.T,data:g.getImageData(0,0,t.T,t.T).data.buffer}});
     return{type:'painted',epoch:msg.epoch,tiles};
   }
@@ -3092,6 +3099,9 @@
     // WORKERS-W1: the tile worker (paintLater, used by ConquerCombatAnim.queueFigure), its counters and
     // the pose delay (drawn frames and ms from the request to the arrival), idle (tests), init (probes).
     paintLater,tileWorkerStats,tileWorkerIdle,_tileWorkerInitForTest:tileWorkerInit,
+    // A worker job painted on this thread as the atlas paints it (tests: the same pixels as the worker).
+    _paintJobForTest(job,hires=1,span=2){const A=atlasFor(hires),T=A.tile,c=tileCanvas(A,T,T),paths=tileImageOn(A);
+      const g=c.getContext('2d',{willReadFrequently:true});paintTileAt(g,0,0,T,span,jobPaint(job),!!A.staged,paths);return{T,staged:!!A.staged,paths,data:g.getImageData(0,0,T,T).data}},
     active,supported,drawBack,drawFront,registerPerson,figureReady:(key,hires=false)=>atlasFor(hires).map.has('civ|'+key),
     // View scale x dpr up to which a combat card is sharp: 4 from the 128 px atlas, else 2.
     // tier 2 (the 256 px atlas): 8, or 0 when this GPU cannot hold it.

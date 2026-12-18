@@ -13,7 +13,9 @@
 // Messages in:  {type:'init', scripts:[url], values:{name:value}, fns:{name:source}, returns:{name:value}, state:{...},
 //                spec:{SOLDIER_SR,SOLDIER_TILE,SOLDIER_FEET}}
 //               {type:'state', returns:{name:value}, state:{...}}
-//               {type:'paint', id|epoch, clock?, tiles:[{pk?, key, T, span, clip, job:{type, livery, pose, view}}]}
+//               {type:'paint', id|epoch, clock?, tiles:[{pk?, key, T, span, clip, job}]}
+//               job: a foot soldier {type, livery, pose, view} (ConquerCombatAnim.drawFigure) or, since W2, a
+//               knight {kind:'knight', sizeU, o} (ConquerMounted2D.drawView; o.paint true = the realm arms)
 // Messages out: {type:'ready'} | {type:'error', id, epoch, keys:[pk], message} |
 //               {type:'painted', id, epoch, tiles:[{pk, key, T, ms, data:ArrayBuffer}]} (RGBA, transferred)
 self.window=self;
@@ -50,7 +52,9 @@ function paintTile(t){
   feet={x:T/2,y:T*spec.SOLDIER_FEET};
   if(t.clip){g.save();g.beginPath();g.rect(0,0,T,T);g.clip()}
   const j=t.job,t0=performance.now();
-  try{self.withRenderContext(g,()=>self.ConquerCombatAnim.drawFigure({x:0,y:0},0,j.type,'COMBAT_TILE',0,j.livery,j.pose,j.view,true))}
+  try{self.withRenderContext(g,()=>j.kind==='knight'
+    ?self.ConquerMounted2D.drawView(g,feet.x,feet.y,Math.max(1.5,self.State.view.scale*j.sizeU),{...j.o,paint:j.o.paint?self.__conquerHeraldryCanvas.paint:null})
+    :self.ConquerCombatAnim.drawFigure({x:0,y:0},0,j.type,'COMBAT_TILE',0,j.livery,j.pose,j.view,true))}
   finally{self.State.view=keepView;if(t.clip)g.restore()}
   const ms=performance.now()-t0;
   return{pk:t.pk,key:t.key,T,ms,data:g.getImageData(0,0,T,T).data.buffer};

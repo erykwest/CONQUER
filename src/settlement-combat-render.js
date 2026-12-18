@@ -290,6 +290,10 @@
   // tile. Before, each new rider tile (~1.5k canvas calls) was rasterised on a GPU canvas in Chrome's
   // GPU process, ~4 per draw in a rotation (09/12 profile). Falls, fades and closer zoom keep the 2D
   // path; no collider, as before.
+  // WORKERS-W2: the key of each knight's last card. A knight whose new pose is missing keeps that card
+  // while the tile worker paints the pose (ConquerWorld3D.paintLater), as the foot soldiers do; with no
+  // card yet he is painted here, as before.
+  const knightShown=new Map();
   function knightCard(M2,p,z,id,opts,view,r,pose,heading){
     const W=window.ConquerWorld3D,A=window.ConquerAnimals;
     if(!knightCardsOn||!W?.figure||!W.cardViewScale||!A?.capsule||(pose&&(pose.fall>0||(pose.alpha??1)<1)))return false;
@@ -297,11 +301,19 @@
     if(State.view.scale*dpr>2*W.cardViewScale()*mag+1e-6)return false;
     const phase=r.mode==='idle'?null:M2.phaseOf(r.t,r.mode);
     const attack=Math.round((pose?.attack||0)*4)/4,ready=pose&&pose.ready>.05?1:0,flash=Math.round(Math.max(0,Math.min(1,pose?.flash||0))*3)/3;
-    const key=['knight',view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
+    let key=['knight',view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
       opts.crest,opts.helmet,opts.shield,attack,ready,flash].join('|');
-    const tilePose=pose?{...pose,attack,ready,flash,alpha:1,fall:0}:pose;
-    const paint=g=>{const s=w2s({x:0,y:0},0);M2.drawView(g,s.x,s.y,Math.max(1.5,State.view.scale*5.75),{...opts,pose:tilePose,view,phase})};
-    return W.figure(p,z,key,paint,id,false,{span:1,hires:1,collide:false,capsule:{...A.capsule('horse',5.75,heading),box:true}});
+    const tilePose=pose?{...pose,attack,ready,flash,alpha:1,fall:0}:pose,o={...opts,pose:tilePose,view,phase,paint:!!opts.paint};
+    // The arms are looked up when the tile is painted: a tile of the 128 px atlas draws them as Canvas
+    // paths (WORKERS-W1), as the tile worker does.
+    const paint=g=>{const s=w2s({x:0,y:0},0);M2.drawView(g,s.x,s.y,Math.max(1.5,State.view.scale*5.75),{...o,paint:o.paint?window.__conquerHeraldryCanvas?.paint:null})};
+    if(W.paintLater&&!W.figureReady(key,1)){
+      const last=knightShown.get(id);
+      if(last&&W.figureReady(last,1)&&W.paintLater(key,{kind:'knight',sizeU:5.75,o},1,1))key=last;
+    }
+    const queued=W.figure(p,z,key,paint,id,false,{span:1,hires:1,collide:false,capsule:{...A.capsule('horse',5.75,heading),box:true}});
+    if(queued){if(knightShown.size>4096)knightShown.clear();knightShown.set(id,key)}
+    return queued;
   }
   // cardOnly (drawWorldFigures, before the World 3D front pass): queue the card or report false; the
   // overlay then draws the knights that are not cards.

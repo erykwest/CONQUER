@@ -74,6 +74,28 @@ try{
     w.terminate();
     return out;
   });
+  // 2b. Knights (WORKERS-W2): the eight views, still and at a walk and a charge phase, realm arms and a livery.
+  const knights=await page.evaluate(async()=>{
+    const w3=ConquerWorld3D,init=w3._tileWorkerInitForTest();
+    if(!init.knights)return{skipped:'no knight painters on this page'};
+    const jobs=[];
+    for(const view of window.ConquerMounted2D.VIEW_NAMES)for(const [mode,phase,paint] of [['walk',null,true],['walk',3,true],['run',5,false]])
+      jobs.push({kind:'knight',sizeU:5.75,o:{kind:'knight',facing:view==='E'||view==='NE'||view==='SE'?1:-1,mode,from:mode,blend:1,t:0,seed:3,coat:'grey',
+        pose:{attack:0,ready:0,flash:0,fall:0,alpha:1},livery:paint?{main:'#b53636',alt:'#eac15b'}:{main:'#2f5d8a',alt:'#1c1c1c'},paint,crest:null,helmet:null,shield:null,view,phase}});
+    const ref=jobs.map(j=>w3._paintJobForTest(j,1,1));
+    if(!ref[0].paths)return{skipped:'the 128 px atlas is not staged on this GPU'};
+    const w=new Worker(init.url),call=msg=>new Promise((res,rej)=>{w.onmessage=e=>e.data.type==='error'?rej(Error(e.data.message)):res(e.data);w.postMessage(msg)});
+    await call(init.message);
+    const got=await call({type:'paint',id:'k',tiles:jobs.map((j,i)=>({key:'k'+i,T:ref[i].T,span:1,clip:true,job:j}))});w.terminate();
+    let differ=0,ink=0;got.tiles.forEach((t,i)=>{const a=ref[i].data,b=new Uint8ClampedArray(t.data);let n=0;for(let k=0;k<a.length;k++)if(a[k]!==b[k])n++;if(n)differ++;for(let k=3;k<a.length;k+=4)if(a[k])ink++});
+    return{tiles:jobs.length,differ,ink,T:ref[0].T};
+  });
+  if(knights.skipped)console.log('SKIP knight tiles: '+knights.skipped);
+  else{
+    assert.ok(knights.ink>knights.tiles*500,'the knight tiles are painted ('+knights.ink+' opaque pixels)');
+    assert.equal(knights.differ,0,'knight tiles from the worker identical to the main thread ('+knights.differ+' of '+knights.tiles+' differ)');
+    console.log('PASS knight tiles identical to the main thread: '+knights.tiles+' poses (8 views, walk and charge) at '+knights.T+' px');
+  }
   for(const t of tiles){
     if(t.skipped){console.log('SKIP worker tiles at tier '+t.hires+': '+t.skipped);continue}
     assert.equal(t.differ,0,'worker tiles identical to the main thread at '+t.T+' px ('+t.differ+' of '+t.tiles+' differ)');
