@@ -208,12 +208,17 @@
     return entity.stats;
   }
   function living(u){return !!u&&(!u.stats||u.stats.hp>0)}
+  // One morale per regiment (decision 16/12/2026): a man in a regiment has no morale of his own;
+  // the regiment's (0..1, held by the formation engine) stands for it, and he never routs alone.
+  // Units outside regiments (wolves, outlaws, patrols, squads, the captain) keep their brain.
+  function regimentMorale(u){const m=window.ConquerFormationGame?.moraleOf?.(u);return Number.isFinite(m)?m:null}
   function effectiveCombat(u){
     const v=ensure(u,profileKind(u));
-    if(v.brain<=0)return 0;
+    const rm=regimentMorale(u),morale=rm??v.brain/MAX_B;
+    if(morale<=0)return 0;
     // Exhausted (no energy left) fights worse, but still fights: at 0 both
     // sides of a long melee could no longer hit and stood locked forever.
-    const base=Math.max(0,v.combat-(v.brain/MAX_B<=.5?1:0));
+    const base=Math.max(0,v.combat-(morale<=.5?1:0));
     if(base===0)return 0;
     return v.energy<=0?Math.max(1,base-1):base;
   }
@@ -221,12 +226,15 @@
     const s=ensure(u,profileKind(u));
     const before=s.hp;
     s.hp=Math.max(0,s.hp-hits);
+    if(s.hp<=0)u.defeated=true;
+    // a regiment member's wound drains his regiment's morale in the formation engine (it reads
+    // the regiment's health), never a morale of his own
+    if(regimentMorale(u)!=null){if(source&&hits>0)source.damageDealt=(source.damageDealt||0)+hits;return}
     s.brain=Math.max(0,s.brain-hits);
     const ratio=before>0?hits/before:0;
     const shock=hits<=0?0:ratio<.02?0:ratio<=.05?1:3;
     s.shock+=shock;
     while(s.shock>=5){s.brain=Math.max(0,s.brain-1);s.shock-=5}
-    if(s.hp<=0)u.defeated=true;
     if(s.brain<=0&&s.hp>0)u.routing=true;
     if(source&&hits>0){source.damageDealt=(source.damageDealt||0)+hits}
   }
@@ -463,7 +471,7 @@
       if(!u.engaged) {
         const s=ensure(u,profileKind(u));
         s.energy=Math.min(MAX_E,s.energy+dt*10);
-        if(!u.routing)s.brain=Math.min(MAX_B,s.brain+dt);
+        if(!u.routing&&regimentMorale(u)==null)s.brain=Math.min(MAX_B,s.brain+dt);
       }
       u.engaged=false;
       if(u.routing||u.neutral)attackTimers.delete(u);

@@ -39,6 +39,29 @@
     cavalryFlank:Object.freeze({type:'wedge',depth:6,spacing:1.15})
   });
   const TYPES=Object.freeze(['line','block','column','wedge','square','loose']);
+  // One morale per regiment (product decision 16/12/2026, "deve essere per reggimento"): a single
+  // value 0..1 per regiment, owned here. Its men keep no morale of their own and never rout alone:
+  // settlement-combat-rules.js reads this value for them (ConquerFormationGame.moraleOf). Drained
+  // by the regiment's own wounds and dead, by losing the push and by contact on its flank or rear;
+  // nothing on the impact of a charge (decision 09/12). Recovers out of contact, never above what
+  // its losses allow. Provisional constants, to be balanced.
+  const MORALE=Object.freeze({
+    HP_DRAIN:.9,       // losing the whole health of the regiment (all its men's hp) drains this much
+    DEATH_DRAIN:.6,    // ... and each man killed, as a share of the men it started with
+    PUSH_DRAIN:.02,    // per second while losing the push at full pressure
+    FLANK_DRAIN:.03,   // per second with every contact on the flank or rear
+    RECOVER:.02,       // per second out of contact
+    LOSS_CAP:.6,       // recovery stops at 1 - LOSS_CAP x share of men lost
+    ROUT:.12,          // at or below: the whole regiment routs
+    RALLY:.4           // morale after a rally
+  });
+  // Push of the line: two regiments in contact shove along the line joining their centres; the
+  // stronger advances, the weaker gives ground facing the enemy, each pair at its own pace (the
+  // line bends). Pressure: half the strength balance (men in contact x quality x mass x morale x
+  // ranks behind x flank), half the balance of recent losses, smoothed over TAU seconds; past the
+  // DEADBAND the speed grows up to MAX U/s (infantry walks at 0.8). A loser with an obstacle at
+  // its back cannot give ground: then neither side moves. Provisional constants.
+  const PUSH=Object.freeze({EVERY:5,TAU:2,DEADBAND:.08,MAX:.2,CONTACT_U:1,LOSS_TAU:3,SUPPORT:.15,FLANK_COS:.5,CAV_MASS:1.6,LOOKAHEAD:.35});
 
   // ------------------------------------------------------------------ slot geometry
   // PROVENANCE #2/#10/#11 — rank/file frame from war-host _slotPos, centred last rank from
@@ -188,7 +211,11 @@
     this.phases=[];for(let i=0;i<6;i++)this.phases.push({kind:PHASE_NONE,h:0,px:0,py:0,dir:1});
     this.phaseHead=0;this.phaseCount=0;
     this.path=[];this.pathLen=0;this.pathIndex=1;this.trailLen=0;this.goalH=null;this.runOrder=false;
-    this.state='idle';this.routed=false;this.routT=0;this.fleeDir=null;this.morale=null;
+    this.state='idle';this.routed=false;this.routT=0;this.fleeDir=null;
+    // regiment morale and push bookkeeping (MORALE, PUSH)
+    this.morale=1;this.men0=this.alive;this.livingCount=this.alive;this.hpLast=null;this.aliveLast=this.alive;this.mAcc=0;
+    this.lossEMA=0;this.quality=1;this.pushBal=0;this.pushSpeed=0;this.pdx=0;this.pdy=0;this.flankShare=0;
+    this.cnt=new Map();this.contactN=0;this.flankN=0;
     this.squeeze=0;this.widenT=0;this.frontageChanges=0;
     this.waitT=0;this.noProgressT=0;this.lastAx=this.ax;this.lastAy=this.ay;this.deadlockBreaks=0;
     this.unreachable=false;this.engagedCount=0;this.ralliedAt=-1;this.lag=0;this.serialOffset=0;
@@ -330,13 +357,13 @@
     const rng=makeRng(opts.seed??1);
     const regiments=[],byId=new Map();
     const hash=new SpatialHash(opts.cell||1);
-    let X=new Float64Array(0),Y=new Float64Array(0),RAD=new Float64Array(0),REG=new Int32Array(0),MEM=new Int32Array(0),PX=new Float64Array(0),PY=new Float64Array(0),NX=new Float64Array(0),NY=new Float64Array(0),SIDE=new Int32Array(0);
+    let X=new Float64Array(0),Y=new Float64Array(0),RAD=new Float64Array(0),REG=new Int32Array(0),MEM=new Int32Array(0),PX=new Float64Array(0),PY=new Float64Array(0),NX=new Float64Array(0),NY=new Float64Array(0),SIDE=new Int32Array(0),HOLD=new Uint8Array(0);
+    const pairs=new Map();let pushAcc=0;   // push of the line: regiments in contact (stepPush)
     const sideIds=new Map();const sideOf=r=>{let k=sideIds.get(r.side);if(k===undefined){k=sideIds.size;sideIds.set(r.side,k)}return k};
     let flatN=0,tickCount=0,dtNow=.05,serialCounter=0,movedAny=false;
     const tp0={x:0,y:0,reg:null},aim0={x:0,y:0};
     const stats={routeRequests:0,blockedMoves:0,separationPairs:0,clearanceSamples:0};
     const tmp={x:0,y:0},tmp2={x:0,y:0};
-    const MORALE_MAX=opts.maxBrain||150;
 
     const blocked=(x,y,r)=>world.blocked?!!world.blocked(x,y,r):false;
     function route(a,b,clear,reg){
@@ -359,7 +386,7 @@
     }
     function ensureFlat(){
       let n=0;for(const r of regiments)n+=r.members.length;
-      if(n>X.length){X=new Float64Array(n);Y=new Float64Array(n);RAD=new Float64Array(n);REG=new Int32Array(n);MEM=new Int32Array(n);PX=new Float64Array(n);PY=new Float64Array(n);NX=new Float64Array(n);NY=new Float64Array(n);SIDE=new Int32Array(n)}
+      if(n>X.length){X=new Float64Array(n);Y=new Float64Array(n);RAD=new Float64Array(n);REG=new Int32Array(n);MEM=new Int32Array(n);PX=new Float64Array(n);PY=new Float64Array(n);NX=new Float64Array(n);NY=new Float64Array(n);SIDE=new Int32Array(n);HOLD=new Uint8Array(n)}
       hash.ensure(n);
     }
 
@@ -374,7 +401,10 @@
     function removeRegiment(id){
       const r=byId.get(id);if(!r)return false;
       for(const m of r.members)if(m.regimentId===r.id)delete m.regimentId;
-      regiments.splice(regiments.indexOf(r),1);byId.delete(id);return true;
+      regiments.splice(regiments.indexOf(r),1);byId.delete(id);
+      for(const [key,p] of pairs)if(p.a===r||p.b===r)pairs.delete(key);
+      for(const o of regiments)o.cnt.delete(r);
+      return true;
     }
     const get=id=>byId.get(id)||null;
 
@@ -702,6 +732,95 @@
       r.charging=null;r.retreating=false;r.clearPhases();r.pathLen=0;r.state=r.engagedCount?'engaged':'halting';return true;
     }
 
+    // ---- push of the line (PUSH) ----------------------------------------------------------
+    // Every engaged man finds the nearest man of an enemy regiment within CONTACT_U (spatial hash
+    // of this tick): contacts are counted per enemy regiment, and those outside the front 120° of
+    // his own regiment are flank/rear contacts.
+    function contactScan(){
+      for(const r of regiments){r.cnt.clear();r.contactN=0;r.flankN=0}
+      const R2=PUSH.CONTACT_U*PUSH.CONTACT_U,inv=1/hash.cell,span=Math.ceil(PUSH.CONTACT_U*inv);
+      for(let q=0;q<flatN;q++){
+        const r=regiments[REG[q]],m=r.members[MEM[q]];
+        if(!m.engaged||r.routed||m.routing)continue;
+        let best=-1,bd=R2;
+        const cx=Math.floor(X[q]*inv),cy=Math.floor(Y[q]*inv);
+        for(let oy=-span;oy<=span;oy++)for(let ox=-span;ox<=span;ox++){
+          const c=hash.key(cx+ox,cy+oy);
+          for(let e=hash.start[c],end=hash.start[c+1];e<end;e++){
+            const j=hash.items[e];if(SIDE[j]===SIDE[q]||regiments[REG[j]].routed)continue;
+            const dx=X[j]-X[q],dy=Y[j]-Y[q],d2=dx*dx+dy*dy;if(d2<bd){bd=d2;best=j}
+          }
+        }
+        if(best<0)continue;
+        const o=regiments[REG[best]];r.cnt.set(o,(r.cnt.get(o)||0)+1);r.contactN++;
+        if(r._th!==r.h)r.trig();
+        const d=Math.sqrt(bd)||1e-9;
+        if(((X[best]-X[q])*r._c+(Y[best]-Y[q])*r._s)/d<PUSH.FLANK_COS)r.flankN++;
+      }
+    }
+    // A regiment shoves only standing in melee: not routed, retreating or under a movement order.
+    const pushable=r=>r.alive>0&&!r.routed&&!r.retreating&&!r.phaseCount&&r.engagedCount>0;
+    function strength(r,n){
+      const support=1+PUSH.SUPPORT*Math.min(3,Math.max(0,(r.slots.ranks||1)-1));
+      return n*r.quality*(r.unitClass==='cavalry'?PUSH.CAV_MASS:1)*(.5+.5*r.morale)*support*(1-.5*r.flankShare);
+    }
+    // Pairs in contact and their smoothed balance (bal > 0: the lower-serial regiment `a` wins).
+    function updatePressure(dtStep){
+      contactScan();
+      const k=1-Math.exp(-dtStep/PUSH.TAU);
+      for(const p of pairs.values())p.seen=false;
+      for(const r of regiments){
+        r.flankShare=r.contactN?r.flankN/r.contactN:0;
+        for(const [o,n] of r.cnt){
+          const a=r.serial<o.serial?r:o,b=a===r?o:r,key=a.serial+'|'+b.serial;
+          let p=pairs.get(key);if(!p){p={a,b,bal:0,seen:false};pairs.set(key,p)}
+          if(p.seen)continue;p.seen=true;
+          const na=a.cnt.get(b)||0,nb=b.cnt.get(a)||0,sa=strength(a,na),sb=strength(b,nb);
+          const la=a.lossEMA,lb=b.lossEMA;
+          const target=.5*(sa-sb)/(sa+sb||1)+.5*(lb-la)/(la+lb+2);
+          p.bal+=(target-p.bal)*k;
+        }
+      }
+      for(const r of regiments){r.pushBal=0;r.pushW=0}
+      for(const [key,p] of pairs){
+        if(!p.seen||!pushable(p.a)||!pushable(p.b)){pairs.delete(key);continue}
+        const w=(p.a.cnt.get(p.b)||0)+(p.b.cnt.get(p.a)||0);
+        p.a.pushBal+=p.bal*w;p.a.pushW+=w;p.b.pushBal-=p.bal*w;p.b.pushW+=w;
+      }
+      for(const r of regiments)r.pushBal=r.pushW?r.pushBal/r.pushW:0;
+    }
+    // The loser gives ground only if the ground behind it is free: its four corners, moved
+    // LOOKAHEAD along the push, must not be blocked.
+    function canGiveGround(r,ux,uy){
+      if(r._th!==r.h)r.trig();
+      const c=r._c,s=r._s,S=r.slots,L=PUSH.LOOKAHEAD,rad=r.radius;
+      for(const l of [S.minLat-rad,S.maxLat+rad])for(const b of [-rad,S.depth+rad]){
+        const x=r.ax-s*l-c*b+ux*L,y=r.ay+c*l-s*b+uy*L;
+        if(blocked(x,y,rad))return false;
+      }
+      return true;
+    }
+    function stepPush(dt){
+      pushAcc+=dt;
+      if(tickCount%PUSH.EVERY===0){updatePressure(pushAcc);pushAcc=0}
+      for(const r of regiments){r.pdx=0;r.pdy=0}
+      for(const p of pairs.values()){
+        const a=p.a,b=p.b,s=Math.abs(p.bal);
+        if(s<=PUSH.DEADBAND||!pushable(a)||!pushable(b))continue;
+        const win=p.bal>0?a:b,lose=win===a?b:a;
+        const dx=lose.centreX()-win.centreX(),dy=lose.centreY()-win.centreY(),d=len2(dx,dy)||1e-9,ux=dx/d,uy=dy/d;
+        if(!canGiveGround(lose,ux,uy))continue;
+        const step=PUSH.MAX*(s-PUSH.DEADBAND)/(1-PUSH.DEADBAND)*dt;
+        win.pdx+=ux*step;win.pdy+=uy*step;lose.pdx+=ux*step;lose.pdy+=uy*step;
+      }
+      for(const r of regiments){
+        const l=len2(r.pdx,r.pdy),cap=PUSH.MAX*dt;
+        if(l>cap){r.pdx*=cap/l;r.pdy*=cap/l}
+        if(r.pdx||r.pdy){r.ax+=r.pdx;r.ay+=r.pdy}
+        r.pushSpeed=dt>0?Math.min(l,cap)/dt:0;
+      }
+    }
+
     // Detour: nearest point on the regiment's path, advanced 1.5 U towards its end; past the
     // end of the path the slot itself is the target.
     function detourTarget(r,m,out){
@@ -734,11 +853,15 @@
       }
       flatN=n;
       hash.build(n,X,Y);
+      stepPush(dt);   // moves the anchors of regiments shoving in contact (r.pdx, r.pdy this tick)
       for(let q=0;q<n;q++){
         const r=regiments[REG[q]],i=MEM[q],m=r.members[i],k=r.slotOf[i];
-        PX[q]=0;PY[q]=0;
+        PX[q]=0;PY[q]=0;HOLD[q]=0;
         if(m.routing||r.routed){fleeStep(r,i,dt,q);continue}
-        if((m.engaged&&!r.retreating)||m.formationHold||k<0){r.vx[i]=0;r.vy[i]=0;continue}
+        if(m.formationHold||k<0){r.vx[i]=0;r.vy[i]=0;continue}
+        // a man in melee holds his ground against his foe and moves only with the push of his
+        // line (the same displacement as his regiment's anchor this tick)
+        if(m.engaged&&!r.retreating){r.vx[i]=0;r.vy[i]=0;PX[q]=r.pdx;PY[q]=r.pdy;HOLD[q]=1;continue}
         r.slotWorld(k,tmp);
         // individual engagement: a man with a foe within reach of his slot (leash) closes in
         let fighting=false;
@@ -767,6 +890,7 @@
       // separation between all soldiers (friends and foes) — PROVENANCE #6
       const inv=1/hash.cell,start=hash.start,items=hash.items;
       for(let q=0;q<n;q++){
+        if(HOLD[q]){NX[q]=X[q]+PX[q];NY[q]=Y[q]+PY[q];continue}   // in melee: exactly the push
         const xi=X[q]+PX[q],yi=Y[q]+PY[q],ri=RAD[q];
         const cx=Math.floor(X[q]*inv),cy=Math.floor(Y[q]*inv);
         let sxp=0,syp=0;
@@ -791,6 +915,11 @@
       // commit with world collision (axis slide), facing and stuck detection
       for(let q=0;q<n;q++){
         const r=regiments[REG[q]],i=MEM[q],m=r.members[i];
+        if(HOLD[q]){
+          // pushed in melee: no facing change, no detour, the ground must be free
+          if((PX[q]||PY[q])&&!blocked(NX[q],NY[q],r.radius)){m.x=NX[q];m.y=NY[q];movedAny=true}
+          continue;
+        }
         if(((m.engaged&&!r.retreating)||m.formationHold)&&!m.routing)continue;
         const nx=NX[q],ny=NY[q],ox=m.x,oy=m.y;
         if(nx!==m.x||ny!==m.y){
@@ -823,12 +952,36 @@
     }
 
     // ---- morale & combat state (M3) ------------------------------------------------
-    // Morale is read from the Combat Engine (stats.brain/MORALE_MAX, routing); never written,
-    // except through the optional world.restoreMorale hook on rally.
-    function moraleOf(r){
-      let s=0,c=0,routing=0;
-      for(let i=0;i<r.members.length;i++){const m=r.members[i];if(!r.living(m))continue;c++;if(m.routing)routing++;s+=m.stats&&Number.isFinite(m.stats.brain)?clamp(m.stats.brain/MORALE_MAX,0,1):1}
-      r.morale=c?s/c:0;r.routingShare=c?routing/c:1;r.livingCount=c;
+    // Regiment morale (MORALE): one value per regiment, owned here. It reads only the men's health
+    // (stats.hp / maxHp, combat, armour) to see the regiment's wounds and dead; it never reads or
+    // writes their personal morale (brain) or their routing flag.
+    const moraleCap=r=>clamp(1-MORALE.LOSS_CAP*(r.men0>0?1-r.livingCount/r.men0:0),0,1);
+    function stepMorale(r,dt){
+      let c=0,hp=0,pool=0,q=0,qn=0;
+      for(let i=0;i<r.members.length;i++){
+        const m=r.members[i],st=m.stats;
+        if(st)pool+=Number.isFinite(st.maxHp)?st.maxHp:Math.max(0,st.hp||0);
+        if(!r.living(m))continue;c++;
+        if(st){hp+=Math.max(0,st.hp||0);if(Number.isFinite(st.combat)){q+=st.combat+(st.armor||0);qn++}}
+      }
+      r.livingCount=c;r.quality=qn?q/qn/3:1;   // infantry (combat 2 + armour 1) = 1
+      if(r.hpLast==null){r.hpLast=hp;r.aliveLast=c}
+      const lostHp=Math.max(0,r.hpLast-hp),dead=Math.max(0,r.aliveLast-c);
+      r.hpLast=hp;r.aliveLast=c;
+      r.lossEMA=r.lossEMA*Math.exp(-dt/PUSH.LOSS_TAU)+lostHp;   // recent losses, for the push
+      if(r.routed)return;
+      let d=0;
+      if(pool>0)d+=MORALE.HP_DRAIN*lostHp/pool;
+      if(r.men0>0)d+=MORALE.DEATH_DRAIN*dead/r.men0;
+      if(r.pushBal<0)d+=MORALE.PUSH_DRAIN*-r.pushBal*dt;
+      d+=MORALE.FLANK_DRAIN*r.flankShare*dt;
+      r.morale=clamp(r.morale-d,0,1);
+      if(!d&&!r.engagedCount){const cap=moraleCap(r);if(r.morale<cap)r.morale=Math.min(cap,r.morale+MORALE.RECOVER*dt)}
+    }
+    // An outside blow to a regiment's morale (the battle AI: an allied regiment routing nearby).
+    function shakeMorale(id,amount){
+      const r=get(id);if(!r||!(amount>0))return r?r.morale:null;
+      r.morale=clamp(r.morale-amount,0,1);return r.morale;
     }
     function nearestEnemy(r){
       let best=null,bd=Infinity;
@@ -837,12 +990,13 @@
       return best;
     }
     function stepCombatState(r,dt){
-      r.routT+=r.routed?dt:0;
+      r.routT+=r.routed?dt:0;r.mAcc+=dt;
       if((tickCount+r.serialOffset)%5!==0)return;
-      moraleOf(r);
       let engaged=0;for(let i=0;i<r.members.length;i++){const m=r.members[i];if(r.living(m)&&m.engaged)engaged++}
       r.engagedCount=engaged;
-      if(!r.routed&&r.livingCount>0&&r.routingShare>=.5){startRout(r,'men');return}
+      stepMorale(r,r.mAcc);r.mAcc=0;
+      // the regiment routs as one when its morale breaks (its men never rout alone)
+      if(!r.routed&&r.livingCount>0&&r.morale<=MORALE.ROUT){startRout(r,'morale');return}
       if(r.routed){
         const foe=nearestEnemy(r),far=!foe||len2(foe.centreX()-meanX(r),foe.centreY()-meanY(r))>(world.rallyDistance||18);
         // world.canRally (optional): the battle AI vetoes a rally while the regiment is pursued
@@ -856,6 +1010,9 @@
     // API). Only the regiment's own state changes: the men's brain/routing stay the rules'.
     function startRout(r,cause){
       if(r.routed||!r.alive)return false;
+      // world.canRout (optional): the general vetoes a morale rout of the keep garrison in a
+      // siege (it holds to the end); a rout ordered as a withdraw is not vetoed
+      if(cause==='morale'&&world.canRout&&!world.canRout(r))return false;
       r.routed=true;r.routT=0;r.state='routing';r.clearPhases();r.pathLen=0;r.charging=null;r.retreating=false;
       const foe=nearestEnemy(r);
       r.fleeDir=foe?Math.atan2(r.centreY()-foe.centreY(),r.centreX()-foe.centreX()):r.h+Math.PI;
@@ -866,12 +1023,10 @@
     function meanY(r){let s=0,c=0;for(const m of r.members)if(r.living(m)){s+=m.y;c++}return c?s/c:r.ay}
     function rally(r){
       const cx=meanX(r),cy=meanY(r);
-      // `routing` and morale belong to the Combat Engine rules: the adapter's restoreMorale
-      // decides whether a man is fit to rally (and clears his routing flag). Without that hook
-      // a routed regiment never rallies.
-      if(!world.restoreMorale)return false;
-      let c=0;for(const m of r.members)if(r.living(m)){world.restoreMorale(m);if(!m.routing)c++}
+      // the regiment's own morale comes back to RALLY; the men's stats are not touched
+      let c=0;for(const m of r.members)if(r.living(m))c++;
       if(!c)return false;
+      r.morale=MORALE.RALLY;
       r.routed=false;r.routT=0;r.state='rallying';
       r.h=angDiff(0,(r.fleeDir??r.h)+Math.PI);r.fleeDir=null;
       buildSlots(r.type,c,r.squeeze||r.requestedFrontage,r.sx,r.sy,r.slots);
@@ -980,17 +1135,18 @@
       orderMove,orderFace,orderWheel,orderHalt,orderGroup,orderDrag,orderCharge,orderRetreat,orderStop,setFormation,setFrontage,
       frontFromDrag,deployAlongLine,preview,slotOfMember,
       tick,metrics,rally:id=>{const r=get(id);return!!r&&r.routed&&rally(r)},rout:(id,cause)=>{const r=get(id);return!!r&&startRout(r,cause||'order')},
+      shakeMorale,
       get tickCount(){return tickCount},
       owns:u=>!!u&&u.regimentId!=null&&byId.has(u.regimentId),
       state:id=>{const r=get(id);return r?{id:r.id,state:r.state,x:r.ax,y:r.ay,heading:r.h,frontage:r.slots.frontage,ranks:r.slots.ranks,
         width:r.slots.width,depth:r.slots.depth,alive:r.alive,type:r.type,squeeze:r.squeeze,unreachable:r.unreachable,routed:r.routed,
-        morale:r.morale,lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
+        morale:r.morale,pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
         deadlockBreaks:r.deadlockBreaks,phases:r.phaseCount}:null}
     };
     return api;
   }
 
-  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,HUNGARIAN_MAX,version:1};
+  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,MORALE,PUSH,HUNGARIAN_MAX,version:1};
   if(typeof module!=='undefined'&&module.exports)module.exports=ConquerFormation;
   if(root){root.ConquerFormation=ConquerFormation;if(root.window&&root.window!==root)root.window.ConquerFormation=ConquerFormation}
 })(typeof globalThis!=='undefined'?globalThis:this);

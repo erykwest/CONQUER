@@ -1,4 +1,33 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-16 — BATTLE-PUSH: morale per reggimento e spinta della linea (`feature/battle-push`, NON MERGE)
+
+- **Cosa cambia** (decisione D-REG-MORALE-261216):
+  - **Morale:** ogni reggimento ha un solo morale (`formation-core.js`, `ConquerFormation.MORALE`, provvisorio). Gli uomini dei reggimenti non hanno più un morale proprio e non fuggono da soli; le regole leggono quello del reggimento (`ConquerFormationGame.moraleOf`). Il reggimento va in rotta tutto insieme a 0,12 o meno e si raduna a 0,4. Il raduno non scrive più nello stato delle regole.
+  - **Spinta:** due reggimenti a contatto si spingono (`ConquerFormation.PUSH`). Chi vince la pressione avanza, chi perde cede terreno senza voltarsi, fino a 0,2 U/s; con un ostacolo alle spalle del perdente nessuno si muove. Gli uomini in mischia si spostano con la propria linea.
+  - **Contagio della rotta:** attenuato con la distanza e al massimo una volta ogni 4 s per reggimento. Senza limite, con il morale per reggimento, una catena di rotte faceva crollare tutto l'esercito del regno in un secondo.
+  - **Assedio:** la guarnigione del mastio non va in rotta per morale (veto del generale).
+  - **Salvataggi:** `fleeing` non viene più salvato.
+- **CAMPAL·IA, 300 s simulati a 3×, due partite per versione:**
+
+  | | main `b027a4a3` | ramo |
+  |---|---|---|
+  | Prima rotta | 46 s, per la ritirata generale | 13,7 s, per morale (le leve del regno in prima linea) |
+  | Rotte | 3–4, tutte per ritirata | 14–16, quasi tutte per morale |
+  | Raduni | 1 | 13–15 |
+  | Spostamento medio dei reggimenti in mischia | 0,03–0,04 U/s | 0,05–0,09 U/s |
+  | Uomini vivi alla fine (regno / nemico) | 142–144 / 112–114 | 175–177 / 114–118 |
+  | Morale più basso | 0,91–0,94 | 0 |
+
+- **Chi corre via (stessa battaglia, 50–60 s):**
+  - nessun soldato fugge da solo, né su main né sul ramo;
+  - su main il 92% di chi corre via sono reggimenti decimati in ritirata generale, ridotti anche a 3 uomini su 20;
+  - sul ramo l'83% sono reggimenti in rotta, che fuggono compatti: mediamente a 0,5 U dal loro centro, al massimo 2 U.
+- **Test:**
+  - `qa/combat-formation-push-regression.cjs` (8);
+  - le altre suite delle formazioni (combat, ai, commander, game, movement, navigation), aggiornate dove leggevano il morale dei singoli;
+  - 37 test Node che caricano regole e combattimento: tutti verdi.
+- **Non verificato:** la partita vera oltre CAMPAL·IA. Il bilanciamento resta provvisorio.
+
 ### 2026-12-15 — MAIN-THREAD-LOAD: meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, NON MERGE)
 
 - **Base (`main` `f697a532`, CAMPAL scalato, nebbia spenta come allora):** 250 uomini 19–24 FPS, 490 12–16, 980 6–8. A 980 uomini il thread principale è pieno: 1113 ms di lavoro al secondo. Le voci principali sono:

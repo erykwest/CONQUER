@@ -2,8 +2,9 @@
 // CONQUER — Formation Engine ↔ Combat Engine adapter (classic script, no build).
 // Owns one ConquerFormation engine for the current combat session and gives it a `world`
 // made of the game's own services: routes from ConquerCombat.groundLegs (infantryRoute),
-// passability from pointBlockedForPeasant + cliff checks, hostiles from ConquerCombat.enemy(),
-// morale read from ConquerCombatRules (stats.brain / MAX_B). Nothing here draws.
+// passability from pointBlockedForPeasant + cliff checks, hostiles from ConquerCombat.enemy().
+// Morale is one value per regiment, held by the engine; the rules read it for regiment members
+// through moraleOf (decision 16/12/2026). Nothing here draws.
 // settlement-combat.js calls ConquerFormationGame.{owns,tick,handleGroupMove} through guarded
 // hooks; with this file absent the Combat Engine behaves exactly as before.
 (function(){
@@ -57,12 +58,13 @@
       return best;
     },
     nearestThreat(x,y,side){return world.nearestFoe(x,y,60,side)},
-    // Rally (product decision pending): a routed man regains 40% morale and stops routing.
-    // This is the one place the formation layer writes rules-owned state.
-    restoreMorale(m){const max=W.ConquerCombatRules?.MAX_B||150;if(m.stats)m.stats.brain=Math.max(m.stats.brain||0,max*.4);m.routing=false},
+    // Rally resets the regiment's own morale in the engine (decision 16/12/2026): nothing here
+    // writes the men's stats any more.
     rallyDistance:18,rallyDelay:8,
     // the battle AI vetoes a rally while an enemy regiment is still pursuing
-    canRally(r){return!ai||ai.canRally(r)}
+    canRally(r){return!ai||ai.canRally(r)},
+    // the general vetoes a morale rout of a siege keep garrison (it holds to the end)
+    canRout(r){return!commander||commander.canRout(r)}
   };
   function ensure(){
     if(!engine){const F=Core();if(!F)return null;engine=F.createEngine({world,seed:1,maxBrain:W.ConquerCombatRules?.MAX_B||150});
@@ -92,13 +94,22 @@
     for(const u of units)u.standardBearer=u.id===r.standardBearerId;
     return{ok:true,id:r.id,size:units.length};
   }
+  // A man leaving a regiment (disband, regiment dropped, session reset) loses its transient flags.
+  function release(r){for(const m of r.members){m.formationHold=false;m.standardBearer=false;m.formationMoving=false;m.fleeing=false}}
   function disband(id){
     const E=engine;if(!E)return false;
     const r=E.get(id);if(!r)return false;
-    for(const m of r.members){m.formationHold=false;m.standardBearer=false;m.formationMoving=false;m.fleeing=false}
+    release(r);
     return E.removeRegiment(id);
   }
   function owns(u){return!!engine&&engine.owns(u)}
+  // One morale per regiment (decision 16/12/2026): the morale that stands for a regiment
+  // member's own in settlement-combat-rules.js (0..1), or null for a unit outside regiments.
+  function moraleOf(u){
+    if(!engine||!u||u.regimentId==null)return null;
+    const r=engine.get(u.regimentId);
+    return r&&r.members.includes(u)?r.morale:null;
+  }
   function tick(dt){
     const E=engine;if(!E||!E.regiments.length)return false;
     ticks++;
@@ -108,7 +119,7 @@
       const r=regs[k];let alive=false;
       for(let i=0;i<r.members.length;i++){const m=r.members[i];m.formationHold=!!(m.wall||m.climbing||m.legs?.length);if(!m.defeated)alive=true}
       // all dead, or a restored/reset session replaced the unit objects: drop the regiment
-      if(!alive||units&&!units.includes(r.members[0]))E.removeRegiment(r.id);
+      if(!alive||units&&!units.includes(r.members[0])){release(r);E.removeRegiment(r.id)}
     }
     // true only when a soldier actually moved (keeps fog/visibility refresh as before)
     const moved=E.tick(dt)===true;
@@ -149,7 +160,7 @@
   // Ids of the regiments the given units belong to (members outside regiments are skipped).
   function regimentIdsOf(units){if(!engine)return[];const s=new Set();for(const u of units)if(engine.owns(u))s.add(u.regimentId);return[...s]}
   const api={
-    world,ensure,formRegiment,disband,owns,tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
+    world,ensure,formRegiment,disband,owns,moraleOf,tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
     engine:()=>engine,ai:()=>ai,commander:()=>commander,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
     move:(id,p,o)=>engine?.orderMove(id,p,o),face:(id,h,m)=>engine?.orderFace(id,h,m),wheel:(id,a,s)=>engine?.orderWheel(id,a,s),
     charge:(id,t)=>engine?.orderCharge(id,t),retreat:(id,p)=>engine?.orderRetreat(id,p),stop:id=>engine?.orderStop(id),
@@ -158,7 +169,7 @@
     group:(ids,p,o)=>engine?.orderGroup(ids,p,o),
     // slot + footprint preview for the input layer (data only; drawing is the renderer's job)
     preview:(id,p,o)=>engine?.preview(id,p,o)||null,
-    reset(){engine=null;ai=null;commander=null;snapshot=null;snapshotTick=-1}
+    reset(){if(engine)for(const r of engine.regiments)release(r);engine=null;ai=null;commander=null;snapshot=null;snapshotTick=-1}
   };
   W.ConquerFormationGame=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
