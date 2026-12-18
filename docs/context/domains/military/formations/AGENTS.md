@@ -1,0 +1,10 @@
+# Regiments & formations
+
+**Source routing:** `src/combat-formation/formation-core.js`, `src/combat-formation/formation-ai.js`, `src/combat-formation/formation-commander.js`, `src/combat-formation/formation-game.js`. Verify live files and callers; these are entry points, not an exhaustive inventory.
+
+**Read when relevant:** [API.md](../../../../combat-formation/API.md) · [PROVENANCE.md](../../../../combat-formation/PROVENANCE.md); search canonical status, decisions and backlog by the task's ID/module.
+
+- Preserve individual soldiers and simulation-only core with injected world adapter. Verify current combat contracts before modifying ownership of damage, morale, LOS and targeting.
+- Do not conflate an animation formation with authoritative position or identity; measure hot loops and avoid uncontrolled allocations.
+
+**Evidence:** `qa/combat-formation-*-regression.cjs`, matching combat tests and controlled benchmarks for performance.
