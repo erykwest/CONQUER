@@ -17,7 +17,7 @@ const REQUIRED = Object.freeze([
 function isOperational(path) {
   return (
     /^(src|qa|camp|assets|public|scripts|tools|server|supabase|api|tests|crime|march|lab|layouts)\//.test(path) ||
-    /^(index\.html|figures-lab\.html|package(-lock)?\.json|vercel\.json)$/.test(path)
+    /^([^/]+\.html|package(-lock)?\.json|vercel\.json)$/.test(path)
   ) && !path.endsWith('.md');
 }
 

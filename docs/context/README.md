@@ -22,7 +22,9 @@
 **Nuovo filone MARCH (30/10/2026):** [specifica modalità attacco](../march.md). Skeleton su branch feature/march-skeleton: prototipo locale su fixture, non world map/feudi integrati. Il ritiro lascia danni e bottino persistenti nello scenario, la conquista è volontaria.
 
 
-> **Riferimento tecnico corrente: 30/10/2026, `main` `cf569992` — [AUDIT-2026-10-30](AUDIT-2026-10-30.md)**. Riconcilia 53 branch e 3 PR ancora aperte (#109/#110/#111), **15 core Builder su 23**, PR #98–108 economiche, #103 pannelli MERGED. Le note del 21/22/23 ottobre sono **snapshot storici**, non stato live. Usare [STATUS](STATUS.md), [BACKLOG](BACKLOG.md) e [ROADMAP](ROADMAP.md) aggiornati prima di proporre nuovo lavoro.
+> **Stato corrente (20/12/2026, `main` `4042f54b`):** lo stato live è nelle prime voci di [STATUS](STATUS.md) e [CHANGELOG](CHANGELOG.md), mantenute dal guard «Context sync» su ogni PR. Il 20/12 i registri sono stati ripuliti dalla duplicazione introdotta il 04/12 (merge #327) e le voci «NON MERGE» già integrate riportano ora la PR di merge. Le priorità di [ROADMAP](ROADMAP.md) restano quelle del 05/11 e vanno riviste (nota in testa alla roadmap).
+
+> **Ultimo audit completo (snapshot storico): 30/10/2026, `main` `cf569992` — [AUDIT-2026-10-30](AUDIT-2026-10-30.md)**. Riconcilia 53 branch e 3 PR ancora aperte (#109/#110/#111), **15 core Builder su 23**, PR #98–108 economiche, #103 pannelli MERGED. Le note del 21/22/23 ottobre sono **snapshot storici**, non stato live. Usare [STATUS](STATUS.md), [BACKLOG](BACKLOG.md) e [ROADMAP](ROADMAP.md) aggiornati prima di proporre nuovo lavoro.
 
 
 > **Riesame corrente 23/10/2026:** [AUDIT-2026-10-23](AUDIT-2026-10-23.md) — quattro nuove PR mergiate (#76, #79, #80, #81), gate e Asset Lab su main, altre PR aperte. Il riepilogo del 22/10 rimane baseline storica.
