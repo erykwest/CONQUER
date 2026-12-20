@@ -3,9 +3,36 @@
 
 STATUS, BACKLOG e CHANGELOG non sono più duplicati (errore del merge #327); le voci «NON MERGE» già integrate citano la PR di merge; README e ROADMAP segnalano lo stato al 20/12 senza cambiare priorità. Il workflow verifica ora anche struttura e link della piramide. DECISIONS invariato.
 
+### 2026-12-18 — WORKERS-W2 · Anche i cavalieri dal worker (`perf/worker-tiles`, NON MERGE)
+
+- **Cosa cambia nel gioco:** la posa nuova di un cavaliere che ha già una carta la dipinge il worker; il cavaliere tiene la carta finché non arriva.
+- **Immagine:** le carte dei cavalieri passano a `OffscreenCanvas` con lo stemma a percorsi. Il cambio è approvato dal product owner il 18/12: a dimensione reale è indistinguibile.
+- **Prove:** in `qa/tile-worker-browser.mjs`, 24 pose di cavaliere identiche al pixel tra worker e thread principale. Nuova sonda `qa/perf/knight-tile-compare.cjs`.
+- **Documenti:** ROADMAP e DECISIONS invariate.
+
 ### 2026-12-18 — CI-ALIGN · Controlli CI allineati e regressioni orfane collegate (`ci/align-checks`)
 
 Solo CI, nessun cambio nel gioco: action alle stesse versioni, Asset Lab su 6 shard, 70 script `qa/` prima mai eseguiti ora in `domain-regressions.yml`, rimosso il test obsoleto `animals3d`. ROADMAP e DECISIONS invariati.
+
+### 2026-12-16 — WORKERS-W1 · Le pose dei soldati dipinte da un worker nel gioco (`perf/worker-tiles`, NON MERGE)
+
+- **Cosa cambia nel gioco:**
+  - un fante che ha già una carta lascia la posa nuova al worker delle tile e la mostra quando arriva, di solito al frame dopo;
+  - il thread principale non dipinge e non legge più quei pixel;
+  - dietro gli interruttori `ConquerWorld3D.perfSwitch.tileImage` e `tileWorker`, accesi.
+- **Immagine:** con l'OK del product owner (16/12), le tile da 128 e 256 px si dipingono su `OffscreenCanvas` e lo stemma del regno è in percorsi Canvas: il leone resta crema. Il worker dà le stesse tile al pixel.
+- **Prove:** test nuovo `qa/tile-worker-browser.mjs` nel job `tile-worker` di `main-fixes`; blocco W1 in `combat-anim-regression`.
+- **Documenti:** BACKLOG con W2 e due proposte da approvare (W1b, bordo delle carte). ROADMAP e DECISIONS invariate: le due scelte sull'immagine sono registrate nella voce STATUS.
+
+### 2026-12-16 — WORKERS-W0 · Pilota della pittura delle pose dei soldati in un worker (`perf/worker-tiles`, NON MERGE)
+
+- **Cosa fa il pilota:** un worker carica i pittori delle figure del gioco e dipinge le pose dei soldati su un `OffscreenCanvas` su CPU. Il gioco non lo usa ancora.
+- **Risultati:**
+  - identico al thread principale su `OffscreenCanvas` per tutte le pose senza lo stemma del regno; lo stemma differisce perché nella pagina è vettoriale;
+  - il canvas della pagina differisce da `OffscreenCanvas` sullo 0,18% dei pixel;
+  - la pittura nel worker costa 0,12–0,56 ms per tile, contro 0,8–2,25 ms sul thread principale;
+  - durante la pittura nel worker il processo GPU non lavora di più.
+- **Documenti:** due decisioni sull'immagine da prendere prima di W1. ROADMAP e DECISIONS invariate.
 
 ### 2026-12-16 — BUILDER-FLASH · Niente flash del vecchio menù; codice zombie rimosso (`fix/builder-flash-zombies`)
 

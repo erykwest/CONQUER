@@ -6,12 +6,119 @@
 - **CODICE:** `tools/context-guard.cjs` considera operativo ogni `.html` di radice (prima solo `index.html` e `figures-lab.html`: `CONQUER_WORLD_LAB.html` sfuggiva). Nuovo `qa/context-pyramid-regression.cjs` (titolo di livello unico per registro, link relativi esistenti) eseguito dal workflow «Context pyramid guard».
 - **Prove:** `context-guard-regression` PASS; `context-pyramid-regression` PASS sul branch e FAIL su `main` `a3bfeafe` (3 registri duplicati, 4 link rotti). Nessun test del gioco eseguito: modifica solo documentale e di governance.
 
+### 2026-12-18 — WORKERS-W2: anche le pose dei cavalieri dal worker (`perf/worker-tiles`, NON MERGE)
+
+- **Perché:** con W1 attivo, a 1960 uomini nella vista larga quasi tutte le tile ancora dipinte sul thread principale erano cavalieri: le loro carte cambiano col passo del cavallo, e ogni posa nuova si dipingeva nel frame senza budget. Il product owner ha scelto di farlo su questo ramo prima della PR («Prima W2 su questo ramo», 18/12).
+- **Decisione del product owner (18/12): cambio approvato.** Le carte dei cavalieri (128 px) si dipingono su `OffscreenCanvas` con lo stemma a percorsi. Confronto su 12 carte vere (`qa/perf/knight-tile-compare.cjs`):
+  - contro `main`: 2,82% dei pixel, al massimo 106 livelli, ~29 pixel per tile oltre 32;
+  - di cui il solo cambio di canvas: 2,56%, ~27 pixel per tile oltre 32, sui bordi di gambe e frange. Nei cavalieri pesa più che nei fanti (0,09%), ed era già entrato con W1 perché i cavalieri usano l'atlante da 128 px;
+  - lo stemma a percorsi aggiunge lo 0,29%, ~1 pixel per tile oltre 32; il leone resta crema;
+  - a dimensione reale le coppie sono indistinguibili.
+- **CODICE:**
+  - `settlement-combat-render.js`, `knightCard`: ricorda l'ultima carta di ogni cavaliere. Una posa nuova mancante va al worker (`paintLater`, lavoro `{kind:'knight', sizeU, o}`) e il cavaliere tiene la carta. Senza carta si dipinge sul thread principale, come prima. Lo stemma si risolve quando si dipinge la tile.
+  - `settlement-world3d.js`: il worker carica anche `settlement-animals.js`, `assets/mounted-views.js` e `settlement-mounted2d.js`, se la pagina li ha; `jobPaint` per fanti e cavalieri; `_paintJobForTest`.
+  - `figure-tile-worker.js`: lavori di cavaliere (`ConquerMounted2D.drawView`).
+- **Verifica:**
+  - `qa/tile-worker-browser.mjs`: 24 pose di cavaliere (8 viste, passo e carica, stemma del regno e livrea) identiche al pixel tra worker e thread principale.
+  - Nel gioco a 1960 uomini, vista larga: 425 tile su 438 arrivano dal worker, cavalieri compresi; sul thread principale restano solo figure senza carta.
+  - Suite del combattimento (47 test) PASS.
+  - Dopo le unioni con `main` del 20/12 (#346 vento degli stendardi, #349 AGENTS.md per cartella, #343 codice zombie, #344 CI allineata, #352 registri riuniti): PASS le 70 regressioni di `domain-regressions`, `ci-p1`, `context-pyramid` e `context-guard`. Già dopo #346 e #349, di nuovo PASS la suite del combattimento (47 test) e `tile-worker-browser` (219 s in locale con SwiftShader: ha un job CI suo, `tile-worker`, per non portare il job browser di `main-fixes` oltre i 15 minuti). Il vento degli stendardi non tocca il worker: lo stendardo si disegna nello strato 2D sopra le carte, non nelle tile delle pose.
+- **Misure W1+W2** (`troop-ab`, interruttore `tileWorker`, che ora vale per fanti e cavalieri; 10 coppie alternate, `HOLD=1`, nebbia accesa, 18/12; tutti i segmenti validi, con World3D attivo e worker pronto):
+  - **980 uomini (carico 30→91%: la serie finisce con la macchina quasi satura):**
+    - vista larga: FPS A/B mediana 1,009 (media 0,990);
+    - vista vicina: FPS mediana 1,046 (media 1,028), CPU per `draw()` −7%, GPU per frame invariata (29,2 contro 29,1 ms).
+  - **1960 uomini (carico 30→74%):**
+    - vista larga: FPS mediana 1,041 (media 1,000), GPU 27,0 contro 27,7 ms;
+    - vista vicina: FPS mediana 1,049 (media 1,125), CPU −3%, **GPU 42,6 contro 46,9 ms (−9%)**.
+  - **Esito:** tre mediane su quattro superano di poco il bordo alto della banda A/A (1,03), ma non nettamente, e le medie oscillano (0,99–1,13). Il guadagno di FPS resta piccolo rispetto al rumore della macchina condivisa.
+  - **Tempo GPU per frame, coppia per coppia** (rapporto A/B; quattro serie da 10 coppie del 18/12, W1 da solo e W1+W2):
+    - **vista vicina: scende.** Mediane 0,959, 1,004, 0,971 e 0,973; medie 0,93–1,02. A in 2–5 coppie su 10 sopra B.
+    - **vista larga: non scende, e a 980 uomini con W2 sale.** Mediane 0,993 e 1,043 a 980 uomini (W1, W1+W2), 1,042 e 0,958 a 1960. Nella serie W1+W2 a 980 uomini: +0,7 ms di mediana, +1,1 di media, A sopra B in 7 coppie su 10. Le prove del 16/12, con la macchina più carica, davano +0,4…+1,7 ms di media.
+    - La regola «tempo GPU per frame non in aumento» è quindi rispettata nella vista vicina. **Nella vista larga non è dimostrata**: l'aumento sta nel rumore, tranne che nella serie W1+W2 a 980 uomini.
+    - Ipotesi, non verificata: ogni messaggio del worker carica le sue tile e ne fa le mip a parte (`texSubImage2D`, framebuffer collegato e scollegato), fuori dal frame; il percorso sincrono lo fa una volta per striscia. Pista in BACKLOG: raccogliere gli arrivi e caricarli una volta all'inizio di `drawFront`.
+  - **Pose vecchie mostrate per frame**, nella vista vicina: 5,1 contro 20,5 a 980 uomini; 10,9 contro 48,3 a 1960.
+  - **Ritardo delle pose dal worker:** mediana 1–2 frame, p90 2–5, al massimo 7 nei segmenti con più pose (fino a 158 in volo).
+
 ### 2026-12-18 — CI-ALIGN: controlli CI allineati e regressioni orfane collegate (`ci/align-checks`)
 
 - **CODICE (solo CI):** action alle stesse versioni in tutti i workflow (`checkout`/`setup-node`/`upload-artifact` v7, `cache` v6); `workflow_dispatch` e `timeout-minutes` dove mancavano; Asset Lab su 6 shard (timeout 40 min, galleria sullo shard 6/6).
 - **Nuovo `domain-regressions.yml`:** 70 script `qa/` che nessun workflow eseguiva, in 5 gruppi paralleli (fortificazioni, edifici, persone-eventi, assedio-mare, mondo). `clay-browser-regression.mjs` nel job browser di Main fixes.
 - **Rimosso:** `qa/animals3d-regression.cjs` (testava `settlement-animals3d.js`, non più caricato: animali 2D).
 - **Prove:** tutti gli script collegati PASS in locale su `main`; `ci-p0`, `ci-p1`, `context-guard` PASS; CI della PR verde sui nuovi gruppi e sui 6 shard.
+
+### 2026-12-16 — WORKERS-W1: le pose dei soldati dipinte da un worker nel gioco (`perf/worker-tiles`, NON MERGE)
+
+- **Perché:** dopo il pilota W0, il gioco usa davvero il worker. Una figura che ha già una carta lascia al worker la posa nuova e tiene la carta finché la posa non arriva; il thread principale non dipinge e non legge più quei pixel.
+- **Decisioni del product owner (16/12):**
+  - **stemma «crema, in percorsi Canvas»:** lo stemma del regno sulle pose è disegnato con percorsi Canvas, perché nel worker uno SVG non si può decodificare. Il contorno è di 1,5 nello spazio del chiamante, come il `non-scaling-stroke` dello SVG, e il leone resta crema come oggi. Cambio approvato dopo il confronto con 16 pose reali (`qa/perf/tile-image-compare.cjs`):
+    - viste S e SO, contro lo SVG: a 256 px 0,12% dei pixel, al massimo 31 livelli, nessuno oltre 32; a 128 px 0,41%, ~3 pixel per posa oltre 32, solo sui bordi;
+    - verificate dopo l'approvazione anche le viste O ed E, a 256 px: 0,020% dei pixel contro lo stesso canvas con lo SVG, al massimo 42 livelli, 0,3 pixel per posa oltre 32;
+    - il contorno in pixel della tile, invece che nello spazio del chiamante, era peggiore (5,9 pixel per posa oltre 32);
+  - **cambio di canvas approvato:** le tile da 128 e 256 px si dipingono su `OffscreenCanvas` anche sul thread principale (antialias diverso sullo 0,09% dei pixel, al massimo 26 livelli).
+  - Castello, porte, Mastio, pagine di zoom e figure dipinte dal vivo restano sullo SVG.
+- **CODICE:**
+  - `src/heraldry-shapes.js`, `paintArms`: lo stesso schema del rettangolo SVG (campo 1,6:1, carica in un riquadro 66×66 ritagliato). Ogni carica tiene solo i contorni del foglio sorgente vicini al suo riquadro (5–22 su 32–39). Ogni contorno tenuto è il suo testo originale, con la sola partenza resa assoluta in float come la calcola il parser del browser: stessi punti al bit.
+  - `src/settlement-world3d.js`:
+    - `perfSwitch.tileImage`: atlanti da 128 e 256 px su `OffscreenCanvas`, stemma a percorsi;
+    - `perfSwitch.tileWorker`, che richiede `tileImage`: `paintLater` mette in coda la posa e i lotti di 12 partono a fine frame;
+    - all'arrivo, lo slot si prende in quel momento e i pixel vanno nella texture con `texSubImage2D`, poi le mip sulla GPU come la striscia;
+    - un'epoca scarta le pose dipinte con stemma, elmo, scudo o politiche vecchi; al più 256 pose in volo;
+    - contatori e ritardo delle pose (`tileWorkerStats`), `tileWorkerIdle` per i test;
+    - `tileWorkerAll` e `tileWorkerLocal` solo per i test.
+  - `src/figure-tile-worker.js`: stemma a percorsi (carica anche `heraldry-symbols.js`), messaggio `state`, epoca e orologio per lotto.
+  - `src/settlement-combat-anim.js`, `queueFigure`: chi può tenere la sua carta passa la posa al worker senza spendere budget; contatore delle pose vecchie mostrate (`__conquerPerf.figureStandIns`).
+- **Resta sul thread principale, come prima:**
+  - le figure senza nessuna carta: la prima scena, chi entra in vista;
+  - i morenti;
+  - la camera ferma dopo uno zoom: la tile da 256 px manca e una carta da 128 a riposo non fa da controfigura (regola esistente sul dettaglio);
+  - i cavalieri, fino a W2 (ora anche loro dal worker, voce WORKERS-W2);
+  - l'atlante da 64 px, sulle GPU senza texture da 8192, che a volte si invia intero dal suo canvas.
+- **Immagine:**
+  - **tile:** `tile-worker-probe`, 320 tile (160 pose reali × 128 e 256 px), tile del worker identiche al pixel a quelle del gioco, senza `CPU_CANVAS`.
+  - **`pixel-ab`, battaglia a camera ferma** (490 uomini; viste larga, vicina, ruotata e dall'alto), confrontando ogni posa ridipinta dal worker con lo stesso percorso dipinto sul thread principale (`tileWorkerLocal`): **0 pixel diversi** in tutte le viste, esclusa l'ultima riga del canvas.
+  - **Contro il percorso sincrono:** differenze solo sul bordo delle carte (173–1433 pixel, al massimo 65 livelli). Senza nessun worker, il percorso sincrono contro quello locale asincrono dà le stesse differenze (283–1004 pixel, al massimo 21 livelli). Vengono dall'ordine degli slot nell'atlante: il filtro lineare legge la tile vicina sul bordo. Con il gioco in corso lo stesso accade già a ogni sfratto di slot. Il criterio letterale «0 pixel diversi contro il percorso sincrono» quindi non vale: vale contro lo stesso percorso dipinto sul thread principale.
+  - **Audit del Lab** (Truppe 35 render, Araldica 23, Popolazione 115; 0 errori, 0 avvisi; cambiato solo «Nemico decapitato», già così su `main`; 9 nuovi di altri rami): il Lab non carica `settlement-world3d.js`, quindi non vede le tile delle carte. Per l'immagine valgono `tile-image-compare`, `pixel-ab` e `tile-worker-browser`.
+- **Misure** (`troop-ab`, interruttore `tileWorker`, A/B a coppie alternate, `HOLD=1`, nebbia accesa; carico registrato prima e dopo ogni prova):
+  - **980 uomini, 18/12, carico 52→72%, 10 coppie, tutti i segmenti validi** (World3D attivo, worker pronto):
+    - vista larga: FPS A/B mediana 0,990 (media 1,022);
+    - vista vicina: FPS mediana 1,031 (media 1,058), CPU per `draw()` −5%, **GPU per frame 35,5 contro 38,4 ms**.
+  - **1960 uomini, 18/12, carico 28→60%, 10 coppie, tutti validi:**
+    - vista larga: FPS mediana 1,009 (media 1,029), GPU 27,6 contro 28,1 ms;
+    - vista vicina: FPS mediana 1,013 (media 1,078), CPU −3%, **GPU 47,2 contro 51,0 ms**.
+  - **Banda A/A, con il worker acceso in entrambi i bracci:** mediane 0,971 e 0,967 a 980 uomini; 1,025 e 0,880 a 1960. Singole coppie 0,64–1,45.
+  - **Esito: il guadagno di FPS oltre la banda A/A non c'è.** Il criterio di uscita non è raggiunto. Le prove dei giorni 16–17 con la macchina meno carica indicavano la vista vicina a +7–10% (mediana), ma non si sono ripetute.
+  - **Tempo GPU per frame:** nella vista vicina scende del 7–8%; nella vista larga non scende (dettaglio coppia per coppia nella voce WORKERS-W2).
+  - **Pose vecchie mostrate per frame** (figure che tengono la carta precedente): nella vista vicina 8,3 contro 20,8 a 980 uomini e 6,5 contro 24,3 a 1960. Senza worker, in alcuni segmenti si arriva a 97–195.
+  - **Ritardo delle pose dal worker:** mediana 1–2 frame, p90 2–3, al massimo 3 con la macchina sotto il 72% (fino a 6–8 con la macchina satura). In tempo, mediana 13–200 ms, p90 fino a ~460 ms con la macchina satura. Al più 128 pose in volo osservate (limite 256).
+  - **Thread principale** (`cpuprof`, 980 uomini, un profilo per braccio, carico 43%): tempo libero 150 ms/s con il worker contro 84; `getImageData` da 65 a 39 ms/s.
+  - **Cosa paga ancora le tile sul thread principale** (1960 uomini): nella vista larga quasi solo i cavalieri (portati nel worker con W2); nella vista vicina le tile da 256 px alla fermata della camera (~150/s), che restano sincrone per la regola del dettaglio (proposta W1b in BACKLOG).
+  - **Prove scartate:** 16/12 con la macchina al 88–97%. Anche il braccio senza worker andava a 6–12 FPS e la traccia GPU era illeggibile, quindi non era un effetto di W1. Da allora `troop-ab` stampa per segmento World3D attivo, lo stato del worker e il contesto perso, e `lib.cjs` raccoglie anche gli errori di console.
+- **Prove:**
+  - suite del combattimento (47 test) PASS, con un blocco W1 nuovo in `combat-anim-regression`;
+  - `qa/tile-worker-browser.mjs` (nuovo, nel job `tile-worker` di `main-fixes`) PASS: i contorni scartati non disegnano nulla, tile del worker identiche a 128 e 256 px, battaglia identica al pixel a scala 1,6 e 6;
+  - `runtime-integrity` e `hardening` (16 test), `mastio-drape-3d`, `heraldic-standards` PASS.
+
+### 2026-12-16 — WORKERS-W0: pilota della pittura delle pose dei soldati in un worker (`perf/worker-tiles`, NON MERGE)
+
+- **Perché:** dopo MAIN-THREAD-LOAD la voce più grande rimasta sul thread principale sono le pose nuove dei soldati (pittura, lettura dei pixel e invio alla texture): 170–310 ms/s a 980–1960 uomini, 58–73 tile nuove al secondo, misurate su una macchina carica. Decisione D-GPU-COMPUTE-261215: si procede sui worker.
+- **CODICE (pilota, il gioco non lo usa ancora):**
+  - `src/figure-tile-worker.js`: carica con `importScripts` gli stessi sei script dei pittori (`settlement-util`, `settlement-wardrobe`, `heraldry-shapes`, `settlement-population-figures`, `settlement-combat-appearance`, `settlement-combat-anim`, con le versioni della pagina). Riceve dalla pagina costanti, funzioni pure, elmo e scudo del regno, parte di `State` e lo stemma come ImageBitmap. Dipinge su `OffscreenCanvas` su CPU (`willReadFrequently`) e restituisce i pixel trasferiti.
+  - `settlement-world3d.js`: la preparazione di una tile esce da `atlasTile` in `paintTileAt`, a comportamento invariato; in più `tileSpec` e `_paintTileForTest`.
+  - `settlement-combat-anim.js`: `poseTile` restituisce anche la posa come dati semplici (`job`).
+  - `settlement-heraldry.js`: `__conquerHeraldryCanvas.image()`.
+  - Sonda `qa/perf/tile-worker-probe.cjs`; opzione `CPU_CANVAS=1` in `qa/perf/lib.cjs`.
+- **Risultati (`tile-worker-probe`, 160 pose reali × 128 e 256 px, tutti i tipi di fanti dei due eserciti):**
+  - **Funziona:** il worker dipinge ogni posa con i pittori del gioco.
+  - **Identità al pixel:** su 320 tile, 196 sono identiche a quelle dipinte su `OffscreenCanvas` nel thread principale; tutte quelle senza lo stemma del regno (nemici, arcieri delle leve) coincidono. Le altre differiscono solo nello stemma: nella pagina è un'immagine SVG disegnata vettoriale, nel worker un raster di 320×200.
+  - **Tipo di canvas:** il canvas della pagina (quello dell'atlante oggi) e un `OffscreenCanvas` rasterizzano le stesse chiamate con piccole differenze di antialias: 0,18% dei pixel delle tile, circa 2 pixel per tile oltre 32 livelli. Le primitive semplici coincidono; la sequenza delle chiamate di disegno è identica.
+  - **Tempo:** nel worker 0,12–0,56 ms per tile; sul thread principale 0,8–2,25 ms per tile tra pittura e lettura. Andata e ritorno di un lotto: 105–396 ms per 48–320 tile.
+  - **GPU:** durante raffiche di 360–480 tile da 256 px nel worker il processo GPU è occupato 0–2 ms, contro 10–154 ms in 2 s a riposo. Il raster resta sulla CPU: non è l'atlante su canvas GPU ritirato il 04/12.
+- **Confronto delle due modifiche all'immagine (16/12, `qa/perf/tile-image-compare.cjs`, 16 pose reali a 256 px, ingrandite 4×):**
+  - **Solo cambio di canvas** (`OffscreenCanvas` anche sul thread principale): 0,09% dei pixel, al massimo 26 livelli su 255, nessun pixel oltre 32; invisibile a occhio.
+  - **Stemma da raster:** con qualsiasi raster (`createImageBitmap` dell'SVG, oppure l'SVG disegnato su un canvas a 320×200 o 1280×800) circa 87 pixel per posa cambiano oltre 32 livelli, e la figura centrale dello stemma passa da crema a nera. L'SVG la riempie di nero (`#111111`) con un contorno crema (`#f5e8c8`): su uno scudo di ~20 px, disegnato vettoriale, il contorno ha uno spessore minimo di un pixel e prevale, mentre ridotto da un raster prevale il nero. È un cambio visibile: non va adottato senza un'altra decisione.
+  - **Alternative per lo stemma:** le pose con lo stemma del regno restano dipinte sul thread principale (il worker prende le altre), oppure lo stemma diventa percorsi Canvas (`heraldry-shapes.js`) disegnati uguali nella pagina e nel worker, che va rivisto a occhio.
+- **Per W1 (da decidere con il product owner):** perché le tile del worker siano identiche a quelle che il thread principale dipinge ancora (figure senza carta, prima scena), il thread principale deve dipingere anche lui su `OffscreenCanvas`, e lo stemma deve venire dallo stesso raster da entrambe le parti. Sono due piccoli cambi dell'immagine (antialias ai bordi, stemma da raster): vanno mostrati e approvati.
+- **Prove:** `combat-anim`, `foot-views`, `heraldic-standards`, `mastio-drape-3d`, `combat-render`, `gore`, `figure-billboards-browser` e `vehicle-cards-browser` PASS.
 
 ### 2026-12-16 — BUILDER-FLASH: niente flash del vecchio menù; codice zombie rimosso (`fix/builder-flash-zombies`, PR 343)
 
