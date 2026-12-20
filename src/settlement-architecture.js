@@ -232,13 +232,6 @@ function leanToTimberFrame(s){
 }
 // Slits along a gate face: two side by side on the field front, one on the flanks.
 function gateSlitOffsets(edge){return edge.index===GATE_FACADE_FRONT?[-.26,.26]:[0]}
-function cutawayOpenEdgeIndexes(s){
-  if(!structureCutaway(s))return null;
-  return cutawayTransparentFaceIndexes(s,cutawayWallGeometry(s));
-}
-function cutawayEdgeIsOpen(s,index){
-  return !!cutawayOpenEdgeIndexes(s)?.has(index);
-}
 function closestFootprintEdge(s,p){
   const fp=footprintPoints(s);if(fp.length<2)return null;
   let best=null,bestD=Infinity;
@@ -393,10 +386,6 @@ function towerDoorVisible(tower,spec){
   // Cutaway keeps doors as 20% ghosted architectural references instead of
   // removing them together with the opened shell.
   return viewDepthPoint(spec.contact)>=viewDepthPoint({x:tower.x,y:tower.y})-.015;
-}
-function towerLevelHeight(s,level){
-  const t=towerTier(s);
-  return [2.35,3.55,4.75,5.95][clamp(level,1,maxStructureLevel(s))-1]+(t-1)*.12;
 }
 // One source of truth for tower floors, windows, arrow slits and archer slots:
 // the cutaway floor of each level, and openings at standing eye height above it.

@@ -106,6 +106,11 @@
 - **Per W1 (da decidere con il product owner):** perché le tile del worker siano identiche a quelle che il thread principale dipinge ancora (figure senza carta, prima scena), il thread principale deve dipingere anche lui su `OffscreenCanvas`, e lo stemma deve venire dallo stesso raster da entrambe le parti. Sono due piccoli cambi dell'immagine (antialias ai bordi, stemma da raster): vanno mostrati e approvati.
 - **Prove:** `combat-anim`, `foot-views`, `heraldic-standards`, `mastio-drape-3d`, `combat-render`, `gore`, `figure-billboards-browser` e `vehicle-cards-browser` PASS.
 
+### 2026-12-16 — BUILDER-FLASH: niente flash del vecchio menù; codice zombie rimosso (`fix/builder-flash-zombies`, PR 343)
+
+- **CODICE:** `src/settlement.css` (`#builder:not(.ux-builder){visibility:hidden}`: il markup legacy resta come fonte dei pulsanti della barra a icone), `src/codex-host.js/.css` (via il link «Voce nel Codex» mai mostrato), `index.html` (via i pulsanti nascosti `data-lean-material`), 31 funzioni mai chiamate rimosse in 13 file `src/`.
+- **Prove:** `node --check`; avvio nel browser senza errori, simulazione a 100x; access-roads, builder-menu, commerce-skeleton, palisade-slope, terraforming, terrace-bridge PASS; `wiki/catalog.json` rigenerato.
+
 ### 2026-12-16 — STANDARD-WIND: un solo vento per tutte le bandiere (`fix/standard-wind`)
 
 - **CODICE:** `settlement-population-figures.js`: `withStandardWind` (con `standardWindHeading`, `standardWindScreenX`) posa lo stendardo con l'asta nella mano del portatore girata con lui e il drappo dal lato sottovento del vento della mappa (`ConquerShips.windHeading`, lo stesso delle navi e delle bandiere delle torri 3D). Prima lo stendardo era una carta girata con l'araldo: chi guardava a S lo aveva a sinistra, chi guardava a N a destra. Cambia solo il lato: il drappo tiene la larghezza approvata (non si stringe di scorcio). `settlement-combat-render.js` (`drawSquadStandard`), `asset-catalog.js` e `figures-lab.html` lo usano; i tile in cache restano gli stessi (solo una trasformazione al disegno).
