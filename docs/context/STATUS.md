@@ -59,6 +59,13 @@
 - **Non verificato:** la partita vera oltre CAMPAL·IA. Il bilanciamento resta provvisorio.
 
 # Livello 2 — Stato tecnico e prove
+### 2026-12-18 — CI-ALIGN: controlli CI allineati e regressioni orfane collegate (`ci/align-checks`)
+
+- **CODICE (solo CI):** action alle stesse versioni in tutti i workflow (`checkout`/`setup-node`/`upload-artifact` v7, `cache` v6); `workflow_dispatch` e `timeout-minutes` dove mancavano; Asset Lab su 6 shard (timeout 40 min, galleria sullo shard 6/6).
+- **Nuovo `domain-regressions.yml`:** 70 script `qa/` che nessun workflow eseguiva, in 5 gruppi paralleli (fortificazioni, edifici, persone-eventi, assedio-mare, mondo). `clay-browser-regression.mjs` nel job browser di Main fixes.
+- **Rimosso:** `qa/animals3d-regression.cjs` (testava `settlement-animals3d.js`, non più caricato: animali 2D).
+- **Prove:** tutti gli script collegati PASS in locale su `main`; `ci-p0`, `ci-p1`, `context-guard` PASS; CI della PR verde sui nuovi gruppi e sui 6 shard.
+
 ### 2026-12-16 — BUILDER-FLASH: niente flash del vecchio menù; codice zombie rimosso (`fix/builder-flash-zombies`, PR 343)
 
 - **CODICE:** `src/settlement.css` (`#builder:not(.ux-builder){visibility:hidden}`: il markup legacy resta come fonte dei pulsanti della barra a icone), `src/codex-host.js/.css` (via il link «Voce nel Codex» mai mostrato), `index.html` (via i pulsanti nascosti `data-lean-material`), 31 funzioni mai chiamate rimosse in 13 file `src/`.

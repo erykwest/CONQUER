@@ -13,6 +13,13 @@
 - [ ] Bilanciare lo shock della carica in partita (oggi una carica di cavalleria sul fianco manda in rotta all'istante, come in Coffee Battles) e decidere se picche e quadrati debbano resistere alla cavalleria (Coffee Battles non lo prevede).
 - [ ] Impatto della carica anche sulle unità fuori dai reggimenti (fuorilegge, lupi, squadre): oggi solo tra reggimenti.
 
+## 2026-12-18 — CI-ALIGN · Controlli CI allineati
+
+- [x] Versioni delle action uniformi, avvio manuale e timeout su tutti i workflow.
+- [x] Asset Lab su 6 shard (lo shard 1 su 4 andava in timeout).
+- [x] 70 regressioni orfane collegate in `domain-regressions.yml`; rimosso `animals3d`.
+- [ ] Test ripetuti in più workflow (17): tenuti perché i filtri dei percorsi non coincidono; rivedere se si accorpano i workflow.
+
 ## 2026-12-16 — BUILDER-FLASH · Flash del vecchio menù e codice zombie
 
 - [x] Vecchio menù Builder invisibile fino alla barra a icone.
