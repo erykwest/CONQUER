@@ -13,7 +13,7 @@
   - il thread principale non dipinge e non legge più quei pixel;
   - dietro gli interruttori `ConquerWorld3D.perfSwitch.tileImage` e `tileWorker`, accesi.
 - **Immagine:** con l'OK del product owner (16/12), le tile da 128 e 256 px si dipingono su `OffscreenCanvas` e lo stemma del regno è in percorsi Canvas: il leone resta crema. Il worker dà le stesse tile al pixel.
-- **Prove:** test nuovo `qa/tile-worker-browser.mjs` nel job browser di `main-fixes`; blocco W1 in `combat-anim-regression`.
+- **Prove:** test nuovo `qa/tile-worker-browser.mjs` nel job `tile-worker` di `main-fixes`; blocco W1 in `combat-anim-regression`.
 - **Documenti:** BACKLOG con W2 e due proposte da approvare (W1b, bordo delle carte). ROADMAP e DECISIONS invariate: le due scelte sull'immagine sono registrate nella voce STATUS.
 
 ### 2026-12-16 — WORKERS-W0 · Pilota della pittura delle pose dei soldati in un worker (`perf/worker-tiles`, NON MERGE)

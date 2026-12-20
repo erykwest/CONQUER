@@ -17,6 +17,10 @@ on:
       - src/figure-tile-worker.js
       - src/heraldry-shapes.js
       - src/settlement-combat-anim.js
+      - src/settlement-combat-render.js
+      - src/settlement-mounted2d.js
+      - src/assets/mounted-views.js
+      - src/heraldry-symbols.js
       - qa/animal-capsule-browser.mjs
       - qa/event-figure-cards-browser.mjs
       - src/settlement-events-people.js
@@ -83,8 +87,6 @@ jobs:
         run: node qa/figure-billboards-browser.mjs
       - name: Vehicle cards (carts, wagons, coaches), occlusion and 2D fallback
         run: node qa/vehicle-cards-browser.mjs
-      - name: Soldier pose tiles from the worker (WORKERS-W1), arms as Canvas paths
-        run: node qa/tile-worker-browser.mjs
       - name: Animal capsules (horizontal body capsule depth and collider)
         run: node qa/animal-capsule-browser.mjs
       - name: Event, joust and justice figures as capsule cards
@@ -99,7 +101,34 @@ jobs:
             output/playwright/main-fixes/
             output/playwright/figure-billboards/
             output/playwright/vehicle-cards/
-            output/playwright/tile-worker/
             output/playwright/animal-capsule/
             output/playwright/event-figure-cards/
+          retention-days: 7
+  tile-worker:
+    # WORKERS-W1/W2: own job (~4 min under SwiftShader locally) to keep the browser job inside its 15 minutes.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install cached Chromium and pinned Playwright
+        uses: ./.github/actions/playwright-setup
+      - name: Start local server
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/tile-worker-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4173/index.html >/dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/tile-worker-http.log
+          exit 1
+      - name: Soldier and knight pose tiles from the worker (WORKERS-W1/W2), arms as Canvas paths
+        run: node qa/tile-worker-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tile-worker-browser
+          path: output/playwright/tile-worker/
           retention-days: 7

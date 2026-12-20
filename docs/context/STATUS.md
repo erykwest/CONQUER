@@ -15,14 +15,20 @@
   - `qa/tile-worker-browser.mjs`: 24 pose di cavaliere (8 viste, passo e carica, stemma del regno e livrea) identiche al pixel tra worker e thread principale.
   - Nel gioco a 1960 uomini, vista larga: 425 tile su 438 arrivano dal worker, cavalieri compresi; sul thread principale restano solo figure senza carta.
   - Suite del combattimento (47 test) PASS.
+  - Dopo l'unione con `main` (20/12: #346 vento degli stendardi, #349 AGENTS.md per cartella), di nuovo PASS la suite del combattimento (47 test) e `tile-worker-browser` (219 s in locale con SwiftShader: ha un job CI suo, `tile-worker`, per non portare il job browser di `main-fixes` oltre i 15 minuti). Il vento degli stendardi non tocca il worker: lo stendardo si disegna nello strato 2D sopra le carte, non nelle tile delle pose.
 - **Misure W1+W2** (`troop-ab`, interruttore `tileWorker`, che ora vale per fanti e cavalieri; 10 coppie alternate, `HOLD=1`, nebbia accesa, 18/12; tutti i segmenti validi, con World3D attivo e worker pronto):
-  - **980 uomini (carico 30→91%):**
+  - **980 uomini (carico 30→91%: la serie finisce con la macchina quasi satura):**
     - vista larga: FPS A/B mediana 1,009 (media 0,990);
     - vista vicina: FPS mediana 1,046 (media 1,028), CPU per `draw()` −7%, GPU per frame invariata (29,2 contro 29,1 ms).
   - **1960 uomini (carico 30→74%):**
     - vista larga: FPS mediana 1,041 (media 1,000), GPU 27,0 contro 27,7 ms;
     - vista vicina: FPS mediana 1,049 (media 1,125), CPU −3%, **GPU 42,6 contro 46,9 ms (−9%)**.
-  - **Esito:** tre mediane su quattro superano di poco il bordo alto della banda A/A (1,03), ma non nettamente, e le medie oscillano (0,99–1,13). Il guadagno di FPS resta piccolo rispetto al rumore della macchina condivisa. Il tempo GPU per frame non aumenta e nella vista vicina scende.
+  - **Esito:** tre mediane su quattro superano di poco il bordo alto della banda A/A (1,03), ma non nettamente, e le medie oscillano (0,99–1,13). Il guadagno di FPS resta piccolo rispetto al rumore della macchina condivisa.
+  - **Tempo GPU per frame, coppia per coppia** (rapporto A/B; quattro serie da 10 coppie del 18/12, W1 da solo e W1+W2):
+    - **vista vicina: scende.** Mediane 0,959, 1,004, 0,971 e 0,973; medie 0,93–1,02. A in 2–5 coppie su 10 sopra B.
+    - **vista larga: non scende, e a 980 uomini con W2 sale.** Mediane 0,993 e 1,043 a 980 uomini (W1, W1+W2), 1,042 e 0,958 a 1960. Nella serie W1+W2 a 980 uomini: +0,7 ms di mediana, +1,1 di media, A sopra B in 7 coppie su 10. Le prove del 16/12, con la macchina più carica, davano +0,4…+1,7 ms di media.
+    - La regola «tempo GPU per frame non in aumento» è quindi rispettata nella vista vicina. **Nella vista larga non è dimostrata**: l'aumento sta nel rumore, tranne che nella serie W1+W2 a 980 uomini.
+    - Ipotesi, non verificata: ogni messaggio del worker carica le sue tile e ne fa le mip a parte (`texSubImage2D`, framebuffer collegato e scollegato), fuori dal frame; il percorso sincrono lo fa una volta per striscia. Pista in BACKLOG: raccogliere gli arrivi e caricarli una volta all'inizio di `drawFront`.
   - **Pose vecchie mostrate per frame**, nella vista vicina: 5,1 contro 20,5 a 980 uomini; 10,9 contro 48,3 a 1960.
   - **Ritardo delle pose dal worker:** mediana 1–2 frame, p90 2–5, al massimo 7 nei segmenti con più pose (fino a 158 in volo).
 
@@ -51,7 +57,7 @@
   - le figure senza nessuna carta: la prima scena, chi entra in vista;
   - i morenti;
   - la camera ferma dopo uno zoom: la tile da 256 px manca e una carta da 128 a riposo non fa da controfigura (regola esistente sul dettaglio);
-  - i cavalieri (W2);
+  - i cavalieri, fino a W2 (ora anche loro dal worker, voce WORKERS-W2);
   - l'atlante da 64 px, sulle GPU senza texture da 8192, che a volte si invia intero dal suo canvas.
 - **Immagine:**
   - **tile:** `tile-worker-probe`, 320 tile (160 pose reali × 128 e 256 px), tile del worker identiche al pixel a quelle del gioco, senza `CPU_CANVAS`.
@@ -67,15 +73,15 @@
     - vista vicina: FPS mediana 1,013 (media 1,078), CPU −3%, **GPU 47,2 contro 51,0 ms**.
   - **Banda A/A, con il worker acceso in entrambi i bracci:** mediane 0,971 e 0,967 a 980 uomini; 1,025 e 0,880 a 1960. Singole coppie 0,64–1,45.
   - **Esito: il guadagno di FPS oltre la banda A/A non c'è.** Il criterio di uscita non è raggiunto. Le prove dei giorni 16–17 con la macchina meno carica indicavano la vista vicina a +7–10% (mediana), ma non si sono ripetute.
-  - **Tempo GPU per frame:** non aumenta; nella vista vicina scende del 7–8%.
+  - **Tempo GPU per frame:** nella vista vicina scende del 7–8%; nella vista larga non scende (dettaglio coppia per coppia nella voce WORKERS-W2).
   - **Pose vecchie mostrate per frame** (figure che tengono la carta precedente): nella vista vicina 8,3 contro 20,8 a 980 uomini e 6,5 contro 24,3 a 1960. Senza worker, in alcuni segmenti si arriva a 97–195.
   - **Ritardo delle pose dal worker:** mediana 1–2 frame, p90 2–3, al massimo 3 con la macchina sotto il 72% (fino a 6–8 con la macchina satura). In tempo, mediana 13–200 ms, p90 fino a ~460 ms con la macchina satura. Al più 128 pose in volo osservate (limite 256).
   - **Thread principale** (`cpuprof`, 980 uomini, un profilo per braccio, carico 43%): tempo libero 150 ms/s con il worker contro 84; `getImageData` da 65 a 39 ms/s.
-  - **Cosa paga ancora le tile sul thread principale** (1960 uomini): nella vista larga quasi solo i cavalieri (W2); nella vista vicina le tile da 256 px alla fermata della camera (~150/s), che restano sincrone per la regola del dettaglio (proposta W1b in BACKLOG).
+  - **Cosa paga ancora le tile sul thread principale** (1960 uomini): nella vista larga quasi solo i cavalieri (portati nel worker con W2); nella vista vicina le tile da 256 px alla fermata della camera (~150/s), che restano sincrone per la regola del dettaglio (proposta W1b in BACKLOG).
   - **Prove scartate:** 16/12 con la macchina al 88–97%. Anche il braccio senza worker andava a 6–12 FPS e la traccia GPU era illeggibile, quindi non era un effetto di W1. Da allora `troop-ab` stampa per segmento World3D attivo, lo stato del worker e il contesto perso, e `lib.cjs` raccoglie anche gli errori di console.
 - **Prove:**
   - suite del combattimento (47 test) PASS, con un blocco W1 nuovo in `combat-anim-regression`;
-  - `qa/tile-worker-browser.mjs` (nuovo, nel job browser di `main-fixes`) PASS: i contorni scartati non disegnano nulla, tile del worker identiche a 128 e 256 px, battaglia identica al pixel a scala 1,6 e 6;
+  - `qa/tile-worker-browser.mjs` (nuovo, nel job `tile-worker` di `main-fixes`) PASS: i contorni scartati non disegnano nulla, tile del worker identiche a 128 e 256 px, battaglia identica al pixel a scala 1,6 e 6;
   - `runtime-integrity` e `hardening` (16 test), `mastio-drape-3d`, `heraldic-standards` PASS.
 
 ### 2026-12-16 — WORKERS-W0: pilota della pittura delle pose dei soldati in un worker (`perf/worker-tiles`, NON MERGE)
