@@ -310,7 +310,6 @@ function* findRoadRepairWork(start,goal,width=.30,pad=8,ignoreIds=[],maxGuard=24
   window.__conquerAnalytics?.measure('ROAD_REPAIR',performance.now()-analyticsT0,{found:true,points:rev.length,...telemetry});
   return rev;
 }
-function simplifyRoadRepairPath(...args){return finishRoadWork(simplifyRoadRepairWork(...args))}
 function* simplifyRoadRepairWork(points,width=.30,ignoreIds=[],allowPrimaryNature=false){
   if(!points||points.length<=2)return points||[];
   const out=[points[0]];let i=0;
@@ -400,7 +399,6 @@ function arterialSafeWaypoints(routeId,displaced=[]){
   }
   return pts;
 }
-function buildArterialRepairPolyline(...args){return finishRoadWork(buildArterialRepairWork(...args))}
 function* buildArterialRepairWork(routeId,displaced=[]){
   const well=State.structures.find(s=>s.id===State.village.wellId),waypoints=arterialSafeWaypoints(routeId,displaced);
   if(!well||waypoints.length<2)return null;
@@ -793,15 +791,6 @@ function reconcileWellMainConnections(force=false){
   changed+=before-State.structures.length;
   return changed;
 }
-function nearestRoadProjection(p,excludeAccessFor=null){
-  let best=null,bestD=Infinity;
-  for(const r of roadList(true)){
-    if(excludeAccessFor&&r.accessFor===excludeAccessFor)continue;
-    const q=closestPointOnSegment(p,r.a,r.b),d=dist(p,q);
-    if(d<bestD){best={road:r,point:q,d};bestD=d}
-  }
-  return best;
-}
 function nearestPrimaryRoadProjection(p){
   let best=null,bestD=Infinity;
   for(const r of primaryRoadList(true)){
@@ -1004,44 +993,6 @@ function marketRoadAccessPoint(s,target){
   const q=toLocalPoint(s,target),m=Math.max(Math.abs(q.x),Math.abs(q.y),.001),scale=2.04/m;
   return houseLocalToWorld(s,q.x*scale,q.y*scale);
 }
-function civicRoadAccessPoint(s,roadPoint){
-  if(s.type==='market')return marketRoadAccessPoint(s,roadPoint);
-  return civicEntranceInfo(s)?.outside||structureCenter(s);
-}
-function ensureCivicRoadAccess(s){
-  return isCivic(s)?ensureSettlementRoadAccess(s):0;
-}
-function roadEndpointDegree(p){
-  let degree=0;
-  for(const r of roadList(true)){
-    if(dist(p,r.a)<.28||dist(p,r.b)<.28)degree++;
-    else if(pointSegmentDistance(p,r.a,r.b)<.18)degree++;
-  }
-  return degree;
-}
-function repairExistingCivicRoadGap(s){
-  if(!isCivic(s)||State.structures.some(r=>r.type==='road'&&r.repairFor===s.id))return 0;
-  const center=structureCenter(s),radius=civicRadius(s)+5.5,endpoints=[];
-  for(const r of roadList(true)){
-    for(const p of [r.a,r.b]){
-      if(dist(p,center)>radius||roadEndpointDegree(p)!==1)continue;
-      if(Math.min(Math.abs(p.x-BUILD_MIN),Math.abs(p.x-BUILD_MAX),Math.abs(p.y-BUILD_MIN),Math.abs(p.y-BUILD_MAX))<.7)continue;
-      endpoints.push({p:{...p},road:r});
-    }
-  }
-  let best=null,bestScore=Infinity;
-  for(let i=0;i<endpoints.length;i++)for(let j=i+1;j<endpoints.length;j++){
-    const a=endpoints[i],b=endpoints[j],d=dist(a.p,b.p);if(d<1.2||d>13)continue;
-    const probe={type:'road',a:a.p,b:b.p,width:Math.max(a.road.width||.3,b.road.width||.3)};
-    if(s.type!=='market'&&!manualRoadConflict(probe,s))continue;
-    const score=d+dist({x:(a.p.x+b.p.x)/2,y:(a.p.y+b.p.y)/2},center)*.4;
-    if(score<bestScore){best={a,b,probe};bestScore=score}
-  }
-  if(!best)return 0;
-  const path=findRoadRepairPath(best.a.p,best.b.p,best.probe.width,10,[]);
-  if(!path)return 0;
-  return addReactiveRoadPolyline(path,best.a.road,{repairFor:s.id,roadClass:'repair'});
-}
 function reconcileReactiveRoadNetwork(){
   let changed=0;
   changed+=reconcileArterialRoutes();
@@ -1083,7 +1034,6 @@ function makeEnvBlob(rnd,type,x,y,rx,ry,fill,edge,count=22,jitter=.16){
   const points=[];for(let i=0;i<count;i++){const a=Math.PI*2*i/count,j=1+(rnd()-.5)*2*jitter;points.push({x:x+Math.cos(a)*rx*j,y:y+Math.sin(a)*ry*j})}
   return{id:'env-'+type+'-'+Math.round(x*10)+'-'+Math.round(y*10),type,points,fill,edge,x,y,rx,ry};
 }
-function makeEnvEllipse(type,x,y,rx,ry,angle,fill,edge){return{id:'env-'+type+'-'+Math.round(x*10)+'-'+Math.round(y*10),type,x,y,rx,ry,angle,fill,edge}}
 // Meandering watercourse across the map: two sine bends (long meanders plus tighter
 // wiggles) and a little smoothed noise, sampled every 2.5U.
 function makeEnvWater(rnd,type){
@@ -1615,16 +1565,6 @@ function polygonsOverlapSimple(a,b){
   }
   return false;
 }
-function forestIntersectsSteepRelief(forest){
-  const pts=forest?.points;if(!pts?.length||!State.relief?.hills?.length)return false;
-  for(const level of reliefLevels()){
-    for(const band of reliefEdgeBands(level)){
-      if(band.kind!=='steep')continue;
-      if(polygonsOverlapSimple(pts,band.poly))return true;
-    }
-  }
-  return false;
-}
 function repairForestsAgainstSteepSlopes(){
   // Woodland spans hills; rocky faces are excluded by containment and rendering.
   if(!State.relief)return false;
@@ -1741,20 +1681,6 @@ function addForestBlob(env,rnd,small=false,minGap=3,maxAttempts=120){
     return candidate;
   }
   return null;
-}
-function estimateForestCoverage(env,samples=72){
-  let covered=0,total=0;
-  const forests=env.filter(f=>f.type==='forest');
-  if(!forests.length)return 0;
-  for(let iy=0;iy<samples;iy++){
-    const y=(iy+.5)/samples*WORLD;
-    for(let ix=0;ix<samples;ix++){
-      const x=(ix+.5)/samples*WORLD;
-      total++;
-      if(forests.some(f=>pointInPolygon({x,y},f.points)))covered++;
-    }
-  }
-  return total?covered/total:0;
 }
 function ensureForestCoverage(env,rnd,target=.20,small=false){
   // Maintain an incremental raster rather than rescanning every existing
@@ -2082,7 +2008,6 @@ function edgeSample(edge,t){
   if(edge==='north')return{x:v,y:0};if(edge==='south')return{x:v,y:WORLD};if(edge==='west')return{x:0,y:v};return{x:WORLD,y:v};
 }
 function villageSeed(well){return (State.seed ^ Math.imul(Math.round(well.x*10),73856093) ^ Math.imul(Math.round(well.y*10),19349663))>>>0}
-function rotPoint(cx,cy,x,y,a){const ca=Math.cos(a),sa=Math.sin(a);return{x:cx+x*ca-y*sa,y:cy+x*sa+y*ca}}
 function roadList(completedOnly=false){return State.structures.filter(s=>s.type==='road'&&(!completedOnly||!underConstruction(s)))}
 function primaryRoadList(completedOnly=false){return roadList(completedOnly).filter(r=>!!r.routeId)}
 function autoList(type){return State.structures.filter(s=>s.auto&&(!type||s.type===type))}
@@ -2178,9 +2103,6 @@ function ensureBorderEntrySelection(){
   }
   State.village.borderEntries=selected;
   return selected;
-}
-function selectedBorderEntry(edge){
-  return ensureBorderEntrySelection().find(e=>e.edge===edge)||null;
 }
 function ensureRoadPlan(){
   const well=State.structures.find(s=>s.id===State.village.wellId);if(!well)return[];
@@ -2512,7 +2434,6 @@ function addManualMainRoad(a,b){
 function routeRoads(routeId){return roadList().filter(r=>r.routeId===routeId).sort((a,b)=>(a.routeSeq||0)-(b.routeSeq||0))}
 function roadAngle(r){return Math.atan2(r.b.y-r.a.y,r.b.x-r.a.x)}
 function angleDiff(a,b){let d=Math.abs(a-b)%(Math.PI*2);return d>Math.PI?Math.PI*2-d:d}
-function sharesPoint(a,b,eps=.22){return dist(a.a,b.a)<eps||dist(a.a,b.b)<eps||dist(a.b,b.a)<eps||dist(a.b,b.b)<eps}
 function segmentIntersectionPoint(a,b,c,d){
   const r={x:b.x-a.x,y:b.y-a.y},s={x:d.x-c.x,y:d.y-c.y},den=r.x*s.y-r.y*s.x;
   if(Math.abs(den)<1e-8)return null;
@@ -2604,18 +2525,6 @@ function spawnArterial(step){
   invalidateSceneCache('landscape');
   if(dist(last.b,target)<.35)route.connected=true;
   return true;
-}
-function candidateBranchOrigins(rnd){
-  const well=State.structures.find(s=>s.id===State.village.wellId);if(!well)return[];
-  const roads=roadList(true).filter(r=>dist({x:(r.a.x+r.b.x)/2,y:(r.a.y+r.b.y)/2},well)<=currentGrowthRadius()+1.5);
-  const out=[];
-  for(const r of roads){
-    const t=.24+rnd()*.52,p={x:r.a.x+(r.b.x-r.a.x)*t,y:r.a.y+(r.b.y-r.a.y)*t};
-    let nearest=Infinity;
-    for(const other of roadList())for(const q of [other.a,other.b])nearest=Math.min(nearest,dist(p,q));
-    if(nearest>=ROAD_RULES.branchSpawnSpacing)out.push({road:r,p});
-  }
-  return out;
 }
 function spawnLocalRoad(step){
   return reconcileSettlementAccessRoads(1)>0;

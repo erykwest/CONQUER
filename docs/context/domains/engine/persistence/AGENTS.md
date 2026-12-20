@@ -1,0 +1,10 @@
+# Persistence & server boundary
+
+**Source routing:** `src/settlement-app-persistence.js`, `supabase/schema.sql`, `api/telemetry.js`, `src/settlement-app-bootstrap.js`. Verify live files and callers; these are entry points, not an exhaustive inventory.
+
+**Read when relevant:** [HARDENING-2026-11-19.md](../../../../HARDENING-2026-11-19.md); search canonical status, decisions and backlog by the task's ID/module.
+
+- Verify live save version, migrations, cloud-read-before-write, ownership/RLS and error semantics. No destructive changes to a live database as a side effect of editing Git.
+- Do not expose secrets/client service keys or enable disabled telemetry without explicit auth/schema/storage/rate-limit contract. Maintain local fallback and visual sandbox isolation.
+
+**Evidence:** `node --test tests/hardening.test.mjs tests/runtime-integrity.test.mjs`, save safety and schema/migration checks when relevant.

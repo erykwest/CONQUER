@@ -59,32 +59,6 @@
     }
     ctx.restore();
   }
-  function drawMoatJunctions(){
-    const nodes=new Map();
-    for(const s of State.structures){
-      if(s.type!=='moat'||underConstruction(s)||!xy(s))continue;
-      const z=Number(s.groundZ)||0;
-      for(const end of ['a','b']){
-        const a=s[end],key=Math.round(a.x*100)+':'+Math.round(a.y*100)+':'+Math.round(z*100)+':'+s.variant;
-        if(!nodes.has(key))nodes.set(key,[]);
-        nodes.get(key).push({p:a,s,z});
-      }
-    }
-    const disk=(p,r,z)=>Array.from({length:18},(_,i)=>{
-      const angle=i*2*Math.PI/18;
-      return w2s({x:p.x+Math.cos(angle)*r,y:p.y+Math.sin(angle)*r},z);
-    });
-    for(const entries of nodes.values()){
-      if(entries.length<2)continue;
-      const {p,z,s}=entries[0],width=Math.max(...entries.map(e=>Number(e.s.width)||1.5)),
-        water=s.variant==='water';
-      // A rounded union closes the triangular gaps left by two rectangular
-      // strips meeting at an angle, without changing the terrain heightmap.
-      pathPolygon(disk(p,width*.50,z),'#7b6850','#514533',.6);
-      pathPolygon(disk(p,width*.23,z-(water?.18:.32)),
-        water?'#398aa5':'#5a4937',water?'#8bc6cf':'#473d32',.7);
-    }
-  }
   function frame(s){
     const L=length(s)||1,ux=(s.b.x-s.a.x)/L,uy=(s.b.y-s.a.y)/L;
     return{L,ux,uy,nx:-uy,ny:ux,width:Number(s.width)||WIDTHS[s.type]||1};

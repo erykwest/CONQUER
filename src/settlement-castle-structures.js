@@ -36,20 +36,6 @@ function palisadeOctagon(center,r,angle=0){
   }
   return pts;
 }
-function drawPalisadePostAt(center,r,z0,bodyZ,tipZ,angle){
-  const base=palisadeOctagon(center,r,angle);
-  extrudePolygonAt(base,z0,bodyZ,{top:'#765238',sideA:'#51341f',sideB:'#65452b',stroke:'#8b6547'});
-  const apex=w2s(center,tipZ),top=projectPath(base,bodyZ),faces=[];
-  for(let i=0;i<8;i++){
-    const j=(i+1)%8,depth=(top[i].y+top[j].y)/2;
-    faces.push({poly:[top[i],top[j],apex],depth,fill:i%2?'#c29a6b':'#b68a5e'});
-  }
-  faces.sort((a,b)=>a.depth-b.depth);
-  for(const f of faces)pathPolygon(f.poly,f.fill,'rgba(90,59,35,.55)',.65);
-}
-function drawPalisadePost(center,r,bodyZ,tipZ,angle){
-  drawPalisadePostAt(center,r,0,bodyZ,tipZ,angle);
-}
 function palisadePatrolSurface(s){
   const g=palisadeLayout(s);
   if(g.tier===1)return{z:structureHeight(s)+.10,offset:0,spread:0};

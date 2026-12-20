@@ -13,6 +13,12 @@
 - [ ] Bilanciare lo shock della carica in partita (oggi una carica di cavalleria sul fianco manda in rotta all'istante, come in Coffee Battles) e decidere se picche e quadrati debbano resistere alla cavalleria (Coffee Battles non lo prevede).
 - [ ] Impatto della carica anche sulle unità fuori dai reggimenti (fuorilegge, lupi, squadre): oggi solo tra reggimenti.
 
+## 2026-12-16 — BUILDER-FLASH · Flash del vecchio menù e codice zombie
+
+- [x] Vecchio menù Builder invisibile fino alla barra a icone.
+- [x] Rimossi link Codex morto, pulsanti `data-lean-material` e 31 funzioni mai chiamate.
+- [ ] Valutare il vecchio ispettore `#functionPanel` e i resti del renderer 2.5D.
+
 ## 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere
 
 - [x] Stendardi dei reggimenti sottovento (vento della mappa delle navi), qualunque sia la direzione del portatore; Lab e battaglia.

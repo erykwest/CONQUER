@@ -508,7 +508,6 @@ function isWoodTower(s){return !!s&&s.type==='tower'&&s.material==='wood'}
 // frameTower3 (BC-261124): the frame tower with a third, framed-top storey (plastered and
 // jettied, pitched roof, no parapet gallery).
 const WOOD_TOWER_STYLES=Object.freeze(['watchtower','palisadeTower','frameTower','frameTower3']);
-function isFrameTower(s){return isWoodTower(s)&&['frameTower','frameTower3'].includes(s.woodStyle)}
 function woodTowerStyle(s){return isWoodTower(s)?(WOOD_TOWER_STYLES.includes(s.woodStyle)?s.woodStyle:'palisadeTower'):undefined}
 function woodTowerSize(style){return style==='watchtower'?1:1.5}
 function woodTowerLevel(style){return style==='frameTower3'?3:style==='frameTower'?2:1}
