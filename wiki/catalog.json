@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "08fb88ff6dcf37a68587af8d26292f60266af1ccb94dfb67d1e0113ee9568f2b",
+  "sourceDigest": "f54ae92456a1f78d9ef7ed5b0567c137d342fd30b84a7b4163304a4af3c7a58c",
   "catalog": {
     "schemaVersion": 1,
     "categories": [
@@ -5768,6 +5768,57 @@
             "kind": "resides-in"
           }
         ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "unit:crossbow",
+        "key": "crossbow",
+        "label": "crossbow",
+        "category": "unit",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-combat-rules.js",
+          "symbol": "PROFILES.crossbow"
+        },
+        "properties": {
+          "kind": "combat-profile",
+          "statistics": {
+            "hp": 7,
+            "combat": 1,
+            "armor": 1,
+            "aim": 3,
+            "front": 1,
+            "range": 13,
+            "dmg": 1,
+            "reload": 4.666666666666667,
+            "armorPiercing": 1,
+            "trajectory": "flat"
+          }
+        },
+        "relations": [],
         "assets": [],
         "requirements": {
           "physical": [],

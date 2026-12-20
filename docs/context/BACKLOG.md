@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-20 — CROSSBOWMEN · Balestrieri (P0 dal catalogo unità di Coffee Battles)
+
+- [x] Profilo balestriere e `armorPiercing`; dardo dritto; figura; gittata per reggimento nell'IA; torri a balestra; scenario BALESTRE.
+- [ ] Come si recluta/assegna un balestriere nel gioco (ruolo nelle coorti, scelta arco/balestra per torre nel Builder: S-11).
+- [ ] P2 `forestBlocked` per le unità montate; P3 cavalleria leggera e fanteria leggera con giavellotti (giocabili o solo nemici IA: da decidere).
+
 ## 2026-12-20 — CONTEXT-SYNC · Manutenzione della piramide
 **FATTO sul branch `docs/context-pyramid-sync-261220`.**
 - [x] Registri deduplicati e marcature di merge aggiornate.

@@ -1,4 +1,9 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-20 — CROSSBOWMEN: balestrieri e armorPiercing (`feature/crossbowmen`, PR 353)
+
+- **CODICE:** `settlement-combat-rules.js`: profilo `crossbow` (kind `archer`; gittata 13, mira 3, armatura 1, ricarica media 14/3 s, `armorPiercing` 1, `trajectory:'flat'`); `rangedProfile` (profilo di tiro del tiratore, del suo proprietario o dell'arciere) e `armorAgainst` (armatura meno perforazione, mai sotto 0) al posto del profilo fisso dell'arciere. `settlement-combat-render.js`: il dardo vola dritto. `settlement-population-figures.js`: figura `crossbowman` (balestra di traverso, mani); `settlement-combat-anim.js`, `-appearance.js`, `settlement-gore.js`, `settlement-lod.js`: tipo `crossbowman`. `formation-ai.js`: gittata per reggimento. `settlement-combat.js` + `settlement-population-garrisons.js`: `tower.archerProfile='crossbow'` (postazioni di torre a balestra). `dev-campal-battle.js`: scenario `BALESTRE` (CAMPAL invariato). Asset Lab: Militari, 8 viste, caduti. Codex: `content/codex/Balestriere.md`.
+- **Prove:** nuovo `qa/crossbow-armor-piercing-regression.cjs` (in `combat-regression.yml`: profili, gittata, ricarica ~4,7 s, colpi a segno contro cavaliere ~25% dardo / ~7% freccia, traiettoria); archer-cadence, shoot-grid, combat-formation ai/game/combat/commander, symmetric-armies-scenario, codex-wiki PASS. In gioco: BALESTRE (84 dardi in 20 s, ritirata davanti alla mischia, nessun balestriere ingaggiato) e castello TEST con assalto (dardi da mura e torri).
+
 ### 2026-12-20 — CONTEXT-SYNC: piramide di contesto riallineata e controllata in CI (`docs/context-pyramid-sync-261220`)
 
 - **CAUSA:** il merge di #327 (04/12) ha concatenato due copie intere di STATUS, BACKLOG e CHANGELOG; le PR successive hanno scritto ora in una copia ora nell'altra. Il guard controllava solo che i file fossero nel diff, non la loro struttura.
