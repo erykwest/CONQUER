@@ -157,4 +157,48 @@ for(const regiment of [true,false])for(const scale of [.5,1.6,4,12])for(const ro
   bakes.length=0;q.renderer.renderOverlay();
   assert.equal(bakes.length,0,'then nothing is baked any more');
 }
+// 7. STANDARD-WIND (16/12/2026): one wind for every flag. Whatever way the herald faces, the cloth
+//    flies downwind (the ships' windHeading); the mast stays in his turned hand.
+{
+  const F=figuresSandbox(),views=['E','SE','S','SW','W','NW','N','NE'],lz=.3;
+  F.State.view.scale=1.6;
+  // Screen x of a point drawn at x (in the standard's own frame) under withStandardWind / withFootCard.
+  const at=(wrap,view,x)=>{const g=trackingContext();F.box.__g=g;F.box.__x=x;
+    F.run(`${wrap==='wind'?`withStandardWind(__g,footTurn(${JSON.stringify(view)}),{x:200,y:300},{x:5,y:5},${lz},`:`withFootCard(__g,footTurn(${JSON.stringify(view)}),200,${lz},`}()=>__g.moveTo(__x,300))`);
+    return g.box.x0};
+  const mastX=F.run(`soldierSpearHandX({x:200},5.4*militaryScale())`);
+  const fly=(view,w)=>{F.box.window.ConquerShips={windHeading:()=>w};return at('wind',view,mastX-10)-at('wind',view,mastX)};
+  for(const view of views){
+    const hand=view==='S'?mastX:at('card',view,mastX);
+    F.box.window.ConquerShips={windHeading:()=>Math.PI};
+    assert.ok(Math.abs(at('wind',view,mastX)-hand)<1e-9,view+': the mast stays in the herald\'s turned hand');
+    assert.ok(Math.abs(fly(view,Math.PI)+10)<1e-9,view+': a west wind flies the cloth to screen left, full width');
+    assert.ok(Math.abs(fly(view,0)-10)<1e-9,view+': an east wind flies it to screen right, mirrored');
+    assert.ok(Math.abs(fly(view,Math.PI/2)+10)<1e-9,view+': wind straight toward the viewer: the drawn side (left), full width');
+    assert.ok(Math.abs(fly(view,2.4)+10)<1e-9,view+': a slanting wind: only the side follows it, the cloth keeps its approved width');
+  }
+  assert.equal(new Set(views.map(v=>Math.sign(fly(v,2.4)))).size,1,'heralds facing every way fly their standards the same way');
+  // On the flattened ground the share of the wind across the screen uses footViewOf's normalised axes.
+  F.box.window.ConquerShips={windHeading:()=>0};
+  F.box.w2sRaw=p=>({x:p.x-p.y,y:(p.x+p.y)/2});
+  assert.ok(Math.abs(F.run(`standardWindScreenX({x:3,y:4})`)-Math.SQRT1_2)<1e-9,'the wind is projected on the normalised screen axes');
+  delete F.box.window.ConquerShips;F.box.w2sRaw=p=>({x:p.x,y:p.y});
+  assert.ok(Math.abs(F.run(`standardWindHeading()`)-Math.PI*.25)<1e-12,'without the ships: the tower flags\' fallback wind');
+  // Battle and Lab both lay the standard through withStandardWind (no card turned with the bearer).
+  const render=read('settlement-combat-render.js').match(/function drawSquadStandard[\s\S]*?\n  }\n/)[0];
+  assert.match(render,/withStandardWind\(g,t,base,p,/,'battle standards fly downwind');
+  const catalog=read('asset-catalog.js');
+  assert.equal((catalog.match(/withStandardWind\(/g)||[]).length,3,'the Lab\'s standard entries fly downwind too');
+  {
+    const {fixture}=require('./combat-render-regression.cjs');
+    const q=fixture(),calls=[];
+    Object.assign(q.sandbox,{heraldStandardWave:()=>.3,heraldStandardRole:u=>u.troopRole||null,
+      heraldStandardExtent:()=>({left:40,up:60,right:6,down:2}),drawHeraldStandard:()=>{},
+      withStandardWind:(g,t,base,p,lz,fn)=>{calls.push({p,base});return fn()}});
+    q.combat.units=[{id:'D1',troopRole:'infantry',kind:'infantry',x:5,y:6,regimentId:'D1',standardBearer:true}];
+    q.renderer.renderOverlay();
+    assert.equal(calls.length,1,'the battle overlay lays its standard with withStandardWind');
+    assert.ok(Number.isFinite(calls[0].p.x)&&Number.isFinite(calls[0].base.x),'with the world point (wind) and the screen foot (mast)');
+  }
+}
 console.log('heraldic standards regression: ok');

@@ -26,6 +26,10 @@
   - durante la pittura nel worker il processo GPU non lavora di più.
 - **Documenti:** due decisioni sull'immagine da prendere prima di W1. ROADMAP e DECISIONS invariate.
 
+### 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere (`fix/standard-wind`)
+
+Gli stendardi volano dal lato sottovento del vento della mappa, come le bandiere delle navi e delle torri, invece di girare con l'araldo; i pennoni delle tende e delle tribune degli eventi e degli accampamenti girano sottovento attorno all'asta invece di seguire la tenda. Regola registrata in DECISIONS (`D-WIND-261216`); ROADMAP invariata.
+
 ### 2026-12-15 — MAIN-THREAD-LOAD · Meno carico sul thread principale nelle battaglie grandi (`perf/main-thread-load`, unita su main il 16/12/2026, PR #341, squash `b027a4a3`)
 
 - **Cosa cambia nel gioco:**

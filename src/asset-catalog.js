@@ -612,7 +612,7 @@
           CA.drawFigure(p,0,type,unit.id,0,null,CA.pose(unit,0),view);
           if(type==='herald'){
             const t=footTurn(view),base={x:p.x,y:p.y},draw=()=>drawHeraldStandard(g,base,'lab-herald',0,null,false,null,'infantry');
-            if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
+            withStandardWind(g,t,base,p,5.4*militaryScale()*.1,draw);   // STANDARD-WIND, as in battle
           }
         });
       }catch(error){
@@ -630,8 +630,8 @@
         FOOT_VIEW_NAMES.forEach((view,i)=>{
           const p={x:w*(.125+.25*(i%4)),y:h*(i<4?.46:.94)},unit={id:'asset-lab-herald',engaged:false};
           if(role!=='knight')CA.drawFigure(p,0,'herald',unit.id,0,null,CA.pose(unit,0),view);
-          const t=footTurn(view),draw=()=>drawHeraldStandard(g,{x:p.x,y:p.y},'lab-standard',0,null,true,.25,role);
-          if(t)withFootCard(g,t,p.x,5.4*militaryScale()*.1,draw);else draw();
+          const t=footTurn(view),base={x:p.x,y:p.y},draw=()=>drawHeraldStandard(g,base,'lab-standard',0,null,true,.25,role);
+          withStandardWind(g,t,base,p,5.4*militaryScale()*.1,draw);   // STANDARD-WIND: one wind for the eight views
         });
       }catch(error){
         console.warn('Asset Lab standard views could not render',subject,error);
@@ -646,7 +646,10 @@
       const rows=[null,rules?.liveryOf('dev_hostile')||{main:'#171716',alt:'#2f5fb3'},rules?.liveryOf('outlaw')||{main:'#4a5233',alt:'#7a6446'}];
       try{
         State.view.scale=Math.min(w*.0078,h*.0105);
-        rows.forEach((livery,r)=>roles.forEach((role,c)=>drawHeraldStandard(g,{x:w*(.13+c*.162),y:h*(.31+r*.33)},'lab-standard',0,livery,true,(c%3-1)*.25,role)));
+        rows.forEach((livery,r)=>roles.forEach((role,c)=>{
+          const base={x:w*(.13+c*.162),y:h*(.31+r*.33)};
+          withStandardWind(g,null,base,base,0,()=>drawHeraldStandard(g,base,'lab-standard',0,livery,true,(c%3-1)*.25,role));
+        }));
       }catch(error){
         console.warn('Asset Lab standards could not render',subject,error);
         placeholder(canvas,'ANTEPRIMA DAL LAB');
