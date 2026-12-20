@@ -1,4 +1,32 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-18 — BATTLE-PUSH: la carica di Coffee Battles, con lo shock (`feature/battle-push`, NON MERGE)
+
+- **Cosa cambia** (decisione D-CHARGE-261218, che supera il «nessuno shock all'urto» del 09/12):
+  - **Velocità di carica:** fanteria 2 U/s (corsa 1,15), cavalleria 4,4 U/s (marcia 1,5), con accelerazione più forte. La carica non rallenta in fondo e si ferma di colpo al contatto; finché corre, gli uomini restano nei loro posti e la formazione arriva compatta.
+  - **Impatto:** al primo contatto il reggimento colpito perde il 25% del morale × lato (fronte 1, fianco 2, retro 3) × 2 se chi carica è cavalleria, una volta per ordine di carica. Una carica di cavalleria sul fianco manda in rotta all'istante.
+  - **Il secondo dopo:** il colpito è soppresso (−1 al combattimento, non infligge perdite) e chi carica ha due confronti in più per ogni uomo in fronte, in cui solo lui può colpire.
+  - **Due cariche frontali che si incontrano** non danno impatto (regola provvisoria, Coffee Battles non la prevede). La guarnigione del mastio non va in rotta nemmeno per una carica.
+- **CAMPAL·IA, 300 s simulati a 3×, due partite** (confronto con la fase 1 dello stesso ramo, senza carica):
+
+  | | fase 1 | con la carica |
+  |---|---|---|
+  | Prima rotta | 13,7 s | 7,2–7,6 s |
+  | Rotte / raduni | 14–16 / 13–15 | 16–19 / 11–16 |
+  | Impatti di carica | — | 6–10: fanteria 4–6 di fronte, 0–1 sul fianco, 0–3 alle spalle; cavalleria 0–2 sul fianco |
+  | Cariche frontali annullate | — | 14–19 |
+  | Rotte entro 1,5 s da un impatto | — | 2–6 |
+  | Spostamento medio dei reggimenti in mischia | 0,05–0,09 U/s | 0,11–0,13 U/s |
+  | Vivi alla fine (regno / nemico) | 175–177 / 114–118 | 164–172 / 115–120 |
+
+  Le leve del regno, in prima linea, sono ancora le prime a cedere, ora attorno ai 7–12 s. In una partita la cavalleria del regno è finita in rotta prima di caricare: gli impatti di cavalleria variano molto da una partita all'altra.
+- **Fuga:** i reggimenti messi in rotta fuggono ancora compatti, in media a 0,3–0,7 U dal loro centro (cavalleria 1,4) e al massimo a 2,5 U; nessun uomo con la fuga personale.
+- **Test:**
+  - `qa/combat-formation-charge-regression.cjs` (8): impatto frontale, sul fianco, alle spalle e di fanteria, una volta sola, carica ripetuta, cariche che si annullano, mastio, velocità; nelle regole, soppressione e confronti in più;
+  - le altre suite delle formazioni (la prova della cavalleria che aggira ora controlla l'impatto sul fianco e la rotta);
+  - 53 test Node che caricano regole, combattimento e stendardi.
+  - La prova del costo del generale (< 1 ms) fallisce a volte in locale sotto carico, anche su main (1 su 3): è rumore di misura.
+- **Non verificato:** la partita vera oltre CAMPAL·IA. Intensità dello shock, velocità e accelerazioni sono provvisorie.
+
 ### 2026-12-16 — BATTLE-PUSH: morale per reggimento e spinta della linea (`feature/battle-push`, NON MERGE)
 
 - **Cosa cambia** (decisione D-REG-MORALE-261216):

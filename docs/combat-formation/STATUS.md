@@ -91,7 +91,7 @@ The loop is not strictly allocation-free:
 | Feature | Status | Notes / test (`qa/combat-formation-ai-regression.cjs`, game: `qa/combat-formation-game-regression.cjs`) |
 |---|---|---|
 | Stances hold / defensive / aggressive / elusive | ✅ | hold never advances; defensive counter-charges within 4 U; aggressive walks up and charges inside 6 U (cavalry 12 U) |
-| Charge mode auto / always / never | ✅ | `setChargeMode`. No morale shock on impact (decision 09/12): damage stays with the rules |
+| Charge mode auto / always / never | ✅ | `setChargeMode`. Since 18/12/2026 a charge has the Coffee Battles impact and morale shock (see "Coffee Battles charge" below); the 09/12 "no morale shock" is superseded |
 | Lock target (sticky), attack by clicking an enemy regiment | ✅ | `attack`, `handleGroupAttack`; the lock is dropped when the target is gone |
 | Archers: stop in range and face, fall back from melee, fire at will | ✅ | range from `PROFILES.archer.range` (15 U); the rules do the shooting |
 | Cavalry goes round an enemy already in melee (flank/rear) | ✅ | |
@@ -117,6 +117,18 @@ The loop is not strictly allocation-free:
 - **CAMPAL·IA** now runs two generals: hostile `center_wings`, realm `defense_depth`.
 - **Tests:** `qa/combat-formation-commander-regression.cjs` (7) and one in-game test; commander think < 1 ms for 28 regiments.
 - **Limits:** the unit AI under the general still picks the nearest enemy without fog of war; withdrawing regiments already in melee stay engaged.
+
+## Coffee Battles charge (2026-12-18, branch `feature/battle-push`)
+
+Decision D-CHARGE-261218 («sì, porta la carica di coffee battles con lo shock»), superseding the 09/12 "no morale shock". Tests: `qa/combat-formation-charge-regression.cjs` (8).
+
+| Feature | Status | Notes |
+|---|---|---|
+| Charge speed | ✅ | `CLASSES.*.charge` / `chargeAccel` (provisional): infantry 2 U/s, cavalry 4.4 U/s, harder acceleration. The charge does not slow down for its end and stops dead on contact (men's velocities zeroed, anchor set back to the men); while it runs the men keep their slots and close on single foes only after contact. Step limit = `r.topSpeed()` |
+| Impact | ✅ | `ConquerFormation.CHARGE`: on first contact, each enemy regiment touched loses 0.25 × side (front 1, flank 2, rear 3, as Coffee Battles `incomingSlot`) × 2 for cavalry; once per target per charge order; event `impact` {id, target, side, loss, cls}. A regiment at ≤ 0.12 routs at once (`world.canRout` may veto) |
+| The second after | ✅ | for 1 s the regiment hit is suppressed and the charger has 2 × frontage extra one-sided contests per exchange: the rules read `ConquerFormationGame.suppressedOf(u)` / `chargingAgainst(a, b)` |
+| Head-on counter-charge | ✅ provisional | a regiment charging its attacker and hit in front takes no impact (not in Coffee Battles) |
+| Not ported | — | movement energy, impact on units outside regiments, the general flank −1 |
 
 ## Regiment morale and push of the line (2026-12-16, branch `feature/battle-push`)
 

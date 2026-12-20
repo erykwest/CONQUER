@@ -12,8 +12,9 @@
 //   men have no morale of their own). States: steady > .5, shaken > .25, wavering > ROUT, else rout.
 // - an allied regiment routing nearby shakes it (engine.shakeMorale); out of melee it recovers in
 //   the engine. Nothing here writes rules-owned state.
-// - a charge has no morale shock (product decision 09/12/2026): the rules' own charge damage
-//   is the whole effect. Flank/rear only steers where cavalry hits.
+// - a charge's impact and morale shock are the engine's (ConquerFormation.CHARGE, decision
+//   18/12/2026, superseding the 09/12 "no morale shock"): where cavalry hits matters, a flank or
+//   rear charge breaks a regiment, so the cavalry goes round.
 (function(root){
   const CFG=Object.freeze({
     THINK_S:.5,

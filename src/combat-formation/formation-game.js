@@ -105,10 +105,19 @@
   function owns(u){return!!engine&&engine.owns(u)}
   // One morale per regiment (decision 16/12/2026): the morale that stands for a regiment
   // member's own in settlement-combat-rules.js (0..1), or null for a unit outside regiments.
-  function moraleOf(u){
+  function regimentOf(u){
     if(!engine||!u||u.regimentId==null)return null;
     const r=engine.get(u.regimentId);
-    return r&&r.members.includes(u)?r.morale:null;
+    return r&&r.members.includes(u)?r:null;
+  }
+  function moraleOf(u){const r=regimentOf(u);return r?r.morale:null}
+  // The second after a charge impact (ConquerFormation.CHARGE, decision 18/12/2026), for the
+  // rules: a man of a suppressed regiment fights at -1 and inflicts no losses; a man of the
+  // charging regiment gets extra one-sided contests against the men of the regiment he hit.
+  function suppressedOf(u){const r=regimentOf(u);return!!r&&r.suppressT>0}
+  function chargingAgainst(a,b){
+    const ra=regimentOf(a);if(!ra||!(ra.chargeT>0))return false;
+    const rb=regimentOf(b);return!!rb&&ra.chargeHit.has(rb);
   }
   function tick(dt){
     const E=engine;if(!E||!E.regiments.length)return false;
@@ -160,7 +169,7 @@
   // Ids of the regiments the given units belong to (members outside regiments are skipped).
   function regimentIdsOf(units){if(!engine)return[];const s=new Set();for(const u of units)if(engine.owns(u))s.add(u.regimentId);return[...s]}
   const api={
-    world,ensure,formRegiment,disband,owns,moraleOf,tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
+    world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,chargingAgainst,tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
     engine:()=>engine,ai:()=>ai,commander:()=>commander,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
     move:(id,p,o)=>engine?.orderMove(id,p,o),face:(id,h,m)=>engine?.orderFace(id,h,m),wheel:(id,a,s)=>engine?.orderWheel(id,a,s),
     charge:(id,t)=>engine?.orderCharge(id,t),retreat:(id,p)=>engine?.orderRetreat(id,p),stop:id=>engine?.orderStop(id),

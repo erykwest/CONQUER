@@ -112,13 +112,13 @@ test('cavalry: an enemy already in melee is hit on the flank or rear',()=>{
   const foe=spawnRegiment(e,{id:'F',n:24,x:6,y:0,heading:Math.PI,frontage:8,side:'red'});
   const cav=spawnRegiment(e,{id:'C',n:8,x:-6,y:-18,heading:0,frontage:4,unitClass:'cavalry',side:'blue'});
   ai.setStance(['I','F'],'aggressive');ai.setStance('C','aggressive');
-  let flanked=false;
-  step(60,()=>{if(ai.info('C').phase==='flank')flanked=true;return cav.engagedCount>0});
+  let flanked=false,hit=null;
+  // the cavalry's charge impact on F (decision 18/12/2026): where it lands
+  step(60,()=>{if(ai.info('C').phase==='flank')flanked=true;hit=hit||e.events.find(ev=>ev.type==='impact'&&ev.id==='C'&&ev.target==='F');return!!hit});
   assert.ok(flanked,'went round first');
-  assert.ok(cav.engagedCount>0,'cavalry in contact');
-  const fx=Math.cos(foe.h),fy=Math.sin(foe.h),dx=cx(cav)-cx(foe),dy=cy(cav)-cy(foe);
-  const along=dx*fx+dy*fy,lat=Math.abs(-dx*fy+dy*fx);
-  assert.ok(along<foe.slots.depth/2+.5||lat>foe.slots.width/2,'flank/rear hit: along '+along.toFixed(1)+' lat '+lat.toFixed(1));
+  assert.ok(hit,'cavalry charged home');
+  assert.ok(hit.side!=='front','flank/rear hit: '+hit.side);
+  step(.5);assert.ok(foe.routed,'a cavalry charge on the flank breaks the regiment at once');
 });
 
 test('pursuit: runs after a routed enemy, gives up after the cap; no rally while pursued',()=>{

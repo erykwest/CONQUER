@@ -27,11 +27,24 @@
   // Unit-class defaults in CONQUER world units (U). Speeds match settlement-combat.js tick()
   // (infantry .8 U/s, knight 1.5 U/s); spacing follows the 5-figure squad footprint (.55 U).
   // PROVENANCE #7 — depth/spacing presets after war-host data/styles.json.
+  // charge / chargeAccel: speed and acceleration while charging (Coffee Battles charge, decision
+  // 18/12/2026): the charge is clearly faster than the march, the cavalry's twice the infantry's
+  // (Coffee Battles: march 1 U/s, infantry charge x3, cavalry x6). Provisional values.
   const CLASSES=Object.freeze({
-    infantry:Object.freeze({walk:.8,run:1.15,accel:1.6,radius:.22,sx:.6,sy:.7,turn:2.2}),
-    archer:Object.freeze({walk:.8,run:1.15,accel:1.6,radius:.22,sx:.75,sy:.8,turn:2.2}),
-    cavalry:Object.freeze({walk:1.5,run:2.2,accel:1.1,radius:.42,sx:1.05,sy:1.6,turn:1.2})
+    infantry:Object.freeze({walk:.8,run:1.15,charge:2,chargeAccel:2.4,accel:1.6,radius:.22,sx:.6,sy:.7,turn:2.2}),
+    archer:Object.freeze({walk:.8,run:1.15,charge:2,chargeAccel:2.4,accel:1.6,radius:.22,sx:.75,sy:.8,turn:2.2}),
+    cavalry:Object.freeze({walk:1.5,run:2.2,charge:4.4,chargeAccel:2.2,accel:1.1,radius:.42,sx:1.05,sy:1.6,turn:1.2})
   });
+  // Charge impact (Coffee Battles applyChargeImpact, decision 18/12/2026 «sì, porta la carica di
+  // coffee battles con lo shock»; supersedes the 09/12 "no morale shock"). When a charging regiment
+  // first touches an enemy regiment, the regiment hit loses HIT of its morale x SIDE (where it is
+  // hit) x CAV_SHOCK for cavalry: a cavalry charge takes half its morale in front and breaks it on
+  // the flank. For WINDOW_S the charger gets EXTRA_PER_FRONT x frontage one-sided contests per
+  // exchange and the regiment hit is suppressed (-1 combat, inflicts no losses): read by
+  // settlement-combat-rules.js through ConquerFormationGame. Once per target per charge order; a
+  // regiment that is itself charging the attacker and is met head-on takes no impact (provisional:
+  // Coffee Battles has no rule for two charges meeting).
+  const CHARGE=Object.freeze({HIT:.25,SIDE:Object.freeze({front:1,flank:2,rear:3}),CAV_SHOCK:2,WINDOW_S:1,EXTRA_PER_FRONT:2});
   const PRESETS=Object.freeze({
     shieldWall:Object.freeze({type:'block',depth:8,spacing:1.0}),
     allOutCharge:Object.freeze({type:'block',depth:4,spacing:1.35}),
@@ -188,6 +201,10 @@
     this.unitClass=CLASSES[opts.unitClass]?opts.unitClass:'infantry';
     this.cls=cls;
     this.walk=opts.walk??cls.walk;this.run=opts.run??cls.run;this.accel=opts.accel??cls.accel;
+    this.chargeSpeed=opts.charge??cls.charge;this.chargeAccel=opts.chargeAccel??cls.chargeAccel;
+    // charge impact (CHARGE): regiments already hit by this charge order, the charger's window of
+    // extra contests against chargeHit, and this regiment's own suppression
+    this.impactOn=new Set();this.inContact=false;this.chargeT=0;this.chargeHit=new Set();this.suppressT=0;
     this.radius=opts.radius??cls.radius;
     this.sx=opts.spacing?.x??cls.sx;this.sy=opts.spacing?.y??cls.sy;
     this.type=TYPES.includes(opts.formation)?opts.formation:'block';
@@ -225,6 +242,8 @@
   }
   const RP=Regiment.prototype;
   RP.living=function(m){return!!m&&!m.defeated&&!(m.stats&&m.stats.hp<=0)&&!m.detached};
+  // the fastest a man of this regiment may move now: the charge speed while charging
+  RP.topSpeed=function(){return this.charging&&!this.routed&&!this.retreating?Math.max(this.run,this.chargeSpeed):this.run};
   // heading trig cached per heading value (slotWorld runs several times per soldier per tick)
   RP.trig=function(){if(this._th!==this.h){this._th=this.h;this._c=Math.cos(this.h);this._s=Math.sin(this.h)}};
   RP.slotWorld=function(k,out){
@@ -596,10 +615,12 @@
         // never exceeds walking pace — outer files cover more ground than inner ones.
         const wWant=r.retreating?0:clamp(turn*2,-wCap,wCap),wAcc=r.accel/halfW*dt;
         r.omega+=clamp(wWant-r.omega,-wAcc,wAcc);
-        const vTop=Math.min(r.speedCap,(r.runOrder?r.run:r.walk))*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
-        let vWant=Math.max(0,Math.min(vTop-Math.abs(r.omega)*halfW,Math.sqrt(2*r.accel*rem)));
+        // a charge runs at the charge speed and does not slow down for its end: it hits at speed
+        const charging=!!r.charging&&!r.retreating,acc=charging?Math.max(r.accel,r.chargeAccel):r.accel;
+        const vTop=Math.min(r.speedCap,(charging?r.topSpeed():r.runOrder?r.run:r.walk))*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
+        let vWant=Math.max(0,Math.min(vTop-Math.abs(r.omega)*halfW,charging?Infinity:Math.sqrt(2*acc*rem)));
         if(!r.retreating&&Math.abs(turn)>Math.PI/3)vWant=Math.min(vWant,.15*r.walk);   // sharp corner: pivot nearly at a halt
-        r.v+=clamp(vWant-r.v,-r.accel*dt,r.accel*dt);if(r.v<0)r.v=0;
+        r.v+=clamp(vWant-r.v,-acc*dt,acc*dt);if(r.v<0)r.v=0;
         const dth=r.omega*dt;
         if(Math.abs(dth)>1e-9){r.centre(tmp);rotateAbout(r,tmp.x,tmp.y,dth)}
         // the rotation about the centre moved the anchor: re-aim at the waypoint
@@ -700,8 +721,45 @@
       const tp=targetPoint(target);if(!tp)return{ok:false,reason:'no-target'};
       const res=orderMove(id,chargeAim(r,tp),{run:true,mode:o.mode});
       r.charging=target;r.chargeAimAt=tickCount;
+      r.impactOn.clear();r.inContact=false;   // a new charge order hits again
       if(res.ok)r.state='charging';
       return res;
+    }
+    // Where a regiment is hit (Coffee Battles Geometry.incomingSlot): the attacker's centre in the
+    // defender's frame, the forward offset over half its depth against the lateral one over half
+    // its width.
+    function incomingSide(d,a){
+      const dx=a.centreX()-d.centreX(),dy=a.centreY()-d.centreY(),c=Math.cos(d.h),s=Math.sin(d.h);
+      const vx=dx*c+dy*s,vy=-dx*s+dy*c;
+      const nx=Math.abs(vx)/Math.max(1e-6,d.slots.depth/2+d.radius),ny=Math.abs(vy)/Math.max(1e-6,d.slots.width/2+d.radius);
+      return nx>=ny?(vx>=0?'front':'rear'):'flank';
+    }
+    // The impact of a charge on first contact (CHARGE): every enemy regiment the charging men touch
+    // and that this charge order has not hit yet.
+    function chargeImpact(r){
+      for(let i=0;i<r.members.length;i++){
+        const f=r.foe[i],m=r.members[i];
+        if(!f||!r.living(m)||len2(f.x-m.x,f.y-m.y)>=r.reach+.35||f.regimentId==null)continue;
+        const d=get(f.regimentId);
+        if(!d||d===r||d.side===r.side||d.routed||!d.alive||r.impactOn.has(d.id))continue;
+        r.impactOn.add(d.id);
+        const side=incomingSide(d,r);
+        if(side==='front'&&d.charging===r.id){api.events.push({type:'impact',id:r.id,target:d.id,side,loss:0,countered:true,tick:tickCount});continue}
+        const loss=CHARGE.HIT*CHARGE.SIDE[side]*(r.unitClass==='cavalry'?CHARGE.CAV_SHOCK:1);
+        d.morale=clamp(d.morale-loss,0,1);d.suppressT=CHARGE.WINDOW_S;
+        r.chargeT=CHARGE.WINDOW_S;r.chargeHit.add(d);
+        api.events.push({type:'impact',id:r.id,target:d.id,side,loss,cls:r.unitClass,tick:tickCount});
+        if(d.morale<=MORALE.ROUT)startRout(d,'morale');   // a broken regiment flees at once (the keep may veto)
+      }
+    }
+    // A charge does not slow down for its end, so on contact the anchor runs ahead of the men
+    // (they chase their slots): it is set back along the heading to where the men actually stand,
+    // else the rear ranks pressed against the engaged front never reached their slots.
+    function settleAnchor(r){
+      if(r._th!==r.h)r.trig();
+      let s=0,c=0;
+      for(let i=0;i<r.members.length;i++){const k=r.slotOf[i],m=r.members[i];if(k<0||!r.living(m))continue;r.slotWorld(k,tmp2);s+=(tmp2.x-m.x)*r._c+(tmp2.y-m.y)*r._s;c++}
+      if(c&&s/c>0){r.ax-=r._c*s/c;r.ay-=r._s*s/c}
     }
     function stepCharge(r){
       if(!r.charging||r.routed)return;
@@ -709,7 +767,13 @@
       if(!tp){r.charging=null;return}
       let contact=0;
       for(let i=0;i<r.members.length;i++){const f=r.foe[i],m=r.members[i];if(f&&r.living(m)&&len2(f.x-m.x,f.y-m.y)<r.reach+.35)contact++}
-      if(contact){if(r.phaseCount){r.clearPhases();r.pathLen=0;r.v=0}r.state='engaged';return}
+      if(contact&&!r.inContact){r.inContact=true;chargeImpact(r)}else if(!contact)r.inContact=false;
+      if(contact){
+        // the charge stops dead on contact: at the charge speed the men's own momentum carried
+        // the front ranks through and drew the rear ranks into the melee
+        if(r.phaseCount){r.clearPhases();r.pathLen=0;r.v=0;settleAnchor(r);r.vx.fill(0);r.vy.fill(0)}
+        r.state='engaged';return;
+      }
       if(!r.phaseCount||tickCount-r.chargeAimAt>=10){
         r.chargeAimAt=tickCount;
         const aim=chargeAim(r,tp);
@@ -870,21 +934,25 @@
           const f=r.foe[i];
           if(f&&!f.defeated&&!(f.stats&&f.stats.hp<=0)){
             const fx=f.x-m.x,fy=f.y-m.y,fd=len2(fx,fy)||1e-9;
-            if(len2(f.x-tmp.x,f.y-tmp.y)<=r.leash+r.engageR){tmp.x=f.x-fx/fd*r.reach;tmp.y=f.y-fy/fd*r.reach;fighting=true}
+            // while the charge still runs the men keep their slots (it hits as a formation, at
+            // the charge speed); they close on single foes only once it has made contact
+            if(!(r.charging&&r.phaseCount)&&len2(f.x-tmp.x,f.y-tmp.y)<=r.leash+r.engageR){tmp.x=f.x-fx/fd*r.reach;tmp.y=f.y-fy/fd*r.reach;fighting=true}
           }else r.foe[i]=null;
         }
         if(r.detourT[i]>0){r.detourT[i]-=dt;detourTarget(r,m,tmp)}
         const dx=tmp.x-m.x,dy=tmp.y-m.y,d=len2(dx,dy);
         let vx=0,vy=0;
+        // running pace, or the charge speed while charging (topSpeed)
+        const top=r.topSpeed();
         if(d>.02){
-          // arrive: catch up faster than the anchor, never above running pace, no overshoot
-          const sp=Math.min(r.run,fighting?r.run:r.v+d*1.4,d/dt);
+          // arrive: catch up faster than the anchor, never above that pace, no overshoot
+          const sp=Math.min(top,fighting?top:r.v+d*1.4,d/dt);
           vx=dx/d*sp;vy=dy/d*sp;
         }
-        const acc=r.accel*2*dt;
+        const acc=(top>r.run?Math.max(r.accel,r.chargeAccel):r.accel)*2*dt;
         r.vx[i]+=clamp(vx-r.vx[i],-acc,acc);r.vy[i]+=clamp(vy-r.vy[i],-acc,acc);
         const sp=len2(r.vx[i],r.vy[i]);
-        if(sp>r.run){r.vx[i]*=r.run/sp;r.vy[i]*=r.run/sp}
+        if(sp>top){r.vx[i]*=top/sp;r.vy[i]*=top/sp}
         PX[q]=r.vx[i]*dt;PY[q]=r.vy[i]*dt;
       }
       // separation between all soldiers (friends and foes) — PROVENANCE #6
@@ -907,7 +975,7 @@
           }
         }
         // the whole displacement (steering + separation) never exceeds running pace: no teleport
-        const r=regiments[REG[q]],lim=r.run*dt;
+        const r=regiments[REG[q]],lim=r.topSpeed()*dt;
         let tx=xi+sxp-X[q],ty=yi+syp-Y[q];const tl=len2(tx,ty);
         if(tl>lim){tx*=lim/tl;ty*=lim/tl}
         NX[q]=X[q]+tx;NY[q]=Y[q]+ty;
@@ -1044,7 +1112,13 @@
       api.events.length=0;
       ensureFlat();
       movedAny=false;
-      for(let ri=0;ri<regiments.length;ri++){const r=regiments[ri];stepCombatState(r,dt);stepCharge(r);stepRegiment(r,dt)}
+      for(let ri=0;ri<regiments.length;ri++){
+        const r=regiments[ri];
+        // the second after a charge impact (CHARGE.WINDOW_S), in combat time
+        if(r.chargeT>0){r.chargeT-=dt;if(r.chargeT<=0){r.chargeT=0;r.chargeHit.clear()}}
+        if(r.suppressT>0)r.suppressT=Math.max(0,r.suppressT-dt);
+        stepCombatState(r,dt);stepCharge(r);stepRegiment(r,dt);
+      }
       stepMembers(dt);
       for(let ri=0;ri<regiments.length;ri++){const r=regiments[ri];
         const moved=len2(r.ax-r.lastAx,r.ay-r.lastAy);
@@ -1140,13 +1214,13 @@
       owns:u=>!!u&&u.regimentId!=null&&byId.has(u.regimentId),
       state:id=>{const r=get(id);return r?{id:r.id,state:r.state,x:r.ax,y:r.ay,heading:r.h,frontage:r.slots.frontage,ranks:r.slots.ranks,
         width:r.slots.width,depth:r.slots.depth,alive:r.alive,type:r.type,squeeze:r.squeeze,unreachable:r.unreachable,routed:r.routed,
-        morale:r.morale,pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
+        morale:r.morale,pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,suppressed:r.suppressT>0,chargeWindow:r.chargeT,lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
         deadlockBreaks:r.deadlockBreaks,phases:r.phaseCount}:null}
     };
     return api;
   }
 
-  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,MORALE,PUSH,HUNGARIAN_MAX,version:1};
+  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,MORALE,PUSH,CHARGE,HUNGARIAN_MAX,version:1};
   if(typeof module!=='undefined'&&module.exports)module.exports=ConquerFormation;
   if(root){root.ConquerFormation=ConquerFormation;if(root.window&&root.window!==root)root.window.ConquerFormation=ConquerFormation}
 })(typeof globalThis!=='undefined'?globalThis:this);

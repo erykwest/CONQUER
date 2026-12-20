@@ -9,7 +9,9 @@
 - [ ] Bilanciare in partita le costanti provvisorie (`ConquerFormation.MORALE`, `PUSH`, contagio).
 - [ ] Mostrare il morale del reggimento nel pannello del combattimento (oggi la «B» del soldato selezionato è il suo `brain`, che per gli uomini nei reggimenti non cambia più).
 - [ ] Fase 2: l'IA fa arretrare un reggimento quando il nemico è superiore (rapporto di forze locale, fianco scoperto).
-- [ ] Fase 3: sfondamento delle cariche, soprattutto di cavalleria (urto contro resistenza). Prima va deciso se resta la decisione del 09/12, nessuno shock morale all'urto.
+- [x] Fase 3: carica di Coffee Battles con lo shock (D-CHARGE-261218, «sì, porta la carica di coffee battles con lo shock»): velocità di carica propria, impatto sul morale per lato e per cavalleria, un secondo di soppressione e colpi in più per chi carica.
+- [ ] Bilanciare lo shock della carica in partita (oggi una carica di cavalleria sul fianco manda in rotta all'istante, come in Coffee Battles) e decidere se picche e quadrati debbano resistere alla cavalleria (Coffee Battles non lo prevede).
+- [ ] Impatto della carica anche sulle unità fuori dai reggimenti (fuorilegge, lupi, squadre): oggi solo tra reggimenti.
 
 ## 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere
 

@@ -73,6 +73,8 @@ Morale is one value per regiment (`r.morale`, 0..1, decision D-REG-MORALE-261216
 `engine.state(id)` → `{state, x, y, heading, frontage, ranks, width, depth, alive, type, squeeze, unreachable, routed, morale, pressure, push, flank, lag, speed, engaged, losses, frontageChanges, deadlockBreaks, phases}`.
 
 `ConquerFormationGame.moraleOf(unit)` → the regiment's morale for a regiment member, `null` for any other unit: the combat rules use it in place of the man's own `brain`.
+
+Charge (decision D-CHARGE-261218, `ConquerFormation.CHARGE`): a charging regiment runs at `charge` speed (`CLASSES`) and, on first contact, hits each enemy regiment it touches once per charge order: morale −0.25 × side × 2 for cavalry, event `{type:'impact', id, target, side, loss, cls}` (`countered:true, loss:0` for a head-on counter-charge). `engine.state(id)` adds `suppressed` and `chargeWindow`. For the rules: `ConquerFormationGame.suppressedOf(unit)` (his regiment was hit in the last second: −1 combat, inflicts no losses) and `ConquerFormationGame.chargingAgainst(a, b)` (a's regiment hit b's in the last second: a gets 2 × frontage extra one-sided contests).
 States: `idle`, `turning`, `wheeling`, `marching`, `dressing`, `reforming`, `charging`, `engaged`, `retreating`, `routing`, `rallying`, `halting`.
 
 `engine.metrics(id?)` → `{slotErrorMean, slotErrorMax, members, stuck, overlaps, deadlocked}`. `overlaps` is O(n²): use it in tests only. `engine.stats` holds the counters `routeRequests`, `blockedMoves`, `separationPairs`, `clearanceSamples`.
