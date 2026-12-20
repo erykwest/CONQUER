@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-18 — CI-ALIGN · Controlli CI allineati e regressioni orfane collegate (`ci/align-checks`)
+
+Solo CI, nessun cambio nel gioco: action alle stesse versioni, Asset Lab su 6 shard, 70 script `qa/` prima mai eseguiti ora in `domain-regressions.yml`, rimosso il test obsoleto `animals3d`. ROADMAP e DECISIONS invariati.
+
 ### 2026-12-16 — BUILDER-FLASH · Niente flash del vecchio menù; codice zombie rimosso (`fix/builder-flash-zombies`)
 
 All'avvio non compare più il vecchio menù testuale del Builder; rimossi link, pulsanti e 31 funzioni mai usati. ROADMAP e DECISIONS invariati.
