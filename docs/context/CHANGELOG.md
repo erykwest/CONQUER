@@ -6,6 +6,10 @@
 - **Prove:** in `qa/tile-worker-browser.mjs`, 24 pose di cavaliere identiche al pixel tra worker e thread principale. Nuova sonda `qa/perf/knight-tile-compare.cjs`.
 - **Documenti:** ROADMAP e DECISIONS invariate.
 
+### 2026-12-18 — CI-ALIGN · Controlli CI allineati e regressioni orfane collegate (`ci/align-checks`)
+
+Solo CI, nessun cambio nel gioco: action alle stesse versioni, Asset Lab su 6 shard, 70 script `qa/` prima mai eseguiti ora in `domain-regressions.yml`, rimosso il test obsoleto `animals3d`. ROADMAP e DECISIONS invariati.
+
 ### 2026-12-16 — WORKERS-W1 · Le pose dei soldati dipinte da un worker nel gioco (`perf/worker-tiles`, NON MERGE)
 
 - **Cosa cambia nel gioco:**

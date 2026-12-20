@@ -22,6 +22,7 @@ on:
       - src/assets/mounted-views.js
       - src/heraldry-symbols.js
       - qa/animal-capsule-browser.mjs
+      - qa/clay-browser-regression.mjs
       - qa/event-figure-cards-browser.mjs
       - src/settlement-events-people.js
       - src/settlement-events-joust.js
@@ -89,11 +90,13 @@ jobs:
         run: node qa/vehicle-cards-browser.mjs
       - name: Animal capsules (horizontal body capsule depth and collider)
         run: node qa/animal-capsule-browser.mjs
+      - name: Clay material in World 3D (was not wired to any workflow)
+        run: node qa/clay-browser-regression.mjs
       - name: Event, joust and justice figures as capsule cards
         run: node qa/event-figure-cards-browser.mjs
       - name: Procedural defaults, explicit DEV controls and full UI/Combat
         run: node qa/ui-combat-regression.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: main-fixes-browser

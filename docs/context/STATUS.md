@@ -32,6 +32,13 @@
   - **Pose vecchie mostrate per frame**, nella vista vicina: 5,1 contro 20,5 a 980 uomini; 10,9 contro 48,3 a 1960.
   - **Ritardo delle pose dal worker:** mediana 1–2 frame, p90 2–5, al massimo 7 nei segmenti con più pose (fino a 158 in volo).
 
+### 2026-12-18 — CI-ALIGN: controlli CI allineati e regressioni orfane collegate (`ci/align-checks`)
+
+- **CODICE (solo CI):** action alle stesse versioni in tutti i workflow (`checkout`/`setup-node`/`upload-artifact` v7, `cache` v6); `workflow_dispatch` e `timeout-minutes` dove mancavano; Asset Lab su 6 shard (timeout 40 min, galleria sullo shard 6/6).
+- **Nuovo `domain-regressions.yml`:** 70 script `qa/` che nessun workflow eseguiva, in 5 gruppi paralleli (fortificazioni, edifici, persone-eventi, assedio-mare, mondo). `clay-browser-regression.mjs` nel job browser di Main fixes.
+- **Rimosso:** `qa/animals3d-regression.cjs` (testava `settlement-animals3d.js`, non più caricato: animali 2D).
+- **Prove:** tutti gli script collegati PASS in locale su `main`; `ci-p0`, `ci-p1`, `context-guard` PASS; CI della PR verde sui nuovi gruppi e sui 6 shard.
+
 ### 2026-12-16 — WORKERS-W1: le pose dei soldati dipinte da un worker nel gioco (`perf/worker-tiles`, NON MERGE)
 
 - **Perché:** dopo il pilota W0, il gioco usa davvero il worker. Una figura che ha già una carta lascia al worker la posa nuova e tiene la carta finché la posa non arriva; il thread principale non dipinge e non legge più quei pixel.

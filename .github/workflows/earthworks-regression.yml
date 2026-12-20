@@ -16,6 +16,7 @@ on:
       - 'qa/earthworks-regression.cjs'
       - 'qa/terraforming-regression.cjs'
       - '.github/workflows/earthworks-regression.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
