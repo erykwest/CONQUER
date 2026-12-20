@@ -4,7 +4,7 @@ const {compileDirectory,parseNote,serialize}=require('../tools/export-codex-cont
 const root=path.join(__dirname,'..'),source=path.join(root,'content/codex'),temp=fs.mkdtempSync(path.join(os.tmpdir(),'conquer-editorial-'));
 try{
   for(const file of fs.readdirSync(source).filter(f=>f.endsWith('.md')))fs.copyFileSync(path.join(source,file),path.join(temp,file));
-  const initial=compileDirectory(temp);assert.equal(initial.pages.length,184);
+  const initial=compileDirectory(temp);assert.equal(initial.pages.length,185);
   const scalar=parseNote('---\ncodex_id: topic:test\nkind: topic\ntitle: "Test"\neditorial_status: draft\naliases:\n  - Test Uno\n  - "Test Due"\n---\n','Test.md');
   assert.deepEqual(scalar.meta.aliases,['Test Uno','Test Due']);
   const towerFile=path.join(temp,'Torre.md'),original=fs.readFileSync(towerFile,'utf8');
@@ -15,7 +15,7 @@ try{
   assert.ok(tower.blocks.some(b=>b.type==='list'&&b.items.length===2));
   const newTopic='---\ncodex_id: topic:test-editoriale\nkind: topic\ntitle: Test Editoriale\neditorial_status: draft\naliases: []\n---\n\nBozza non pubblicabile.\n';
   fs.writeFileSync(path.join(temp,'Test Editoriale.md'),newTopic);
-  assert.equal(compileDirectory(temp).pages.length,184,'draft never exported');
+  assert.equal(compileDirectory(temp).pages.length,185,'draft never exported');
   fs.writeFileSync(towerFile,original+'\nTest [[Test Editoriale]].\n');
   assert.throws(()=>compileDirectory(temp),/requires a list of wikilinks|unpublished/);
   fs.writeFileSync(towerFile,original.replace('La torre','[[Destinazione Mancante]] La torre'));

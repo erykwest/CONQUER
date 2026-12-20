@@ -25,4 +25,4 @@ assert.ok(wiki.pages.get('building:mine').text[0].includes('metallo'));
 const generated=fs.readFileSync(path.join(root,'wiki/catalog.json'),'utf8').replace(/\r\n/g,'\n');
 assert.equal(generated,JSON.stringify(data,null,2)+'\n','generated public data must match live definitions');
 assert.deepEqual(JSON.parse(JSON.stringify(api.quote('ship:barca'))),data.catalog.items.find(r=>r.id==='ship:barca').quotes);
-console.log('PASS Wiki: 184 pages, inline parent-keyword links, longest match, boundaries, backlinks and fresh gameplay export');
+console.log('PASS Wiki: 185 pages, inline parent-keyword links, longest match, boundaries, backlinks and fresh gameplay export');
