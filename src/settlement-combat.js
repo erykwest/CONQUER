@@ -1291,6 +1291,9 @@
           sh.post={cover:slot.kind==='roof'?.7:.9,hit(){tower.archerCount=Math.max(0,(window.ConquerSiege?.stationedArchers(tower)||0)-1);nextArcherRosterAt=0}};
           // From the roof the arrows are incendiary: they can set the wooden siege engines alight.
           sh.onLoose=slot.kind==='roof'?fireArrowAt:null;
+          // A tower garrisoned with crossbowmen (tower.archerProfile 'crossbow') looses bolts:
+          // ConquerCombatRules.rangedProfile reads the shooter's own profile.
+          sh.profile=tower.archerProfile==='crossbow'?'crossbow':undefined;
         }
       }else if(s.type==='gate'){
         if(gateRoofStyle(s)==='battlement')put(s.id+':gate-roof',{x:s.x,y:s.y},ground+structureHeight(s)+.08,ground+structureLevel(s));
