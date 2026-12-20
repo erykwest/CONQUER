@@ -1,4 +1,7 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-16 — BUILDER-FLASH · Niente flash del vecchio menù; codice zombie rimosso (`fix/builder-flash-zombies`)
+
+All'avvio non compare più il vecchio menù testuale del Builder; rimossi link, pulsanti e 31 funzioni mai usati. ROADMAP e DECISIONS invariati.
 ### 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere (`fix/standard-wind`)
 
 Gli stendardi volano dal lato sottovento del vento della mappa, come le bandiere delle navi e delle torri, invece di girare con l'araldo; i pennoni delle tende e delle tribune degli eventi e degli accampamenti girano sottovento attorno all'asta invece di seguire la tenda. Regola registrata in DECISIONS (`D-WIND-261216`); ROADMAP invariata.

@@ -167,24 +167,6 @@ function terrainPlateauElevation(p){
   let z=0;for(const level of reliefLevels())if(pointInPolygon(p,level.top))z=Math.max(z,level.z1);
   return window.ConquerTerraforming?.elevationAt(p,z)??z;   // terrace tops count as plateaus
 }
-function environmentConflictsTestRelief(f){
-  // Mountains may stand on foothills (continuous massif): never dropped for overlapping relief.
-  if(!State.relief?.hills?.length||f.type==='forest'||f.type==='rough'||f.type==='mountain')return false;
-  if(['stream','river'].includes(f.type)){
-    for(let i=0;i<f.points.length-1;i++){
-      const a=f.points[i],b=f.points[i+1],steps=Math.max(3,Math.ceil(dist(a,b)/1.5));
-      for(let j=0;j<=steps;j++){const t=j/steps,p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};if(terrainElevation(p)>.05)return true}
-    }
-    return false;
-  }
-  if(f.points?.length){
-    if(f.points.some(p=>terrainElevation(p)>.05))return true;
-    const cx=f.points.reduce((s,p)=>s+p.x,0)/f.points.length,cy=f.points.reduce((s,p)=>s+p.y,0)/f.points.length;
-    return terrainElevation({x:cx,y:cy})>.05;
-  }
-  if(Number.isFinite(f.x)&&Number.isFinite(f.y))return terrainElevation(f)>.05;
-  return false;
-}
 let structureProjectionGroundZ=null;
 // Plan view (top-down editor aid): world axes map straight to the screen and height is ignored,
 // so footprints, joints and the 0.5U grid can be placed exactly. Rotation still applies.
