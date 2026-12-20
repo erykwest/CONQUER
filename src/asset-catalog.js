@@ -44,14 +44,14 @@
   ];
   const SUBJECTS=[
     ['villager','Popolano','Popolazione','Civili'],
-    ['spearman','Fanteria / guardia','Truppe','Militari'],['pikeman','Picchiere (squadra)','Truppe','Militari'],['herald','Araldo del reggimento (stendardo)','Truppe','Militari'],['manAtArms',"Uomo d'arme (L3)",'Truppe','Militari'],['archer','Arciere','Truppe','Militari'],
+    ['spearman','Fanteria / guardia','Truppe','Militari'],['pikeman','Picchiere (squadra)','Truppe','Militari'],['herald','Araldo del reggimento (stendardo)','Truppe','Militari'],['manAtArms',"Uomo d'arme (L3)",'Truppe','Militari'],['archer','Arciere','Truppe','Militari'],['crossbowman','Balestriere','Truppe','Militari'],
     ['knight','Cavaliere','Truppe','Militari'],['wagon','Carro animato 2D','Veicoli','Carri'],
     // FOOT-VIEWS: the same foot soldiers in the eight views (E SE S SW / W NW N NE).
-    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['herald','Araldo'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['knight','Cavaliere a piedi']]
+    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['herald','Araldo'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['crossbowman','Balestriere'],['knight','Cavaliere a piedi']]
       .map(([k,name])=>['foot8:'+k,name+' · 8 viste','Truppe','Militari · 8 viste']),
     // DYING-CARDS: a fallen foot soldier as his World3D card shows him while he fades out (fallen
     // over, no blood of his own: the gore pool is a ground decal), in the eight views.
-    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['manAtArms',"Uomo d'arme"],['archer','Arciere']]
+    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['crossbowman','Balestriere']]
       .map(([k,name])=>['fall8:'+k,name+' caduto · 8 viste','Truppe','Militari · caduti']),
     // CIVIL-VIEWS: civilians of the four classes, a child, an L4 lady and the levy in the eight views.
     ...[['peasant','Popolano L1'],['artisan','Artigiana L2'],['merchant','Mercante L3'],['elite','Nobile L4'],['lady','Dama L4'],['child','Bambino'],['levySpear','Leva (lancia)'],['levyBow','Leva (arco)']]
