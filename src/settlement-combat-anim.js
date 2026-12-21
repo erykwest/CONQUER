@@ -88,7 +88,7 @@
     }
     return k;
   };
-  const TILE_TYPES=new Set(['spearman','pikeman','herald','archer','axeman','levySpear','levyArcher','manAtArms']);
+  const TILE_TYPES=new Set(['spearman','pikeman','herald','archer','axeman','levySpear','levyArcher','manAtArms','crossbowman']);
   // dying (World3D cards only, queueFigure): a fallen soldier is a card too once he is down
   // (fall >= FALLEN) and the blow's blood spray is over (SPRAY, 0.3 s; by then the fall is 99% done):
   // before that the fall itself is the resting card rolled about the feet (fallTile below), with a
@@ -105,7 +105,7 @@
   // foot soldiers with separate gear as three layered cards (gear behind, body, gear in front): same
   // picture (0 differing pixels in 40 Lab cases) but no fewer new tiles in the CAMPAL melee (each look
   // was already shared by ~12 levies, and a figure then needs 2-3 tiles), up to twice the cards. Withdrawn.
-  const SHIFT_ONLY=new Set(['manAtArms','levyArcher','archer']);
+  const SHIFT_ONLY=new Set(['manAtArms','levyArcher','archer','crossbowman']);
   let fallenCards=true;   // benchmark switch (_setFallenCardsForTest): false paints the dying live, as before
   // The fall itself (until the fallen tile above takes over) is a card too: the soldier's resting tile
   // (attack and guard 0: pose() zeroes them at death, so the live fall paints exactly this body) rolled
@@ -530,7 +530,7 @@
       const base=w2s(p,z),scale=militaryScale();
       const bodyW=5.4*scale,bodyH=8.0*scale,headR=2.2*scale;
       const bodyY=base.y-bodyH*.16,top=bodyY-bodyH/2,headY=top-headR*.72;
-      const armed=type!=='archer'&&type!=='levyArcher'&&type!=='unarmed';
+      const armed=type!=='archer'&&type!=='crossbowman'&&type!=='levyArcher'&&type!=='unarmed';
       const reach=poseReach(pose)*scale;
       ctx.save();
       ctx.globalAlpha*=pose.alpha;

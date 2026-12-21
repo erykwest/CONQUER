@@ -2,8 +2,9 @@
 // Explicit troop identity shared by the tactical renderer and persistent corpses.
 // Uses the existing approved wardrobe painters; it does not change combat profiles.
 (function(){
-  const TYPES={levySpear:'levySpear',infantry:'pikeman',levyArcher:'levyArcher',archer:'archer',manAtArms:'manAtArms',knight:'knight'};
-  function typeOf(u,fallback){return TYPES[u?.troopRole]||fallback}
+  const TYPES={levySpear:'levySpear',infantry:'pikeman',levyArcher:'levyArcher',archer:'archer',crossbowman:'crossbowman',manAtArms:'manAtArms',knight:'knight'};
+  // A crossbowman (profile 'crossbow', settlement-combat-rules.js) without a troop role is drawn as one.
+  function typeOf(u,fallback){return TYPES[u?.troopRole]||(u?.profile==='crossbow'?'crossbowman':fallback)}
   // Levies wear one of three plain tunics (brown, beige, grey): three looks per levy role instead
   // of one per man, so a battle needs a few dozen figure tiles for its levies, not thousands
   // (CAMPAL-BATTLE). [tunic, trim]; the variant also stands in for the face (lookId).
