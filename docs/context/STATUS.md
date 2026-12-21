@@ -1,5 +1,5 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-21 — FORMATION-MOVE: il controllo di livello della mischia con l'istantanea degli ostacoli (`perf/formation-movement`, NON MERGE)
+### 2026-12-21 — FORMATION-MOVE: controlli di segmento della mischia e dei fanti più leggeri (`perf/formation-movement`, NON MERGE)
 
 - **Base misurata (`main` `3aa8c738`, CAMPAL, HOLD, nebbia accesa, `cpuprof`):**
   - a 980 uomini il tick del combattimento costa 354 ms/s: il motore delle formazioni 148, le regole 113 (di cui `safeMilitarySegment` 68, tutto dal controllo «stesso livello» della mischia), `prepareFootMovement` 63, `world.blocked` 36, `findFoe` 20;
@@ -14,7 +14,11 @@
   - `footGrid`: secchi a array riusati al posto dei `Set` in `prepareFootMovement`. Equivalente (0 differenze su 1424 spostamenti), ma più lento: 81/85 contro 65/72 ms/s.
   - `pointCliff`: in `world.blocked` un campione di dirupo al posto del segmento p→p. Equivalente e neutro (33/37 contro 30/32 ms/s): il campione era già in cache.
 - **A/B FPS (`troop-ab`, HOLD, 4 giri, con i tre interruttori insieme):** a 980 uomini entrambi i rami al tetto di 30 FPS (mediane 1,02 e 1,00); a 1960 mediane 0,87 e 0,77, ma con il costo del disegno cresciuto nel ramo acceso, che gli interruttori non toccano: rumore della battaglia. I profili CPU alternati non mostrano differenze nel tick (383/372 contro 370/376 ms/s).
-- **Misurato per il passo successivo:** a 1960 uomini il 64% dei controlli di mischia ripete esattamente gli stessi estremi (~58 ms/s, 4,1 campioni per controllo). Una memoria esatta vale ~35 ms/s, ma tra due tick porte, macerie e recinti possono cambiare: serve la decisione del product owner.
+- **Fatto: `ConquerCombat.perf.sameSegmentOnce`.**
+  - Per un soldato singolo l'impronta di `safeMilitarySegment` è il solo scarto [0,0]: lo stesso segmento veniva controllato due volte. Ora una volta sola; la risposta è la stessa per costruzione (stessa funzione, stessi argomenti).
+  - Chi chiama `peasantSegmentClear` a 1960 uomini (CAMPAL, HOLD; ~4000 chiamate/s, ~40 ms/s): la mischia ~880 controlli/s, `prepareFootMovement` ~1140/s, le rotte ~5/s; la metà delle chiamate era il doppione.
+  - **Profili alternati a 1960 uomini:** `safeMilitarySegment` 54/49 ms/s spento, 28/31 acceso (−20–25 ms/s); FPS 16,0/21,2 spento e 17,9/19,0 acceso, nella banda di rumore.
+- **Provata e scartata: memoria per coppia del controllo di mischia** (approvata dal product owner il 21/12, con vecchiaia massima 0,5 s). Le risposte ricordate erano tutte giuste (7461 controllate, 0 superate), ma colpiva il 22% delle volte su ~270 controlli/s: ~2–3 ms/s. La stima di ~35 ms/s era sbagliata: contava tutte le chiamate a `peasantSegmentClear`, non solo quelle della mischia. Tolta.
 - **Test:** `qa/combat-*-regression.cjs` e `archer-cadence` PASS. Il controllo di costo di `combat-formation-commander` è fallito una volta mentre girava un A/B nel browser; ripassa da solo, come su `main`.
 
 ### 2026-12-18 — BATTLE-PUSH: la carica di Coffee Battles, con lo shock (`feature/battle-push`, NON MERGE)

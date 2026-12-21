@@ -32,7 +32,8 @@
   // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD
   // (alert: updateAlert; sightGrid: spotted). Each is described where it is read.
   // FORMATION-MOVE (21/12/2026): meleeSnapshot, the melee level check (see meleeObstacles).
-  const perf={alert:true,sightGrid:true,meleeSnapshot:true};
+  // sameSegmentOnce, the footprint offsets of safeMilitarySegment (see there).
+  const perf={alert:true,sightGrid:true,meleeSnapshot:true,sameSegmentOnce:true};
   function defaults(){return{version:2,fog:true,zones:false,brushRadius:5,strokes:[],units:[],enemy:[],storms:[],recall:false,recallMode:'off',seen:''};}
   // Fog of war is ON in combat: a realistic battle hides what nobody sees (user decision 15/12/2026).
   // Turning it off is a DEV function (#devCombatFog in the DEV panel, Combattimento): a session switch
@@ -743,8 +744,11 @@
       return !pointBlockedForPeasant(q,undefined,parts)&&(!terrainSegmentCrossesCliff(q,q)||!!window.ConquerCrossings?.segmentCanCrossCliff(q,q));
     });
   }
+  // perf.sameSegmentOnce (FORMATION-MOVE): a single soldier's footprint is the one offset [0,0], the
+  // segment already tested; testing it again gave the same answer at half the cost (about half of the
+  // ~4000 peasantSegmentClear calls a second in a 1960-man CAMPAL melee).
   function safeMilitarySegment(a,b,id,kind,parts=null){
-    return peasantSegmentClear(a,b,id,parts)&&militaryOffsets(kind).every(([ox,oy])=>
+    return peasantSegmentClear(a,b,id,parts)&&militaryOffsets(kind).every(([ox,oy])=>(perf.sameSegmentOnce&&!ox&&!oy)||
       peasantSegmentClear({x:a.x+ox,y:a.y+oy},{x:b.x+ox,y:b.y+oy},id,parts));
   }
   function infantryRoute(start,goal,id,kind='knight'){
