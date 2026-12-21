@@ -1,4 +1,10 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-21 — FORMATION-MOVE · La mischia usa l'istantanea degli ostacoli (`perf/formation-movement`, NON MERGE)
+
+- Il controllo «stesso livello» della mischia usa l'istantanea `peasantObstacleSnapshot`, come rotte e formazioni: stesse risposte, da 593 a 30 µs per controllo sulla mappa del castello (TEST). In CAMPAL nessun guadagno misurabile. Interruttore `ConquerCombat.perf.meleeSnapshot`; sonda `qa/perf/formation-move-probe.cjs`.
+- Provati e scartati: indice dei piedi a array (più lento) e campione di dirupo singolo in `world.blocked` (neutro).
+- ROADMAP e DECISIONS invariate.
+
 ### 2026-12-18 — BATTLE-PUSH · La carica di Coffee Battles, con lo shock (`feature/battle-push`, NON MERGE)
 
 - **Carica** (D-CHARGE-261218, «sì, porta la carica di coffee battles con lo shock»; supera il «nessuno shock all'urto» del 09/12): la carica ha una velocità sua (fanteria 2 U/s, cavalleria 4,4 U/s) e arriva compatta. Al contatto toglie morale secondo il lato colpito, doppio per la cavalleria: una carica di cavalleria sul fianco manda in rotta all'istante. Per un secondo il colpito non infligge perdite e chi carica colpisce di più.

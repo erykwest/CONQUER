@@ -31,7 +31,8 @@
 
   // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD
   // (alert: updateAlert; sightGrid: spotted). Each is described where it is read.
-  const perf={alert:true,sightGrid:true};
+  // FORMATION-MOVE (21/12/2026): meleeSnapshot, the melee level check (see meleeObstacles).
+  const perf={alert:true,sightGrid:true,meleeSnapshot:true};
   function defaults(){return{version:2,fog:true,zones:false,brushRadius:5,strokes:[],units:[],enemy:[],storms:[],recall:false,recallMode:'off',seen:''};}
   // Fog of war is ON in combat: a realistic battle hides what nobody sees (user decision 15/12/2026).
   // Turning it off is a DEV function (#devCombatFog in the DEV panel, Combattimento): a session switch
@@ -1342,6 +1343,19 @@
   const levelOf=u=>u.climbing?'climb':u.onKeep?'keep:'+u.onKeep:unitWall(u)?'wall:'+WW().component(u.wall):'ground';
   // Personal space on open ground includes a footman's equipment. Keep it
   // smaller than the 1U melee reach so facing ranks can exchange blows.
+  // perf.meleeSnapshot (FORMATION-MOVE): the melee "same level" check samples the segment between two
+  // men with the peasant obstacle snapshot, as routes and the formation engine do. Without it every
+  // sample scanned all State.structures (the MOVE-LAG-261116 pattern): on the TEST map (167 structures)
+  // 578 instead of 33 µs a check, at ~8000 checks a second in a 1960-man melee. Same answers
+  // (qa/perf/formation-move-probe.cjs). Rebuilt when the navigation topology changes, or every 200
+  // combat ticks, as in formation-game.js.
+  let meleeParts=null,meleePartsKey='',meleePartsTick=0,combatTicks=0;
+  function meleeObstacles(){
+    if(typeof peasantObstacleSnapshot!=='function')return null;
+    const key=(typeof navPerf!=='undefined'?navPerf.navInvalidations||0:0)+':'+(State.structures?.length||0);
+    if(!meleeParts||key!==meleePartsKey||combatTicks-meleePartsTick>200){meleePartsKey=key;meleePartsTick=combatTicks;meleeParts=peasantObstacleSnapshot()}
+    return meleeParts;
+  }
   const FOOT_SPACING=.30;
   const footCells=new Map(),footCellOf=new Map();
   const occupiesFootSpace=u=>livingUnit(u)&&!u.wall&&!u.climbing&&!u.onKeep&&
@@ -1391,6 +1405,7 @@
     return false;
   }
   function prepareFootMovement(dt){
+    combatTicks++;
     footCells.clear();footCellOf.clear();
     for(const team of [combat.units,combat.enemy])for(const u of team)if(occupiesFootSpace(u))indexFoot(u);
     // Saves and fresh spawns may already overlap, even when both men are
@@ -2337,7 +2352,7 @@
         (a,b)=>{
           const la=levelOf(a);if(la!==levelOf(b)||la==='climb')return false;
           if(la!=='ground')return true;
-          return safeMilitarySegment(a,b,a.id,a.kind||'knight')&&Math.abs(terrainElevation(a)-terrainElevation(b))<=1;
+          return safeMilitarySegment(a,b,a.id,a.kind||'knight',perf.meleeSnapshot?meleeObstacles():null)&&Math.abs(terrainElevation(a)-terrainElevation(b))<=1;
         },mobileArchers(hostiles),sees);
       stoneDrops(step);engineFireStep(step);archerRedeploy(performance.now(),hostiles);
       if(hostiles.length)bartizanDrops(step,hostiles);
