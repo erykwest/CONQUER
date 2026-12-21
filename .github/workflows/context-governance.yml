@@ -31,6 +31,8 @@ jobs:
           node-version: '22'
       - name: Test governance logic
         run: node qa/context-guard-regression.cjs
+      - name: Check pyramid structure and links
+        run: node qa/context-pyramid-regression.cjs
       - name: Check context updates in PR diff
         env:
           CONTEXT_BASE_SHA: ${{ github.event.pull_request.base.sha }}

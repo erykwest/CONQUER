@@ -1,5 +1,7 @@
 # Livello 1 — Roadmap sistemica
 
+> **Nota di allineamento 20/12/2026 (`main` `4042f54b`), nessuna priorità cambiata.** Il «Prossimo passo» qui sotto è fermo al 21/10. Da allora sono su `main` World 3D senza fallback 2.5D, figure, animali e veicoli in 8 viste, motore di formazione e IA di battaglia (#322, #331), heatmap e archetipi casa (#329). Restano aperti, verificati nel codice: consumo reale delle materie prime nelle botteghe (`settlement-commerce.js` legge solo la disponibilità 0..1 delle scorte), resa e occupazione nell'assedio (`settlement-siege.js`: «No automatic surrender in P0»), effetti degli eventi civili (skeleton senza scritture sullo stato) e demografia. La revisione delle priorità M0–M4 resta una decisione dell'utente da registrare in [DECISIONS](DECISIONS.md).
+
 ## Priorità consolidamento branch — decisione 03/11/2026
 
 Questa sequenza riguarda il recupero del lavoro Git e prevale sulle vecchie tabelle di consolidamento, senza cambiare le milestone M0–M5.

@@ -167,7 +167,8 @@
       window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
       typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|')+fallKey;
     const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
-    return{key,paint,ox,oy};
+    // job: the same paint as plain data (no closure), for a tile worker (src/figure-tile-worker.js).
+    return{key,paint,ox,oy,job:{type,livery,pose:tilePose,view}};
   }
   // budget (optional, {left}): how many missing tiles this frame may still paint into the World3D
   // atlas; past it the tile is prewarmed in idle time and the figure keeps, for those frames, the
@@ -222,6 +223,9 @@
   // painted live, those figures cost far more. Stop after a rotation at scale 4, cold atlas, worst
   // frame: 963 ms with 6, 562 with 24, 244 with 64 (09/12).
   let TIER2_PAINTS_PER_FRAME=64;   // benchmark switch: _setTier2PaintsForTest
+  // Figures drawn with an older pose (stand-in) while the new one waits, summed over frames
+  // (__conquerPerf.figureStandIns; qa/perf/troop-ab.cjs prints it per frame).
+  const countStandIn=()=>{const p=window.__conquerPerf;if(p)p.figureStandIns=(p.figureStandIns||0)+1};
   function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
     const world=window.ConquerWorld3D;
     const magnify=motionMagnify();
@@ -252,10 +256,14 @@
       // paint (World3D paints a key once per frame); before, each of them spent the budget again.
       const hi2Left=budget?.hi2Left??TIER2_PAINTS_PER_FRAME,planned=budget?(budget.planned||(budget.planned=new Set())):null;
       if(planned?.has(key+'@'+tier)){/* painted for another figure this frame */}
+      // WORKERS-W1: a figure that can keep its last card leaves the new pose to the tile worker
+      // (ConquerWorld3D.paintLater) and keeps that card until the pose arrives, spending no budget. One
+      // with no card at all is painted here as before (perfSwitch.tileWorkerAll: tests only).
+      else if((standIn||world.perfSwitch?.tileWorkerAll)&&world.paintLater?.(key,tile.job,2,tier)){if(!standIn)return false;key=last.key;tier=last.tier;countStandIn()}
       else if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)&&(tier!==2||hi2Left>0)){
         budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--;if(tier===2)budget.hi2Left=hi2Left-1;
         planned.add(key+'@'+tier);
-      }else{world.prewarmFigures([{...tile,span:2,hires:tiers[0]}]);if(!standIn)return false;key=last.key;tier=last.tier}
+      }else{world.prewarmFigures([{...tile,span:2,hires:tiers[0]}]);if(!standIn)return false;key=last.key;tier=last.tier;countStandIn()}
     }
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
@@ -640,6 +648,7 @@
   }
   function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
   window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,perf,
+    _tileForTest:(type,livery,pose,view,dying=false)=>poseTile(type,livery,pose,view,dying),
     zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
     setClock(t){clockOverride=Number.isFinite(t)?t:null},_setTier2PaintsForTest(n){TIER2_PAINTS_PER_FRAME=Math.max(0,n|0)},_setFallenCardsForTest(on){fallenCards=!!on},_setFallCardsForTest(on){fallCards=!!on},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};

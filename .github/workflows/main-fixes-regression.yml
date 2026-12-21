@@ -13,6 +13,14 @@ on:
       - qa/main-fixes-browser.mjs
       - qa/figure-billboards-browser.mjs
       - qa/vehicle-cards-browser.mjs
+      - qa/tile-worker-browser.mjs
+      - src/figure-tile-worker.js
+      - src/heraldry-shapes.js
+      - src/settlement-combat-anim.js
+      - src/settlement-combat-render.js
+      - src/settlement-mounted2d.js
+      - src/assets/mounted-views.js
+      - src/heraldry-symbols.js
       - qa/animal-capsule-browser.mjs
       - qa/clay-browser-regression.mjs
       - qa/event-figure-cards-browser.mjs
@@ -53,7 +61,7 @@ jobs:
           node qa/paused-render-regression.cjs
       - name: JavaScript syntax
         run: |
-          for file in src/settlement-world.js src/settlement-world3d.js src/settlement-vehicles.js src/settlement-animals.js src/settlement-livestock.js src/settlement-wolves.js qa/main-fixes-browser.mjs qa/vehicle-cards-browser.mjs qa/animal-capsule-browser.mjs qa/event-figure-cards-browser.mjs src/settlement-events-people.js src/settlement-events-joust.js src/settlement-court-people.js src/settlement-staff-people.js qa/ui-combat-regression.mjs; do node --check "$file"; done
+          for file in src/settlement-world.js src/settlement-world3d.js src/settlement-vehicles.js src/settlement-animals.js src/settlement-livestock.js src/settlement-wolves.js qa/main-fixes-browser.mjs qa/vehicle-cards-browser.mjs qa/tile-worker-browser.mjs src/figure-tile-worker.js src/heraldry-shapes.js qa/animal-capsule-browser.mjs qa/event-figure-cards-browser.mjs src/settlement-events-people.js src/settlement-events-joust.js src/settlement-court-people.js src/settlement-staff-people.js qa/ui-combat-regression.mjs; do node --check "$file"; done
   browser:
     # Pinned like the other browser jobs: Playwright 1.56 has no Chromium build for ubuntu-latest (26.04).
     runs-on: ubuntu-24.04
@@ -98,4 +106,32 @@ jobs:
             output/playwright/vehicle-cards/
             output/playwright/animal-capsule/
             output/playwright/event-figure-cards/
+          retention-days: 7
+  tile-worker:
+    # WORKERS-W1/W2: own job (~4 min under SwiftShader locally) to keep the browser job inside its 15 minutes.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install cached Chromium and pinned Playwright
+        uses: ./.github/actions/playwright-setup
+      - name: Start local server
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/tile-worker-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4173/index.html >/dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/tile-worker-http.log
+          exit 1
+      - name: Soldier and knight pose tiles from the worker (WORKERS-W1/W2), arms as Canvas paths
+        run: node qa/tile-worker-browser.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tile-worker-browser
+          path: output/playwright/tile-worker/
           retention-days: 7

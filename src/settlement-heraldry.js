@@ -93,5 +93,6 @@ window.__conquerHeraldry={reset:()=>{h={...DEFAULT};State.heraldry={...h};draw()
  // signature(): changes when the raster to paint changes (heraldry edited, or its image loaded),
  // so baked textures (the World 3D Mastio drape) know when to repaint.
  function signature(){update();return cachedKey+(ready?'#ready':'#pending')}
- window.__conquerHeraldryCanvas={paint,signature,invalidate:()=>{cachedKey='';ready=false;image=null}};
+ // image(): the loaded raster (a tile worker draws it as an ImageBitmap, src/figure-tile-worker.js).
+ window.__conquerHeraldryCanvas={paint,signature,image:()=>{update();return ready?image:null},invalidate:()=>{cachedKey='';ready=false;image=null}};
 })();
