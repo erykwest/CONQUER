@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+
+## 2026-12-21 — CINEMA-01 · Regia riproducibile, teaser v2
+- [x] Sorgenti e timeline del trailer nel repository; fixture radiale e raccordi gate; apertura castello/città; audio con ID di catalogo senza gabbiani; coreografie d'assedio al posto della battaglia campale (codice sul branch).
+- [ ] Eseguire `node tools/cinematics/regression.cjs` e `render.cjs --sample` su checkout corrente; rivedere tutte le inquadrature, in particolare gate aderente, torri/scale H1, traiettoria del trabucco e collisioni con la città.
+- [ ] Ripristinare lo stemma originale se disponibile; ascoltare mix e verificare livello/realtà degli effetti; produrre e visionare MP4 v2 24 s, 1080p24 prima del merge.
+- [ ] Verificare separatamente se i difetti gate/urbanistica/audio esistano anche nel Builder reale: niente fix runtime sulla sola evidenza del teaser. I residui di gameplay d'assedio restano nelle voci Siege esistenti.
 ## 2026-12-16 — BATTLE-PUSH · Morale per reggimento e spinta della linea
 
 - [x] Un solo morale per reggimento (D-REG-MORALE-261216, «deve essere per reggimento»): gli uomini nei reggimenti non hanno più un morale proprio e non fuggono da soli; il reggimento va in rotta tutto insieme.

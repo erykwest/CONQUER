@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+
+### 2026-12-21 — CINEMA-01 · Regia cinematografica versionata (`feature/cinematics-teaser`, NON MERGE)
+- Aggiunta pipeline offline in `tools/cinematics/`: fixture radiale e gate raccordato, mare dopo l'apertura, mix senza gabbiani, finale con trabucco incendiario, ariete, torre e scala usando il renderer/coreografie dev reali. Runner, timeline, post e regressione dedicata.
+- Nessun cambio a salvataggi, simulazione, renderer runtime o priorità M0–M5. MP4 v2 ancora da renderizzare e collaudare: ambiente locale disconnesso.
 ### 2026-12-21 — FORMATION-MOVE · Controlli di segmento più leggeri in mischia e per i fanti (`perf/formation-movement`, NON MERGE)
 
 - Il controllo «stesso livello» della mischia usa l'istantanea `peasantObstacleSnapshot`, come rotte e formazioni: stesse risposte, da 593 a 30 µs per controllo sulla mappa del castello (TEST). In CAMPAL nessun guadagno misurabile. Interruttore `ConquerCombat.perf.meleeSnapshot`; sonda `qa/perf/formation-move-probe.cjs`.

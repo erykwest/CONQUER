@@ -8,3 +8,5 @@
 - For Blender, use existing family generators/helpers; export affected models only and review with the Asset Lab. Preserve source, licenses and stable IDs.
 
 **Evidence:** Tool-specific checks and regressions, with generated diff reviewed against intended inputs.
+
+- Regia cinematografica: [tools/cinematics/README.md](../../../../../tools/cinematics/README.md). Cattura solo su fixture e browser isolato; usa la simulazione e i preview reali, senza modificare salvataggi o confondere coreografia con gameplay. Verificare sample e video prima di pubblicare.

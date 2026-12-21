@@ -1,4 +1,11 @@
 # Livello 2 — Stato tecnico e prove
+
+### 2026-12-21 — CINEMA-01 · Pipeline regia trailer (`feature/cinematics-teaser`, NON MERGE)
+- Recuperati gli script del teaser di 24 s e organizzati in `tools/cinematics/`: timeline, fixture, camera, assalto, audio, postproduzione e runner Playwright/Blender isolato.
+- V2 in codice: castello/città prima del mare; fixture radiale (54 case / 108 segmenti stradali dal seed); raccordo gate dello scenario TEST tramite impronta ruotata e sovrapposizione di 0,06 U. Non è una correzione generale della generazione urbana o dei muri del Builder.
+- Assalto in regia riusa `ConquerSiegePreview` ram/tower/ladder e il modello/proiettile incendiario esistente del trabucco. Fronte H1 solo nella fixture; non promette danni/IA/assedio strategico non implementati.
+- Audio usa ID espliciti del catalogo, niente gabbiani. Stemma finale ricreato provvisoriamente (PNG originale non recuperato nel branch).
+- QA: sintassi JS e geometria/timeline pure controllate in ambiente JS (54 case, 108 road, gate 99,26/100,74, 474 frame girato + 6 nero + 96 logo). Browser, ascolto, Blender e MP4 v2 NON ESEGUITI: ambiente Windows disconnesso. PR in bozza sino alla verifica. Nessun cambio al runtime.
 ### 2026-12-21 — FORMATION-MOVE: controlli di segmento della mischia e dei fanti più leggeri (`perf/formation-movement`, NON MERGE)
 
 - **Base misurata (`main` `3aa8c738`, CAMPAL, HOLD, nebbia accesa, `cpuprof`):**

@@ -1,5 +1,10 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-CINEMA-261221 — Regia versionata separata dal gameplay
+- Approvato dal product owner il 21/12: conservare i file di regia, correggere gabbiani, ordine delle scene, forma urbana, raccordo mura/gate e sostituire la mischia campale del teaser con l'assedio.
+- Contratto: `tools/cinematics/` è uno strumento offline, non un nuovo sottosistema di gioco. Le fixture possono modificare la scenografia nel browser isolato; le scene riusano asset e preview reali. Non presentare coreografie dev come gameplay completo; testare eventuali bug del Builder separatamente.
+- Priorità M0–M5 e contratti runtime invariati; proof video e revisione visiva obbligatorie prima della chiusura CINEMA-01.
+
 ## D-CHARGE-261218 — La carica di Coffee Battles, con lo shock (18/12/2026)
 
 - **DECISO dal product owner (18/12/2026):** «sì, porta la carica di coffee battles con lo shock». **Supera** la decisione del 09/12 «nessuno shock morale all'urto».
