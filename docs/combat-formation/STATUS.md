@@ -36,7 +36,7 @@ Legend: **✅ implemented and tested** · **🟡 partial** · **❌ not implemen
 | Front line holding, refill from the rear of the same file | ✅ | T11 |
 | Individual engagement vs. ordered movement | ✅ | T14: front men engage within the leash, rear ranks hold (< 0.6 U from slot) |
 | Charge, stop, disengage, ordered retreat | ✅ | T14, T15, stop test |
-| Rout (from rules' morale) and rally/rejoin | ✅ | T16. The engine only reads `routing`/`stats.brain`. Rally calls the adapter's `restoreMorale`, which in game sets brain to ≥ 40% `MAX_B` and clears `routing`. **This is the one write into rules-owned state.** Product decision pending; without the hook, regiments never rally |
+| Rout and rally/rejoin | ✅ | T16. Since 16/12/2026 (D-REG-MORALE-261216) from the regiment's own morale: the regiment routs as one at ≤ 0.12 and rallies at 0.4. Nothing is written into rules-owned state |
 | Infantry + cavalry coordinated | ✅ | T13: relative layout kept, arrival within 2.5 s |
 | Commands: move, attack, facing, drag front, line deploy, multi-regiment, preview | 🟡 | ✅ simulation API (tests). Input: only right-click on a regiment-only selection is wired (`issueGroupMove`). No UI to form regiments (console: `ConquerFormationGame.formRegiment(ids)`), no drag/line gestures, preview not drawn (data only; the renderer hook was not added) |
 | Game integration | 🟡 | `qa/combat-formation-game-regression.cjs` (Node VM, real combat modules) covers: real `combat.units`; the game's router around real houses (nobody inside, arrives formed); rules deal the damage; no auto-seek hijack; legacy path unchanged; restore drops stale regiments. **Limit:** `ConquerCombat.groundLegs` only knows the knight/squad footprints (±0.55 U), so the wide-clearance route is not honoured in game. Regiments squeeze around obstacles: mean slot error peaked at 5.4 U while passing 4 houses. Fog refresh is only triggered when a soldier actually moved; the obstacle snapshot is cached on the navigation invalidation counter |
@@ -91,13 +91,13 @@ The loop is not strictly allocation-free:
 | Feature | Status | Notes / test (`qa/combat-formation-ai-regression.cjs`, game: `qa/combat-formation-game-regression.cjs`) |
 |---|---|---|
 | Stances hold / defensive / aggressive / elusive | ✅ | hold never advances; defensive counter-charges within 4 U; aggressive walks up and charges inside 6 U (cavalry 12 U) |
-| Charge mode auto / always / never | ✅ | `setChargeMode`. No morale shock on impact (decision 09/12): damage stays with the rules |
+| Charge mode auto / always / never | ✅ | `setChargeMode`. Since 18/12/2026 a charge has the Coffee Battles impact and morale shock (see "Coffee Battles charge" below); the 09/12 "no morale shock" is superseded |
 | Lock target (sticky), attack by clicking an enemy regiment | ✅ | `attack`, `handleGroupAttack`; the lock is dropped when the target is gone |
 | Archers: stop in range and face, fall back from melee, fire at will | ✅ | range from `PROFILES.archer.range` (15 U); the rules do the shooting |
 | Cavalry goes round an enemy already in melee (flank/rear) | ✅ | |
 | Pursuit with a cap (25 U or 20 s); no rally while pursued | ✅ | `world.canRally` veto in the core |
-| Regiment morale: steady / shaken / wavering / rout | ✅ | mean of the men's brain minus regiment `panic`. Wavering does not attack voluntarily; below 0.12 the regiment routs (`engine.rout`, flag only: the men's brain/routing are untouched) |
-| Allied rout contagion | ✅ | +0.15 panic to allied regiments within 14 U, decays out of melee |
+| Regiment morale: steady / shaken / wavering / rout | ✅ | the engine's one morale per regiment (16/12, see below). Wavering does not attack voluntarily; at ≤ 0.12 the regiment routs |
+| Allied rout contagion | ✅ | an allied rout within 14 U takes up to 0.15 of morale, less with distance; at most once every 4 s per regiment (16/12: without the cap a chain of routs broke a whole army in a second) |
 | Army AI per side (attack / defend) | ✅ | 2 s refresh; a stance set by the player is kept (`pinned`) until the doctrine changes |
 | DEV scenario CAMPAL·IA (AI vs AI) | ✅ | «Layout di prova»; checked in the browser: charges, melee, archers shooting |
 | Regiment command bar | ✅ | `formation-panel.js`: small icon bar bottom left, 4 stances + 6 formations, tooltips only; no info card (decision 15/12). Checked in the browser |
@@ -118,6 +118,31 @@ The loop is not strictly allocation-free:
 - **Tests:** `qa/combat-formation-commander-regression.cjs` (7) and one in-game test; commander think < 1 ms for 28 regiments.
 - **Limits:** the unit AI under the general still picks the nearest enemy without fog of war; withdrawing regiments already in melee stay engaged.
 
+## Coffee Battles charge (2026-12-18, branch `feature/battle-push`)
+
+Decision D-CHARGE-261218 («sì, porta la carica di coffee battles con lo shock»), superseding the 09/12 "no morale shock". Tests: `qa/combat-formation-charge-regression.cjs` (8).
+
+| Feature | Status | Notes |
+|---|---|---|
+| Charge speed | ✅ | `CLASSES.*.charge` / `chargeAccel` (provisional): infantry 2 U/s, cavalry 4.4 U/s, harder acceleration. The charge does not slow down for its end and stops dead on contact (men's velocities zeroed, anchor set back to the men); while it runs the men keep their slots and close on single foes only after contact. Step limit = `r.topSpeed()` |
+| Impact | ✅ | `ConquerFormation.CHARGE`: on first contact, each enemy regiment touched loses 0.25 × side (front 1, flank 2, rear 3, as Coffee Battles `incomingSlot`) × 2 for cavalry; once per target per charge order; event `impact` {id, target, side, loss, cls}. A regiment at ≤ 0.12 routs at once (`world.canRout` may veto) |
+| The second after | ✅ | for 1 s the regiment hit is suppressed and the charger has 2 × frontage extra one-sided contests per exchange: the rules read `ConquerFormationGame.suppressedOf(u)` / `chargingAgainst(a, b)` |
+| Head-on counter-charge | ✅ provisional | a regiment charging its attacker and hit in front takes no impact (not in Coffee Battles) |
+| Not ported | — | movement energy, impact on units outside regiments, the general flank −1 |
+
+## Regiment morale and push of the line (2026-12-16, branch `feature/battle-push`)
+
+Decision D-REG-MORALE-261216 («deve essere per reggimento»; phase 1 of charges / push / withdrawal). Tests: `qa/combat-formation-push-regression.cjs` (8), plus the updated T16, AI, commander and game suites.
+
+| Feature | Status | Notes |
+|---|---|---|
+| One morale per regiment | ✅ | `r.morale` 0..1 in the engine (`ConquerFormation.MORALE`, provisional). Drained by the regiment's wounds (hp lost / hp pool × 0.9) and dead (share × 0.6), by losing the push (0.02/s at full pressure) and by flank/rear contact (0.03/s); recovers 0.02/s out of contact up to 1 − 0.6 × share lost. The men keep no morale: the rules read it through `ConquerFormationGame.moraleOf` (−1 combat at ≤ 0.5, none at 0) and never set `routing` on them. Units outside regiments keep their `brain` |
+| Push of the line | ✅ | Pairs of regiments in contact (each engaged man's nearest enemy regiment man within 1 U, spatial hash). Pressure = ½ strength balance (men in contact × quality × mass × morale × ranks behind × flank) + ½ recent-loss balance, smoothed over 2 s. Past a dead band of 0.08 the winner advances and the loser gives ground facing the enemy, up to 0.2 U/s; engaged men move with their line. No push if the loser's corners behind it are blocked, or under any movement order |
+| Keep garrison never routs | ✅ | `world.canRout` → `ConquerBattleCommander.canRout`: a siege defender's keep regiment cannot rout on morale (decision 14/12) |
+| Saves | ✅ | `fleeing` is no longer saved (regiments are not saved; a stored flag kept the man fleeing after a load) |
+| CAMPAL·IA, 300 s at 3× | ✅ measured | see `docs/context/STATUS.md` (16/12): before, the only routs were the general withdraw at ~46 s; now routs come from morale |
+| Charges breaking through, AI giving ground when outnumbered | ❌ | phases 3 and 2, not in this branch |
+
 ## Remaining issues
 
 1. **No UI for regiments.** Forming regiments, front drag, line deploy and preview drawing need input/renderer work, which was kept out of scope by §3.
@@ -125,6 +150,6 @@ The loop is not strictly allocation-free:
 3. **Specific structures.** No dedicated logic for gates (`ConquerSiege` open/closed), drawbridges or breaches beyond the generic corridor. The adapter's `blocked` is the peasant obstacle test plus cliffs. It was not checked against siege gate state in game.
 4. **Rules pairing at scale** (see above). The rules engine also does not know about ranks: second-rank spears do not fight.
 5. **Regiments are not saved.**
-6. **Rally writes rules-owned state** (`stats.brain` ≥ 40% `MAX_B`, `routing=false`) through the adapter. This needs a product decision, or a rally rule in `settlement-combat-rules.js`.
+6. ~~**Rally writes rules-owned state.**~~ Closed 16/12/2026: morale is one value per regiment, held by the engine; the rally resets it.
 7. **The game router ignores regiment width.** A wide-clearance route needs `infantryRoute` to accept a clearance radius; that change is outside this task's perimeter.
 8. Not verified in a running browser game: only the Node VM harness with the real combat modules.

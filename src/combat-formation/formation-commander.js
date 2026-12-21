@@ -205,8 +205,15 @@
       return{side,doctrine:g.doctrine,plan:g.plan,withdrawAt:g.withdrawAt,withdrawing:g.withdrawing,reserveIn:g.reserveIn,
         groups:Object.fromEntries(g.group),known:g.known.size,siege:!!g.siege,fallen:[...g.fallen],sectors:Object.fromEntries(g.sectorOf)};
     }
+    // The keep garrison of a siege defender never routs (decision 14/12: no retreat out of the
+    // keep): the engine asks here before a morale rout (world.canRout).
+    function canRout(r){
+      const g=sides.get(r.side);if(!g||!g.siege||g.siege.defender===false||!g.siege.sectors?.length)return true;
+      const s=g.siege.sectors.find(x=>x.id===g.sectorOf.get(r.id));
+      return!(s&&s.keep);
+    }
     return{
-      CFG,DOCTRINES,LABEL,log,tick,info,
+      CFG,DOCTRINES,LABEL,log,tick,info,canRout,
       known:side=>[...general(side).known.values()],
       // side options: doctrine (a DOCTRINES key), withdrawAt (share lost, Infinity = never), siege
       // {defender:true, sectors:[{id,x,y,r,fallback:'id'|null,keep:bool}]} for the defender

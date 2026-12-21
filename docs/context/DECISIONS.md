@@ -1,5 +1,41 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-CHARGE-261218 — La carica di Coffee Battles, con lo shock (18/12/2026)
+
+- **DECISO dal product owner (18/12/2026):** «sì, porta la carica di coffee battles con lo shock». **Supera** la decisione del 09/12 «nessuno shock morale all'urto».
+- **CONTRATTO** (`formation-core.js`, `ConquerFormation.CHARGE`; regole in `settlement-combat-rules.js`):
+  - **Impatto:** quando un reggimento che carica tocca per la prima volta un reggimento nemico, questo perde il 25% del morale × il lato colpito (fronte 1, fianco 2, retro 3) × 2 se chi carica è cavalleria. Una carica di cavalleria frontale toglie metà del morale; sul fianco o alle spalle manda in rotta all'istante.
+  - **Una volta sola:** l'impatto colpisce ogni reggimento una sola volta per ordine di carica; una nuova carica dopo essersi staccati colpisce di nuovo.
+  - **Il secondo dopo l'impatto:** il reggimento colpito è soppresso (−1 al combattimento, non infligge perdite) e chi carica ha 2 × fronte confronti in più, in cui solo lui può colpire.
+  - **Velocità:** la carica ha una velocità sua, nettamente più alta della marcia: fanteria 2 U/s (marcia 0,8, corsa 1,15), cavalleria 4,4 U/s (marcia 1,5), con un'accelerazione più forte. La carica non rallenta in fondo e si ferma di colpo al contatto; finché corre, gli uomini restano nei loro posti.
+- **REGOLA AGGIUNTA, PROVVISORIA:** Coffee Battles non prevede due cariche che si incontrano. Un reggimento che sta caricando chi lo carica, e viene colpito di fronte, non subisce l'impatto: due cariche frontali si annullano.
+- **ASSEDIO:** la guarnigione del mastio non va in rotta nemmeno per una carica (veto `world.canRout`, regola del 14/12).
+- **NON PORTATO:** l'energia consumata nel movimento (CONQUER non la ha), l'impatto sulle unità fuori dai reggimenti, il −1 generale per chi è attaccato sul fianco fuori dalle cariche (la fase 1 ha già il calo di morale sul fianco). Coffee Battles non dà difese contro la cavalleria a picche o quadrati, e nemmeno qui.
+- **PROVVISORIO:** velocità, accelerazioni e intensità dello shock sono da bilanciare.
+- **CODICE:** `feature/battle-push` (PR 348).
+
+## D-REG-MORALE-261216 — Morale per reggimento; spinta della linea in mischia (16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** «deve essere per reggimento», alla domanda se il morale fosse per reggimento o per singolo soldato; «si fai 1», cioè la spinta della linea, fase 1 della proposta su sfondamenti, spinta e arretramento.
+- **CONTRATTO — morale:**
+  - ogni reggimento ha un solo morale da 0 a 1, tenuto dal motore delle formazioni (`formation-core.js`, `r.morale`);
+  - gli uomini di un reggimento non hanno un morale proprio. Le regole (`settlement-combat-rules.js`) leggono quello del reggimento tramite `ConquerFormationGame.moraleOf`: −1 al combattimento a 0,5 o meno, nessun colpo a 0. Un colpo non tocca più il loro `brain` e nessuno di loro fugge da solo;
+  - il reggimento va in rotta tutto insieme a morale 0,12 o meno;
+  - cala con le ferite e i caduti del reggimento, con la spinta persa e con il contatto su fianco o retro. Fuori dalla mischia risale, ma non oltre 1 − 0,6 × quota di caduti; il raduno lo riporta a 0,4;
+  - la rotta di un reggimento alleato entro 14 U toglie fino a 0,15, meno quanto più è lontano, e ogni reggimento subisce questo colpo al massimo una volta ogni 4 s. Senza il limite, in CAMPAL·IA una catena di rotte faceva crollare un esercito intero in un secondo;
+  - all'impatto della carica nessuno shock (decisione del 09/12); superato il 18/12 da D-CHARGE-261218, che introduce l'impatto di Coffee Battles;
+  - il raduno non scrive più nello stato delle regole: chiude il punto aperto «rally writes rules-owned state»;
+  - le unità fuori dai reggimenti (lupi, fuorilegge, pattuglie, squadre, capitano) tengono il loro `brain` come prima.
+- **CONTRATTO — spinta:**
+  - due reggimenti a contatto si spingono lungo la retta che unisce i loro centri. Vince chi ha più forza (uomini a contatto × qualità × massa × morale × file dietro × fianco) e meno perdite recenti;
+  - il perdente cede terreno all'indietro senza voltarsi, al massimo a 0,2 U/s; se alle spalle ha un ostacolo, nessuno dei due si muove;
+  - ogni coppia di reggimenti ha la sua spinta, quindi la linea si piega.
+- **ASSEDIO:** la guarnigione del mastio non va mai in rotta per morale. È un veto del generale (`world.canRout`), secondo la regola del 14/12: dal mastio nessuna ritirata.
+- **SUPERA**, per i soli uomini nei reggimenti, il «Morale (brain) invariato» del contratto di mischia e la rotta del reggimento al 50% di uomini in fuga.
+- **PROVVISORIO:** le costanti (`ConquerFormation.MORALE`, `ConquerFormation.PUSH`, `ConquerBattleAI.CFG.ALLY_ROUT_*`) sono da bilanciare.
+- **NON INCLUSO:** fase 2 (l'IA fa arretrare un reggimento quando il nemico è superiore) e fase 3 (sfondamento della carica).
+- **CODICE:** `feature/battle-push`.
+
 ## D-WIND-261216 — Un solo vento per tutte le bandiere (16/12/2026)
 
 - **DECISO dal product owner (16/12/2026):** la direzione delle bandiere deve essere coerente, come sotto un unico vento; orientamenti diversi tra bandiere vicine sembrano «senza vento».

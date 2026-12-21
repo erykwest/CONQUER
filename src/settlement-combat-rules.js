@@ -213,12 +213,24 @@
     return entity.stats;
   }
   function living(u){return !!u&&(!u.stats||u.stats.hp>0)}
+  // One morale per regiment (decision 16/12/2026): a man in a regiment has no morale of his own;
+  // the regiment's (0..1, held by the formation engine) stands for it, and he never routs alone.
+  // Units outside regiments (wolves, outlaws, patrols, squads, the captain) keep their brain.
+  function regimentMorale(u){const m=window.ConquerFormationGame?.moraleOf?.(u);return Number.isFinite(m)?m:null}
+  // Charge impact (Coffee Battles, decision 18/12/2026), held by the formation engine: for one
+  // second the regiment hit is suppressed (-1 combat, inflicts no losses) and the charger gets
+  // CHARGE_EXTRA x frontage extra contests in which only he can land a blow.
+  const CHARGE_EXTRA=2;
+  const chargeSuppressed=u=>!!window.ConquerFormationGame?.suppressedOf?.(u);
+  const chargingAgainst=(a,b)=>!!window.ConquerFormationGame?.chargingAgainst?.(a,b);
   function effectiveCombat(u){
     const v=ensure(u,profileKind(u));
-    if(v.brain<=0)return 0;
+    const rm=regimentMorale(u),morale=rm??v.brain/MAX_B;
+    if(morale<=0)return 0;
     // Exhausted (no energy left) fights worse, but still fights: at 0 both
     // sides of a long melee could no longer hit and stood locked forever.
-    const base=Math.max(0,v.combat-(v.brain/MAX_B<=.5?1:0));
+    // Suppressed (the second after his regiment took a charge impact): -1 (Coffee Battles).
+    const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)?1:0));
     if(base===0)return 0;
     return v.energy<=0?Math.max(1,base-1):base;
   }
@@ -226,12 +238,15 @@
     const s=ensure(u,profileKind(u));
     const before=s.hp;
     s.hp=Math.max(0,s.hp-hits);
+    if(s.hp<=0)u.defeated=true;
+    // a regiment member's wound drains his regiment's morale in the formation engine (it reads
+    // the regiment's health), never a morale of his own
+    if(regimentMorale(u)!=null){if(source&&hits>0)source.damageDealt=(source.damageDealt||0)+hits;return}
     s.brain=Math.max(0,s.brain-hits);
     const ratio=before>0?hits/before:0;
     const shock=hits<=0?0:ratio<.02?0:ratio<=.05?1:3;
     s.shock+=shock;
     while(s.shock>=5){s.brain=Math.max(0,s.brain-1);s.shock-=5}
-    if(s.hp<=0)u.defeated=true;
     if(s.brain<=0&&s.hp>0)u.routing=true;
     if(source&&hits>0){source.damageDealt=(source.damageDealt||0)+hits}
   }
@@ -243,17 +258,23 @@
     window.ConquerGore?.died(u,delay,foe,anim?.TIMING);
   }
   // round: the melee round (one per combat second) for the once-a-round energy cost; null = always.
-  function meleePair(a,b,count,round=null){
+  // o (charge impact, optional): canA / canB false = that side lands no blow (suppressed);
+  // extraA / extraB = further contests in which only that side can land one (charging).
+  function meleePair(a,b,count,round=null,o=null){
     ensure(a,profileKind(a));
     ensure(b,profileKind(b));
     let hitA=0,hitB=0;
     const ca=effectiveCombat(a),cb=effectiveCombat(b);
-    for(let i=0;i<count;i++){
+    const canA=o?.canA!==false,canB=o?.canB!==false;
+    const contest=(onlyA,onlyB)=>{
       // A natural 6 always lands when its total wins: armour 3 is strong, not immunity.
       const ra=roll(),rb=roll(),sa=ra+ca,sb=rb+cb;
-      if(sa>sb&&ca>0&&(sa-sb>b.stats.armor||ra===6))hitB++;
-      else if(sb>sa&&cb>0&&(sb-sa>a.stats.armor||rb===6))hitA++;
-    }
+      if(sa>sb&&ca>0&&!onlyB&&(sa-sb>b.stats.armor||ra===6))hitB++;
+      else if(sb>sa&&cb>0&&!onlyA&&(sb-sa>a.stats.armor||rb===6))hitA++;
+    };
+    for(let i=0;i<count;i++)contest(!canB,!canA);
+    for(let i=0;i<(o?.extraA||0);i++)contest(true,false);
+    for(let i=0;i<(o?.extraB||0);i++)contest(false,true);
     const dmgOf=u=>PROFILES[profileKind(u)]?.dmg||1;
     applyDamage(a,hitA*dmgOf(b),b);applyDamage(b,hitB*dmgOf(a),a);
     // Fighting tires once per melee round, however many foes press in: a man
@@ -430,8 +451,13 @@
   }
   // One melee exchange between a defender a and an enemy b (dice, damage, animation).
   function exchange(a,b){
-    const frontage=Math.min(PROFILES[profileKind(a)].front,PROFILES[profileKind(b)].front);
-    const {hitA,hitB}=meleePair(a,b,Math.max(1,frontage),Math.floor(elapsed));
+    const frontage=Math.max(1,Math.min(PROFILES[profileKind(a)].front,PROFILES[profileKind(b)].front));
+    // the second after a charge impact (Coffee Battles): the suppressed side lands nothing, the
+    // charger gets CHARGE_EXTRA x frontage further contests of his own
+    const sa=chargeSuppressed(a),sb=chargeSuppressed(b);
+    const o=sa||sb||chargingAgainst(a,b)||chargingAgainst(b,a)?{canA:!sa,canB:!sb,
+      extraA:chargingAgainst(a,b)?CHARGE_EXTRA*frontage:0,extraB:chargingAgainst(b,a)?CHARGE_EXTRA*frontage:0}:null;
+    const {hitA,hitB}=meleePair(a,b,frontage,Math.floor(elapsed),o);
     const anim=window.ConquerCombatAnim,gore=window.ConquerGore;
     // Both sides retain the opposed-dice exchange. Each figure starts its
     // swing with a personal offset and shows the hit at the opposing thrust.
@@ -476,7 +502,7 @@
       if(!u.engaged) {
         const s=ensure(u,profileKind(u));
         s.energy=Math.min(MAX_E,s.energy+dt*10);
-        if(!u.routing)s.brain=Math.min(MAX_B,s.brain+dt);
+        if(!u.routing&&regimentMorale(u)==null)s.brain=Math.min(MAX_B,s.brain+dt);
       }
       u.engaged=false;
       if(u.routing||u.neutral)attackTimers.delete(u);

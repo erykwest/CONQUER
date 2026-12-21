@@ -1,4 +1,16 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-18 — BATTLE-PUSH · La carica di Coffee Battles, con lo shock (`feature/battle-push`, NON MERGE)
+
+- **Carica** (D-CHARGE-261218, «sì, porta la carica di coffee battles con lo shock»; supera il «nessuno shock all'urto» del 09/12): la carica ha una velocità sua (fanteria 2 U/s, cavalleria 4,4 U/s) e arriva compatta. Al contatto toglie morale secondo il lato colpito, doppio per la cavalleria: una carica di cavalleria sul fianco manda in rotta all'istante. Per un secondo il colpito non infligge perdite e chi carica colpisce di più.
+- **In CAMPAL·IA:** prima rotta a 7,2–7,6 s invece di 13,7; 6–10 impatti di carica e 14–19 cariche frontali annullate per partita; i reggimenti in rotta fuggono ancora compatti.
+
+### 2026-12-16 — BATTLE-PUSH · Morale per reggimento e spinta della linea (`feature/battle-push`, NON MERGE)
+
+- **Morale per reggimento** (D-REG-MORALE-261216, «deve essere per reggimento»): un solo valore per reggimento; i suoi uomini non fuggono mai da soli e il reggimento va in rotta tutto insieme. Lupi, fuorilegge, pattuglie, squadre e capitano tengono il morale personale.
+- **Spinta della linea** («si fai 1»): in mischia chi vince avanza e chi perde cede terreno, ogni reggimento con la sua spinta. Con le costanti attuali è poca: in media 0,04 U/s, 0,3–1,2 U per reggimento prima delle rotte.
+- **Contagio della rotta** attenuato e limitato a un colpo ogni 4 s per reggimento; la guarnigione del mastio non va in rotta; `fleeing` non si salva più.
+- **In CAMPAL·IA:** prima rotta per morale a 13,7 s invece della sola ritirata generale a 46 s; 14–16 rotte e 13–15 raduni in 300 s; il regno chiude con 175–177 uomini invece di 142–144.
+
 ### 2026-12-20 — CROSSBOWMEN · Balestrieri e perforazione dell'armatura (`feature/crossbowmen`)
 
 Nuova unità balestriere: tira più vicino e più lento dell'arciere ma con mira migliore, il dardo vola dritto e toglie un punto di armatura al bersaglio. Figura propria, comportamento da arciere nell'IA di battaglia, torri presidiabili a balestra, scenario BALESTRE nel Layout di prova. ROADMAP e DECISIONS invariati.

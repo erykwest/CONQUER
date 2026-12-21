@@ -13,7 +13,7 @@ function setup(){
   const e=F.createEngine({world,seed:5});
   const ai=A.createBattleAI(e,{archerRange:()=>15});
   const k=K.createCommander(e,ai);
-  world.canRally=r=>ai.canRally(r);
+  world.canRally=r=>ai.canRally(r);world.canRout=r=>k.canRout(r);
   const step=(s,until)=>{for(let t=0,n=Math.round(s/.05);t<n;t++){e.tick(.05);ai.tick(.05);k.tick(.05);if(until&&until())return t*.05}return s};
   return{e,ai,k,step};
 }
@@ -69,8 +69,8 @@ test('reserve: committed when the line is in contact and its morale drops',()=>{
   ai.setDoctrine('blue','commander');k.configure('blue',{doctrine:'defense_depth'});
   step(3);
   assert.equal(k.info('blue').groups.RES,'reserve');assert.equal(ai.info('RES').stance,'hold');
-  // the line touches and its men are shaken (brain read by the engine as morale)
-  for(const r of own)for(const m of r.members)m.stats.brain=60;
+  // the line touches and its regiments are shaken (one morale per regiment)
+  for(const r of own)e.shakeMorale(r.id,.6);
   for(let i=0;i<60;i++){e.tick(.05);own[2].engagedCount=1;ai.tick(.05);k.tick(.05)}
   assert.ok(k.info('blue').reserveIn,'reserve committed: plan '+k.info('blue').plan);
   assert.equal(ai.info('RES').stance,'aggressive');
@@ -102,7 +102,9 @@ test('withdraw: a regiment caught in melee does not step back in order, it flees
   step(1);
   // own[1] is in melee (the rules' engaged flag on its men)
   const stuck=()=>{for(const m of own[1].members)if(!m.defeated)m.engaged=true};
-  kill(own[0],1);kill(own[2],.6);
+  // half the army lost; own[2] (a quarter of its men) is shaken, also by own[1] fleeing nearby,
+  // but does not break
+  kill(own[0],1);kill(own[1],.25);kill(own[2],.25);
   for(let t=0;t<60;t++){stuck();e.tick(.05);ai.tick(.05);k.tick(.05)}
   assert.ok(k.info('blue').withdrawing);
   assert.ok(own[1].routed,'the engaged regiment fled (regiment rout)');
@@ -120,17 +122,20 @@ test('siege defender: never a general withdraw; a lost sector falls back inward;
     {id:'mura',x:30,y:0,r:8,fallback:'cerchia'},{id:'cerchia',x:12,y:0,r:8,fallback:'mastio'},{id:'mastio',x:-6,y:0,r:8,keep:true}]}});
   step(2);
   assert.equal(k.info('blue').sectors.W,'mura');
-  kill(wall,.6);kill(inner,.3);step(2);
+  // 55% lost: below half its men (the sector falls) but its morale does not break
+  kill(wall,.55);kill(inner,.3);step(2);
   let i=k.info('blue');
   assert.ok(!i.withdrawing,'no general withdraw in a siege');
   assert.deepEqual(i.fallen,['mura']);assert.equal(i.sectors.W,'cerchia','wall men fall back to the inner ring');
   step(20);
   assert.ok(Math.hypot(cx(wall)-12,cy(wall))<10,'wall regiment reached the inner ring ('+cx(wall).toFixed(1)+')');
-  kill(inner,.5);kill(wall,.6);step(2);
+  kill(inner,.25);kill(wall,.6);step(2);
   i=k.info('blue');assert.ok(i.fallen.includes('cerchia'),'inner ring lost: '+i.fallen);assert.equal(i.sectors.I,'mastio');
-  const kx=cx(keep);kill(keep,.9);step(10);
+  const kx=cx(keep);kill(keep,.9);
+  let low=1,routedK=false;step(10,()=>{low=Math.min(low,keep.morale);routedK=routedK||keep.routed;return false});
   i=k.info('blue');
   assert.ok(!i.fallen.includes('mastio'),'the keep never falls back');
+  assert.ok(low<=F.MORALE.ROUT&&!routedK,'the keep garrison holds even with its morale broken ('+low.toFixed(2)+')');
   assert.ok(Math.abs(cx(keep)-kx)<3,'keep garrison stays');
   assert.equal(ai.info('K').stance,'defensive');
 });

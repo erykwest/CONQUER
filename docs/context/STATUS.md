@@ -1,4 +1,63 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-18 — BATTLE-PUSH: la carica di Coffee Battles, con lo shock (`feature/battle-push`, NON MERGE)
+
+- **Cosa cambia** (decisione D-CHARGE-261218, che supera il «nessuno shock all'urto» del 09/12):
+  - **Velocità di carica:** fanteria 2 U/s (corsa 1,15), cavalleria 4,4 U/s (marcia 1,5), con accelerazione più forte. La carica non rallenta in fondo e si ferma di colpo al contatto; finché corre, gli uomini restano nei loro posti e la formazione arriva compatta.
+  - **Impatto:** al primo contatto il reggimento colpito perde il 25% del morale × lato (fronte 1, fianco 2, retro 3) × 2 se chi carica è cavalleria, una volta per ordine di carica. Una carica di cavalleria sul fianco manda in rotta all'istante.
+  - **Il secondo dopo:** il colpito è soppresso (−1 al combattimento, non infligge perdite) e chi carica ha due confronti in più per ogni uomo in fronte, in cui solo lui può colpire.
+  - **Due cariche frontali che si incontrano** non danno impatto (regola provvisoria, Coffee Battles non la prevede). La guarnigione del mastio non va in rotta nemmeno per una carica.
+- **CAMPAL·IA, 300 s simulati a 3×, due partite** (confronto con la fase 1 dello stesso ramo, senza carica):
+
+  | | fase 1 | con la carica |
+  |---|---|---|
+  | Prima rotta | 13,7 s | 7,2–7,6 s |
+  | Rotte / raduni | 14–16 / 13–15 | 16–19 / 11–16 |
+  | Impatti di carica | — | 6–10: fanteria 4–6 di fronte, 0–1 sul fianco, 0–3 alle spalle; cavalleria 0–2 sul fianco |
+  | Cariche frontali annullate | — | 14–19 |
+  | Rotte entro 1,5 s da un impatto | — | 2–6 |
+  | Spostamento medio dei reggimenti in mischia | 0,05–0,09 U/s | 0,11–0,13 U/s |
+  | Vivi alla fine (regno / nemico) | 175–177 / 114–118 | 164–172 / 115–120 |
+
+  Le leve del regno, in prima linea, sono ancora le prime a cedere, ora attorno ai 7–12 s. In una partita la cavalleria del regno è finita in rotta prima di caricare: gli impatti di cavalleria variano molto da una partita all'altra.
+- **Fuga:** i reggimenti messi in rotta fuggono ancora compatti, in media a 0,3–0,7 U dal loro centro (cavalleria 1,4) e al massimo a 2,5 U; nessun uomo con la fuga personale.
+- **Test:**
+  - `qa/combat-formation-charge-regression.cjs` (8): impatto frontale, sul fianco, alle spalle e di fanteria, una volta sola, carica ripetuta, cariche che si annullano, mastio, velocità; nelle regole, soppressione e confronti in più;
+  - le altre suite delle formazioni (la prova della cavalleria che aggira ora controlla l'impatto sul fianco e la rotta);
+  - 53 test Node che caricano regole, combattimento e stendardi.
+  - La prova del costo del generale (< 1 ms) fallisce a volte in locale sotto carico, anche su main (1 su 3): è rumore di misura.
+- **Non verificato:** la partita vera oltre CAMPAL·IA. Intensità dello shock, velocità e accelerazioni sono provvisorie.
+
+### 2026-12-16 — BATTLE-PUSH: morale per reggimento e spinta della linea (`feature/battle-push`, NON MERGE)
+
+- **Cosa cambia** (decisione D-REG-MORALE-261216):
+  - **Morale:** ogni reggimento ha un solo morale (`formation-core.js`, `ConquerFormation.MORALE`, provvisorio). Gli uomini dei reggimenti non hanno più un morale proprio e non fuggono da soli; le regole leggono quello del reggimento (`ConquerFormationGame.moraleOf`). Il reggimento va in rotta tutto insieme a 0,12 o meno e si raduna a 0,4. Il raduno non scrive più nello stato delle regole.
+  - **Spinta:** due reggimenti a contatto si spingono (`ConquerFormation.PUSH`). Chi vince la pressione avanza, chi perde cede terreno senza voltarsi, fino a 0,2 U/s; con un ostacolo alle spalle del perdente nessuno si muove. Gli uomini in mischia si spostano con la propria linea.
+  - **Contagio della rotta:** attenuato con la distanza e al massimo una volta ogni 4 s per reggimento. Senza limite, con il morale per reggimento, una catena di rotte faceva crollare tutto l'esercito del regno in un secondo.
+  - **Assedio:** la guarnigione del mastio non va in rotta per morale (veto del generale).
+  - **Salvataggi:** `fleeing` non viene più salvato.
+- **CAMPAL·IA, 300 s simulati a 3×, due partite per versione:**
+
+  | | main `b027a4a3` | ramo |
+  |---|---|---|
+  | Prima rotta | 46 s, per la ritirata generale | 13,7 s, per morale (le leve del regno in prima linea) |
+  | Rotte | 3–4, tutte per ritirata | 14–16, quasi tutte per morale |
+  | Raduni | 1 | 13–15 |
+  | Spostamento medio dei reggimenti in mischia | 0,03–0,04 U/s | 0,05–0,09 U/s |
+  | Uomini vivi alla fine (regno / nemico) | 142–144 / 112–114 | 175–177 / 114–118 |
+  | Morale più basso | 0,91–0,94 | 0 |
+
+- **La spinta da sola (ramo, 60 s):** la linea spinge nel 64% del tempo in mischia, in media a 0,04 U/s, e ogni reggimento si sposta di 0,3–1,2 U prima delle rotte. Le forze sono di solito quasi pari, e i 0,2 U/s pieni arrivano solo con una superiorità netta: la linea si muove, ma poco.
+- **Chi corre via (stessa battaglia, 50–60 s):**
+  - nessun uomo con la fuga personale (`routing`), né su main né sul ramo;
+  - su main il 92% degli uomini che corrono lontano dal nemico appartiene a reggimenti non in rotta, quasi tutti in marcia (`marching`); i due reggimenti in rotta avevano 3 e 9 uomini;
+  - sul ramo l'83% appartiene a reggimenti in rotta, che fuggono compatti (in media 0,5 U dal loro centro, al massimo 2 U); il resto a reggimenti in marcia, in riallineamento o in carica, e 33 su 412 a reggimenti radunati da meno di 5 s;
+  - in CAMPAL la nebbia è accesa (D-FOG-261215): i nemici fuori vista non si disegnano, quindi un gruppo in fuga che passa il bordo della vista può apparire come pochi uomini sparsi.
+- **Test:**
+  - `qa/combat-formation-push-regression.cjs` (8);
+  - le altre suite delle formazioni (combat, ai, commander, game, movement, navigation), aggiornate dove leggevano il morale dei singoli;
+  - 37 test Node che caricano regole e combattimento: tutti verdi.
+- **Non verificato:** la partita vera oltre CAMPAL·IA. Il bilanciamento resta provvisorio.
+
 ### 2026-12-20 — CROSSBOWMEN: balestrieri e armorPiercing (`feature/crossbowmen`, PR 353)
 
 - **CODICE:** `settlement-combat-rules.js`: profilo `crossbow` (kind `archer`; gittata 13, mira 3, armatura 1, ricarica media 14/3 s, `armorPiercing` 1, `trajectory:'flat'`); `rangedProfile` (profilo di tiro del tiratore, del suo proprietario o dell'arciere) e `armorAgainst` (armatura meno perforazione, mai sotto 0) al posto del profilo fisso dell'arciere. `settlement-combat-render.js`: il dardo vola dritto. `settlement-population-figures.js`: figura `crossbowman` (balestra di traverso, mani); `settlement-combat-anim.js`, `-appearance.js`, `settlement-gore.js`, `settlement-lod.js`: tipo `crossbowman`. `formation-ai.js`: gittata per reggimento. `settlement-combat.js` + `settlement-population-garrisons.js`: `tower.archerProfile='crossbow'` (postazioni di torre a balestra). `dev-campal-battle.js`: scenario `BALESTRE` (CAMPAL invariato). Asset Lab: Militari, 8 viste, caduti. Codex: `content/codex/Balestriere.md`.

@@ -1,4 +1,18 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-16 — BATTLE-PUSH · Morale per reggimento e spinta della linea
+
+- [x] Un solo morale per reggimento (D-REG-MORALE-261216, «deve essere per reggimento»): gli uomini nei reggimenti non hanno più un morale proprio e non fuggono da soli; il reggimento va in rotta tutto insieme.
+- [x] Spinta della linea in mischia («si fai 1»): chi vince la pressione avanza, chi perde cede terreno senza voltarsi; ogni coppia di reggimenti ha la sua spinta e la linea si piega.
+- [x] Contagio della rotta attenuato con la distanza e al massimo una volta ogni 4 s per reggimento (prima, con il morale per reggimento, una catena di rotte faceva crollare un esercito in un secondo).
+- [x] Mastio d'assedio: la guarnigione non va mai in rotta per morale.
+- [x] `fleeing` non più salvato (lasciava l'uomo in fuga dopo il caricamento).
+- [ ] Bilanciare in partita le costanti provvisorie (`ConquerFormation.MORALE`, `PUSH`, contagio).
+- [ ] Mostrare il morale del reggimento nel pannello del combattimento (oggi la «B» del soldato selezionato è il suo `brain`, che per gli uomini nei reggimenti non cambia più).
+- [ ] Fase 2: l'IA fa arretrare un reggimento quando il nemico è superiore (rapporto di forze locale, fianco scoperto).
+- [x] Fase 3: carica di Coffee Battles con lo shock (D-CHARGE-261218, «sì, porta la carica di coffee battles con lo shock»): velocità di carica propria, impatto sul morale per lato e per cavalleria, un secondo di soppressione e colpi in più per chi carica.
+- [ ] Bilanciare lo shock della carica in partita (oggi una carica di cavalleria sul fianco manda in rotta all'istante, come in Coffee Battles) e decidere se picche e quadrati debbano resistere alla cavalleria (Coffee Battles non lo prevede).
+- [ ] Impatto della carica anche sulle unità fuori dai reggimenti (fuorilegge, lupi, squadre): oggi solo tra reggimenti.
+
 ## 2026-12-20 — CROSSBOWMEN · Balestrieri (P0 dal catalogo unità di Coffee Battles)
 
 - [x] Profilo balestriere e `armorPiercing`; dardo dritto; figura; gittata per reggimento nell'IA; torri a balestra; scenario BALESTRE.
