@@ -13,6 +13,12 @@
 - [ ] Bilanciare lo shock della carica in partita (oggi una carica di cavalleria sul fianco manda in rotta all'istante, come in Coffee Battles) e decidere se picche e quadrati debbano resistere alla cavalleria (Coffee Battles non lo prevede).
 - [ ] Impatto della carica anche sulle unità fuori dai reggimenti (fuorilegge, lupi, squadre): oggi solo tra reggimenti.
 
+## 2026-12-20 — CROSSBOWMEN · Balestrieri (P0 dal catalogo unità di Coffee Battles)
+
+- [x] Profilo balestriere e `armorPiercing`; dardo dritto; figura; gittata per reggimento nell'IA; torri a balestra; scenario BALESTRE.
+- [ ] Come si recluta/assegna un balestriere nel gioco (ruolo nelle coorti, scelta arco/balestra per torre nel Builder: S-11).
+- [ ] P2 `forestBlocked` per le unità montate; P3 cavalleria leggera e fanteria leggera con giavellotti (giocabili o solo nemici IA: da decidere).
+
 ## 2026-12-20 — CONTEXT-SYNC · Manutenzione della piramide
 **FATTO sul branch `docs/context-pyramid-sync-261220`.**
 - [x] Registri deduplicati e marcature di merge aggiornate.

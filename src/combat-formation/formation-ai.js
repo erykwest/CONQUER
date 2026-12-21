@@ -45,7 +45,11 @@
     const doctrine={};             // side -> 'attack' | 'defend' (absent: the player commands)
     const log=[];
     let time=0,armyT=0,serial=0;
-    const range=opts.archerRange||(()=>W.ConquerCombatRules?.PROFILES?.archer?.range||15);
+    // Reach of a shooting regiment: its own men's ranged profile (crossbowmen 13, bowmen 15).
+    const range=opts.archerRange||(r=>{
+      const R=W.ConquerCombatRules,m=r?.members?.[0];
+      return (m&&R?.rangedProfile?R.rangedProfile(m):R?.PROFILES?.archer)?.range||15;
+    });
 
     function rec(r){
       let a=recs.get(r.id);
@@ -208,14 +212,14 @@
         const meleeNear=nearest(r,enemies(r),o=>!o.routed&&o.unitClass!=='archer');
         if(a.stance!=='hold'&&meleeNear&&meleeNear.d<CFG.ELUSIVE_U){fallBack(r,a,meleeNear.reg);return}
         const shoot=nearest(r,enemies(r),o=>!o.routed);
-        const inRange=x=>!!x&&Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range()-.5;
+        const inRange=x=>!!x&&Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range(r)-.5;
         const aimAt=found.locked?t:shoot?.reg;
         if(inRange(aimAt)&&(a.fireAtWill||found.locked)){
           if(r.phaseCount&&a.phase==='approach')engine.orderStop(r.id);
           a.phase='shoot';a.targetId=aimAt.id;face(r,aimAt);return;
         }
         if((a.stance==='aggressive'||found.locked)&&voluntary){
-          const to=aimAt||t;approach(r,a,to,Math.max(1,range()-size(r)-size(to)-3));return;
+          const to=aimAt||t;approach(r,a,to,Math.max(1,range(r)-size(r)-size(to)-3));return;
         }
         halt(r,a);return;
       }

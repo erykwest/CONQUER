@@ -1058,7 +1058,45 @@ function drawSoldierFixedHands(type,base,bodyW,bodyH,bodyY,scale){
   else if(type==='archer'){
     const bx=base.x+bodyW*.62,by=bodyY-bodyH*.04,r=5.3*scale;
     drawFigureHand(bx+r,by,scale);drawFigureHand(bx-r*.18,by,scale);
-  }
+  }else if(type==='crossbowman')drawCrossbowHands(base,bodyW,bodyH,bodyY,scale);
+}
+// Crossbow (CROSSBOWMAN, 18/12/2026): held across the body at the chest, the butt by the right
+// hand (screen left, at the waist), the steel prod at the front end on screen right; string drawn
+// back to the nut, a bolt on the tiller. One geometry for the still and the combat figure.
+function crossbowGeometry(base,bodyW,bodyH,bodyY,scale){
+  const butt={x:base.x-bodyW*.50,y:bodyY+bodyH*.20},tip={x:base.x+bodyW*1.05,y:bodyY-bodyH*.20};
+  const dx=tip.x-butt.x,dy=tip.y-butt.y,len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
+  const at=k=>({x:butt.x+dx*k,y:butt.y+dy*k});
+  return{butt,tip,ux,uy,nx,ny,at,half:3.6*scale};
+}
+function drawCrossbow(base,bodyW,bodyH,bodyY,scale){
+  const c=crossbowGeometry(base,bodyW,bodyH,bodyY,scale),prod=c.at(.9),nut=c.at(.52);
+  const a={x:prod.x+c.nx*c.half-c.ux*.9*scale,y:prod.y+c.ny*c.half-c.uy*.9*scale};
+  const b={x:prod.x-c.nx*c.half-c.ux*.9*scale,y:prod.y-c.ny*c.half-c.uy*.9*scale};
+  ctx.save();ctx.lineCap='round';
+  // string, from the prod's tips back to the nut
+  ctx.strokeStyle='#d9cfb6';ctx.lineWidth=Math.max(.5,.45*scale);
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(nut.x,nut.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  // tiller (stock), dark wood, wider at the butt
+  ctx.strokeStyle='#5f4329';ctx.lineWidth=Math.max(1.1,1.45*scale);
+  ctx.beginPath();ctx.moveTo(c.butt.x,c.butt.y);ctx.lineTo(c.tip.x,c.tip.y);ctx.stroke();
+  ctx.lineWidth=Math.max(1.4,2*scale);
+  ctx.beginPath();ctx.moveTo(c.butt.x,c.butt.y);const k=c.at(.18);ctx.lineTo(k.x,k.y);ctx.stroke();
+  // steel prod, bowed forward
+  ctx.strokeStyle='#8f9497';ctx.lineWidth=Math.max(.9,1.05*scale);
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(prod.x+c.ux*1.6*scale,prod.y+c.uy*1.6*scale,b.x,b.y);ctx.stroke();
+  // bolt on the tiller, iron head past the prod
+  const bt=c.at(.5),bh=c.at(.98);
+  ctx.strokeStyle='#b39a6e';ctx.lineWidth=Math.max(.5,.5*scale);
+  ctx.beginPath();ctx.moveTo(bt.x-c.nx*.5*scale,bt.y-c.ny*.5*scale);ctx.lineTo(bh.x-c.nx*.5*scale,bh.y-c.ny*.5*scale);ctx.stroke();
+  // stirrup at the nose
+  ctx.strokeStyle='#6d7174';ctx.lineWidth=Math.max(.5,.55*scale);
+  ctx.beginPath();ctx.arc(c.tip.x+c.ux*.45*scale,c.tip.y+c.uy*.45*scale,.6*scale,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+}
+function drawCrossbowHands(base,bodyW,bodyH,bodyY,scale){
+  const c=crossbowGeometry(base,bodyW,bodyH,bodyY,scale),rear=c.at(.12),front=c.at(.62);
+  drawFigureHand(rear.x,rear.y,scale);drawFigureHand(front.x+c.nx*.4*scale,front.y+c.ny*.4*scale,scale);
 }
 // The spear hand closes on the shaft at the waist: a point of the shaft drawn from (x,gy) up
 // to (x+scale, tipY) (the shaft leans out from the right hand), at height y in the shaft's own
@@ -1120,6 +1158,8 @@ function drawSoldierFigureUnmasked(p,z,type,id,phase=0,liveryOverride=null,posed
       ctx.lineTo(bx-r*.18,by);
       ctx.lineTo(bx+Math.cos(Math.PI*.55)*r,by+Math.sin(Math.PI*.55)*r);ctx.stroke();
     });
+  }else if(type==='crossbowman'){
+    add(bodyW*.3,bodyW*.18,()=>drawCrossbow(base,bodyW,bodyH,bodyY,scale));
   }else if(type==='axeman'){
     add(0,bodyW*.1,()=>drawAxeAndRoundShield(base,scale,bodyW,bodyH,bodyY,top,null));
   }else if(type!=='unarmed'){
@@ -1134,7 +1174,7 @@ function drawSoldierFigureUnmasked(p,z,type,id,phase=0,liveryOverride=null,posed
       drawFigureHand(base.x-bodyW*.40,bodyY+bodyH*.13,scale);   // sword hand on the grip (right hand, screen left)
     });
   }
-  const fixedHand={spearman:bodyW*.52,herald:-bodyW*.55,archer:bodyW*.62}[type];
+  const fixedHand={spearman:bodyW*.52,herald:-bodyW*.55,archer:bodyW*.62,crossbowman:bodyW*.3}[type];
   if(fixedHand!==undefined)add(fixedHand,bodyW*.12,()=>drawSoldierFixedHands(type,base,bodyW,bodyH,bodyY,scale));
   if(type==='unarmed'&&!posed)for(const side of[-1,1])add(side*bodyW*.52,0,()=>drawFigureHand(base.x+side*(bodyW*.52+.1*scale),bodyY+bodyH*.2,scale));
   const drawGear=front=>{for(const p of gear)if((footDepth(t,p.lx,p.lz)>=0)===front)withFootCard(ctx,t,base.x,p.lz,p.draw)};

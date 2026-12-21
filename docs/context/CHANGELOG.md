@@ -11,6 +11,10 @@
 - **Contagio della rotta** attenuato e limitato a un colpo ogni 4 s per reggimento; la guarnigione del mastio non va in rotta; `fleeing` non si salva più.
 - **In CAMPAL·IA:** prima rotta per morale a 13,7 s invece della sola ritirata generale a 46 s; 14–16 rotte e 13–15 raduni in 300 s; il regno chiude con 175–177 uomini invece di 142–144.
 
+### 2026-12-20 — CROSSBOWMEN · Balestrieri e perforazione dell'armatura (`feature/crossbowmen`)
+
+Nuova unità balestriere: tira più vicino e più lento dell'arciere ma con mira migliore, il dardo vola dritto e toglie un punto di armatura al bersaglio. Figura propria, comportamento da arciere nell'IA di battaglia, torri presidiabili a balestra, scenario BALESTRE nel Layout di prova. ROADMAP e DECISIONS invariati.
+
 ### 2026-12-20 — CONTEXT-SYNC · Registri riuniti, merge aggiornati, controllo strutturale in CI (`docs/context-pyramid-sync-261220`)
 
 STATUS, BACKLOG e CHANGELOG non sono più duplicati (errore del merge #327); le voci «NON MERGE» già integrate citano la PR di merge; README e ROADMAP segnalano lo stato al 20/12 senza cambiare priorità. Il workflow verifica ora anche struttura e link della piramide. DECISIONS invariato.
