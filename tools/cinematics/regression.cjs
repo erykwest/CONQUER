@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),{radial,seatGate}=require('./layout.cjs'),plan=require('./shots.json');
+const a=radial();assert.deepEqual(a,radial());assert(a.houses.length>=20);assert(a.roads.length>=90);
+for(let i=0;i<a.houses.length;i++)for(let j=i+1;j<a.houses.length;j++)assert(Math.hypot(a.houses[i].x-a.houses[j].x,a.houses[i].y-a.houses[j].y)>=2.05);
+const gate={id:'gt',x:100,y:101,w:2.4,h:1.6,angle:-Math.PI/2};
+const west=seatGate({id:'w',a:{x:90.2,y:101},b:{x:98.8,y:101},bSnap:'gt'},gate);
+const east=seatGate({id:'e',a:{x:101.2,y:101},b:{x:109.8,y:101},aSnap:'gt'},gate);
+assert(west.b.x>99.2&&west.b.x<100);assert(east.a.x<100.8&&east.a.x>100);assert.equal(west.bSnap,'gt');assert.equal(east.aSnap,'gt');
+assert.equal(plan.fps,24);assert.equal(plan.totalFrames,576);assert.equal(plan.shots.reduce((n,s)=>n+s.frames,0),474);
+assert(!['sea','port'].includes(plan.shots[0].id));assert(plan.shots.every(s=>s.frames>=24&&s.a.length===5&&s.b.length===5));
+for(const phase of ['trebuchet','ram','tower','ladder'])assert(plan.shots.some(s=>s.phase===phase));
+console.log('PASS cinematic layout and timeline');
