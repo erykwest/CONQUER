@@ -312,3 +312,4 @@ node qa/context-guard-regression.cjs
 - Carri (1,5×) definiti ma non usati: nessun convoglio in v1.
 - Allarme emesso subito, senza messaggero simulato.
 - Valori di bilanciamento non tarati.
+- Balestrieri (`crossbowman`, profilo `crossbow`, scenario DEV «Balestre», #353) non sono ancora un ruolo di campagna: il test di allineamento confronta solo l'elenco `GROUPS` standard di CAMPAL.
