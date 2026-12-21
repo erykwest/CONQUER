@@ -62,7 +62,7 @@
   // for going down at most once every HORSE_GAP_S, and ridden over (trampled) at most TRAMPLES times
   // while down, the fall included. Provisional.
   const BREAK=Object.freeze({FRONT_U:1.6,THROUGH_U:1.5,TIME_S:4,SLOW:Object.freeze({front:.7,flank:.85,rear:.9}),
-    KNOCK_SLOW:.95,SHOVE_SLOW:.99,MIN_V:1,KNOCK:Object.freeze({front:.45,flank:.7,rear:.7}),DOWN_S:Object.freeze([2,4]),
+    KNOCK_SLOW:.95,SHOVE_SLOW:.99,MIN_V:1,KNOCK:Object.freeze({front:.6,flank:.85,rear:.85}),DOWN_S:Object.freeze([2,4]),
     THROW_U:.3,DISORDER_S:Object.freeze({front:5,flank:7,rear:7}),DISORDER_PACE:.35,DISORDER_PUSH:.4,
     PASS_RADIUS:.45,BRACE_MIN_MORALE:.35,BRACE_COUNTER:.5,RUNOUT_U:3,TRAMPLES:2,HORSE_GAP_S:1});
   const PRESETS=Object.freeze({
