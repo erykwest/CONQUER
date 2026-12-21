@@ -75,6 +75,10 @@ Gli stendardi volano dal lato sottovento del vento della mappa, come le bandiere
 - **Strumenti di misura:** in `qa/perf/`, fuori dalla CI.
 - **Documenti:** ROADMAP invariata; DECISIONS con due voci nuove (D-FOG-261215 e D-GPU-COMPUTE-261215, entrambe decise).
 
+### 2026-12-15 — CAMPAIGN-01 · Motore di campagna P2-a (`feature/campaign-engine`, #334, NON MERGE)
+
+Primo pezzo del PRD #333 (P2 WORLD): il motore di campagna puro e deterministico `march/campaign-engine.js`, evoluzione di MARCH con lo skeleton V0 invariato, con lo scenario dati «La Valle del Guado» in `march/campaign-scenarios.js`. Arruolamento da scorte e popolazione, marcia a punti con i rapporti D-WORLD-SPEED, vitto, fame e logoramento con RNG nello stato, allarme per invasione distinta, arresto al contatto (scontri in #335), vittoria quando una fazione resta senza insediamenti, `serialize`/`restore` versionati. Dopo la revisione: movimento in due passi indipendente dall'ordine degli eserciti (niente scontri fantasma), limiti di grandezza per override, uomini e scorte, test rafforzati con verifica a mutazioni. Nuova regressione `qa/campaign-regression.cjs` e workflow `campaign-regression.yml`; specifica in `docs/campaign.md`. ROADMAP e DECISIONS aggiornate (D-CAMPAIGN-261215).
+
 ### 2026-12-15 — BATTLE-AI · IA di battaglia, generale e comandi dei reggimenti (`feature/battle-ai`, PR 331, MERGE PR #331 il 15/12)
 
 IA di reparto portata da COFFEE_BATTLES (attitudini, bersaglio fisso, carica, inseguimento, morale di reggimento e panico), generale IA (dottrine, ali/centro/riserva, ritirata generale al 50%, assedio per settori), nebbia di guerra (reggimenti 25 U, generale 45 U), ritirata dalla mischia come fuga con vantaggio di chi insegue nelle regole, layout di prova CAMPAL·IA, barra comandi a icone in basso a sinistra. DECISIONS aggiornate nelle note di STATUS del combattimento; ROADMAP invariata.

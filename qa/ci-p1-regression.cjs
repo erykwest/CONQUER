@@ -6,7 +6,7 @@ const dir=path.join(root,'.github/workflows');
 const workflows=fs.readdirSync(dir).filter(x=>x.endsWith('.yml')).sort();
 // Inventory: the named owners must survive; new workflows may be added freely
 // (each one is still held to the per-workflow contracts below).
-const inventory=['asset-lab-regression.yml','builder-menu-regression.yml','camp-regression.yml','cans-regression.yml',
+const inventory=['asset-lab-regression.yml','builder-menu-regression.yml','camp-regression.yml','campaign-regression.yml','cans-regression.yml',
  'circle-regression.yml','codex-wiki.yml','combat-regression.yml','construction-props-regression.yml','context-governance.yml',
  'converge-regression.yml','crime-regression.yml','cutaway-floors-regression.yml','earthworks-regression.yml',
  'economy-flows-regression.yml','gate-six-sockets-regression.yml','main-fixes-regression.yml','march-regression.yml',

@@ -63,6 +63,18 @@ Questi sono **rapporti di velocità strategica**: non stabiliscono né una dista
 - **assault-resolved(victory)** non cambia owner; **fief-annexed** è un comando esplicito successivo.
 - Persistenza e velocità del mondo condivise, inclusa simulazione fuori vista; il layer MARCH legge e invia ordini, non ricrea l'economia.
 
+## Evoluzione P2: motore di campagna (15/12/2026)
+
+Lo skeleton descritto sopra resta il **prototipo V0, invariato** (`march/engine.js`, `march/ui.js`, `qa/march-regression.cjs`). Il contratto proposto prende forma nel nuovo **motore di campagna** `march/campaign-engine.js` (P2-a, issue #334, PRD #333), su branch `feature/campaign-engine`, non in main:
+
+- la *Company* diventa l'**esercito** (fazione, regione, reggimenti, provviste, morale, ordine); i feudi `player|enemy` diventano **insediamenti** con `factionId`, guarnigione e scorte;
+- marcia fra regioni a punti interi con i rapporti di velocità di questa pagina: applicati fanteria 1× e cavalleria 2× (l'esercito va al passo del più lento); carri 1,5× definiti ma non usati (nessun convoglio), messaggeri non simulati;
+- un allarme `region-invaded` per **invasione distinta**, emesso subito (messaggero non ancora simulato);
+- conquista sempre **volontaria**: il proprietario cambia solo con il seam `transferSettlement`, che chiamerà l'annessione di #336;
+- `movement-arrived` già emesso; `raid-resolved`, `siege-started`, `assault-resolved`, `operation-withdrawn` e `fief-annexed` restano nomi riservati a #336.
+
+Specifica completa, API, scenario e limiti: [campaign.md](campaign.md).
+
 ## Criteri di accettazione per la V1 integrata
 
 - Feudo danneggiato e saccheggiato conserva scorte e integrità nel Builder dopo ritirata.
