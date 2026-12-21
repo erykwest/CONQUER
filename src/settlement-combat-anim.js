@@ -27,6 +27,19 @@
     const s=entry(u);
     if(s.diedAt!==null)return;
     s.diedAt=now()+delay;if(foe)s.foe=foe;mark(s.diedAt+LAST);
+    // killed while knocked down (trampled): he is already on the ground
+    s.downAtDeath=u.knockT>0;
+  }
+  // Knocked down by a horse (cavalry breakthrough, decision 21/12/2026): the body falls away from
+  // the rider, lies, then gets up. The pose follows the unit's own knockT / knockDur (combat time,
+  // set by the formation engine), not this clock, so it keeps pace with the battle at any speed.
+  const KNOCK_FALL=.35,KNOCK_RISE=.6;
+  function knock(u,rider=null){const s=entry(u);if(rider)s.foe=rider;mark(now()+8)}
+  const easeOut=f=>1-Math.pow(1-Math.min(1,Math.max(0,f)),3);
+  function knockFall(u){
+    const left=u.knockT,dur=u.knockDur;if(!(left>0&&dur>0))return 0;
+    const since=dur-left;
+    return since<KNOCK_FALL?easeOut(since/KNOCK_FALL):left<KNOCK_RISE?easeOut(left/KNOCK_RISE):1;
   }
   function dying(u){const s=state.get(u);return !!s&&s.diedAt!==null&&now()<s.diedAt+LAST}
   const active=()=>now()<lastEventEnd;
@@ -47,14 +60,16 @@
     }
     const out={dirX,dirY,attack:0,flash:0,ready:u.engaged?1:0,bob:0,fall:0,alpha:1,blood:0,spray:0};
     if(u.engaged)out.bob=Math.sin(t*7+index*1.7);
-    if(!s)return out;
+    if(!s){if(u.knockT>0){out.fall=knockFall(u);out.ready=out.bob=0}return out}
     out.attack=attackCurve((t-s.strikeAt-index*STAGGER)/STRIKE);
     const h=(t-s.hurtAt)/HURT;
     if(h>=0&&h<1)out.flash=1-h;
+    // knocked down (alive): on the ground, no guard, no blow, no blood
+    if(u.knockT>0&&s.diedAt===null){out.fall=knockFall(u);out.attack=out.ready=out.bob=0}
     if(s.diedAt!==null){
       const d=t-s.diedAt-index*STAGGER*.6;
       if(d>0){
-        const f=Math.min(1,d/FALL);
+        const f=s.downAtDeath?1:Math.min(1,d/FALL);
         out.fall=1-Math.pow(1-f,3);
         out.alpha=d<FADE_FROM?1:Math.max(0,1-(d-FADE_FROM)/(GONE-FADE_FROM));
         out.attack=out.ready=out.bob=0;
@@ -647,7 +662,7 @@
     ctx.restore();
   }
   function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
-  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,perf,
+  window.ConquerCombatAnim={strike,hurt,fall,knock,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,perf,
     _tileForTest:(type,livery,pose,view,dying=false)=>poseTile(type,livery,pose,view,dying),
     zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
     setClock(t){clockOverride=Number.isFinite(t)?t:null},_setTier2PaintsForTest(n){TIER2_PAINTS_PER_FRAME=Math.max(0,n|0)},_setFallenCardsForTest(on){fallenCards=!!on},_setFallCardsForTest(on){fallCards=!!on},

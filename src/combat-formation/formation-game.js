@@ -89,13 +89,16 @@
     for(const u of units){u.target=null;u.path=null;u.autoFoe=null}
     let cx=0,cy=0;for(const u of units){cx+=u.x;cy+=u.y}cx/=units.length;cy/=units.length;
     const h=Number.isFinite(o.heading)?o.heading:(units[0].facing??0);
-    const r=E.addRegiment({...o,id:o.id||('reg-'+(serial++)),members:units,unitClass:[...kinds][0],formation:o.formation||'block',frontage:o.frontage||0,heading:h,side:units[0].faction||'realm'});
+    // pikemen with shields (the 'pikeman' figure: troop role 'infantry') brace against cavalry: a
+    // charge on their front stops dead (decision 21/12/2026, ConquerFormation.BREAK)
+    const brace=o.brace??(units.every(u=>(W.ConquerCombatAppearance?.typeOf?.(u,null)??(u.troopRole==='infantry'?'pikeman':null))==='pikeman')?1:0);
+    const r=E.addRegiment({...o,id:o.id||('reg-'+(serial++)),members:units,unitClass:[...kinds][0],formation:o.formation||'block',frontage:o.frontage||0,heading:h,side:units[0].faction||'realm',brace});
     r.standardBearerId=o.standardBearerId||units[0].id;
     for(const u of units)u.standardBearer=u.id===r.standardBearerId;
     return{ok:true,id:r.id,size:units.length};
   }
   // A man leaving a regiment (disband, regiment dropped, session reset) loses its transient flags.
-  function release(r){for(const m of r.members){m.formationHold=false;m.standardBearer=false;m.formationMoving=false;m.fleeing=false}}
+  function release(r){for(const m of r.members){m.formationHold=false;m.standardBearer=false;m.formationMoving=false;m.fleeing=false;m.knockT=0;m.knockDur=0;m.mountedWeapon=null}}
   function disband(id){
     const E=engine;if(!E)return false;
     const r=E.get(id);if(!r)return false;
@@ -132,6 +135,13 @@
     }
     // true only when a soldier actually moved (keeps fog/visibility refresh as before)
     const moved=E.tick(dt)===true;
+    // cavalry breakthrough (BREAK): a man a horse knocks down falls (the pose follows his knockT)
+    // and is trampled, as is a man ridden over while he is down: the damage is the rules'
+    const R=W.ConquerCombatRules,A=W.ConquerCombatAnim;
+    for(const ev of E.events){
+      if(ev.type==='knock'){A?.knock?.(ev.unit,ev.by);R?.trample?.(ev.by,ev.unit)}
+      else if(ev.type==='trample')R?.trample?.(ev.by,ev.unit);
+    }
     // stances, targets, charges and regiment morale read this tick's rout/rally events
     if(ai)ai.tick(dt);
     if(commander)commander.tick(dt);
@@ -139,7 +149,11 @@
       let bearer=r.members.find(m=>m.id===r.standardBearerId&&!m.defeated&&!(m.stats&&m.stats.hp<=0));
       if(!bearer)bearer=r.members.find(m=>!m.defeated&&!(m.stats&&m.stats.hp<=0));
       r.standardBearerId=bearer?.id||null;
+      // knights standing in a melee have drawn their swords; charging, breaking in or riding off they
+      // carry the lance (decision 21/12/2026 «cambio arma ... da lancia a spada quando ferma sul posto»)
+      const sword=r.unitClass==='cavalry'&&r.state==='engaged'&&!r.phaseCount&&!r.breaking?'sword':null;
       for(let i=0;i<r.members.length;i++){
+        if(r.unitClass==='cavalry')r.members[i].mountedWeapon=sword;
         const m=r.members[i];m.standardBearer=m===bearer;
         // a routed regiment's men are fleeing: the rules let pursuers strike them (no return blows)
         m.fleeing=r.routed&&!m.defeated;

@@ -222,6 +222,9 @@
   // CHARGE_EXTRA x frontage extra contests in which only he can land a blow.
   const CHARGE_EXTRA=2;
   const chargeSuppressed=u=>!!window.ConquerFormationGame?.suppressedOf?.(u);
+  // Knocked down by a horse (cavalry breakthrough, decision 21/12/2026): the formation engine sets
+  // knockT (seconds left on the ground). Down, a man fights at -1 and lands no blow, as suppressed.
+  const downed=u=>u.knockT>0;
   const chargingAgainst=(a,b)=>!!window.ConquerFormationGame?.chargingAgainst?.(a,b);
   function effectiveCombat(u){
     const v=ensure(u,profileKind(u));
@@ -229,8 +232,8 @@
     if(morale<=0)return 0;
     // Exhausted (no energy left) fights worse, but still fights: at 0 both
     // sides of a long melee could no longer hit and stood locked forever.
-    // Suppressed (the second after his regiment took a charge impact): -1 (Coffee Battles).
-    const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)?1:0));
+    // Suppressed (the second after his regiment took a charge impact, or down under a horse): -1.
+    const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)||downed(u)?1:0));
     if(base===0)return 0;
     return v.energy<=0?Math.max(1,base-1):base;
   }
@@ -449,12 +452,28 @@
       if(attackReady(a,dt,pursuitTimers))pursuitStrike(a,best);
     }
   }
+  // Trampled (cavalry breakthrough, decision 21/12/2026 «si anche calpestamento»): a man a horse
+  // knocks down, or rides over while he is down (event 'knock' / 'trample' of the formation engine,
+  // handed over by formation-game.js). One die: it lands on die + the rider's combat >= 5 + the man's
+  // armour (a natural 6 always) and takes TRAMPLE_DMG hp, twice that on a natural 6.
+  const TRAMPLE_DMG=4;
+  function trample(rider,victim){
+    if(!rider||!living(victim)||victim.defeated)return 0;
+    const v=ensure(victim,profileKind(victim)),die=roll(),c=Math.max(1,effectiveCombat(rider));
+    if(!(die===6||die+c>=5+(v.armor||0)))return 0;
+    const dmg=TRAMPLE_DMG*(die===6?2:1);
+    applyDamage(victim,dmg,rider);
+    window.ConquerCombatAnim?.hurt(victim,0);
+    window.ConquerGore?.hit(victim,'melee',rider,0);
+    if(victim.defeated)fallen(victim,0,rider);
+    return dmg;
+  }
   // One melee exchange between a defender a and an enemy b (dice, damage, animation).
   function exchange(a,b){
     const frontage=Math.max(1,Math.min(PROFILES[profileKind(a)].front,PROFILES[profileKind(b)].front));
     // the second after a charge impact (Coffee Battles): the suppressed side lands nothing, the
     // charger gets CHARGE_EXTRA x frontage further contests of his own
-    const sa=chargeSuppressed(a),sb=chargeSuppressed(b);
+    const sa=chargeSuppressed(a)||downed(a),sb=chargeSuppressed(b)||downed(b);
     const o=sa||sb||chargingAgainst(a,b)||chargingAgainst(b,a)?{canA:!sa,canB:!sb,
       extraA:chargingAgainst(a,b)?CHARGE_EXTRA*frontage:0,extraB:chargingAgainst(b,a)?CHARGE_EXTRA*frontage:0}:null;
     const {hitA,hitB}=meleePair(a,b,frontage,Math.floor(elapsed),o);
@@ -549,7 +568,7 @@
     for(let i=meleeFlashes.length-1;i>=0;i--)if(elapsed>meleeFlashes[i].at+.65)meleeFlashes.splice(i,1);
     for(let i=stones.length-1;i>=0;i--)if(elapsed>stones[i].start+stones[i].duration+.25)stones.splice(i,1);
   }
-  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,
+  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,trample,TRAMPLE_DMG,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
     get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};

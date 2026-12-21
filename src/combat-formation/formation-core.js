@@ -45,6 +45,26 @@
   // regiment that is itself charging the attacker and is met head-on takes no impact (provisional:
   // Coffee Battles has no rule for two charges meeting).
   const CHARGE=Object.freeze({HIT:.25,SIDE:Object.freeze({front:1,flank:2,rear:3}),CAV_SHOCK:2,WINDOW_S:1,EXTRA_PER_FRONT:2});
+  // Cavalry breakthrough (decision 21/12/2026 «uomini buttati a terra e fronte scompaginato», «si
+  // anche calpestamento»; supersedes the dead stop of D-CHARGE-261218 for cavalry). A cavalry charge
+  // that hits does not stop on the first rank: it rides FRONT_U into an unbraced front, and through
+  // a flank or rear (or another cavalry charge met head-on) out THROUGH_U past the far side, slowing
+  // by SLOW on the impact and by KNOCK_SLOW / SHOVE_SLOW for every man in its lanes. Each man a horse
+  // runs into goes down (KNOCK x side x speed / charge speed) for DOWN_S seconds, thrown THROW_U, or
+  // is shoved aside; the rules trample the men it rides over (events 'knock' / 'trample'). The
+  // regiment hit is disordered for DISORDER_S: its men re-form at DISORDER_PACE of a walk and it
+  // shoves at 1 - DISORDER_PUSH. A braced pike front (opts.brace: pikemen with shields, decision
+  // 21/12/2026 «la capacità di arrestare le cariche di cavalleria diventa il punto di forza del fronte
+  // dei picchieri») hit in front stops the charge dead: no shock on the pikes, the riders lose
+  // BRACE_COUNTER x HIT x CAV_SHOCK of their morale and are suppressed, and the pikes get the
+  // one-second charge window on them. Two cavalry regiments riding through each other collide at
+  // PASS_RADIUS of their size. Out of contact at the end, the riders run on RUNOUT_U. A man is rolled
+  // for going down at most once every HORSE_GAP_S, and ridden over (trampled) at most TRAMPLES times
+  // while down, the fall included. Provisional.
+  const BREAK=Object.freeze({FRONT_U:1.6,THROUGH_U:1.5,TIME_S:4,SLOW:Object.freeze({front:.7,flank:.85,rear:.9}),
+    KNOCK_SLOW:.95,SHOVE_SLOW:.99,MIN_V:1,KNOCK:Object.freeze({front:.45,flank:.7,rear:.7}),DOWN_S:Object.freeze([2,4]),
+    THROW_U:.3,DISORDER_S:Object.freeze({front:5,flank:7,rear:7}),DISORDER_PACE:.35,DISORDER_PUSH:.4,
+    PASS_RADIUS:.45,BRACE_MIN_MORALE:.35,BRACE_COUNTER:.5,RUNOUT_U:3,TRAMPLES:2,HORSE_GAP_S:1});
   const PRESETS=Object.freeze({
     shieldWall:Object.freeze({type:'block',depth:8,spacing:1.0}),
     allOutCharge:Object.freeze({type:'block',depth:4,spacing:1.35}),
@@ -205,6 +225,10 @@
     // charge impact (CHARGE): regiments already hit by this charge order, the charger's window of
     // extra contests against chargeHit, and this regiment's own suppression
     this.impactOn=new Set();this.inContact=false;this.chargeT=0;this.chargeHit=new Set();this.suppressT=0;
+    // breakthrough (BREAK): riding into / through the regiments hit, the speed it still has, how
+    // long it may last; disorder of this regiment when it is the one broken into; pike brace (0..1);
+    // disengaging (orderDisengage: the men break contact and ride off)
+    this.breaking=false;this.breakT=0;this.breakV=0;this.breakSide=null;this.disorderT=0;this.downAny=false;this.brace=clamp(Number(opts.brace)||0,0,1);this.disengaging=false;
     this.radius=opts.radius??cls.radius;
     this.sx=opts.spacing?.x??cls.sx;this.sy=opts.spacing?.y??cls.sy;
     this.type=TYPES.includes(opts.formation)?opts.formation:'block';
@@ -215,6 +239,8 @@
     this.memberAt=new Int32Array(n);      // slot index -> member index
     this.vx=new Float64Array(n);this.vy=new Float64Array(n);
     this.stuckT=new Float64Array(n);this.detourT=new Float64Array(n);this.foe=new Array(n).fill(null);
+    // the last rider who rode over each man while he was down, and the tick a horse last moved him
+    this.downBy=new Array(n).fill(null);this.shovedTick=new Int32Array(n).fill(-9);this.horseAt=new Float64Array(n).fill(-1e9);this.trampleN=new Uint8Array(n);
     this.order=new Int32Array(n);this.keyA=new Float64Array(n);this.keyB=new Float64Array(n);this.altSlotOf=new Int32Array(n);this.slotIdx=new Int32Array(n);
     this.alive=0;for(const m of this.members)if(this.living(m))this.alive++;
     this.requestedFrontage=opts.frontage||0;
@@ -243,7 +269,7 @@
   const RP=Regiment.prototype;
   RP.living=function(m){return!!m&&!m.defeated&&!(m.stats&&m.stats.hp<=0)&&!m.detached};
   // the fastest a man of this regiment may move now: the charge speed while charging
-  RP.topSpeed=function(){return this.charging&&!this.routed&&!this.retreating?Math.max(this.run,this.chargeSpeed):this.run};
+  RP.topSpeed=function(){return(this.charging||this.breaking)&&!this.routed&&!this.retreating?Math.max(this.run,this.chargeSpeed):this.run};
   // heading trig cached per heading value (slotWorld runs several times per soldier per tick)
   RP.trig=function(){if(this._th!==this.h){this._th=this.h;this._c=Math.cos(this.h);this._s=Math.sin(this.h)}};
   RP.slotWorld=function(k,out){
@@ -376,10 +402,12 @@
     const rng=makeRng(opts.seed??1);
     const regiments=[],byId=new Map();
     const hash=new SpatialHash(opts.cell||1);
-    let X=new Float64Array(0),Y=new Float64Array(0),RAD=new Float64Array(0),REG=new Int32Array(0),MEM=new Int32Array(0),PX=new Float64Array(0),PY=new Float64Array(0),NX=new Float64Array(0),NY=new Float64Array(0),SIDE=new Int32Array(0),HOLD=new Uint8Array(0);
+    let X=new Float64Array(0),Y=new Float64Array(0),RAD=new Float64Array(0),REG=new Int32Array(0),MEM=new Int32Array(0),PX=new Float64Array(0),PY=new Float64Array(0),NX=new Float64Array(0),NY=new Float64Array(0),SIDE=new Int32Array(0),HOLD=new Uint8Array(0),FLAG=new Uint8Array(0);
+    // FLAG bits per man this tick: rider of a regiment breaking in, cavalry, on the ground (BREAK)
+    const F_BRK=1,F_CAV=2,F_DOWN=4;
     const pairs=new Map();let pushAcc=0;   // push of the line: regiments in contact (stepPush)
     const sideIds=new Map();const sideOf=r=>{let k=sideIds.get(r.side);if(k===undefined){k=sideIds.size;sideIds.set(r.side,k)}return k};
-    let flatN=0,tickCount=0,dtNow=.05,serialCounter=0,movedAny=false;
+    let flatN=0,tickCount=0,dtNow=.05,serialCounter=0,movedAny=false,clock=0;
     const tp0={x:0,y:0,reg:null},aim0={x:0,y:0};
     const stats={routeRequests:0,blockedMoves:0,separationPairs:0,clearanceSamples:0};
     const tmp={x:0,y:0},tmp2={x:0,y:0};
@@ -405,7 +433,7 @@
     }
     function ensureFlat(){
       let n=0;for(const r of regiments)n+=r.members.length;
-      if(n>X.length){X=new Float64Array(n);Y=new Float64Array(n);RAD=new Float64Array(n);REG=new Int32Array(n);MEM=new Int32Array(n);PX=new Float64Array(n);PY=new Float64Array(n);NX=new Float64Array(n);NY=new Float64Array(n);SIDE=new Int32Array(n);HOLD=new Uint8Array(n)}
+      if(n>X.length){X=new Float64Array(n);Y=new Float64Array(n);RAD=new Float64Array(n);REG=new Int32Array(n);MEM=new Int32Array(n);PX=new Float64Array(n);PY=new Float64Array(n);NX=new Float64Array(n);NY=new Float64Array(n);SIDE=new Int32Array(n);HOLD=new Uint8Array(n);FLAG=new Uint8Array(n)}
       hash.ensure(n);
     }
 
@@ -441,6 +469,7 @@
     function orderMove(id,target,o={}){
       const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
       r.unreachable=false;r.clearPhases();r.pathLen=0;r.waitT=0;r.noProgressT=0;r.runOrder=!!o.run;r.charging=null;r.retreating=false;r.speedCap=Infinity;
+      r.breaking=false;r.breakT=0;r.disengaging=false;
       const goalH=Number.isFinite(o.heading)?o.heading:null;
       if(Number.isFinite(o.frontage)&&o.frontage>0&&(o.frontage|0)!==r.requestedFrontage){
         r.centre(tmp);r.requestedFrontage=o.frontage|0;r.squeeze=0;
@@ -542,6 +571,43 @@
       for(let i=0;i<p.length;i++){r.path[i].x=p[i].x;r.path[i].y=p[i].y}
       r.pathLen=p.length;r.trailLen=p.length;r.pathIndex=1;
     }
+    function segmentClear(a,b,rad){
+      if(!world.blocked)return true;
+      const d=len2(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d/.5));
+      for(let k=1;k<=n;k++){const t=k/n;if(blocked(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,rad))return false}
+      return true;
+    }
+    // Ride a given polyline at a run (the battle AI's loop round an enemy before the next charge).
+    // The legs are kept up to the first blocked one; with none clear, an ordinary routed move to
+    // the last point. Turns first like orderMove (about-face past 135 degrees).
+    function orderRide(id,points,o={}){
+      const r=get(id);if(!r||r.routed||!r.alive||!points||!points.length)return{ok:false,reason:'no-regiment'};
+      const p=[{x:r.ax,y:r.ay}],clear=Math.max(r.radius,r.sx*.5);
+      for(const q of points){
+        const a=p[p.length-1];if(len2(q.x-a.x,q.y-a.y)<.05)continue;
+        if(!segmentClear(a,q,clear))break;
+        p.push({x:q.x,y:q.y});
+      }
+      if(p.length<2)return orderMove(id,points[points.length-1],{run:o.run!==false});
+      r.unreachable=false;r.clearPhases();r.pathLen=0;r.waitT=0;r.noProgressT=0;r.runOrder=o.run!==false;r.charging=null;r.retreating=false;
+      r.speedCap=Infinity;r.breaking=false;r.breakT=0;r.disengaging=false;r.goalH=null;
+      setPath(r,p);
+      const d0=Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x),delta=Math.abs(angDiff(r.h,d0));
+      if(delta>Math.PI*.75)r.pushPhase(PHASE_ABOUT,r.h+Math.PI);
+      else if(delta>Math.PI/6)queueTurn(r,d0);
+      r.pushPhase(PHASE_MARCH,0,0,0,1);
+      r.state=r.phase().kind===PHASE_MARCH?'marching':'turning';
+      return{ok:true,path:p};
+    }
+    // Break off a melee and ride away along the points (cavalry, decision 21/12/2026 «la cavalleria
+    // cerchi di divincolarsi dal combattimento statico»): the men stop holding their ground against
+    // their foes and follow their slots until the ride is over.
+    function orderDisengage(id,points){
+      const res=orderRide(id,points,{run:true});
+      const r=get(id);
+      if(res.ok&&r){r.disengaging=true;r.foe.fill(null);r.state='disengaging';api.events.push({type:'disengage',id:r.id,tick:tickCount})}
+      return res;
+    }
 
     // ---- regiment step -----------------------------------------------------------
     function maxRadiusFrom(r,px,py){
@@ -551,7 +617,7 @@
     }
     function lagOf(r){
       let s=0,c=0;const n=r.members.length;
-      for(let i=0;i<n;i++){const k=r.slotOf[i],m=r.members[i];if(k<0||!r.living(m)||m.engaged)continue;r.slotWorld(k,tmp2);s+=len2(tmp2.x-m.x,tmp2.y-m.y);c++}
+      for(let i=0;i<n;i++){const k=r.slotOf[i],m=r.members[i];if(k<0||!r.living(m)||m.engaged||m.knockT>0)continue;r.slotWorld(k,tmp2);s+=len2(tmp2.x-m.x,tmp2.y-m.y);c++}
       return c?s/c:0;
     }
     function rotateAbout(r,px,py,dth){
@@ -566,7 +632,7 @@
       // a formation that has come apart waits for its men instead of running ahead
       const lagK=lag>2.5?.15:lag>1.2?.55:1;
       const ph=r.phase();
-      if(!ph){r.v=Math.max(0,r.v-r.accel*dt);r.omega=0;adaptFrontage(r,false);if(r.state!=='engaged')r.state=lag>.35?'reforming':'idle';return}
+      if(!ph){r.v=Math.max(0,r.v-r.accel*dt);r.omega=0;r.disengaging=false;adaptFrontage(r,false);if(r.state!=='engaged')r.state=lag>.35?'reforming':'idle';return}
       if(ph.kind===PHASE_ABOUT){
         // About-face: every man turns where he stands; the rear rank becomes the front.
         r.ax-=Math.cos(r.h)*r.slots.depth;r.ay-=Math.sin(r.h)*r.slots.depth;r.h=angDiff(0,ph.h);
@@ -602,22 +668,24 @@
         return;
       }
       if(ph.kind===PHASE_MARCH){
-        r.state=r.charging?'charging':r.retreating?'retreating':'marching';
-        if(r.pathIndex>=r.pathLen){r.v=0;r.omega=0;r.popPhase();r.pathLen=0;if(!r.phase()){r.state='idle';r.retreating=false}return}
+        r.state=r.charging||r.breaking?'charging':r.retreating?'retreating':r.disengaging?'disengaging':'marching';
+        if(r.pathIndex>=r.pathLen){if(!r.breaking)r.v=0;r.omega=0;r.popPhase();r.pathLen=0;if(!r.phase()){r.state='idle';r.retreating=false;r.disengaging=false}return}
         const tgt=r.path[r.pathIndex],dx=tgt.x-r.ax,dy=tgt.y-r.ay,d=len2(dx,dy);
         if(d<1e-6){r.pathIndex++;return}
         let rem=d;for(let i=r.pathIndex+1;i<r.pathLen;i++)rem+=len2(r.path[i].x-r.path[i-1].x,r.path[i].y-r.path[i-1].y);
         const travelH=Math.atan2(dy,dx),want=ph.dir<0?travelH+Math.PI:travelH;
         const halfW=Math.max(r.slots.width/2,.3);
-        const wCap=.5*r.walk/halfW;
+        // cavalry riding at a run (the battle AI's loops) wheels with its outer flank at a run
+        const wCap=.5*(r.runOrder&&r.unitClass==='cavalry'?r.run:r.walk)/halfW;
         const turn=angDiff(r.h,want);
         // curve: heading slews about the centre and the anchor slows so the outer flank
         // never exceeds walking pace — outer files cover more ground than inner ones.
         const wWant=r.retreating?0:clamp(turn*2,-wCap,wCap),wAcc=r.accel/halfW*dt;
         r.omega+=clamp(wWant-r.omega,-wAcc,wAcc);
         // a charge runs at the charge speed and does not slow down for its end: it hits at speed
-        const charging=!!r.charging&&!r.retreating,acc=charging?Math.max(r.accel,r.chargeAccel):r.accel;
-        const vTop=Math.min(r.speedCap,(charging?r.topSpeed():r.runOrder?r.run:r.walk))*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
+        const charging=(!!r.charging||r.breaking)&&!r.retreating,acc=charging?Math.max(r.accel,r.chargeAccel):r.accel;
+        // riding into / through the enemy: never faster than the speed the breakthrough has left
+        const vTop=Math.min(r.speedCap,(charging?r.topSpeed():r.runOrder?r.run:r.walk),r.breaking?r.breakV:Infinity)*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
         let vWant=Math.max(0,Math.min(vTop-Math.abs(r.omega)*halfW,charging?Infinity:Math.sqrt(2*acc*rem)));
         if(!r.retreating&&Math.abs(turn)>Math.PI/3)vWant=Math.min(vWant,.15*r.walk);   // sharp corner: pivot nearly at a halt
         r.v+=clamp(vWant-r.v,-acc*dt,acc*dt);if(r.v<0)r.v=0;
@@ -696,7 +764,7 @@
         const c=hash.key(cx+ox,cy+oy);
         for(let e=hash.start[c],end=hash.start[c+1];e<end;e++){
           const j=hash.items[e];if(SIDE[j]===SIDE[q])continue;
-          const o=regiments[REG[j]],fm=o.members[MEM[j]];if(fm.routing&&!r.pursue)continue;
+          const o=regiments[REG[j]],fm=o.members[MEM[j]];if(fm.routing&&!r.pursue||fm.knockT>0)continue;   // a man on the ground is no foe to close on
           const dx=fm.x-m.x,dy=fm.y-m.y,d2=dx*dx+dy*dy;if(d2<bd){bd=d2;best=fm}
         }
       }
@@ -734,23 +802,84 @@
       const nx=Math.abs(vx)/Math.max(1e-6,d.slots.depth/2+d.radius),ny=Math.abs(vy)/Math.max(1e-6,d.slots.width/2+d.radius);
       return nx>=ny?(vx>=0?'front':'rear'):'flank';
     }
+    // A pike front set to receive cavalry (BREAK): its brace (0..1, 0.5 or more stops a charge),
+    // while it stands (not marching, charging or broken into), not disordered, morale above
+    // BRACE_MIN_MORALE.
+    function braceOf(d){
+      if(!(d.brace>0)||d.routed||d.charging||d.breaking||d.disorderT>0||d.morale<=BREAK.BRACE_MIN_MORALE)return 0;
+      const ph=d.phase();return ph&&ph.kind===PHASE_MARCH?0:d.brace;
+    }
     // The impact of a charge on first contact (CHARGE): every enemy regiment the charging men touch
-    // and that this charge order has not hit yet.
+    // and that this charge order has not hit yet. Cavalry rides on into it (startBreak), unless a
+    // braced pike front stops it; two cavalry charges meeting head-on each take half the shock and
+    // ride through each other (two infantry charges meeting head-on: no impact, as before).
     function chargeImpact(r){
+      const cav=r.unitClass==='cavalry';
       for(let i=0;i<r.members.length;i++){
         const f=r.foe[i],m=r.members[i];
         if(!f||!r.living(m)||len2(f.x-m.x,f.y-m.y)>=r.reach+.35||f.regimentId==null)continue;
         const d=get(f.regimentId);
         if(!d||d===r||d.side===r.side||d.routed||!d.alive||r.impactOn.has(d.id))continue;
         r.impactOn.add(d.id);
-        const side=incomingSide(d,r);
-        if(side==='front'&&d.charging===r.id){api.events.push({type:'impact',id:r.id,target:d.id,side,loss:0,countered:true,tick:tickCount});continue}
-        const loss=CHARGE.HIT*CHARGE.SIDE[side]*(r.unitClass==='cavalry'?CHARGE.CAV_SHOCK:1);
+        const side=incomingSide(d,r),headOn=side==='front'&&d.charging===r.id,clash=headOn&&cav&&d.unitClass==='cavalry';
+        if(headOn&&!clash){api.events.push({type:'impact',id:r.id,target:d.id,side,loss:0,countered:true,tick:tickCount});continue}
+        if(cav&&side==='front'&&braceOf(d)>=.5){
+          // the pikes stop the charge dead: the shock falls on the riders, the window is the pikes'
+          const counter=CHARGE.HIT*CHARGE.CAV_SHOCK*BREAK.BRACE_COUNTER;
+          r.morale=clamp(r.morale-counter,0,1);r.suppressT=CHARGE.WINDOW_S;
+          d.chargeT=CHARGE.WINDOW_S;d.chargeHit.add(r);
+          r.breaking=false;r.breakT=0;
+          api.events.push({type:'impact',id:r.id,target:d.id,side,loss:0,braced:true,counter,cls:r.unitClass,tick:tickCount});
+          if(r.morale<=MORALE.ROUT)startRout(r,'morale');
+          continue;
+        }
+        const loss=CHARGE.HIT*CHARGE.SIDE[side]*(cav?CHARGE.CAV_SHOCK:1)*(clash?.5:1);
         d.morale=clamp(d.morale-loss,0,1);d.suppressT=CHARGE.WINDOW_S;
         r.chargeT=CHARGE.WINDOW_S;r.chargeHit.add(d);
-        api.events.push({type:'impact',id:r.id,target:d.id,side,loss,cls:r.unitClass,tick:tickCount});
+        if(cav){d.disorderT=Math.max(d.disorderT,BREAK.DISORDER_S[side]);startBreak(r,d,side,clash)}
+        api.events.push({type:'impact',id:r.id,target:d.id,side,loss,cls:r.unitClass,clash,tick:tickCount});
         if(d.morale<=MORALE.ROUT)startRout(d,'morale');   // a broken regiment flees at once (the keep may veto)
       }
+    }
+    // The cavalry rides on into the regiment hit (BREAK): FRONT_U into a front (half as far into
+    // cavalry), through and out past a flank, a rear, a front thinner than that or a cavalry charge
+    // met head-on; never into an obstacle. A second regiment hit on the way can only lengthen it.
+    function startBreak(r,d,side,clash){
+      if(r._th!==r.h)r.trig();
+      const fx=r._c,fy=r._s,dc=Math.cos(d.h),ds=Math.sin(d.h),S=d.slots,rad=d.radius;
+      let far=0;   // the far side of the regiment hit, along the charge, from the front rank
+      for(const l of [S.minLat-rad,S.maxLat+rad])for(const b of [-rad,S.depth+rad]){
+        const t=(d.ax-ds*l-dc*b-r.ax)*fx+(d.ay+dc*l-ds*b-r.ay)*fy;if(t>far)far=t;
+      }
+      const through=far+r.slots.depth+BREAK.THROUGH_U;
+      let P=side==='front'&&!clash?(d.unitClass==='cavalry'?BREAK.FRONT_U*.5:BREAK.FRONT_U):through;
+      if(P>=far)P=through;
+      if(r.breaking&&r.pathLen){const e=r.path[r.pathLen-1],left=(e.x-r.ax)*fx+(e.y-r.ay)*fy;if(left>P)P=left}
+      let L=0;
+      for(let t=.5;t<P+.5;t+=.5){const k=Math.min(t,P);if(blocked(r.ax+fx*k,r.ay+fy*k,r.radius))break;L=k}
+      if(L<.3)return false;   // nowhere to ride: it stops on contact as before
+      setPath(r,[{x:r.ax,y:r.ay},{x:r.ax+fx*L,y:r.ay+fy*L}]);
+      r.clearPhases();r.pushPhase(PHASE_MARCH,0,0,0,1);
+      r.breakV=r.breaking?r.breakV*BREAK.SLOW[side]:Math.max(r.v,r.walk)*BREAK.SLOW[side];
+      if(!r.breaking)r.breakT=BREAK.TIME_S;
+      r.breakV=Math.max(BREAK.MIN_V,r.breakV);r.v=Math.min(r.v,r.breakV);
+      r.breaking=true;r.breakSide=side;r.breakThrough=P>=through-1e-9;r.state='charging';
+      api.events.push({type:'breakthrough',id:r.id,target:d.id,side,length:L,tick:tickCount});
+      return true;
+    }
+    // The breakthrough is over: spent inside the enemy (still in contact), the riders stop where
+    // they are and fight; through and out, the charge is over and they run on RUNOUT_U (the battle
+    // AI then turns them round for the next one).
+    function endBreak(r,contact){
+      r.breaking=false;r.breakT=0;
+      if(contact){r.clearPhases();r.pathLen=0;r.v=0;settleAnchor(r);r.vx.fill(0);r.vy.fill(0);r.state='engaged';return}
+      r.charging=null;
+      if(r._th!==r.h)r.trig();
+      let L=0;
+      for(let t=.5;t<BREAK.RUNOUT_U+.5;t+=.5){const k=Math.min(t,BREAK.RUNOUT_U);if(blocked(r.ax+r._c*k,r.ay+r._s*k,r.radius))break;L=k}
+      r.clearPhases();r.pathLen=0;r.v=Math.min(r.v,r.run);r.runOrder=true;r.state='idle';
+      if(L>=.3){setPath(r,[{x:r.ax,y:r.ay},{x:r.ax+r._c*L,y:r.ay+r._s*L}]);r.pushPhase(PHASE_MARCH,0,0,0,1);r.state='marching'}
+      api.events.push({type:'through',id:r.id,tick:tickCount});
     }
     // A charge does not slow down for its end, so on contact the anchor runs ahead of the men
     // (they chase their slots): it is set back along the heading to where the men actually stand,
@@ -762,18 +891,33 @@
       if(c&&s/c>0){r.ax-=r._c*s/c;r.ay-=r._s*s/c}
     }
     function stepCharge(r){
-      if(!r.charging||r.routed)return;
-      const tp=targetPoint(r.charging);
-      if(!tp){r.charging=null;return}
+      if(!r.charging&&!r.breaking||r.routed)return;
+      // a breakthrough rides on even once its target has broken and fled
+      const tp=r.charging?targetPoint(r.charging):null;
+      if(!tp&&!r.breaking){r.charging=null;return}
       let contact=0;
-      for(let i=0;i<r.members.length;i++){const f=r.foe[i],m=r.members[i];if(f&&r.living(m)&&len2(f.x-m.x,f.y-m.y)<r.reach+.35)contact++}
-      if(contact&&!r.inContact){r.inContact=true;chargeImpact(r)}else if(!contact)r.inContact=false;
+      for(let i=0;i<r.members.length;i++){const f=r.foe[i],m=r.members[i];if(f&&!(f.knockT>0)&&r.living(m)&&len2(f.x-m.x,f.y-m.y)<r.reach+.35)contact++}
+      // first contact hits; riding through, so does every new regiment met (once per charge order)
+      if(contact&&(r.breaking||!r.inContact))chargeImpact(r);
+      r.inContact=contact>0;
+      if(r.breaking){
+        r.breakT-=dtNow;
+        // riding through: a straggler still in contact at the end of the lane rides on a little
+        if(r.breakT>0&&!r.phaseCount&&contact&&r.breakThrough&&r.breakV>=BREAK.MIN_V){
+          if(r._th!==r.h)r.trig();
+          if(!blocked(r.ax+r._c,r.ay+r._s,r.radius)){setPath(r,[{x:r.ax,y:r.ay},{x:r.ax+r._c,y:r.ay+r._s}]);r.pushPhase(PHASE_MARCH,0,0,0,1)}
+        }
+        if(r.breakT>0&&r.phaseCount&&r.breakV>=BREAK.MIN_V){r.state='charging';return}
+        endBreak(r,contact>0);
+        if(!r.charging)return;
+      }
       if(contact){
         // the charge stops dead on contact: at the charge speed the men's own momentum carried
         // the front ranks through and drew the rear ranks into the melee
         if(r.phaseCount){r.clearPhases();r.pathLen=0;r.v=0;settleAnchor(r);r.vx.fill(0);r.vy.fill(0)}
         r.state='engaged';return;
       }
+      if(!tp)return;
       if(!r.phaseCount||tickCount-r.chargeAimAt>=10){
         r.chargeAimAt=tickCount;
         const aim=chargeAim(r,tp);
@@ -793,7 +937,7 @@
     }
     function orderStop(id){
       const r=get(id);if(!r)return false;
-      r.charging=null;r.retreating=false;r.clearPhases();r.pathLen=0;r.state=r.engagedCount?'engaged':'halting';return true;
+      r.charging=null;r.retreating=false;r.breaking=false;r.breakT=0;r.disengaging=false;r.clearPhases();r.pathLen=0;r.state=r.engagedCount?'engaged':'halting';return true;
     }
 
     // ---- push of the line (PUSH) ----------------------------------------------------------
@@ -805,13 +949,13 @@
       const R2=PUSH.CONTACT_U*PUSH.CONTACT_U,inv=1/hash.cell,span=Math.ceil(PUSH.CONTACT_U*inv);
       for(let q=0;q<flatN;q++){
         const r=regiments[REG[q]],m=r.members[MEM[q]];
-        if(!m.engaged||r.routed||m.routing)continue;
+        if(!m.engaged||r.routed||m.routing||m.knockT>0)continue;
         let best=-1,bd=R2;
         const cx=Math.floor(X[q]*inv),cy=Math.floor(Y[q]*inv);
         for(let oy=-span;oy<=span;oy++)for(let ox=-span;ox<=span;ox++){
           const c=hash.key(cx+ox,cy+oy);
           for(let e=hash.start[c],end=hash.start[c+1];e<end;e++){
-            const j=hash.items[e];if(SIDE[j]===SIDE[q]||regiments[REG[j]].routed)continue;
+            const j=hash.items[e];if(SIDE[j]===SIDE[q]||FLAG[j]&F_DOWN||regiments[REG[j]].routed)continue;
             const dx=X[j]-X[q],dy=Y[j]-Y[q],d2=dx*dx+dy*dy;if(d2<bd){bd=d2;best=j}
           }
         }
@@ -826,7 +970,7 @@
     const pushable=r=>r.alive>0&&!r.routed&&!r.retreating&&!r.phaseCount&&r.engagedCount>0;
     function strength(r,n){
       const support=1+PUSH.SUPPORT*Math.min(3,Math.max(0,(r.slots.ranks||1)-1));
-      return n*r.quality*(r.unitClass==='cavalry'?PUSH.CAV_MASS:1)*(.5+.5*r.morale)*support*(1-.5*r.flankShare);
+      return n*r.quality*(r.unitClass==='cavalry'?PUSH.CAV_MASS:1)*(.5+.5*r.morale)*support*(1-.5*r.flankShare)*(r.disorderT>0?1-BREAK.DISORDER_PUSH:1);
     }
     // Pairs in contact and their smoothed balance (bal > 0: the lower-serial regiment `a` wins).
     function updatePressure(dtStep){
@@ -906,13 +1050,18 @@
     // ---- soldiers ----------------------------------------------------------------
     // PROVENANCE #5/#9 — slot following: seek + arrive (godot seek, war-host _steer).
     function stepMembers(dt){
-      let n=0;
+      let n=0,anyBreaking=false;
       for(let ri=0;ri<regiments.length;ri++){
         const r=regiments[ri];
         for(let i=0;i<r.members.length;i++){
           const m=r.members[i];
           if(!r.living(m))continue;
-          X[n]=m.x;Y[n]=m.y;RAD[n]=r.radius;REG[n]=ri;MEM[n]=i;SIDE[n]=r.sideKey;n++;
+          X[n]=m.x;Y[n]=m.y;RAD[n]=r.radius;REG[n]=ri;MEM[n]=i;SIDE[n]=r.sideKey;
+          // riders breaking in, and cavalry breaking off a melee, push through the men on foot
+          const brk=r.breaking||r.disengaging&&r.unitClass==='cavalry';
+          FLAG[n]=(brk?F_BRK:0)|(r.unitClass==='cavalry'?F_CAV:0)|(m.knockT>0?F_DOWN:0);
+          if(brk)anyBreaking=true;
+          n++;
         }
       }
       flatN=n;
@@ -921,15 +1070,18 @@
       for(let q=0;q<n;q++){
         const r=regiments[REG[q]],i=MEM[q],m=r.members[i],k=r.slotOf[i];
         PX[q]=0;PY[q]=0;HOLD[q]=0;
+        // knocked down by a horse (BREAK): he lies where he fell until he gets up
+        if(m.knockT>0){r.vx[i]=0;r.vy[i]=0;HOLD[q]=1;continue}
         if(m.routing||r.routed){fleeStep(r,i,dt,q);continue}
         if(m.formationHold||k<0){r.vx[i]=0;r.vy[i]=0;continue}
         // a man in melee holds his ground against his foe and moves only with the push of his
-        // line (the same displacement as his regiment's anchor this tick)
-        if(m.engaged&&!r.retreating){r.vx[i]=0;r.vy[i]=0;PX[q]=r.pdx;PY[q]=r.pdy;HOLD[q]=1;continue}
+        // line (the same displacement as his regiment's anchor this tick); riders breaking in or
+        // riding off do not
+        if(m.engaged&&!r.retreating&&!r.breaking&&!r.disengaging){r.vx[i]=0;r.vy[i]=0;PX[q]=r.pdx;PY[q]=r.pdy;HOLD[q]=1;continue}
         r.slotWorld(k,tmp);
         // individual engagement: a man with a foe within reach of his slot (leash) closes in
         let fighting=false;
-        if((r.charging||r.state==='engaged')&&!r.retreating){
+        if((r.charging||r.state==='engaged')&&!r.retreating&&!r.disengaging){
           if((tickCount+i)%5===0||!r.foe[i])r.foe[i]=findFoe(q,m,r);
           const f=r.foe[i];
           if(f&&!f.defeated&&!(f.stats&&f.stats.hp<=0)){
@@ -946,7 +1098,9 @@
         const top=r.topSpeed();
         if(d>.02){
           // arrive: catch up faster than the anchor, never above that pace, no overshoot
-          const sp=Math.min(top,fighting?top:r.v+d*1.4,d/dt);
+          let sp=Math.min(top,fighting?top:r.v+d*1.4,d/dt);
+          // broken into (BREAK): the men find their places again slowly
+          if(r.disorderT>0&&!fighting&&!r.phaseCount)sp=Math.min(sp,r.walk*BREAK.DISORDER_PACE);
           vx=dx/d*sp;vy=dy/d*sp;
         }
         const acc=(top>r.run?Math.max(r.accel,r.chargeAccel):r.accel)*2*dt;
@@ -955,20 +1109,35 @@
         if(sp>top){r.vx[i]*=top/sp;r.vy[i]*=top/sp}
         PX[q]=r.vx[i]*dt;PY[q]=r.vy[i]*dt;
       }
+      if(anyBreaking)trample(n);
       // separation between all soldiers (friends and foes) — PROVENANCE #6
       const inv=1/hash.cell,start=hash.start,items=hash.items;
       for(let q=0;q<n;q++){
-        if(HOLD[q]){NX[q]=X[q]+PX[q];NY[q]=Y[q]+PY[q];continue}   // in melee: exactly the push
-        const xi=X[q]+PX[q],yi=Y[q]+PY[q],ri=RAD[q];
+        if(HOLD[q]){NX[q]=X[q]+PX[q];NY[q]=Y[q]+PY[q];continue}   // in melee (or moved by a horse, or down): exactly that
+        const xi=X[q]+PX[q],yi=Y[q]+PY[q],ri=RAD[q],fq=FLAG[q];
         const cx=Math.floor(X[q]*inv),cy=Math.floor(Y[q]*inv);
         let sxp=0,syp=0;
         for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
           const c=hash.key(cx+ox,cy+oy);
           for(let e=start[c],end=start[c+1];e<end;e++){
             const j=items[e];if(j===q)continue;
-            const dx=xi-(X[j]+PX[j]),dy=yi-(Y[j]+PY[j]),mm=ri+RAD[j],d2=dx*dx+dy*dy;
+            const fj=FLAG[j];if(fj&F_DOWN)continue;   // a man on the ground is ridden and stepped over
+            let mm=ri+RAD[j],pass=false;
+            if(SIDE[j]!==SIDE[q]&&(fq|fj)&F_BRK){
+              // a horse breaking in and a man on foot: trample() has cleared the horse's lane
+              if(!(fq&fj&F_CAV))continue;
+              // two cavalry regiments riding through each other slip between the files
+              if(fq&fj&F_BRK){mm*=BREAK.PASS_RADIUS;pass=true}
+            }
+            const dx=xi-(X[j]+PX[j]),dy=yi-(Y[j]+PY[j]),d2=dx*dx+dy*dy;
             if(d2>=mm*mm)continue;
             stats.separationPairs++;
+            if(pass){
+              // riding past each other: the two horses sidestep, never shove each other back
+              const rq=regiments[REG[q]];if(rq._th!==rq.h)rq.trig();
+              const l=dx*-rq._s+dy*rq._c,k=(mm-Math.sqrt(d2))*.5*(l>0?1:l<0?-1:(q&1?1:-1));
+              sxp+=-rq._s*k;syp+=rq._c*k;continue;
+            }
             if(d2<1e-10){sxp+=((q*7)%3-1)*.01;syp+=((q*13)%3-1)*.01;continue}
             const d=Math.sqrt(d2),push=(mm-d)/d*.5;
             sxp+=dx*push;syp+=dy*push;
@@ -988,7 +1157,7 @@
           if((PX[q]||PY[q])&&!blocked(NX[q],NY[q],r.radius)){m.x=NX[q];m.y=NY[q];movedAny=true}
           continue;
         }
-        if(((m.engaged&&!r.retreating)||m.formationHold)&&!m.routing)continue;
+        if(((m.engaged&&!r.retreating&&!r.breaking&&!r.disengaging)||m.formationHold)&&!m.routing)continue;
         const nx=NX[q],ny=NY[q],ox=m.x,oy=m.y;
         if(nx!==m.x||ny!==m.y){
           let hit=true;
@@ -1010,6 +1179,51 @@
         if(k>=0&&!m.routing){
           r.slotWorld(k,tmp);const err=len2(tmp.x-m.x,tmp.y-m.y);
           if(err>Math.max(1.2,r.sx*2)&&movedNow<r.walk*dt*.1)r.stuckT[i]+=dt;else r.stuckT[i]=0;
+        }
+      }
+    }
+    // The lanes of the horses breaking in (BREAK): a man on foot a rider runs into this tick goes
+    // down (KNOCK x side x the rider's speed over the charge speed; thrown THROW_U, on the ground
+    // DOWN_S) or is shoved out of the lane; the rider loses some speed for each. Riding over a man
+    // already down is a trample (once per rider). Damage is the rules' (events 'knock', 'trample').
+    function trample(n){
+      const inv=1/hash.cell,start=hash.start,items=hash.items;
+      for(let q=0;q<n;q++){
+        if(!(FLAG[q]&F_BRK))continue;
+        const r=regiments[REG[q]],i=MEM[q],rider=r.members[i];
+        let s=len2(r.vx[i],r.vy[i]),ux,uy;
+        if(s>.3){ux=r.vx[i]/s;uy=r.vy[i]/s}else{if(r._th!==r.h)r.trig();ux=r._c;uy=r._s;s=r.v}
+        const px=-uy,py=ux,rx=X[q]+PX[q],ry=Y[q]+PY[q];
+        // breaking off (orderDisengage) the horses only shove their way out: nobody goes down
+        const pKnock=r.breaking?BREAK.KNOCK[r.breakSide||'front']*clamp(s/Math.max(1e-6,r.chargeSpeed),0,1):0;
+        const cx=Math.floor(rx*inv),cy=Math.floor(ry*inv);
+        for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+          const c=hash.key(cx+ox,cy+oy);
+          for(let e=start[c],end=start[c+1];e<end;e++){
+            const j=items[e];if(SIDE[j]===SIDE[q]||FLAG[j]&F_CAV)continue;   // horses do not knock horses down
+            const dx=X[j]+PX[j]-rx,dy=Y[j]+PY[j]-ry,along=dx*ux+dy*uy,lat=dx*px+dy*py,reach=RAD[q]+RAD[j];
+            if(along<-RAD[q]*.5||along>reach||Math.abs(lat)>=reach)continue;   // not in this horse's way
+            const o=regiments[REG[j]],k=MEM[j],fm=o.members[k];
+            if(fm.knockT>0){
+              if(r.breaking&&o.downBy[k]!==rider&&o.trampleN[k]<BREAK.TRAMPLES){o.downBy[k]=rider;o.trampleN[k]++;api.events.push({type:'trample',unit:fm,by:rider,id:r.id,target:o.id,tick:tickCount})}
+              continue;
+            }
+            if(o.shovedTick[k]===tickCount)continue;   // already moved by a horse this tick
+            o.shovedTick[k]=tickCount;HOLD[j]=1;
+            if(o.disorderT<2)o.disorderT=2;
+            const sgn=lat>0?1:lat<0?-1:((q+j)&1?1:-1),fresh=clock-o.horseAt[k]>=BREAK.HORSE_GAP_S;
+            if(fresh)o.horseAt[k]=clock;
+            if(fresh&&rng()<pKnock){
+              fm.knockT=fm.knockDur=BREAK.DOWN_S[0]+rng()*(BREAK.DOWN_S[1]-BREAK.DOWN_S[0]);
+              o.downBy[k]=rider;o.trampleN[k]=1;o.downAny=true;FLAG[j]|=F_DOWN;
+              const t=BREAK.THROW_U;PX[j]+=(ux*.6+px*sgn*.8)*t;PY[j]+=(uy*.6+py*sgn*.8)*t;
+              r.breakV*=BREAK.KNOCK_SLOW;
+              api.events.push({type:'knock',unit:fm,by:rider,id:r.id,target:o.id,tick:tickCount});
+            }else{
+              const push=reach-Math.abs(lat)+.04;PX[j]+=px*sgn*push;PY[j]+=py*sgn*push;
+              if(fresh&&r.breaking)r.breakV*=BREAK.SHOVE_SLOW;
+            }
+          }
         }
       }
     }
@@ -1081,7 +1295,7 @@
       // world.canRout (optional): the general vetoes a morale rout of the keep garrison in a
       // siege (it holds to the end); a rout ordered as a withdraw is not vetoed
       if(cause==='morale'&&world.canRout&&!world.canRout(r))return false;
-      r.routed=true;r.routT=0;r.state='routing';r.clearPhases();r.pathLen=0;r.charging=null;r.retreating=false;
+      r.routed=true;r.routT=0;r.state='routing';r.clearPhases();r.pathLen=0;r.charging=null;r.retreating=false;r.breaking=false;r.breakT=0;r.disengaging=false;
       const foe=nearestEnemy(r);
       r.fleeDir=foe?Math.atan2(r.centreY()-foe.centreY(),r.centreX()-foe.centreX()):r.h+Math.PI;
       api.events.push({type:'rout',id:r.id,tick:tickCount,cause});
@@ -1108,7 +1322,7 @@
     // ---- tick ----------------------------------------------------------------------
     function tick(dt){
       if(!(dt>0))return;
-      dt=Math.min(dt,.25);dtNow=dt;tickCount++;
+      dt=Math.min(dt,.25);dtNow=dt;tickCount++;clock+=dt;
       api.events.length=0;
       ensureFlat();
       movedAny=false;
@@ -1117,6 +1331,13 @@
         // the second after a charge impact (CHARGE.WINDOW_S), in combat time
         if(r.chargeT>0){r.chargeT-=dt;if(r.chargeT<=0){r.chargeT=0;r.chargeHit.clear()}}
         if(r.suppressT>0)r.suppressT=Math.max(0,r.suppressT-dt);
+        if(r.disorderT>0)r.disorderT=Math.max(0,r.disorderT-dt);
+        // men knocked down by a horse get up when their time is over (BREAK.DOWN_S)
+        if(r.downAny){
+          let any=false;
+          for(let i=0;i<r.members.length;i++){const m=r.members[i];if(!(m.knockT>0))continue;m.knockT=Math.max(0,m.knockT-dt);if(m.knockT>0)any=true;else{m.knockDur=0;r.downBy[i]=null}}
+          r.downAny=any;
+        }
         stepCombatState(r,dt);stepCharge(r);stepRegiment(r,dt);
       }
       stepMembers(dt);
@@ -1134,7 +1355,7 @@
       const list=id?[get(id)].filter(Boolean):regiments;
       let errSum=0,errMax=0,c=0,stuck=0;
       for(const r of list)for(let i=0;i<r.members.length;i++){
-        const m=r.members[i],k=r.slotOf[i];if(!r.living(m)||k<0||m.routing||m.engaged)continue;
+        const m=r.members[i],k=r.slotOf[i];if(!r.living(m)||k<0||m.routing||m.engaged||m.knockT>0)continue;
         r.slotWorld(k,tmp);const e=len2(tmp.x-m.x,tmp.y-m.y);errSum+=e;if(e>errMax)errMax=e;c++;
         if(r.stuckT[i]>2)stuck++;
       }
@@ -1206,7 +1427,7 @@
     const api={
       world,rng,regiments,stats,events:[],
       addRegiment,removeRegiment,get,
-      orderMove,orderFace,orderWheel,orderHalt,orderGroup,orderDrag,orderCharge,orderRetreat,orderStop,setFormation,setFrontage,
+      orderMove,orderFace,orderWheel,orderHalt,orderGroup,orderDrag,orderCharge,orderRetreat,orderStop,orderRide,orderDisengage,setFormation,setFrontage,
       frontFromDrag,deployAlongLine,preview,slotOfMember,
       tick,metrics,rally:id=>{const r=get(id);return!!r&&r.routed&&rally(r)},rout:(id,cause)=>{const r=get(id);return!!r&&startRout(r,cause||'order')},
       shakeMorale,
@@ -1214,13 +1435,14 @@
       owns:u=>!!u&&u.regimentId!=null&&byId.has(u.regimentId),
       state:id=>{const r=get(id);return r?{id:r.id,state:r.state,x:r.ax,y:r.ay,heading:r.h,frontage:r.slots.frontage,ranks:r.slots.ranks,
         width:r.slots.width,depth:r.slots.depth,alive:r.alive,type:r.type,squeeze:r.squeeze,unreachable:r.unreachable,routed:r.routed,
-        morale:r.morale,pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,suppressed:r.suppressT>0,chargeWindow:r.chargeT,lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
+        morale:r.morale,pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,suppressed:r.suppressT>0,chargeWindow:r.chargeT,
+        breaking:r.breaking,disorder:r.disorderT,brace:r.brace,disengaging:r.disengaging,down:r.members.reduce((c,m)=>c+(m.knockT>0&&r.living(m)?1:0),0),lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
         deadlockBreaks:r.deadlockBreaks,phases:r.phaseCount}:null}
     };
     return api;
   }
 
-  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,MORALE,PUSH,CHARGE,HUNGARIAN_MAX,version:1};
+  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,MORALE,PUSH,CHARGE,BREAK,HUNGARIAN_MAX,version:1};
   if(typeof module!=='undefined'&&module.exports)module.exports=ConquerFormation;
   if(root){root.ConquerFormation=ConquerFormation;if(root.window&&root.window!==root)root.window.ConquerFormation=ConquerFormation}
 })(typeof globalThis!=='undefined'?globalThis:this);

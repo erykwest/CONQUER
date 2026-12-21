@@ -132,6 +132,32 @@
     limb(ctx,[[126,44],[L.grip[0]-4,L.grip[1]+2]],o.kind==='knight'?MAIL:o.livery.alt,9,lw);              // lance arm (far side)
     hand(ctx,L.grip[0]-4,L.grip[1]+2,lw);
   }
+  // The knight's sword in a standing melee (decision 21/12/2026 «cambio arma della cavalleria che passa
+  // da lancia a spada quando ferma sul posto»), in the lance hand (far side): at rest on the shoulder,
+  // raised forward on guard, drawn back over the helm on the wind-up (attack -.5), cut forward and
+  // down on the blow (attack 1).
+  const SWORD={rest:{hand:[138,52],angle:-2.1},guard:{hand:[150,40],angle:-1.05},back:{hand:[134,12],angle:-2.5},cut:{hand:[172,66],angle:.75}};
+  function swordGeometry(o){
+    const mix=(a,b,k)=>({hand:[a.hand[0]+(b.hand[0]-a.hand[0])*k,a.hand[1]+(b.hand[1]-a.hand[1])*k],angle:a.angle+(b.angle-a.angle)*k});
+    const base=mix(SWORD.rest,SWORD.guard,clamp(o.ready,0,1)),att=o.attack||0;
+    const p=att<0?mix(base,SWORD.back,clamp(-att/.5,0,1)):mix(base,SWORD.cut,clamp(att,0,1));
+    const dir=[Math.cos(p.angle),Math.sin(p.angle)];
+    return{hand:p.hand,dir,tip:[p.hand[0]+dir[0]*66,p.hand[1]+dir[1]*66]};
+  }
+  function sword(ctx,o){
+    const S=swordGeometry(o),{lw}=o,h=S.hand,d=S.dir,n=[-d[1],d[0]];
+    limb(ctx,[[126,44],[h[0]-2,h[1]+2]],o.kind==='knight'?MAIL:o.livery.alt,9,lw);                       // sword arm (far side)
+    // blade: from the guard to the point, tapering
+    const g=[h[0]+d[0]*7,h[1]+d[1]*7],t=S.tip;
+    poly(ctx,[[g[0]+n[0]*3.2,g[1]+n[1]*3.2],[t[0]-d[0]*9+n[0]*2.2,t[1]-d[1]*9+n[1]*2.2],t,[t[0]-d[0]*9-n[0]*2.2,t[1]-d[1]*9-n[1]*2.2],[g[0]-n[0]*3.2,g[1]-n[1]*3.2]],STEEL,OUTLINE,lw*.7);
+    line(ctx,[g[0]+d[0]*2,g[1]+d[1]*2],[t[0]-d[0]*12,t[1]-d[1]*12],STEEL_DARK,lw*.7,'butt');            // fuller
+    line(ctx,[g[0]+n[0]*9,g[1]+n[1]*9],[g[0]-n[0]*9,g[1]-n[1]*9],OUTLINE,lw*3.4);                       // cross-guard
+    line(ctx,[g[0]+n[0]*8,g[1]+n[1]*8],[g[0]-n[0]*8,g[1]-n[1]*8],GOLD,lw*1.8);
+    line(ctx,h,[h[0]-d[0]*6,h[1]-d[1]*6],LEATHER_DARK,lw*2.6);                                           // grip
+    ctx.fillStyle=GOLD;ctx.strokeStyle=OUTLINE;ctx.lineWidth=lw*.7;
+    ctx.beginPath();ctx.arc(h[0]-d[0]*8,h[1]-d[1]*8,3.4,0,Math.PI*2);ctx.fill();ctx.stroke();             // pommel
+    hand(ctx,h[0]-2,h[1]+2,lw);
+  }
   // Pink outlined hand, as on the foot figures (FIG-HANDS-261117); the legs keep their boots.
   function hand(ctx,x,y,lw){
     ctx.fillStyle=HAND;ctx.strokeStyle=OUTLINE;ctx.lineWidth=lw*.8;
@@ -236,12 +262,15 @@
     const f=clamp(o.fall,0,1),ground=o.sp.center.y-6;
     const L=lanceGeometry({...o,attack:0});
     // The lance leaves the hand first: it tips forward and lies on the ground in front of the horse.
+    // (With the sword drawn there is no lance left to drop.)
+    if(o.weapon!=='sword'){
     ctx.save();
     const lf=clamp(f*1.6,0,1),lx=L.grip[0]+lf*40,ly=L.grip[1]+(ground-4-L.grip[1])*lf*lf;
     ctx.translate(lx,ly);ctx.rotate(Math.atan2(L.dir[1],L.dir[0])*(1-lf));
     limb(ctx,[[-60,0],[300,0]],WOOD,6,o.lw*.8);
     poly(ctx,[[322,0],[300,5],[300,-5]],STEEL,OUTLINE,o.lw*.7);
     ctx.restore();
+    }
     // Arc over the rump: x slides back linearly, y falls with gravity, the body turns to lie flat.
     const dx=-180*f,dy=(ground-SEAT[1]-18)*f*f;
     ctx.save();
@@ -251,7 +280,7 @@
   }
   function body(ctx,o,withLance=true){
     if(o.kind==='knight')cloak(ctx,o);
-    if(withLance&&o.kind==='knight')lance(ctx,o);
+    if(withLance&&o.kind==='knight'){if(o.weapon==='sword')sword(ctx,o);else lance(ctx,o)}
     torso(ctx,o);legs(ctx,o);
     if(o.kind==='knight')shield(ctx,o);else reins(ctx,o);
     head(ctx,o);
@@ -264,12 +293,13 @@
   }
   // (x,y) ground point on screen; size as drawAnimal (the horse art box height).
   // opts: kind, facing (1 right / -1 left), mode ('idle'|'walk'|'run'), from, blend,
-  // t, seed, coat, pose (ConquerCombatAnim fields), livery {main,alt}, paint.
+  // t, seed, coat, pose (ConquerCombatAnim fields), livery {main,alt}, paint, weapon ('lance' | 'sword').
   function draw(ctx,x,y,size,opts={}){
     const p=opts.pose||{},kind=opts.kind==='messenger'?'messenger':'knight';
     const alpha=p.alpha??1;if(alpha<=0)return;
     const state={kind,livery:opts.livery,paint:opts.paint,ready:p.ready||0,attack:p.attack||0,flash:p.flash||0,
-      fall:p.fall||0,charge:opts.charge??opts.mode==='run',helmet:opts.helmet||null,shield:opts.shield||null,crest:opts.crest||null,seed:opts.seed||0};
+      fall:p.fall||0,charge:opts.charge??opts.mode==='run',helmet:opts.helmet||null,shield:opts.shield||null,crest:opts.crest||null,seed:opts.seed||0,
+      weapon:opts.weapon==='sword'?'sword':'lance'};
     ctx.save();ctx.globalAlpha*=alpha;
     let unhorsed=null;
     window.ConquerAnimals.drawAnimal('horse',ctx,x,y,size,{t:opts.t||0,seed:opts.seed||0,coat:opts.coat,
@@ -422,5 +452,5 @@
   }
   // Stride phase (0..7) of a gait clock t, as drawAnimal cycles it (walk t*1.6, run t*2.2 per second).
   const phaseOf=(t,mode)=>{const c=t*(mode==='run'?RUN_HZ:WALK_HZ);return Math.floor((c-Math.floor(c))*CARD_PHASES)};
-  window.ConquerMounted2D={draw,drawView,drawVehicleView,card,lanceGeometry,VIEW_NAMES,viewOf,viewAt,phaseOf};
+  window.ConquerMounted2D={draw,drawView,drawVehicleView,card,lanceGeometry,swordGeometry,VIEW_NAMES,viewOf,viewAt,phaseOf};
 })();

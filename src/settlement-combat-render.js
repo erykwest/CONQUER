@@ -274,7 +274,7 @@
     const phase=r.mode==='idle'?null:M2.phaseOf(r.t,r.mode);
     const attack=Math.round((pose?.attack||0)*4)/4,ready=pose&&pose.ready>.05?1:0,flash=Math.round(Math.max(0,Math.min(1,pose?.flash||0))*3)/3;
     const key=[view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
-      opts.crest,opts.helmet,opts.shield,attack,ready,flash].join('|');
+      opts.crest,opts.helmet,opts.shield,attack,ready,flash,opts.weapon||''].join('|');
     let tile=riderTiles.get(key);
     if(tile){riderTiles.delete(key);riderTiles.set(key,tile)}   // LRU
     else{
@@ -306,7 +306,7 @@
     const phase=r.mode==='idle'?null:M2.phaseOf(r.t,r.mode);
     const attack=Math.round((pose?.attack||0)*4)/4,ready=pose&&pose.ready>.05?1:0,flash=Math.round(Math.max(0,Math.min(1,pose?.flash||0))*3)/3;
     let key=['knight',view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
-      opts.crest,opts.helmet,opts.shield,attack,ready,flash].join('|');
+      opts.crest,opts.helmet,opts.shield,attack,ready,flash,opts.weapon||''].join('|');
     const tilePose=pose?{...pose,attack,ready,flash,alpha:1,fall:0}:pose,o={...opts,pose:tilePose,view,phase,paint:!!opts.paint};
     // The arms are looked up when the tile is painted: a tile of the 128 px atlas draws them as Canvas
     // paths (WORKERS-W1), as the tile worker does.
@@ -345,14 +345,18 @@
       pose,livery:livery||soldierLivery(id),paint,crest:unit.equipment?.crest||(typeof knightCrestKind==='function'?knightCrestKind(lookId):null),
       // The realm's own knights wear the feudal equipment once one is chosen (until then, and for
       // foes with a livery override, the original great helm and pointed shield).
-      helmet:unit.equipment?.helmet||(livery?null:State.policies?.unitHelmet||null),shield:unit.equipment?.shield||(livery?null:State.policies?.unitShield||null)};
+      helmet:unit.equipment?.helmet||(livery?null:State.policies?.unitHelmet||null),shield:unit.equipment?.shield||(livery?null:State.policies?.unitShield||null),
+      // standing in a melee the knight has drawn his sword (formation-game.js, decision 21/12/2026);
+      // engaged he is always drawn in profile (the 2D art), where the sword exists
+      weapon:unit.mountedWeapon==='sword'?'sword':null};
     // Eight views (settlement-mounted2d.js drawView): the profile is the 2D art itself; the other six
     // come from the same art built in 3D. Short actions (guard, blow, flash, fall) keep the profile.
     // Plan view (TOP-VIEW): World 3D draws the knight from above (stylised horse, rider's circle).
     if(typeof isPlanView==='function'&&isPlanView()&&M2.card&&!(pose&&pose.fall>0)&&
       M2.card(p,z,id,{kind:'knight',coat:opts.coat,livery:opts.livery,heading:{x:Math.cos(r.heading),y:Math.sin(r.heading)}}))return true;
     const view=M2.viewAt?M2.viewAt(p,{x:Math.cos(r.heading),y:Math.sin(r.heading)}):'E';
-    const action=pose&&(pose.ready>.05||Math.abs(pose.attack||0)>.05||pose.flash>.05||pose.fall>0||(pose.alpha??1)<1);
+    // (the sword exists only in the profile art: a knight with his sword drawn keeps the profile too)
+    const action=opts.weapon==='sword'||pose&&(pose.ready>.05||Math.abs(pose.attack||0)>.05||pose.flash>.05||pose.fall>0||(pose.alpha??1)<1);
     if(M2.drawView&&knightCard(M2,p,z,id,opts,action?(opts.facing>0?'E':'W'):view,r,pose,{x:Math.cos(r.heading),y:Math.sin(r.heading)}))return true;
     if(cardOnly)return false;
     withUrbanFigureOcclusion(p,z,()=>{
