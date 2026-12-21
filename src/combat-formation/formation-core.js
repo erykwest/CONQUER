@@ -1200,10 +1200,18 @@
         for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
           const c=hash.key(cx+ox,cy+oy);
           for(let e=start[c],end=start[c+1];e<end;e++){
-            const j=items[e];if(SIDE[j]===SIDE[q]||FLAG[j]&F_CAV)continue;   // horses do not knock horses down
+            const j=items[e];if(SIDE[j]===SIDE[q])continue;
             const dx=X[j]+PX[j]-rx,dy=Y[j]+PY[j]-ry,along=dx*ux+dy*uy,lat=dx*px+dy*py,reach=RAD[q]+RAD[j];
-            if(along<-RAD[q]*.5||along>reach||Math.abs(lat)>=reach)continue;   // not in this horse's way
             const o=regiments[REG[j]],k=MEM[j],fm=o.members[k];
+            if(FLAG[j]&F_CAV){
+              // horses do not knock horses down; an enemy rider within lance reach is struck with the
+              // lance as they pass (at most once a second each; the rules: event 'lance')
+              if(r.breaking&&along>-RAD[q]&&along<reach+r.reach&&Math.abs(lat)<reach+.3&&clock-o.horseAt[k]>=BREAK.HORSE_GAP_S){
+                o.horseAt[k]=clock;api.events.push({type:'lance',unit:fm,by:rider,id:r.id,target:o.id,tick:tickCount});
+              }
+              continue;
+            }
+            if(along<-RAD[q]*.5||along>reach||Math.abs(lat)>=reach)continue;   // not in this horse's way
             if(fm.knockT>0){
               if(r.breaking&&o.downBy[k]!==rider&&o.trampleN[k]<BREAK.TRAMPLES){o.downBy[k]=rider;o.trampleN[k]++;api.events.push({type:'trample',unit:fm,by:rider,id:r.id,target:o.id,tick:tickCount})}
               continue;

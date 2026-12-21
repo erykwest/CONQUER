@@ -118,6 +118,9 @@
   // rules: a man of a suppressed regiment fights at -1 and inflicts no losses; a man of the
   // charging regiment gets extra one-sided contests against the men of the regiment he hit.
   function suppressedOf(u){const r=regimentOf(u);return!!r&&r.suppressT>0}
+  // A knight of a cavalry regiment riding into the enemy or in the second after its impact strikes
+  // with the lance: his blows go through armour (decision 21/12/2026, CHARGE_PIERCE in the rules)
+  function lancingOf(u){const r=regimentOf(u);return!!r&&r.unitClass==='cavalry'&&(r.breaking||r.chargeT>0)}
   function chargingAgainst(a,b){
     const ra=regimentOf(a);if(!ra||!(ra.chargeT>0))return false;
     const rb=regimentOf(b);return!!rb&&ra.chargeHit.has(rb);
@@ -141,6 +144,7 @@
     for(const ev of E.events){
       if(ev.type==='knock'){A?.knock?.(ev.unit,ev.by);R?.trample?.(ev.by,ev.unit)}
       else if(ev.type==='trample')R?.trample?.(ev.by,ev.unit);
+      else if(ev.type==='lance')R?.lance?.(ev.by,ev.unit);
     }
     // stances, targets, charges and regiment morale read this tick's rout/rally events
     if(ai)ai.tick(dt);
@@ -183,7 +187,7 @@
   // Ids of the regiments the given units belong to (members outside regiments are skipped).
   function regimentIdsOf(units){if(!engine)return[];const s=new Set();for(const u of units)if(engine.owns(u))s.add(u.regimentId);return[...s]}
   const api={
-    world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,chargingAgainst,tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
+    world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,chargingAgainst,lancingOf,tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
     engine:()=>engine,ai:()=>ai,commander:()=>commander,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
     move:(id,p,o)=>engine?.orderMove(id,p,o),face:(id,h,m)=>engine?.orderFace(id,h,m),wheel:(id,a,s)=>engine?.orderWheel(id,a,s),
     charge:(id,t)=>engine?.orderCharge(id,t),retreat:(id,p)=>engine?.orderRetreat(id,p),stop:id=>engine?.orderStop(id),

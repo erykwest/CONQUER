@@ -1,10 +1,14 @@
 # Livello 5 — Diario delle variazioni del contesto
-### 2026-12-18 — BATTLE-PUSH · La carica di Coffee Battles, con lo shock (`feature/battle-push`, NON MERGE)
+### 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria (`feature/cavalry-breakthrough`, NON MERGE)
+
+- **Sfondamento** (D-CAV-BREAK-261221): la cavalleria entra nel fronte o lo attraversa, butta a terra e calpesta gli uomini, scompagina il reggimento. I picchieri con scudo la fermano di fronte. Due cavallerie si attraversano colpendosi di lancia; poi l'IA le fa girare e ricaricare. In mischia ferma i cavalieri usano la spada. Nuovo scenario DEV «CARICHE».
+
+### 2026-12-18 — BATTLE-PUSH · La carica di Coffee Battles, con lo shock (`feature/battle-push`, MERGE PR #348 il 21/12)
 
 - **Carica** (D-CHARGE-261218, «sì, porta la carica di coffee battles con lo shock»; supera il «nessuno shock all'urto» del 09/12): la carica ha una velocità sua (fanteria 2 U/s, cavalleria 4,4 U/s) e arriva compatta. Al contatto toglie morale secondo il lato colpito, doppio per la cavalleria: una carica di cavalleria sul fianco manda in rotta all'istante. Per un secondo il colpito non infligge perdite e chi carica colpisce di più.
 - **In CAMPAL·IA:** prima rotta a 7,2–7,6 s invece di 13,7; 6–10 impatti di carica e 14–19 cariche frontali annullate per partita; i reggimenti in rotta fuggono ancora compatti.
 
-### 2026-12-16 — BATTLE-PUSH · Morale per reggimento e spinta della linea (`feature/battle-push`, NON MERGE)
+### 2026-12-16 — BATTLE-PUSH · Morale per reggimento e spinta della linea (`feature/battle-push`, MERGE PR #348 il 21/12)
 
 - **Morale per reggimento** (D-REG-MORALE-261216, «deve essere per reggimento»): un solo valore per reggimento; i suoi uomini non fuggono mai da soli e il reggimento va in rotta tutto insieme. Lupi, fuorilegge, pattuglie, squadre e capitano tengono il morale personale.
 - **Spinta della linea** («si fai 1»): in mischia chi vince avanza e chi perde cede terreno, ogni reggimento con la sua spinta. Con le costanti attuali è poca: in media 0,04 U/s, 0,3–1,2 U per reggimento prima delle rotte.

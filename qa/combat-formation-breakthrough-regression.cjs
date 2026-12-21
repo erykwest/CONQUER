@@ -207,6 +207,25 @@ test('rules: trample lands on die + rider combat >= 5 + armour, 4 hp (8 on a nat
   assert.equal(max,2*R.TRAMPLE_DMG,'a natural 6 doubles it');
   assert.equal(kills,hits,'a man with 4 hp left dies of every trample that lands');
 });
+test('rules: the lance of a cavalry charge goes through a knight\'s armour (LANCE_DMG)',()=>{
+  let hits=0;const N=3000;
+  for(let k=0;k<N;k++){
+    const a={id:'a',kind:'knight',faction:'realm'},b={id:'b',kind:'knight',faction:'dev_hostile'};
+    R.ensure(a,'knight');R.ensure(b,'knight');
+    const d=R.lance(a,b);if(d){hits++;assert.equal(b.stats.maxHp-b.stats.hp,R.LANCE_DMG)}
+  }
+  // knight vs knight, armour 3 pierced to 0: any win of the roll lands (no armour margin needed)
+  assert.ok(hits/N>.35&&hits/N<.5,'lance hit rate '+(hits/N).toFixed(2));
+});
+test('engine: two cavalry charges passing strike each other with the lance',()=>{
+  const e=F.createEngine({world:makeWorld(),seed:1});
+  spawnRegiment(e,{id:'A',n:8,frontage:4,x:0,y:0,heading:0,unitClass:'cavalry'});
+  spawnRegiment(e,{id:'B',n:8,frontage:4,x:16,y:0,heading:Math.PI,unitClass:'cavalry',side:'enemy'});
+  e.orderCharge('A','B');e.orderCharge('B','A');
+  const l=play(e,8).of('lance');
+  assert.ok(l.length>=4&&l.some(ev=>ev.id==='A')&&l.some(ev=>ev.id==='B'),'lance blows both ways: '+l.length);
+  assert.ok(l.every(ev=>ev.unit.regimentId!==ev.by.regimentId),'on the enemy');
+});
 test('pose: knocked down he falls, lies and gets up with his knockT; killed down he stays down',()=>{
   A.setClock(50);
   const u={id:'u',x:0,y:0,knockT:3,knockDur:3},rider={id:'r',x:1,y:0};

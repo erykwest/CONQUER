@@ -1,5 +1,23 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-18 — BATTLE-PUSH: la carica di Coffee Battles, con lo shock (`feature/battle-push`, NON MERGE)
+### 2026-12-21 — CAV-BREAK: sfondamento della cavalleria, calpestamento, picchieri, cariche successive (`feature/cavalry-breakthrough`, NON MERGE)
+
+- **Cosa cambia** (decisione D-CAV-BREAK-261221, che supera per la cavalleria l'arresto di colpo e l'annullamento delle cariche frontali di D-CHARGE-261218):
+  - **Sfondamento:** la carica di cavalleria entra di 1,6 U in un fronte, attraversa fianchi, retro, fronti sottili e un'altra carica di cavalleria; rallenta per ogni uomo che incontra.
+  - **Uomini a terra e calpestati:** chi è sulla traiettoria cade per 2–4 s (60% di fronte, 85% su fianco e retro) o viene spinto di lato; a terra non colpisce e combatte a −1, poi si rialza. Calpestamento: 4 punti ferita, 8 con un 6, e può uccidere.
+  - **Fronte scompaginato:** disordine per 5–7 s, gli uomini tornano ai posti lentamente e il reggimento spinge meno.
+  - **Picchieri con scudo** (figura `pikeman`): fermano di fronte la carica, nessuno shock per loro, lo shock va ai cavalieri.
+  - **Cavalleria contro cavalleria:** si attraversano, con colpi di lancia (8 punti ferita, armatura −3) e mezzo shock ciascuna; poi girano e ricaricano.
+  - **Ciclo dell'IA:** dopo 3 s di mischia ferma la cavalleria si sgancia, gira attorno al nemico e ricarica (contro picchieri dai fianchi o dal retro).
+  - **Spada:** i cavalieri fermi in mischia impugnano la spada (profilo 2D; nel Lab `knightSword2d`).
+  - **Scenario DEV «CARICHE»** nel selettore «Layout di prova».
+- **Prove:**
+  - `qa/combat-formation-breakthrough-regression.cjs` (14): penetrazione, uomini a terra che si rialzano, attraversamento, picchieri (fronte, fianco, in marcia), cavalleria contro cavalleria, sganciamento, ciclo dell'IA, regole del calpestamento, del colpo di lancia e dell'uomo a terra, posa;
+  - tutte le 257 regressioni locali passano (prima delle ultime modifiche alla lancia; le suite del combattimento rieseguite dopo);
+  - CARICHE nel browser, 60 s a 2×: 4 passaggi tra cavallerie, picchieri che fermano 3 cariche, leve sfondate con 10 uomini a terra e 4 calpestati a morte, poi in rotta. Con la lancia: la prima giostra costa a ciascuna 50–60 punti ferita su 200, alla seconda una va in rotta;
+  - CAMPAL·IA, 180 s a 3×, due partite: 0–9 uomini a terra per partita; l'IA aggira i reggimenti impegnati, quindi i picchieri di fronte non sono mai stati caricati.
+- **Non verificato:** bilanciamento in partita; le costanti sono provvisorie.
+
+### 2026-12-18 — BATTLE-PUSH: la carica di Coffee Battles, con lo shock (`feature/battle-push`, MERGE PR #348 il 21/12)
 
 - **Cosa cambia** (decisione D-CHARGE-261218, che supera il «nessuno shock all'urto» del 09/12):
   - **Velocità di carica:** fanteria 2 U/s (corsa 1,15), cavalleria 4,4 U/s (marcia 1,5), con accelerazione più forte. La carica non rallenta in fondo e si ferma di colpo al contatto; finché corre, gli uomini restano nei loro posti e la formazione arriva compatta.
@@ -27,7 +45,7 @@
   - La prova del costo del generale (< 1 ms) fallisce a volte in locale sotto carico, anche su main (1 su 3): è rumore di misura.
 - **Non verificato:** la partita vera oltre CAMPAL·IA. Intensità dello shock, velocità e accelerazioni sono provvisorie.
 
-### 2026-12-16 — BATTLE-PUSH: morale per reggimento e spinta della linea (`feature/battle-push`, NON MERGE)
+### 2026-12-16 — BATTLE-PUSH: morale per reggimento e spinta della linea (`feature/battle-push`, MERGE PR #348 il 21/12)
 
 - **Cosa cambia** (decisione D-REG-MORALE-261216):
   - **Morale:** ogni reggimento ha un solo morale (`formation-core.js`, `ConquerFormation.MORALE`, provvisorio). Gli uomini dei reggimenti non hanno più un morale proprio e non fuggono da soli; le regole leggono quello del reggimento (`ConquerFormationGame.moraleOf`). Il reggimento va in rotta tutto insieme a 0,12 o meno e si raduna a 0,4. Il raduno non scrive più nello stato delle regole.
