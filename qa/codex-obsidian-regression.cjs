@@ -32,7 +32,7 @@ try{
   fs.writeFileSync(path.join(temp,'Test Editoriale.md'),newTopic.replace('editorial_status: draft','editorial_status: approved').replace('Bozza non pubblicabile.','Leggi [[Torre#Funzionamento|il funzionamento]].'));
   assert.ok(compileDirectory(temp).pages.find(p=>p.id==='topic:test-editoriale').blocks[0].tokens.some(t=>t.anchor==='section-funzionamento'));
   const engine=vm.createContext({});vm.runInContext(serialize(temp),engine);
-  assert.equal(engine.ConquerWikiEditorial.pages.length,185,'generated runtime data contains approved edited content');
+  assert.equal(engine.ConquerWikiEditorial.pages.length,186,'generated runtime data contains approved edited content');
   assert.equal(fs.readFileSync(path.join(root,'src/codex-wiki-editorial.js'),'utf8').replace(/\r\n/g,'\n'),serialize(),'generated artifact fresh');
   console.log('PASS Obsidian: editable Markdown, stable IDs/renames, aliases, approval gate, links/headings, lists, draft exclusion and generated content');
 }finally{
