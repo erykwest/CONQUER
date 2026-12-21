@@ -452,5 +452,5 @@
   }
   // Stride phase (0..7) of a gait clock t, as drawAnimal cycles it (walk t*1.6, run t*2.2 per second).
   const phaseOf=(t,mode)=>{const c=t*(mode==='run'?RUN_HZ:WALK_HZ);return Math.floor((c-Math.floor(c))*CARD_PHASES)};
-  window.ConquerMounted2D={draw,drawView,drawVehicleView,card,lanceGeometry,swordGeometry,VIEW_NAMES,viewOf,viewAt,phaseOf};
+  window.ConquerMounted2D={draw,drawView,drawVehicleView,card,lanceGeometry,VIEW_NAMES,viewOf,viewAt,phaseOf};
 })();

@@ -15,6 +15,9 @@
 // - a charge's impact and morale shock are the engine's (ConquerFormation.CHARGE, decision
 //   18/12/2026, superseding the 09/12 "no morale shock"): where cavalry hits matters, a flank or
 //   rear charge breaks a regiment, so the cavalry goes round.
+// - cavalry does not stay in a standing melee (decision 21/12/2026, D-CAV-BREAK-261221): it rides
+//   through what it breaks (ConquerFormation.BREAK), breaks off a melee after CAV_STATIC_S, rides a
+//   loop round the enemy and charges again (cavalryCycle); a pike front it takes from the flank.
 (function(root){
   const CFG=Object.freeze({
     THINK_S:.5,

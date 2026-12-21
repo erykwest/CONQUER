@@ -39,7 +39,7 @@ engine.addRegiment({ id, members, unitClass: 'infantry'|'archer'|'cavalry', form
 engine.removeRegiment(id); engine.get(id); engine.owns(unit);
 ```
 
-`members` are the Combat Engine's own unit objects. The engine writes `x`, `y`, `facing` and `regimentId`. It reads `defeated`, `stats.hp`, `stats.brain`, `routing`, `engaged` and `formationHold`.
+`members` are the Combat Engine's own unit objects. The engine writes `x`, `y`, `facing`, `regimentId` and, for a man a horse knocks down, `knockT`/`knockDur`. It reads `defeated`, `stats.hp`, `stats.brain`, `routing`, `engaged` and `formationHold`.
 
 Formations: `line`, `block`, `column`, `wedge`, `square`, `loose`. `ConquerFormation.PRESETS` holds war-host style presets.
 
@@ -75,7 +75,17 @@ Morale is one value per regiment (`r.morale`, 0..1, decision D-REG-MORALE-261216
 `ConquerFormationGame.moraleOf(unit)` → the regiment's morale for a regiment member, `null` for any other unit: the combat rules use it in place of the man's own `brain`.
 
 Charge (decision D-CHARGE-261218, `ConquerFormation.CHARGE`): a charging regiment runs at `charge` speed (`CLASSES`) and, on first contact, hits each enemy regiment it touches once per charge order: morale −0.25 × side × 2 for cavalry, event `{type:'impact', id, target, side, loss, cls}` (`countered:true, loss:0` for a head-on counter-charge). `engine.state(id)` adds `suppressed` and `chargeWindow`. For the rules: `ConquerFormationGame.suppressedOf(unit)` (his regiment was hit in the last second: −1 combat, inflicts no losses) and `ConquerFormationGame.chargingAgainst(a, b)` (a's regiment hit b's in the last second: a gets 2 × frontage extra one-sided contests).
-States: `idle`, `turning`, `wheeling`, `marching`, `dressing`, `reforming`, `charging`, `engaged`, `retreating`, `routing`, `rallying`, `halting`.
+Cavalry breakthrough (decision D-CAV-BREAK-261221, `ConquerFormation.BREAK`; supersedes the dead stop above for cavalry):
+- On an impact a cavalry charge rides on into the regiment hit (`FRONT_U` into a front, through and out of a flank, a rear, a thin front or another cavalry charge met head-on), event `{type:'breakthrough', id, target, side, length}`. Spent inside, it stops and fights; out the other side, `{type:'through', id}` and the charge is over.
+- A man on foot in a horse's lane goes down for `DOWN_S` or is shoved aside. The engine writes `unit.knockT` (seconds left) and `unit.knockDur`, and emits `{type:'knock', unit, by, id, target}`; a man ridden over while down, `{type:'trample', unit, by, ...}`. `ConquerFormationGame.tick` hands both to `ConquerCombatRules.trample(rider, victim)` and the fall to `ConquerCombatAnim.knock(unit, rider)`; the pose follows `knockT`. Down, the rules give him −1 and no blows landed.
+- The regiment broken into is disordered (`state().disorder`, seconds).
+- `addRegiment({brace})` (0..1; `formRegiment` sets 1 for a regiment of `pikeman` figures): a braced front hit by cavalry stops the charge, `impact.braced:true, loss:0, counter`.
+- Two cavalry charges meeting head-on: `impact.clash:true`, half the shock each, they ride through each other.
+- `orderRide(id, points, {run})`: ride a polyline (blocked legs cut it). `orderDisengage(id, points)`: the same, and the men stop holding against their foes (`state().disengaging`, event `{type:'disengage', id}`). The battle AI uses them for the cavalry cycle (`ConquerBattleAI.CFG.CAV_*`).
+- `engine.state(id)` adds `breaking`, `disorder`, `brace`, `disengaging`, `down` (men on the ground).
+- `ConquerFormationGame` sets `unit.mountedWeapon='sword'` on the knights of a cavalry regiment standing in a melee (else `null`, the lance); the renderer draws the sword in the profile art.
+
+States: `idle`, `turning`, `wheeling`, `marching`, `dressing`, `reforming`, `charging`, `engaged`, `retreating`, `disengaging`, `routing`, `rallying`, `halting`.
 
 `engine.metrics(id?)` → `{slotErrorMean, slotErrorMax, members, stuck, overlaps, deadlocked}`. `overlaps` is O(n²): use it in tests only. `engine.stats` holds the counters `routeRequests`, `blockedMoves`, `separationPairs`, `clearanceSamples`.
 
