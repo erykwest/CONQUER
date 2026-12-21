@@ -1,5 +1,70 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-CHARGE-261218 — La carica di Coffee Battles, con lo shock (18/12/2026)
+
+- **DECISO dal product owner (18/12/2026):** «sì, porta la carica di coffee battles con lo shock». **Supera** la decisione del 09/12 «nessuno shock morale all'urto».
+- **CONTRATTO** (`formation-core.js`, `ConquerFormation.CHARGE`; regole in `settlement-combat-rules.js`):
+  - **Impatto:** quando un reggimento che carica tocca per la prima volta un reggimento nemico, questo perde il 25% del morale × il lato colpito (fronte 1, fianco 2, retro 3) × 2 se chi carica è cavalleria. Una carica di cavalleria frontale toglie metà del morale; sul fianco o alle spalle manda in rotta all'istante.
+  - **Una volta sola:** l'impatto colpisce ogni reggimento una sola volta per ordine di carica; una nuova carica dopo essersi staccati colpisce di nuovo.
+  - **Il secondo dopo l'impatto:** il reggimento colpito è soppresso (−1 al combattimento, non infligge perdite) e chi carica ha 2 × fronte confronti in più, in cui solo lui può colpire.
+  - **Velocità:** la carica ha una velocità sua, nettamente più alta della marcia: fanteria 2 U/s (marcia 0,8, corsa 1,15), cavalleria 4,4 U/s (marcia 1,5), con un'accelerazione più forte. La carica non rallenta in fondo e si ferma di colpo al contatto; finché corre, gli uomini restano nei loro posti.
+- **REGOLA AGGIUNTA, PROVVISORIA:** Coffee Battles non prevede due cariche che si incontrano. Un reggimento che sta caricando chi lo carica, e viene colpito di fronte, non subisce l'impatto: due cariche frontali si annullano.
+- **ASSEDIO:** la guarnigione del mastio non va in rotta nemmeno per una carica (veto `world.canRout`, regola del 14/12).
+- **NON PORTATO:** l'energia consumata nel movimento (CONQUER non la ha), l'impatto sulle unità fuori dai reggimenti, il −1 generale per chi è attaccato sul fianco fuori dalle cariche (la fase 1 ha già il calo di morale sul fianco). Coffee Battles non dà difese contro la cavalleria a picche o quadrati, e nemmeno qui.
+- **PROVVISORIO:** velocità, accelerazioni e intensità dello shock sono da bilanciare.
+- **CODICE:** `feature/battle-push` (PR 348).
+
+## D-REG-MORALE-261216 — Morale per reggimento; spinta della linea in mischia (16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** «deve essere per reggimento», alla domanda se il morale fosse per reggimento o per singolo soldato; «si fai 1», cioè la spinta della linea, fase 1 della proposta su sfondamenti, spinta e arretramento.
+- **CONTRATTO — morale:**
+  - ogni reggimento ha un solo morale da 0 a 1, tenuto dal motore delle formazioni (`formation-core.js`, `r.morale`);
+  - gli uomini di un reggimento non hanno un morale proprio. Le regole (`settlement-combat-rules.js`) leggono quello del reggimento tramite `ConquerFormationGame.moraleOf`: −1 al combattimento a 0,5 o meno, nessun colpo a 0. Un colpo non tocca più il loro `brain` e nessuno di loro fugge da solo;
+  - il reggimento va in rotta tutto insieme a morale 0,12 o meno;
+  - cala con le ferite e i caduti del reggimento, con la spinta persa e con il contatto su fianco o retro. Fuori dalla mischia risale, ma non oltre 1 − 0,6 × quota di caduti; il raduno lo riporta a 0,4;
+  - la rotta di un reggimento alleato entro 14 U toglie fino a 0,15, meno quanto più è lontano, e ogni reggimento subisce questo colpo al massimo una volta ogni 4 s. Senza il limite, in CAMPAL·IA una catena di rotte faceva crollare un esercito intero in un secondo;
+  - all'impatto della carica nessuno shock (decisione del 09/12); superato il 18/12 da D-CHARGE-261218, che introduce l'impatto di Coffee Battles;
+  - il raduno non scrive più nello stato delle regole: chiude il punto aperto «rally writes rules-owned state»;
+  - le unità fuori dai reggimenti (lupi, fuorilegge, pattuglie, squadre, capitano) tengono il loro `brain` come prima.
+- **CONTRATTO — spinta:**
+  - due reggimenti a contatto si spingono lungo la retta che unisce i loro centri. Vince chi ha più forza (uomini a contatto × qualità × massa × morale × file dietro × fianco) e meno perdite recenti;
+  - il perdente cede terreno all'indietro senza voltarsi, al massimo a 0,2 U/s; se alle spalle ha un ostacolo, nessuno dei due si muove;
+  - ogni coppia di reggimenti ha la sua spinta, quindi la linea si piega.
+- **ASSEDIO:** la guarnigione del mastio non va mai in rotta per morale. È un veto del generale (`world.canRout`), secondo la regola del 14/12: dal mastio nessuna ritirata.
+- **SUPERA**, per i soli uomini nei reggimenti, il «Morale (brain) invariato» del contratto di mischia e la rotta del reggimento al 50% di uomini in fuga.
+- **PROVVISORIO:** le costanti (`ConquerFormation.MORALE`, `ConquerFormation.PUSH`, `ConquerBattleAI.CFG.ALLY_ROUT_*`) sono da bilanciare.
+- **NON INCLUSO:** fase 2 (l'IA fa arretrare un reggimento quando il nemico è superiore) e fase 3 (sfondamento della carica).
+- **CODICE:** `feature/battle-push`.
+
+## D-WIND-261216 — Un solo vento per tutte le bandiere (16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** la direzione delle bandiere deve essere coerente, come sotto un unico vento; orientamenti diversi tra bandiere vicine sembrano «senza vento».
+- **CONTRATTO:** il vento è uno per mappa, `ConquerShips.windHeading()` (dal seme della mappa, angolo nel mondo). Navi, bandiere delle torri 3D, stendardi dei reggimenti e pennoni liberi di tende e tribune volano sottovento (i pennoni girano attorno all'asta; drappi appesi e festoni restano come modellati); lo stendardo tiene l'asta nella mano del portatore e mette il drappo sul lato sottovento, alla larghezza approvata.
+- **APERTO:** scorcio dello stendardo col vento verso chi guarda.
+
+## D-FOG-261215 — Nebbia di guerra accesa in combattimento; spegnerla è una funzione DEV (15/12/2026)
+
+- **DECISO dal product owner (15/12/2026):** «per avere un comportamento realistico è corretto che la fog sia attiva in combattimento»; «sposta lo spegnimento della fog nel dev (è una funzione dev)»; le zone «lasciale nel menù e va bene che siano spente di default».
+- **CONTRATTO:** `combat.fog` è acceso in ogni partita, nuova o caricata. Il pulsante «Fog» lascia il menu del combattimento. Lo spegne l'interruttore «🌫 Nebbia» del pannello DEV, gruppo Combattimento (`#devCombatFog`), che vale per la sessione e resta valido anche caricando un layout; non viene salvato. «Zones» resta nel menu del combattimento, spento di default.
+- **CONSEGUENZA:** i nemici e la fauna fuori dalla vista di ogni osservatore restano nascosti e le aree non viste sono scurite. Lo scenario DEV CAMPAL segue la regola, con la nebbia accesa. Il lavoro di vista (allarmi, `spotted`) non si salta mai a nebbia spenta: si rende più economico (PR MAIN-THREAD-LOAD).
+- **CODICE:** `perf/main-thread-load` (`settlement-combat.js` `defaults`/`restore`/`devFogOff`, `index.html`).
+
+## D-GPU-COMPUTE-261215 — WebGPU per folla, campi di flusso e visibilità: non ora (DECISO 16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** «sì, conferma non ora»; «procediamo sui worker». Nessuna migrazione a WebGPU adesso: i prossimi passi sono su worker e WebGL2, con WebGPU da rivalutare alle condizioni sotto.
+- **Numeri (pilota `src/gpu-visibility.js`, `qa/perf/gpu-fog-probe.cjs`, Iris Xe, 15/12):**
+  - la bitmap della nebbia (10.000 celle) in uno shader WebGL2 coincide con la CPU: a 980 uomini 0 celle diverse su 10.000 in tre scene (piano, colline e bosco di giorno e di notte); a 490 uomini 6 e 1 celle diverse (0,06%, quota sulla soglia in float32);
+  - tempi per aggiornamento: CPU da 2,2 a 26,4 ms (colline), GPU da 1,9 a 4,0 ms con lettura immediata; con lettura asincrona il thread principale non attende e il risultato arriva in 17–33 ms (1–2 frame); con 7840 osservatori la GPU impiega 8–33 ms;
+  - passare il lavoro a un worker costa al thread principale 0,2–0,3 ms anche a 9800 uomini (`qa/perf/worker-probe.cjs`).
+- **Perché non ora:**
+  - dopo la PR il costo del thread principale non è più in kernel di calcolo, ma nel movimento delle formazioni, nella preparazione delle figure e nel raster su CPU delle tile nuove, cose che WebGPU non tocca;
+  - WebGL2 basta già per la visibilità;
+  - WebGPU e il renderer WebGL2 non condividono i buffer: tenere i risultati sulla GPU vorrebbe dire portare anche il renderer;
+  - c'è il nodo del determinismo tra GPU diverse (salvataggi, replay) e serve comunque una via di riserva.
+- **Rivalutare quando:**
+  - i cittadini arrivano a migliaia, con evitamento di folla e campi di flusso calcolati più volte al secondo;
+  - oppure la vista va calcolata per più di ~2000 osservatori a 10 Hz.
+  - Le regole (danno, morale, eventi, economia) restano comunque sulla CPU.
 ## D-CAMPAIGN-BATTLE-261216 — Battaglie di campagna: interfaccia, risolutore automatico, ritirata (16/12/2026)
 
 - **Già DECISO nel PRD #333 (nessuna decisione nuova del product owner):** un'unica interfaccia `risolviBattaglia({attaccante, difensore, terreno, seme}) → {vincitore, perditePerReggimento, moraleFinale, ritirata}` con due implementazioni intercambiabili (automatica e CAMPAL #338); lo sconfitto si ritira in una regione amica adiacente o viene distrutto; parametri di bilanciamento in un unico oggetto di configurazione.

@@ -101,15 +101,14 @@ test('T15 orderly retreat: backs off facing the enemy, breaks contact, stays for
   assert.ok(m.metrics.slotErrorMean<.12,'formed: '+m.metrics.slotErrorMean);
   assert.equal(e.state('a').state,'idle');
 });
-test('T16 rout and rally: morale read from the rules, flight, rally and rejoining',()=>{
+test('T16 rout and rally: one regiment morale, flight, rally and rejoining',()=>{
   const world=makeWorld();
-  world.restoreMorale=m=>{m.stats.brain=Math.max(m.stats.brain,60);m.routing=false};
   world.rallyDelay=6;world.rallyDistance=16;
   const e=F.createEngine({world,seed:3});
   const a=spawnRegiment(e,{id:'a',n:30,frontage:10,x:0,y:0});
   spawnRegiment(e,{id:'foe',n:20,frontage:10,x:6,y:0,heading:Math.PI,side:'enemy'});
-  // the combat rules broke 60% of the men (brain 0 => routing)
-  a.members.slice(0,18).forEach(m=>{m.stats.brain=0;m.routing=true});
+  // the regiment's morale breaks (decision 16/12/2026: one morale per regiment)
+  e.shakeMorale('a',.95);
   let routedAt=-1,ralliedAt=-1,maxDist=0;
   run(e,40,{onTick:t=>{
     const st=e.state('a');
@@ -118,10 +117,11 @@ test('T16 rout and rally: morale read from the rules, flight, rally and rejoinin
     const live=a.members.filter(mm=>!mm.defeated),mx=live.reduce((v,mm)=>v+mm.x,0)/live.length,my=live.reduce((v,mm)=>v+mm.y,0)/live.length;
     maxDist=Math.max(maxDist,Math.hypot(mx-e.get('foe').centreX(),my-e.get('foe').centreY()));
   },until:()=>ralliedAt>=0});
-  assert.ok(routedAt>=0,'regiment routed when most men broke');
+  assert.ok(routedAt>=0,'regiment routed when its morale broke');
   assert.ok(ralliedAt>routedAt,'rallied');
   assert.ok(maxDist>=16,'fled away from the enemy before rallying: '+maxDist);
-  assert.ok(a.members.every(m=>!m.routing),'men no longer routing');
+  assert.ok(a.members.every(m=>!m.routing&&m.stats.brain===150),'the men never routed alone; their stats are untouched');
+  near(e.state('a').morale,F.MORALE.RALLY,.02,'rallied at the rally morale');
   near(Math.abs(e.state('a').heading),0,.6,'re-formed facing the enemy');
   // rejoin: reform and march back to the line
   e.orderMove('a',{x:-4,y:0},{heading:0});

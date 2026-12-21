@@ -1,7 +1,7 @@
 // Generated from content/codex/*.md. Do not edit; run node tools/export-codex-content.cjs.
 (function(root){root.ConquerWikiEditorial={
   "schemaVersion": 1,
-  "sourceDigest": "c93b30d9663708b354accda84a41afce48f9148048359a514633e367dc817acb",
+  "sourceDigest": "e1afa35a7fdb61ff9b6dcf3a7d280ce7d7bf27d9c56b6c83ae60a03de1af9f8f",
   "pages": [
     {
       "id": "building:balivo",
@@ -6070,6 +6070,49 @@
         "category:unit",
         "topic:population",
         "building:house"
+      ],
+      "members": []
+    },
+    {
+      "id": "unit:crossbow",
+      "kind": "entry",
+      "title": "Balestriere",
+      "aliases": [
+        "Balestriere",
+        "Balestrieri"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Balestriere è un profilo presente nel [[Combattimento E Assedio|combattimento]]. Tira più vicino e più lentamente dell'[[Arciere]], ma con mira migliore; il dardo vola dritto e perfora un punto di armatura del bersaglio. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento.",
+          "tokens": [
+            {
+              "text": "Balestriere è un profilo presente nel "
+            },
+            {
+              "text": "combattimento",
+              "id": "topic:combat"
+            },
+            {
+              "text": ". Tira più vicino e più lentamente dell'"
+            },
+            {
+              "text": "Arciere",
+              "id": "unit:archer"
+            },
+            {
+              "text": ", ma con mira migliore; il dardo vola dritto e perfora un punto di armatura del bersaglio. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Balestriere è un profilo presente nel combattimento. Tira più vicino e più lentamente dell'Arciere, ma con mira migliore; il dardo vola dritto e perfora un punto di armatura del bersaglio. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+      ],
+      "related": [
+        "category:unit",
+        "unit:archer",
+        "topic:combat"
       ],
       "members": []
     },

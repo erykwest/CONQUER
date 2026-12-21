@@ -67,7 +67,12 @@ assert.equal(SP.horse,2*SP.foot);
 assert.equal(2*SP.cart,3*SP.foot);
 // Roles map 1:1 onto the CAMPAL groups (role, combat kind, block size) and the combat profiles.
 assert.deepEqual(Object.keys(C.CONFIG.roles),['levySpear','levyArcher','infantry','archer','manAtArms','knight']);
-const groups=[...read('src/dev-campal-battle.js').matchAll(/role:'(\w+)',kind:'(\w+)',blocks:\d+,size:(\d+)/g)]
+// Only the standard GROUPS array: other DEV scenarios in the same file (e.g. CROSSBOW_GROUPS, #353) add roles such as
+// crossbowman that are not campaign roles yet (docs/campaign.md, «Limiti noti»).
+const campalSrc=read('src/dev-campal-battle.js'),groupsAt=campalSrc.indexOf('const GROUPS=');
+assert.ok(groupsAt>=0,'dev-campal-battle GROUPS not found');
+const groupsSrc=campalSrc.slice(groupsAt,campalSrc.indexOf('].map(',groupsAt));
+const groups=[...groupsSrc.matchAll(/role:'(\w+)',kind:'(\w+)',blocks:\d+,size:(\d+)/g)]
   .map(m=>({role:m[1],kind:m[2],size:Number(m[3])}));
 assert.equal(groups.length,6,'dev-campal-battle GROUPS changed shape');
 for(const g of groups){

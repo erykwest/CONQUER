@@ -142,6 +142,36 @@ console.log('PASS combat rules emit strike, hurt and fall events');
 }
 console.log('PASS hi-res combat cards and the fallen as fading cards');
 {
+  // WORKERS-W1: a figure that can keep its last card leaves its new pose to the tile worker
+  // (ConquerWorld3D.paintLater) and keeps the card, spending no frame budget; a figure with no card,
+  // and a dying one, are painted on the main thread as before.
+  const cards=[],ready=new Set(),later=[];let prewarmed=0;
+  window.ConquerWorld3D={figure:(...a)=>{cards.push(a);return true},figureReady:k=>ready.has(k),prewarmFigures:p=>{prewarmed+=p.length},
+    paintLater:(key,job,span,tier)=>{later.push({key,job,span,tier});return true},perfSwitch:{}};
+  const still={dirX:1,dirY:0,attack:0,ready:0,flash:0,bob:0,fall:0,alpha:1,blood:0},fallen=alpha=>({...still,fall:1,alpha,blood:1,spray:0});
+  anim.queueFigure({x:0,y:0},0,'spearman','w1',0,null,{...still},'S',false,{left:1});
+  const first=cards.at(-1)[2];ready.add(first);
+  assert.equal(later.length,0,'a figure with no card is painted on the main thread, not left to the worker');
+  const budget={left:5};
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','w1',0,null,{...still,attack:.5},'S',false,budget),true,'a figure with a card is still a card');
+  assert.equal(cards.at(-1)[2],first,'it keeps its last card while the worker paints the new pose');
+  assert.equal(later.length,1,'the new pose goes to the worker');
+  assert.ok(later[0].job&&later[0].job.type==='spearman'&&later[0].job.pose&&later[0].span===2&&later[0].tier===1,'the pose goes as plain data, at the card span and tier');
+  assert.notEqual(later[0].key,first,'the worker paints the new pose, not the card shown');
+  assert.equal(budget.left,5,'no frame budget spent on it');
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','w1',0,null,fallen(.8),'S',false,{left:0}),false,'a dying figure is never left standing on its last card');
+  assert.equal(later.length,1,'nor sent to the worker');
+  window.ConquerWorld3D.paintLater=()=>false;   // no worker (switch off, unsupported): budget, then idle prewarm
+  const p0=prewarmed;
+  assert.equal(anim.queueFigure({x:0,y:0},0,'spearman','w1',0,null,{...still,attack:1},'S',false,{left:0}),true,'without the worker it stands in as before');
+  assert.equal(prewarmed,p0+1,'and the pose is prewarmed');
+  window.ConquerWorld3D.paintLater=(key,job,span,tier)=>{later.push({key,job,span,tier});return true};window.ConquerWorld3D.perfSwitch.tileWorkerAll=true;
+  assert.equal(anim.queueFigure({x:2,y:0},0,'spearman','w2',0,null,{...still,dirX:-1},'S',false,{left:24}),false,'tileWorkerAll (tests): a figure with no card goes 2D while the worker paints its pose');
+  assert.equal(later.length,2,'its pose went to the worker');
+  window.ConquerWorld3D=null;
+}
+console.log('PASS WORKERS-W1: poses of figures with a card go to the tile worker');
+{
   // (b) Card tiers: 128 px sharp to scale x dpr 4, 256 px to 8; past it the 2D zoom pages.
   const cards=[],ready=new Set();let moving=false;
   context.State={view:{scale:4}};window.devicePixelRatio=1.25;   // scale x dpr = 5

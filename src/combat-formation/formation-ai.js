@@ -8,12 +8,13 @@
 // with a cap, morale states, allied-rout contagion and the Army AI on a timer.
 //
 // Mapping from a Coffee Battles block to a CONQUER regiment of individual men:
-// - regiment morale = mean brain/MAX_B of the living men (engine `morale`) minus the regiment's
-//   own `panic`, which lives here. States: steady > .5, shaken > .25, wavering > ROUT, else rout.
-// - panic rises when an allied regiment routs nearby and decays out of melee. It never touches
-//   the men: the only write into rules-owned state is the rally (formation-game restoreMorale).
-// - a charge has no morale shock (product decision 09/12/2026): the rules' own charge damage
-//   is the whole effect. Flank/rear only steers where cavalry hits.
+// - regiment morale = the engine's one value per regiment (`r.morale`, decision 16/12/2026: the
+//   men have no morale of their own). States: steady > .5, shaken > .25, wavering > ROUT, else rout.
+// - an allied regiment routing nearby shakes it (engine.shakeMorale); out of melee it recovers in
+//   the engine. Nothing here writes rules-owned state.
+// - a charge's impact and morale shock are the engine's (ConquerFormation.CHARGE, decision
+//   18/12/2026, superseding the 09/12 "no morale shock"): where cavalry hits matters, a flank or
+//   rear charge breaks a regiment, so the cavalry goes round.
 (function(root){
   const CFG=Object.freeze({
     THINK_S:.5,
@@ -29,7 +30,10 @@
     REISSUE_U:3,           // re-plan an approach only when the target moved this far
     REISSUE_S:3,           // ... or after this many seconds
     SHAKEN:.5,WAVERING:.25,ROUT:.12,
-    ALLY_ROUT_U:14,ALLY_ROUT_PANIC:.15,PANIC_DECAY:.01,
+    // an allied rout within ALLY_ROUT_U takes up to ALLY_ROUT_PANIC of morale, less the farther it
+    // is; a regiment takes at most one such blow every ALLY_ROUT_GAP_S (else, with one morale per
+    // regiment, a chain of routs in a dense line broke a whole army within a second: CAMPAL·IA)
+    ALLY_ROUT_U:14,ALLY_ROUT_PANIC:.15,ALLY_ROUT_GAP_S:4,
     POST_U:2.5,
     LOG:40
   });
@@ -41,12 +45,16 @@
     const doctrine={};             // side -> 'attack' | 'defend' (absent: the player commands)
     const log=[];
     let time=0,armyT=0,serial=0;
-    const range=opts.archerRange||(()=>W.ConquerCombatRules?.PROFILES?.archer?.range||15);
+    // Reach of a shooting regiment: its own men's ranged profile (crossbowmen 13, bowmen 15).
+    const range=opts.archerRange||(r=>{
+      const R=W.ConquerCombatRules,m=r?.members?.[0];
+      return (m&&R?.rangedProfile?R.rangedProfile(m):R?.PROFILES?.archer)?.range||15;
+    });
 
     function rec(r){
       let a=recs.get(r.id);
       if(!a){a={id:r.id,stance:r.unitClass==='archer'?'defensive':'hold',fireAtWill:true,lockId:null,chargeOverride:null,
-        manual:false,pinned:false,panic:0,wasRouted:false,moraleState:'steady',targetId:null,pursuit:null,phase:null,
+        manual:false,pinned:false,wasRouted:false,moraleState:'steady',targetId:null,pursuit:null,phase:null,
         lastAim:null,lastAimT:-1e9,nextThink:(serial++%7)*CFG.THINK_S/7};recs.set(r.id,a)}
       return a;
     }
@@ -68,7 +76,7 @@
     }
 
     // ---- morale ---------------------------------------------------------------------------
-    function effMorale(r,a){return(r.morale??1)-a.panic}
+    function effMorale(r){return r.morale??1}
     function moraleState(r,a){
       if(r.routed)return'rout';
       const m=effMorale(r,a);
@@ -76,7 +84,6 @@
     }
     const LABEL={steady:'saldo',shaken:'scosso',wavering:'vacillante',rout:'in rotta'};
     function updateMorale(r,a,dt){
-      if(!r.engagedCount&&a.panic>0)a.panic=Math.max(0,a.panic-CFG.PANIC_DECAY*dt);
       const next=moraleState(r,a);
       if(next==='rout'&&!r.routed)engine.rout(r.id,'morale');
       if(next!==a.moraleState){say('morale '+LABEL[a.moraleState]+' → '+LABEL[next],r.id);a.moraleState=next}
@@ -86,12 +93,14 @@
       say('ROTTA',r.id);
       for(const o of engine.regiments){
         if(o===r||o.side!==r.side||o.routed||!usable(o))continue;
-        if(Math.hypot(cx(o)-cx(r),cy(o)-cy(r))>CFG.ALLY_ROUT_U)continue;
-        const b=rec(o);b.panic=Math.min(1,b.panic+CFG.ALLY_ROUT_PANIC);
-        say('vede fuggire '+r.id+' (+panico)',o.id);
+        const d=Math.hypot(cx(o)-cx(r),cy(o)-cy(r));if(d>CFG.ALLY_ROUT_U)continue;
+        const b=rec(o);if(time-(b.shakenAt??-1e9)<CFG.ALLY_ROUT_GAP_S)continue;
+        const loss=CFG.ALLY_ROUT_PANIC*(1-d/CFG.ALLY_ROUT_U);b.shakenAt=time;
+        engine.shakeMorale(o.id,loss);
+        say('vede fuggire '+r.id+' (morale −'+loss.toFixed(2)+')',o.id);
       }
     }
-    function onRally(r){const a=rec(r);a.panic=0;a.lockId=null;a.targetId=null;a.moraleState='steady';say('si raduna',r.id)}
+    function onRally(r){const a=rec(r);a.lockId=null;a.targetId=null;a.moraleState=moraleState(r,a);say('si raduna',r.id)}
     // a routed regiment rallies only when no enemy is pursuing it (Coffee Battles safeToRally)
     function canRally(r){for(const a of recs.values())if(a.pursuit&&a.pursuit.id===r.id)return false;return true}
 
@@ -203,14 +212,14 @@
         const meleeNear=nearest(r,enemies(r),o=>!o.routed&&o.unitClass!=='archer');
         if(a.stance!=='hold'&&meleeNear&&meleeNear.d<CFG.ELUSIVE_U){fallBack(r,a,meleeNear.reg);return}
         const shoot=nearest(r,enemies(r),o=>!o.routed);
-        const inRange=x=>!!x&&Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range()-.5;
+        const inRange=x=>!!x&&Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range(r)-.5;
         const aimAt=found.locked?t:shoot?.reg;
         if(inRange(aimAt)&&(a.fireAtWill||found.locked)){
           if(r.phaseCount&&a.phase==='approach')engine.orderStop(r.id);
           a.phase='shoot';a.targetId=aimAt.id;face(r,aimAt);return;
         }
         if((a.stance==='aggressive'||found.locked)&&voluntary){
-          const to=aimAt||t;approach(r,a,to,Math.max(1,range()-size(r)-size(to)-3));return;
+          const to=aimAt||t;approach(r,a,to,Math.max(1,range(r)-size(r)-size(to)-3));return;
         }
         halt(r,a);return;
       }
@@ -323,7 +332,7 @@
       info(id){
         const r=engine.get(id);if(!r)return null;const a=rec(r);
         return{id,stance:a.stance,fireAtWill:a.fireAtWill,chargeMode:a.chargeOverride,lockId:a.lockId,targetId:a.targetId,
-          phase:a.phase,post:a.post?{x:a.post.x,y:a.post.y}:null,moraleState:a.moraleState,morale:effMorale(r,a),menMorale:r.morale,panic:a.panic,pursuing:a.pursuit?.id||null,
+          phase:a.phase,post:a.post?{x:a.post.x,y:a.post.y}:null,moraleState:a.moraleState,morale:effMorale(r),pressure:r.pushBal||0,pursuing:a.pursuit?.id||null,
           unitClass:r.unitClass,side:r.side,alive:r.alive,state:r.state,routed:r.routed};
       }
     };

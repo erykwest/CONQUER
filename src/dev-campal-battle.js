@@ -13,15 +13,29 @@
     {label:'armigeri',role:'manAtArms',kind:'infantry',blocks:1,size:20,cols:4,depth:7.5,centers:[0]},
     {label:'cavalieri',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:4,centers:[11]}
   ].map(g=>Object.freeze(g)));
+  // DEV scenario «Balestre» (18/12/2026): realm crossbowmen and archers behind a pike line, against
+  // armoured foes (men-at-arms and knights) who march on them: armorPiercing and the flat bolt at work.
+  const CROSSBOW_GROUPS=Object.freeze({
+    D:Object.freeze([
+      {label:'fanti',role:'infantry',kind:'infantry',blocks:2,size:15,cols:5,depth:5,centers:[-2,2]},
+      {label:'balestrieri',role:'crossbowman',kind:'archer',profile:'crossbow',blocks:2,size:15,cols:5,depth:9,centers:[-2.5,2.5]},
+      {label:'arcieri',role:'archer',kind:'archer',blocks:1,size:15,cols:5,depth:12,centers:[0]}
+    ].map(g=>Object.freeze(g))),
+    A:Object.freeze([
+      {label:'armigeri',role:'manAtArms',kind:'infantry',blocks:2,size:20,cols:4,depth:14,centers:[-2.5,2.5]},
+      {label:'cavalieri',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:16,centers:[8]}
+    ].map(g=>Object.freeze(g)))
+  });
   const CX=100,CY=100;
-  function team(prefix,faction,sign){
+  function team(prefix,faction,sign,groups=GROUPS){
     const result=[];
-    for(const group of GROUPS)for(let block=0;block<group.blocks;block++)for(let i=0;i<group.size;i++){
+    for(const group of groups)for(let block=0;block<group.blocks;block++)for(let i=0;i<group.size;i++){
       const knight=group.kind==='knight',sx=knight?1.1:.38,sy=knight?1.6:.4;
       const lookId=group.role+'-'+block+'-'+i;
       const u={id:prefix+group.label+'-'+block+'-'+i,faction,kind:group.kind,combatKind:group.kind,troopRole:group.role,lookId,
         benchmarkGroup:group.label,benchmarkBlock:block,x:CX+sign*(group.depth+Math.floor(i/group.cols)*sy),
         y:CY+group.centers[block]+(i%group.cols-(group.cols-1)/2)*sx,target:null,facing:sign<0?0:Math.PI};
+      if(group.profile)u.profile=group.profile;
       if(group.role==='levySpear'||group.role==='levyArcher'){
         // One of the three levy tunics (brown, beige, grey: ConquerCombatAppearance.LEVY_TUNICS).
         const look=ConquerCombatAppearance.levyLook(group.role,lookId);
@@ -34,7 +48,8 @@
     return result;
   }
   // Builds field, armies and regiments, centres the camera. Returns the roster description.
-  function build(){
+  function build(o={}){
+    const groupsOf=sign=>o.groups?o.groups[sign<0?'D':'A']:GROUPS;
     State.clock.speed=0;State.clock.day=20.45;
     State.daylightOverride='day';State.seasonOverride='summer';State.weatherOverride='sun';
     State.biome='test';State.environment=[];State.relief={hills:[],seed:12345};
@@ -45,12 +60,12 @@
     ConquerSiege.restore(null);
     State.policies={...State.policies,unitHelmet:'cap',unitShield:'oval'};
     ConquerFormationGame.reset();
-    ConquerCombat.restore({version:2,units:team('D-',undefined,-1),enemy:team('A-','dev_hostile',1),
-      fog:false,zones:false,strokes:[],storms:[],wolvesSpawnedFor:State.seed+':battle-well:packs-v3'});
+    ConquerCombat.restore({version:2,units:team('D-',undefined,-1,groupsOf(-1)),enemy:team('A-','dev_hostile',1,groupsOf(1)),
+      zones:false,strokes:[],storms:[],wolvesSpawnedFor:State.seed+':battle-well:packs-v3'});
     ConquerCombat.threatState().lastDay=1e9;   // no random waves during the match
     ConquerWallWalk.invalidate();invalidateNavigation();invalidateSceneCache();
     const sides=[State.combat.units,State.combat.enemy],soldiers=sides.flat(),regiments=[];
-    for(const [side,prefix,sign] of [[sides[0],'D-',-1],[sides[1],'A-',1]])for(const group of GROUPS)for(let block=0;block<group.blocks;block++){
+    for(const [side,prefix,sign] of [[sides[0],'D-',-1],[sides[1],'A-',1]])for(const group of groupsOf(sign))for(let block=0;block<group.blocks;block++){
       const members=side.filter(u=>u.benchmarkGroup===group.label&&u.benchmarkBlock===block),id=prefix+group.label+'-'+block;
       const result=ConquerFormationGame.formRegiment(members.map(u=>u.id),{id,formation:'block',frontage:group.cols,heading:sign<0?0:Math.PI,
         anchor:{x:CX+sign*group.depth,y:CY+group.centers[block]},spacing:{x:group.kind==='knight'?1.1:.38,y:group.kind==='knight'?1.6:.4},
@@ -58,7 +73,8 @@
       if(!result.ok||result.size!==group.size)throw Error('Regiment construction '+id+JSON.stringify(result));
       regiments.push({id,role:group.role,side:sign<0?'D':'A',members:members.map(u=>u.id),size:members.length,standardBearerId:members.find(u=>u.standardBearer)?.id});
     }
-    if(regiments.length!==28||regiments.some(r=>!r.standardBearerId)||soldiers.some(u=>!ConquerFormationGame.owns(u)))throw Error('Incomplete regiment roster');
+    const expected=[-1,1].reduce((n,sign)=>n+groupsOf(sign).reduce((m,g)=>m+g.blocks,0),0);
+    if(regiments.length!==expected||regiments.some(r=>!r.standardBearerId)||soldiers.some(u=>!ConquerFormationGame.owns(u)))throw Error('Incomplete regiment roster');
     const rect=wrap.getBoundingClientRect();
     // 1.6: the pose cards (64 px at scale 2) stay at screen resolution up to a 125% display;
     // closer zoom paints the figures live (ConquerCombatAnim tileSharp).
@@ -97,13 +113,27 @@
     }else{ai.setDoctrine('dev_hostile','attack');ai.setDoctrine('realm','defend')}
     return ai.doctrine();
   }
+  // «Balestre»: the realm holds (pikes, crossbows, bows in place), the armoured foes charge the pike line.
+  function crossbowOrders(regiments){
+    const out=[],pikes=regiments.filter(r=>r.side==='D'&&r.role==='infantry');
+    for(const r of regiments){
+      if(r.side==='D'){out.push({id:r.id,mode:'hold'});continue}
+      const target=pikes[r.id.endsWith('-1')?pikes.length-1:0].id;
+      const result=ConquerFormationGame.charge(r.id,target);
+      if(!result?.ok)throw Error('Invalid regiment orders '+r.id);
+      out.push({id:r.id,mode:'charge',target,result});
+    }
+    return out;
+  }
   function start(o={}){
-    const roster=build();
-    const opening=o.ai?aiOrders:()=>orders(roster.regiments);
+    const crossbow=o.scenario==='crossbow';
+    const roster=build(crossbow?{groups:CROSSBOW_GROUPS}:{});
+    const opening=o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):()=>orders(roster.regiments);
     if(typeof status==='function')status('Campal battle · preparazione del campo…');
     const go=()=>{
       opening();
       const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
+      if(crossbow){if(typeof status==='function')status('Balestre · balestrieri e arcieri del regno contro armigeri e cavalieri');return}
       if(typeof status==='function')status('Campal battle · 245 contro 245, 28 reggimenti'+(o.ai?' · IA contro IA (attacco nemico, difesa del regno)':''));
     };
     if(typeof requestAnimationFrame!=='function'){go();return roster}
@@ -116,5 +146,5 @@
     requestAnimationFrame(wait);
     return roster;
   }
-  window.ConquerCampalBattle={GROUPS,build,orders,aiOrders,start,startAI:()=>start({ai:true})};
+  window.ConquerCampalBattle={GROUPS,build,orders,aiOrders,start,startAI:()=>start({ai:true}),startCrossbow:()=>start({scenario:'crossbow'}),CROSSBOW_GROUPS};
 })();

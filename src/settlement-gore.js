@@ -97,6 +97,7 @@
   }
   // How each soldier type is drawn: same mapping as settlement-combat-render.js.
   function figureOf(u){
+    if(u.profile==='crossbow')return'crossbowman';
     if(u.troopRole&&window.ConquerCombatAppearance)return window.ConquerCombatAppearance.typeOf(u,'spearman');
     if(u.faction){
       return u.kind==='knight'||u.combatKind==='knight'?'knight':u.kind==='archer'||u.combatKind==='archer'?'archer'
@@ -238,6 +239,13 @@
       const bx=base.x-side*3*scale,by=y+1.6*scale,rr=5*scale;
       ctx.strokeStyle='#9b7243';ctx.lineWidth=Math.max(.8,.85*scale);
       ctx.beginPath();ctx.ellipse(bx,by,rr,rr*.35,0,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
+    }else if(c.figure==='crossbowman'){
+      // Crossbow on the ground: tiller and the steel prod across it.
+      const x1=base.x-side*6*scale,y1=y+1.8*scale;
+      ctx.strokeStyle='#5f4329';ctx.lineWidth=Math.max(1,1.3*scale);
+      ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y1);ctx.stroke();
+      ctx.strokeStyle='#8f9497';ctx.lineWidth=Math.max(.8,1*scale);
+      ctx.beginPath();ctx.moveTo(x1-1.2*scale,y1-1.8*scale);ctx.lineTo(x1+1.2*scale,y1+1.8*scale);ctx.stroke();
     }else if(c.figure==='axeman'){
       const x1=base.x-side*7*scale,y1=y+2*scale;
       ctx.strokeStyle='#6e4f30';ctx.lineWidth=Math.max(1,1.2*scale);

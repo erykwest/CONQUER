@@ -98,7 +98,7 @@ test('regiments on both sides survive roster refresh and bypass individual raid 
   C().enemy().find(u=>u.standardBearer).defeated=true;tick(1);
   assert.equal(C().enemy().filter(u=>u.standardBearer&&!u.defeated).length,1,'a living member takes the standard');
 });
-test('battle AI in game: attack vs defend doctrines fight with the real rules; rally restores the men',()=>{
+test('battle AI in game: attack vs defend doctrines fight with the real rules; one morale per regiment',()=>{
   const a=block('D',12,120,120),b=block('A',12,132,120).map(u=>({...u,faction:'dev_hostile',facing:Math.PI}));
   reset(a,b);
   assert.ok(FG().formRegiment(a.map(u=>u.id),{id:'D',frontage:6}).ok);
@@ -112,14 +112,27 @@ test('battle AI in game: attack vs defend doctrines fight with the real rules; r
   tick(150);
   const hurt=C().units().concat(C().enemy()).filter(u=>u.defeated||u.stats&&u.stats.hp<u.stats.maxHp).length;
   assert.ok(hurt>0,'the rules dealt damage');
-  // rally: the one write into rules-owned state goes through world.restoreMorale
-  const E=FG().engine();
-  for(const u of C().enemy())if(!u.defeated){u.stats.brain=0;u.routing=true}
-  let routed=false;for(let k=0;k<12&&!routed;k++){tick(1);routed=E.get('A').routed}   // morale is read every 5 engine ticks
-  assert.ok(routed,'regiment routs when its men do');
+  // one morale per regiment (decision 16/12/2026): the rules' wounds drained the regiments'
+  // morale, never a man's own; the men never routed alone
+  const E=FG().engine(),R=context.window.ConquerCombatRules;
+  const members=C().units().concat(C().enemy());
+  assert.ok(E.get('D').morale<1||E.get('A').morale<1,'wounds drained regiment morale: '+E.get('D').morale.toFixed(2)+' / '+E.get('A').morale.toFixed(2));
+  assert.ok(members.every(u=>!u.routing&&(!u.stats||u.stats.brain===R.MAX_B)),'no personal morale read or written for regiment men');
   const m=C().enemy().find(u=>!u.defeated);
-  FG().world.restoreMorale(m);
-  assert.ok(m.stats.brain>=.4*context.window.ConquerCombatRules.MAX_B&&!m.routing,'restoreMorale gives back 40% and clears routing');
+  assert.equal(FG().moraleOf(m),E.get('A').morale,'the rules read the regiment value');
+  // a man outside regiments keeps his own morale
+  const lone={id:'lone',kind:'infantry',faction:'realm',x:0,y:0};R.ensure(lone,'infantry');
+  assert.equal(FG().moraleOf(lone),null);
+  R.pursuitStrike({id:'h',kind:'infantry',x:0,y:0,stats:{hp:8,maxHp:8,energy:150,brain:150,combat:3,armor:0,shock:0}},lone);
+  assert.ok(lone.stats.hp===lone.stats.maxHp||lone.stats.brain<R.MAX_B,'a hit lone man loses his own morale');
+  // the regiment routs as one when its morale breaks, and the rally writes nothing into the men
+  E.shakeMorale('A',1);
+  let routed=false;for(let k=0;k<12&&!routed;k++){tick(1);routed=E.get('A').routed}   // checked every 5 engine ticks
+  assert.ok(routed,'regiment routs on its own morale');
+  assert.ok(C().enemy().filter(u=>!u.defeated).every(u=>u.fleeing&&!u.routing),'its men flee with it, none routes alone');
+  // saves never keep the transient flight flag (regiments are not saved)
+  const saved=C().serialize();
+  assert.ok(saved.enemy.every(u=>!('fleeing' in u))&&saved.units.every(u=>!('fleeing' in u)),'fleeing is not saved');
 });
 test('army commander in game: two AI generals fight with the real rules',()=>{
   const a=block('D',12,120,120),b=block('A',12,132,120).map(u=>({...u,faction:'dev_hostile',facing:Math.PI}));

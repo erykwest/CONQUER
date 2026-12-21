@@ -44,14 +44,14 @@
   ];
   const SUBJECTS=[
     ['villager','Popolano','Popolazione','Civili'],
-    ['spearman','Fanteria / guardia','Truppe','Militari'],['pikeman','Picchiere (squadra)','Truppe','Militari'],['herald','Araldo del reggimento (stendardo)','Truppe','Militari'],['manAtArms',"Uomo d'arme (L3)",'Truppe','Militari'],['archer','Arciere','Truppe','Militari'],
+    ['spearman','Fanteria / guardia','Truppe','Militari'],['pikeman','Picchiere (squadra)','Truppe','Militari'],['herald','Araldo del reggimento (stendardo)','Truppe','Militari'],['manAtArms',"Uomo d'arme (L3)",'Truppe','Militari'],['archer','Arciere','Truppe','Militari'],['crossbowman','Balestriere','Truppe','Militari'],
     ['knight','Cavaliere','Truppe','Militari'],['wagon','Carro animato 2D','Veicoli','Carri'],
     // FOOT-VIEWS: the same foot soldiers in the eight views (E SE S SW / W NW N NE).
-    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['herald','Araldo'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['knight','Cavaliere a piedi']]
+    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['herald','Araldo'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['crossbowman','Balestriere'],['knight','Cavaliere a piedi']]
       .map(([k,name])=>['foot8:'+k,name+' · 8 viste','Truppe','Militari · 8 viste']),
     // DYING-CARDS: a fallen foot soldier as his World3D card shows him while he fades out (fallen
     // over, no blood of his own: the gore pool is a ground decal), in the eight views.
-    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['manAtArms',"Uomo d'arme"],['archer','Arciere']]
+    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['crossbowman','Balestriere']]
       .map(([k,name])=>['fall8:'+k,name+' caduto · 8 viste','Truppe','Militari · caduti']),
     // CIVIL-VIEWS: civilians of the four classes, a child, an L4 lady and the levy in the eight views.
     ...[['peasant','Popolano L1'],['artisan','Artigiana L2'],['merchant','Mercante L3'],['elite','Nobile L4'],['lady','Dama L4'],['child','Bambino'],['levySpear','Leva (lancia)'],['levyBow','Leva (arco)']]
@@ -612,7 +612,7 @@
           CA.drawFigure(p,0,type,unit.id,0,null,CA.pose(unit,0),view);
           if(type==='herald'){
             const t=footTurn(view),base={x:p.x,y:p.y},draw=()=>drawHeraldStandard(g,base,'lab-herald',0,null,false,null,'infantry');
-            if(t)withFootCard(g,t,base.x,5.4*militaryScale()*.1,draw);else draw();
+            withStandardWind(g,t,base,p,5.4*militaryScale()*.1,draw);   // STANDARD-WIND, as in battle
           }
         });
       }catch(error){
@@ -630,8 +630,8 @@
         FOOT_VIEW_NAMES.forEach((view,i)=>{
           const p={x:w*(.125+.25*(i%4)),y:h*(i<4?.46:.94)},unit={id:'asset-lab-herald',engaged:false};
           if(role!=='knight')CA.drawFigure(p,0,'herald',unit.id,0,null,CA.pose(unit,0),view);
-          const t=footTurn(view),draw=()=>drawHeraldStandard(g,{x:p.x,y:p.y},'lab-standard',0,null,true,.25,role);
-          if(t)withFootCard(g,t,p.x,5.4*militaryScale()*.1,draw);else draw();
+          const t=footTurn(view),base={x:p.x,y:p.y},draw=()=>drawHeraldStandard(g,base,'lab-standard',0,null,true,.25,role);
+          withStandardWind(g,t,base,p,5.4*militaryScale()*.1,draw);   // STANDARD-WIND: one wind for the eight views
         });
       }catch(error){
         console.warn('Asset Lab standard views could not render',subject,error);
@@ -646,7 +646,10 @@
       const rows=[null,rules?.liveryOf('dev_hostile')||{main:'#171716',alt:'#2f5fb3'},rules?.liveryOf('outlaw')||{main:'#4a5233',alt:'#7a6446'}];
       try{
         State.view.scale=Math.min(w*.0078,h*.0105);
-        rows.forEach((livery,r)=>roles.forEach((role,c)=>drawHeraldStandard(g,{x:w*(.13+c*.162),y:h*(.31+r*.33)},'lab-standard',0,livery,true,(c%3-1)*.25,role)));
+        rows.forEach((livery,r)=>roles.forEach((role,c)=>{
+          const base={x:w*(.13+c*.162),y:h*(.31+r*.33)};
+          withStandardWind(g,null,base,base,0,()=>drawHeraldStandard(g,base,'lab-standard',0,livery,true,(c%3-1)*.25,role));
+        }));
       }catch(error){
         console.warn('Asset Lab standards could not render',subject,error);
         placeholder(canvas,'ANTEPRIMA DAL LAB');
