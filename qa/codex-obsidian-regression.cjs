@@ -24,7 +24,7 @@ try{
   fs.writeFileSync(path.join(temp,'Test Editoriale.md'),newTopic.replace('editorial_status: draft','editorial_status: approved').replace('Bozza non pubblicabile.','Leggi [[Torre|la torre]] e [[Torre#Sezione Assente|la sezione]].'));
   assert.throws(()=>compileDirectory(temp),/missing heading/);
   fs.writeFileSync(path.join(temp,'Test Editoriale.md'),newTopic.replace('editorial_status: draft','editorial_status: approved').replace('Bozza non pubblicabile.','Leggi [[Torre|la torre]].'));
-  updated=compileDirectory(temp);assert.equal(updated.pages.length,185);
+  updated=compileDirectory(temp);assert.equal(updated.pages.length,186);
   const custom=updated.pages.find(p=>p.id==='topic:test-editoriale');assert.ok(custom.blocks[0].tokens.some(t=>t.id==='building:tower'));
   fs.renameSync(towerFile,path.join(temp,'Torre Rinominata.md'));
   assert.ok(compileDirectory(temp).pages.some(p=>p.id==='building:tower'),'filename rename preserves stable ID and alias references');
