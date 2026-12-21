@@ -978,7 +978,8 @@
     }
     return rubbleGrid;
   }
-  function rubbleAt(p){return rubbleIndex().get(Math.floor(p.x/RUBBLE_CELL)+','+Math.floor(p.y/RUBBLE_CELL))||null}
+  // No rubble (most of the time): no key to build (pointBlockedForPeasant asks it for every sample).
+  function rubbleAt(p){const g=rubbleIndex();if(!g.size)return null;return g.get(Math.floor(p.x/RUBBLE_CELL)+','+Math.floor(p.y/RUBBLE_CELL))||null}
   // Burning rubble blocks everyone while it burns, even in a breach (ConquerFire).
   function rubbleBlocks(p){if(window.ConquerFire?.blocks(p))return true;const r=rubbleAt(p);return !!r&&r.h>=RUBBLE_WALL&&!r.breach}
   function rubbleFactor(p,heavy=false){const r=rubbleAt(p);return !r?1:heavy?0:.5}

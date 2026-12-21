@@ -5,7 +5,7 @@
 ## Bootstrap obbligatorio per nuove sessioni
 
 1. Aprire questo repository e determinare **default branch, HEAD SHA, branch attiva e PR aperte**.
-2. Leggere nell'ordine [README](README.md) → [VISION](VISION.md) → [ROADMAP](ROADMAP.md) → [STATUS](STATUS.md) → [DECISIONS](DECISIONS.md). Scendere in [BACKLOG](BACKLOG.md) e nei documenti del singolo dominio solo per la feature da trattare.
+2. Leggere [README](README.md) come indice. Selezionare il dominio di gioco dal [routing dei domini](domains/AGENTS.md), seguendo la catena dominio → sottodominio; individuare i file candidati e leggere anche i `AGENTS.md` del percorso fisico dalla radice al livello più specifico. Consultare [VISION](VISION.md) e [ROADMAP](ROADMAP.md) per i vincoli pertinenti; in [STATUS](STATUS.md), [DECISIONS](DECISIONS.md) e [BACKLOG](BACKLOG.md) cercare per ID, nome feature, modulo o data e leggere le sezioni complete corrispondenti. Leggere i documenti tematici solo per i domini coinvolti. Allargare la ricerca se emergono dipendenze, conflitti, dubbi o se il task è un audit generale.
 3. Cercare nel codice e nelle QA: **cosa esiste già**? su quale branch? con quale prova? Controllare i diff di branch concorrenti prima di proporre il lavoro.
 4. Esprimere il piano come «già nel codice», «da verificare», «da implementare», «bloccato da decisione». Non utilizzare «fatto» senza commit e test.
 5. Implementare sulla branch appropriata secondo [AGENTS.md](../../AGENTS.md). Tenere update documentale nella stessa PR.

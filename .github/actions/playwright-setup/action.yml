@@ -4,7 +4,7 @@ runs:
   using: 'composite'
   steps:
     - name: Restore Playwright and Chromium downloads
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: |
           ~/.cache/ms-playwright

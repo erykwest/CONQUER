@@ -6,6 +6,7 @@ assert.equal(isOperational('src/settlement-combat.js'), true);
 assert.equal(isOperational('qa/fields-regression.cjs'), true);
 assert.equal(isOperational('tools/context-guard.cjs'), true);
 assert.equal(isOperational('index.html'), true);
+assert.equal(isOperational('CONQUER_WORLD_LAB.html'), true);
 assert.equal(isOperational('docs/economy.md'), false);
 assert.equal(isOperational('docs/context/STATUS.md'), false);
 assert.equal(isOperational('.github/workflows/webgpu-smoke.yml'), false);

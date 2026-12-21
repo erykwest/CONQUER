@@ -82,7 +82,8 @@ function run(engine,seconds,{dt=.05,ids=null,until=null,onTick=null,overlapEvery
       for(const m of r.members){
         const p=prev.get(m),d=Math.hypot(m.x-p.x,m.y-p.y);
         if(d>out.maxStep)out.maxStep=d;
-        const ratio=d/(r.run*dt);if(ratio>out.maxStepRatio)out.maxStepRatio=ratio;
+        // against the pace the man may keep now: running, or the charge speed while charging
+        const ratio=d/((r.topSpeed?r.topSpeed():r.run)*dt);if(ratio>out.maxStepRatio)out.maxStepRatio=ratio;
         p.x=m.x;p.y=m.y;
       }
       // an about-face is an instant re-labelling of ranks, not a rotation of the block

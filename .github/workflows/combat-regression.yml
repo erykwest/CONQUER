@@ -31,6 +31,9 @@ on:
       - 'src/settlement-alarm-bells.js'
       - 'src/settlement-soldiers.js'
       - 'qa/caserma-avamposto-regression.cjs'
+      - 'qa/combat-alert-equivalence-regression.cjs'
+      - 'qa/combat-shoot-grid-equivalence-regression.cjs'
+      - 'src/spatial-grid.js'
       - 'qa/wall-patrol-regression.cjs'
       - 'qa/palisade-patrol-regression.cjs'
       - 'src/settlement-castle-structures.js'
@@ -55,6 +58,7 @@ on:
       - 'qa/camera-single-draw-regression.cjs'
       - 'qa/melee-outnumbered-regression.cjs'
       - 'qa/archer-cadence-regression.cjs'
+      - 'qa/crossbow-armor-piercing-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -74,6 +78,9 @@ on:
       - 'src/settlement-alarm-bells.js'
       - 'src/settlement-soldiers.js'
       - 'qa/caserma-avamposto-regression.cjs'
+      - 'qa/combat-alert-equivalence-regression.cjs'
+      - 'qa/combat-shoot-grid-equivalence-regression.cjs'
+      - 'src/spatial-grid.js'
       - 'qa/wall-patrol-regression.cjs'
       - 'qa/palisade-patrol-regression.cjs'
       - 'src/settlement-castle-structures.js'
@@ -109,9 +116,11 @@ on:
       - 'qa/camera-single-draw-regression.cjs'
       - 'qa/melee-outnumbered-regression.cjs'
       - 'qa/archer-cadence-regression.cjs'
+      - 'qa/crossbow-armor-piercing-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -119,8 +128,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Combat module syntax
@@ -128,6 +137,7 @@ jobs:
           node --check src/settlement-combat.js
           node --check src/settlement-combat-render.js
           node --check src/settlement-combat-rules.js
+          node --check src/spatial-grid.js
           node --check src/settlement-soldiers.js
           node --check src/settlement-wall-patrols.js
           node --check src/settlement-wolves.js
@@ -167,6 +177,7 @@ jobs:
           node qa/threats-regression.cjs
           node qa/melee-outnumbered-regression.cjs
           node qa/archer-cadence-regression.cjs
+          node qa/crossbow-armor-piercing-regression.cjs
           node qa/diplomacy-regression.cjs
           node qa/messenger-card-regression.cjs
           node qa/foot-views-regression.cjs
@@ -179,6 +190,8 @@ jobs:
           node qa/cutaway-floors-regression.cjs
           node qa/alarm-bell-regression.cjs
           node qa/caserma-avamposto-regression.cjs
+          node qa/combat-alert-equivalence-regression.cjs
+          node qa/combat-shoot-grid-equivalence-regression.cjs
           node qa/wall-patrol-regression.cjs
           node qa/palisade-patrol-regression.cjs
       - name: Formation engine (simulation only)

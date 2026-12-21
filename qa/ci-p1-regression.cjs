@@ -36,7 +36,7 @@ for(const name of ['cans-regression.yml','circle-regression.yml','combat-regress
   assert.match(workflow,/^  pull_request:/m,name+' lost PR validation');
 }
 const action=read('.github/actions/playwright-setup/action.yml');
-for(const item of ['playwright@1.56.1','actions/cache@v4','~/.cache/ms-playwright','~/.npm','npx playwright install chromium','npx playwright install-deps chromium','chromium.launch({headless:true})'])
+for(const item of ['playwright@1.56.1','actions/cache@v6','~/.cache/ms-playwright','~/.npm','npx playwright install chromium','npx playwright install-deps chromium','chromium.launch({headless:true})'])
  assert.ok(action.includes(item),'shared browser setup missing '+item);
 for(const name of ['asset-lab-regression.yml','converge-regression.yml','main-fixes-regression.yml','panels-browser-preview.yml','codex-wiki.yml']){
  const s=f(name);

@@ -88,7 +88,7 @@
     }
     return k;
   };
-  const TILE_TYPES=new Set(['spearman','pikeman','herald','archer','axeman','levySpear','levyArcher','manAtArms']);
+  const TILE_TYPES=new Set(['spearman','pikeman','herald','archer','axeman','levySpear','levyArcher','manAtArms','crossbowman']);
   // dying (World3D cards only, queueFigure): a fallen soldier is a card too once he is down
   // (fall >= FALLEN) and the blow's blood spray is over (SPRAY, 0.3 s; by then the fall is 99% done):
   // before that the fall itself is the resting card rolled about the feet (fallTile below), with a
@@ -105,7 +105,7 @@
   // foot soldiers with separate gear as three layered cards (gear behind, body, gear in front): same
   // picture (0 differing pixels in 40 Lab cases) but no fewer new tiles in the CAMPAL melee (each look
   // was already shared by ~12 levies, and a figure then needs 2-3 tiles), up to twice the cards. Withdrawn.
-  const SHIFT_ONLY=new Set(['manAtArms','levyArcher','archer']);
+  const SHIFT_ONLY=new Set(['manAtArms','levyArcher','archer','crossbowman']);
   let fallenCards=true;   // benchmark switch (_setFallenCardsForTest): false paints the dying live, as before
   // The fall itself (until the fallen tile above takes over) is a card too: the soldier's resting tile
   // (attack and guard 0: pose() zeroes them at death, so the live fall paints exactly this body) rolled
@@ -115,6 +115,24 @@
   // CAMPAL melee (STATUS 2026-12-14). Same tile resolution as the standing cards, a smooth angle.
   let fallCards=true;     // benchmark switch (_setFallCardsForTest): false paints the fall live, as before
   const FALL_TURN=1.45;   // radians the body turns at fall 1 (drawFigure)
+  // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD.
+  // tileMemo: drawWorldFigures calls queueFigure twice per figure and frame ("can it be a card?", then
+  // the card) with the same fresh pose object: the second call reuses the tile and key of the first
+  // instead of building them again; a livery's JSON is computed once per livery object (factions
+  // replace their livery, never edit it in place: configureFactions).
+  const perf={tileMemo:true};
+  const tileMemo=new WeakMap(),liveryJSON=new WeakMap();
+  const liveryKey=l=>{
+    if(!perf.tileMemo||!l||typeof l!=='object')return JSON.stringify(l);
+    let k=liveryJSON.get(l);if(k===undefined){k=JSON.stringify(l);liveryJSON.set(l,k)}
+    return k;
+  };
+  function figureTile(type,livery,pose,view,dying){
+    if(perf.tileMemo){const m=tileMemo.get(pose);if(m&&m.type===type&&m.livery===livery&&m.view===view)return m.tile}
+    const tile=poseTile(type,livery,pose,view,true)||(dying?fallTile(type,livery,pose,view):null);
+    if(perf.tileMemo)tileMemo.set(pose,{type,livery,view,tile});
+    return tile;
+  }
   // drawFigure's thrust offset (militaryScale units, along the facing): blow, guard, hit recoil.
   const poseReach=pose=>Math.max(0,pose.attack)*3.4-Math.max(0,-pose.attack)*1.2+pose.ready*.8-pose.flash*1.6;
   function fallTile(type,livery,pose,view){
@@ -145,11 +163,12 @@
       tilePose.dirX=side*Math.max(1e-6,Math.abs(tilePose.dirX));
       Object.assign(tilePose,{fall:1,alpha:1,blood:0,spray:0});fallKey='|fallen'+(side>0?'+':'-');
     }
-    const key=['combat',type,view,keyDir,keyAttack,keyReady,JSON.stringify(livery),
+    const key=['combat',type,view,keyDir,keyAttack,keyReady,liveryKey(livery),
       window.__conquerHeraldryCanvas?.signature?.(),soldierHelmetStyle(),
       typeof soldierShieldStyle==='function'?soldierShieldStyle():'',lookKey(pose.appearance)].join('|')+fallKey;
     const paint=()=>drawFigure({x:0,y:0},0,type,'COMBAT_TILE',0,livery,tilePose,view,true);
-    return{key,paint,ox,oy};
+    // job: the same paint as plain data (no closure), for a tile worker (src/figure-tile-worker.js).
+    return{key,paint,ox,oy,job:{type,livery,pose:tilePose,view}};
   }
   // budget (optional, {left}): how many missing tiles this frame may still paint into the World3D
   // atlas; past it the tile is prewarmed in idle time and the figure keeps, for those frames, the
@@ -204,6 +223,9 @@
   // painted live, those figures cost far more. Stop after a rotation at scale 4, cold atlas, worst
   // frame: 963 ms with 6, 562 with 24, 244 with 64 (09/12).
   let TIER2_PAINTS_PER_FRAME=64;   // benchmark switch: _setTier2PaintsForTest
+  // Figures drawn with an older pose (stand-in) while the new one waits, summed over frames
+  // (__conquerPerf.figureStandIns; qa/perf/troop-ab.cjs prints it per frame).
+  const countStandIn=()=>{const p=window.__conquerPerf;if(p)p.figureStandIns=(p.figureStandIns||0)+1};
   function queueFigure(p,z,type,id,phase,livery,pose,view='S',prepareOnly=false,budget=null){
     const world=window.ConquerWorld3D;
     const magnify=motionMagnify();
@@ -218,7 +240,7 @@
     const tiers=cardTiers(magnify,world);if(!tiers.length)return false;
     const dying=pose.fall>0;
     // Down: the fallen tile; still falling: the resting tile rolled (fallTile).
-    const tile=poseTile(type,livery,pose,view,true)||(dying?fallTile(type,livery,pose,view):null);if(!tile)return false;
+    const tile=figureTile(type,livery,pose,view,dying);if(!tile)return false;
     if(!prepareOnly&&!dying)notePose(tile);
     let key=tile.key,tier=world.figureReady?tiers.find(t=>world.figureReady(key,t)):tiers[0];
     if(tier===undefined){
@@ -234,10 +256,14 @@
       // paint (World3D paints a key once per frame); before, each of them spent the budget again.
       const hi2Left=budget?.hi2Left??TIER2_PAINTS_PER_FRAME,planned=budget?(budget.planned||(budget.planned=new Set())):null;
       if(planned?.has(key+'@'+tier)){/* painted for another figure this frame */}
+      // WORKERS-W1: a figure that can keep its last card leaves the new pose to the tile worker
+      // (ConquerWorld3D.paintLater) and keeps that card until the pose arrives, spending no budget. One
+      // with no card at all is painted here as before (perfSwitch.tileWorkerAll: tests only).
+      else if((standIn||world.perfSwitch?.tileWorkerAll)&&world.paintLater?.(key,tile.job,2,tier)){if(!standIn)return false;key=last.key;tier=last.tier;countStandIn()}
       else if(budget&&budget.left>0&&(!standIn||(budget.standInLeft??Infinity)>0)&&(tier!==2||hi2Left>0)){
         budget.left--;if(standIn&&budget.standInLeft!==undefined)budget.standInLeft--;if(tier===2)budget.hi2Left=hi2Left-1;
         planned.add(key+'@'+tier);
-      }else{world.prewarmFigures([{...tile,span:2,hires:tiers[0]}]);if(!standIn)return false;key=last.key;tier=last.tier}
+      }else{world.prewarmFigures([{...tile,span:2,hires:tiers[0]}]);if(!standIn)return false;key=last.key;tier=last.tier;countStandIn()}
     }
     if(prepareOnly)return true;
     const bobZ=Math.abs(pose.bob)*.25/(U*.9);
@@ -504,7 +530,7 @@
       const base=w2s(p,z),scale=militaryScale();
       const bodyW=5.4*scale,bodyH=8.0*scale,headR=2.2*scale;
       const bodyY=base.y-bodyH*.16,top=bodyY-bodyH/2,headY=top-headR*.72;
-      const armed=type!=='archer'&&type!=='levyArcher'&&type!=='unarmed';
+      const armed=type!=='archer'&&type!=='crossbowman'&&type!=='levyArcher'&&type!=='unarmed';
       const reach=poseReach(pose)*scale;
       ctx.save();
       ctx.globalAlpha*=pose.alpha;
@@ -621,7 +647,8 @@
     ctx.restore();
   }
   function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
-  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,
+  window.ConquerCombatAnim={strike,hurt,fall,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,perf,
+    _tileForTest:(type,livery,pose,view,dying=false)=>poseTile(type,livery,pose,view,dying),
     zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
     setClock(t){clockOverride=Number.isFinite(t)?t:null},_setTier2PaintsForTest(n){TIER2_PAINTS_PER_FRAME=Math.max(0,n|0)},_setFallenCardsForTest(on){fallenCards=!!on},_setFallCardsForTest(on){fallCards=!!on},
     TIMING:Object.freeze({STRIKE,HURT,FALL,FADE_FROM,GONE,LAST,IMPACT:STRIKE*.55})};

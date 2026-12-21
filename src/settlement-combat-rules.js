@@ -22,7 +22,12 @@
     infantry:Object.freeze({hp:8,combat:2,armor:1,aim:null,front:1,dmg:1}),
     knight:Object.freeze({hp:20,combat:3,armor:3,aim:null,front:1,dmg:2}),
     captain:Object.freeze({hp:16,combat:3,armor:3,aim:null,front:1,dmg:1}),
-    archer:Object.freeze({hp:6,combat:1,armor:0,aim:2,front:1,range:15,dmg:1})
+    archer:Object.freeze({hp:6,combat:1,armor:0,aim:2,front:1,range:15,dmg:1}),
+    // Crossbowman (Coffee Battles 'crossbow'): kind 'archer' to shoot, profile 'crossbow'. Shorter reach
+    // than the bow (13 against 15), surer aim (3), a padded jack (armour 1), a slow reload (7 s against
+    // the bow's 3 there: 2 s x 7/3 here) and armorPiercing 1: the bolt counts one point less of the
+    // target's armour (never below 0). The bolt flies straight (trajectory 'flat'), the arrow arcs.
+    crossbow:Object.freeze({hp:7,combat:1,armor:1,aim:3,front:1,range:13,dmg:1,reload:14/3,armorPiercing:1,trajectory:'flat'})
   });
   // Faction IDs are data, not a render-side "enemy = black" conditional.
   // A PVP team can supply its own palette / emblems later.
@@ -208,12 +213,24 @@
     return entity.stats;
   }
   function living(u){return !!u&&(!u.stats||u.stats.hp>0)}
+  // One morale per regiment (decision 16/12/2026): a man in a regiment has no morale of his own;
+  // the regiment's (0..1, held by the formation engine) stands for it, and he never routs alone.
+  // Units outside regiments (wolves, outlaws, patrols, squads, the captain) keep their brain.
+  function regimentMorale(u){const m=window.ConquerFormationGame?.moraleOf?.(u);return Number.isFinite(m)?m:null}
+  // Charge impact (Coffee Battles, decision 18/12/2026), held by the formation engine: for one
+  // second the regiment hit is suppressed (-1 combat, inflicts no losses) and the charger gets
+  // CHARGE_EXTRA x frontage extra contests in which only he can land a blow.
+  const CHARGE_EXTRA=2;
+  const chargeSuppressed=u=>!!window.ConquerFormationGame?.suppressedOf?.(u);
+  const chargingAgainst=(a,b)=>!!window.ConquerFormationGame?.chargingAgainst?.(a,b);
   function effectiveCombat(u){
     const v=ensure(u,profileKind(u));
-    if(v.brain<=0)return 0;
+    const rm=regimentMorale(u),morale=rm??v.brain/MAX_B;
+    if(morale<=0)return 0;
     // Exhausted (no energy left) fights worse, but still fights: at 0 both
     // sides of a long melee could no longer hit and stood locked forever.
-    const base=Math.max(0,v.combat-(v.brain/MAX_B<=.5?1:0));
+    // Suppressed (the second after his regiment took a charge impact): -1 (Coffee Battles).
+    const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)?1:0));
     if(base===0)return 0;
     return v.energy<=0?Math.max(1,base-1):base;
   }
@@ -221,12 +238,15 @@
     const s=ensure(u,profileKind(u));
     const before=s.hp;
     s.hp=Math.max(0,s.hp-hits);
+    if(s.hp<=0)u.defeated=true;
+    // a regiment member's wound drains his regiment's morale in the formation engine (it reads
+    // the regiment's health), never a morale of his own
+    if(regimentMorale(u)!=null){if(source&&hits>0)source.damageDealt=(source.damageDealt||0)+hits;return}
     s.brain=Math.max(0,s.brain-hits);
     const ratio=before>0?hits/before:0;
     const shock=hits<=0?0:ratio<.02?0:ratio<=.05?1:3;
     s.shock+=shock;
     while(s.shock>=5){s.brain=Math.max(0,s.brain-1);s.shock-=5}
-    if(s.hp<=0)u.defeated=true;
     if(s.brain<=0&&s.hp>0)u.routing=true;
     if(source&&hits>0){source.damageDealt=(source.damageDealt||0)+hits}
   }
@@ -238,17 +258,23 @@
     window.ConquerGore?.died(u,delay,foe,anim?.TIMING);
   }
   // round: the melee round (one per combat second) for the once-a-round energy cost; null = always.
-  function meleePair(a,b,count,round=null){
+  // o (charge impact, optional): canA / canB false = that side lands no blow (suppressed);
+  // extraA / extraB = further contests in which only that side can land one (charging).
+  function meleePair(a,b,count,round=null,o=null){
     ensure(a,profileKind(a));
     ensure(b,profileKind(b));
     let hitA=0,hitB=0;
     const ca=effectiveCombat(a),cb=effectiveCombat(b);
-    for(let i=0;i<count;i++){
+    const canA=o?.canA!==false,canB=o?.canB!==false;
+    const contest=(onlyA,onlyB)=>{
       // A natural 6 always lands when its total wins: armour 3 is strong, not immunity.
       const ra=roll(),rb=roll(),sa=ra+ca,sb=rb+cb;
-      if(sa>sb&&ca>0&&(sa-sb>b.stats.armor||ra===6))hitB++;
-      else if(sb>sa&&cb>0&&(sb-sa>a.stats.armor||rb===6))hitA++;
-    }
+      if(sa>sb&&ca>0&&!onlyB&&(sa-sb>b.stats.armor||ra===6))hitB++;
+      else if(sb>sa&&cb>0&&!onlyA&&(sb-sa>a.stats.armor||rb===6))hitA++;
+    };
+    for(let i=0;i<count;i++)contest(!canB,!canA);
+    for(let i=0;i<(o?.extraA||0);i++)contest(true,false);
+    for(let i=0;i<(o?.extraB||0);i++)contest(false,true);
     const dmgOf=u=>PROFILES[profileKind(u)]?.dmg||1;
     applyDamage(a,hitA*dmgOf(b),b);applyDamage(b,hitB*dmgOf(a),a);
     // Fighting tires once per melee round, however many foes press in: a man
@@ -260,19 +286,27 @@
     }
     return {hitA,hitB};
   }
+  // The ranged profile a shooter looses with: his own when it shoots (archer, outlaw bowman,
+  // crossbowman), else his owner's (a man at a tower post), else the realm archer's.
+  function rangedProfile(shooter){
+    for(const u of [shooter,shooter?.owner]){const p=u&&PROFILES[profileKind(u)];if(p&&p.range)return p}
+    return PROFILES.archer;
+  }
+  // Armour a missile meets: armorPiercing takes points off, never below 0.
+  const armorAgainst=(armor,profile)=>Math.max(0,(armor||0)-(profile?.armorPiercing||0));
   function shotHit(shooter,target){
     // Same profile rule as melee (an outlaw bowman shot first must not get the realm archer's 100 hp).
-    const v=ensure(target,profileKind(target));
-    const die=roll(),aim=PROFILES.archer.aim,armor=v.armor;
+    const v=ensure(target,profileKind(target)),p=rangedProfile(shooter);
+    const die=roll(),aim=p.aim??PROFILES.archer.aim,armor=armorAgainst(v.armor,p);
     return die===6||(die!==1&&die+aim>=6+armor);
   }
-  function arrow(shooter,target,damage){
+  function arrow(shooter,target,damage,flat=false){
     if(shots.length>150)shots.splice(0,shots.length-150);
     const shot={
       from:{x:shooter.x,y:shooter.y,z:shooter.visualZ},
       to:{x:target.x,y:target.y,z:target.visualZ??0},
       start:elapsed,duration:.35+.018*Math.hypot(shooter.x-target.x,shooter.y-target.y),
-      hit:damage
+      hit:damage,flat
     };
     shots.push(shot);
     return shot;
@@ -301,10 +335,13 @@
     const targetH=Number.isFinite(target.h)?target.h:target.height??0;
     // +1/-1 range for every relative altitude level. Positive downhill,
     // negative uphill, exactly symmetrical when shooter and target swap.
-    return Math.max(1,PROFILES.archer.range+shooter.h-targetH);
+    return Math.max(1,rangedProfile(shooter).range+shooter.h-targetH);
   }
+  // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD.
+  const perf={shootGrid:true};
+  const GRID_MIN=24;let shootGrid=null;   // under GRID_MIN targets the plain scan is as quick
   const RELOAD_MEAN=2,RELOAD_SPREAD=.7;
-  const reloadTime=()=>RELOAD_MEAN*(1-RELOAD_SPREAD/2+RELOAD_SPREAD*Math.random());
+  const reloadTime=(mean=RELOAD_MEAN)=>mean*(1-RELOAD_SPREAD/2+RELOAD_SPREAD*Math.random());
   function shoot(dt,shooters,targets,visibleFn){
     // The valid targets and their ground heights are the same for every shooter of this call: found
     // once, not per shooter-target pair (140 archers x 245 foes in the Campal battle, where the
@@ -322,12 +359,28 @@
       let h=heights.get(e);if(h===undefined){h=shooter.terrainAt(e);heights.set(e,h)}
       return h;
     };
-    const base=PROFILES.archer.range;
+    // perf.shootGrid (MAIN-THREAD-LOAD): the targets in a grid, each archer tries them nearest first
+    // and takes the first one alive, in range and in sight: the same target as the scan of every
+    // target (the nearest valid one, ties to the first in the list), with a line of sight for a
+    // handful of them instead of every nearer-so-far one. Only when every target carries its height
+    // (e.h, set by the combat tick): then the farthest reach of any archer is known up front.
+    let grid=null,lowH=Infinity;
+    if(perf.shootGrid&&valid.length>=GRID_MIN&&shooters.length&&window.ConquerSpatialGrid){
+      for(const e of valid){const h=e.h;if(h==null||!Number.isFinite(h)){lowH=NaN;break}if(h<lowH)lowH=h}
+      if(lowH===lowH)grid=(shootGrid||(shootGrid=window.ConquerSpatialGrid.create(4))).build(valid);
+    }
     for(const shooter of shooters){
       const owner=shooter.owner;
       if(owner&&(!living(owner)||owner.defeated||owner.routing||owner.engaged||owner.climbing))continue;
       let target=null,best=Infinity;
-      for(const e of valid){
+      const profile=rangedProfile(shooter),base=profile.range;
+      if(grid&&Number.isFinite(shooter.h)){
+        target=grid.nearest(shooter.x,shooter.y,Math.max(1,base+shooter.h-lowH),(e,d2)=>{
+          if(!e.post&&!living(e))return false;   // killed by an earlier shooter of this call
+          const range=Math.max(1,base+shooter.h-e.h);
+          return d2<=range*range&&!!visibleFn(e,shooter);
+        });
+      }else for(const e of valid){
         const dx=shooter.x-e.x,dy=shooter.y-e.y,d2=dx*dx+dy*dy;
         if(d2>=best)continue;
         if(!e.post&&!living(e))continue;   // killed by an earlier shooter of this call
@@ -344,15 +397,15 @@
       // Each archer draws, aims and nocks at his own pace: the reload is rolled per shot in
       // [1.3, 2.7] s (mean 2 s, the profile's rate), so archers who find the target together
       // drift apart instead of loosing in synchronous volleys.
-      if(!Number.isFinite(shooter.reload))shooter.reload=reloadTime();
+      if(!Number.isFinite(shooter.reload))shooter.reload=reloadTime(profile.reload);
       shooter.clock+=dt;
       if(shooter.clock<shooter.reload)continue;
       shooter.clock=Math.min(shooter.clock-shooter.reload,1);
-      shooter.reload=reloadTime();
+      shooter.reload=reloadTime(profile.reload);
       // Cover against arrows: a slit stops 90% of the hits, merlons on a wall walk 70%.
       // A covered ram's shed covers its crew at their posts (90%).
       const cover=target.post?target.post.cover??SLIT_COVER:target.underRoof?ROOF_COVER:target.wall?MERLON_COVER:0;
-      const hit=(target.post?postHit():shotHit(shooter,target))&&!(cover&&Math.random()<cover),shot=arrow(shooter,target,hit);
+      const hit=(target.post?postHit():shotHit(shooter,target))&&!(cover&&Math.random()<cover),shot=arrow(shooter,target,hit,profile.trajectory==='flat');
       shooter.onLoose?.(target,hit);
       if(hit&&target.post){target.post.hit?.();continue}
       if(hit){
@@ -398,8 +451,13 @@
   }
   // One melee exchange between a defender a and an enemy b (dice, damage, animation).
   function exchange(a,b){
-    const frontage=Math.min(PROFILES[profileKind(a)].front,PROFILES[profileKind(b)].front);
-    const {hitA,hitB}=meleePair(a,b,Math.max(1,frontage),Math.floor(elapsed));
+    const frontage=Math.max(1,Math.min(PROFILES[profileKind(a)].front,PROFILES[profileKind(b)].front));
+    // the second after a charge impact (Coffee Battles): the suppressed side lands nothing, the
+    // charger gets CHARGE_EXTRA x frontage further contests of his own
+    const sa=chargeSuppressed(a),sb=chargeSuppressed(b);
+    const o=sa||sb||chargingAgainst(a,b)||chargingAgainst(b,a)?{canA:!sa,canB:!sb,
+      extraA:chargingAgainst(a,b)?CHARGE_EXTRA*frontage:0,extraB:chargingAgainst(b,a)?CHARGE_EXTRA*frontage:0}:null;
+    const {hitA,hitB}=meleePair(a,b,frontage,Math.floor(elapsed),o);
     const anim=window.ConquerCombatAnim,gore=window.ConquerGore;
     // Both sides retain the opposed-dice exchange. Each figure starts its
     // swing with a personal offset and shows the hit at the opposing thrust.
@@ -444,7 +502,7 @@
       if(!u.engaged) {
         const s=ensure(u,profileKind(u));
         s.energy=Math.min(MAX_E,s.energy+dt*10);
-        if(!u.routing)s.brain=Math.min(MAX_B,s.brain+dt);
+        if(!u.routing&&regimentMorale(u)==null)s.brain=Math.min(MAX_B,s.brain+dt);
       }
       u.engaged=false;
       if(u.routing||u.neutral)attackTimers.delete(u);
@@ -491,7 +549,7 @@
     for(let i=meleeFlashes.length-1;i>=0;i--)if(elapsed>meleeFlashes[i].at+.65)meleeFlashes.splice(i,1);
     for(let i=stones.length-1;i>=0;i--)if(elapsed>stones[i].start+stones[i].duration+.25)stones.splice(i,1);
   }
-  window.ConquerCombatRules={PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,
+  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
     get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};

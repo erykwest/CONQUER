@@ -19,7 +19,6 @@ function contactRules(e){
 }
 function setup(o={}){
   const world=makeWorld();
-  world.restoreMorale=m=>{if(m.stats)m.stats.brain=Math.max(m.stats.brain,60);m.routing=false};
   world.rallyDistance=o.rallyDistance??10;world.rallyDelay=o.rallyDelay??2;
   const e=F.createEngine({world,seed:3});
   const ai=A.createBattleAI(e,{archerRange:()=>15});
@@ -113,13 +112,13 @@ test('cavalry: an enemy already in melee is hit on the flank or rear',()=>{
   const foe=spawnRegiment(e,{id:'F',n:24,x:6,y:0,heading:Math.PI,frontage:8,side:'red'});
   const cav=spawnRegiment(e,{id:'C',n:8,x:-6,y:-18,heading:0,frontage:4,unitClass:'cavalry',side:'blue'});
   ai.setStance(['I','F'],'aggressive');ai.setStance('C','aggressive');
-  let flanked=false;
-  step(60,()=>{if(ai.info('C').phase==='flank')flanked=true;return cav.engagedCount>0});
+  let flanked=false,hit=null;
+  // the cavalry's charge impact on F (decision 18/12/2026): where it lands
+  step(60,()=>{if(ai.info('C').phase==='flank')flanked=true;hit=hit||e.events.find(ev=>ev.type==='impact'&&ev.id==='C'&&ev.target==='F');return!!hit});
   assert.ok(flanked,'went round first');
-  assert.ok(cav.engagedCount>0,'cavalry in contact');
-  const fx=Math.cos(foe.h),fy=Math.sin(foe.h),dx=cx(cav)-cx(foe),dy=cy(cav)-cy(foe);
-  const along=dx*fx+dy*fy,lat=Math.abs(-dx*fy+dy*fx);
-  assert.ok(along<foe.slots.depth/2+.5||lat>foe.slots.width/2,'flank/rear hit: along '+along.toFixed(1)+' lat '+lat.toFixed(1));
+  assert.ok(hit,'cavalry charged home');
+  assert.ok(hit.side!=='front','flank/rear hit: '+hit.side);
+  step(.5);assert.ok(foe.routed,'a cavalry charge on the flank breaks the regiment at once');
 });
 
 test('pursuit: runs after a routed enemy, gives up after the cap; no rally while pursued',()=>{
@@ -141,7 +140,7 @@ test('pursuit: runs after a routed enemy, gives up after the cap; no rally while
   assert.ok(ai.log.some(l=>l.id==='A'&&/insegu/.test(l.text)),'log mentions the pursuit');
 });
 
-test('morale: an allied rout nearby adds panic; a wavering regiment does not charge; low morale routs',()=>{
+test('morale: an allied rout nearby shakes the regiment; a wavering regiment does not charge; low morale routs',()=>{
   const {e,ai,step}=setup();
   const a=spawnRegiment(e,{id:'A',n:16,x:0,y:0,frontage:8,side:'blue'});
   spawnRegiment(e,{id:'B',n:16,x:0,y:8,frontage:8,side:'blue'});
@@ -149,16 +148,21 @@ test('morale: an allied rout nearby adds panic; a wavering regiment does not cha
   ai.setStance(['A','B','E'],'hold');
   step(.5);
   e.rout('B','test');step(.3);
-  assert.ok(ai.info('A').panic>=A.CFG.ALLY_ROUT_PANIC-.01,'panic '+ai.info('A').panic);
-  for(const m of a.members)m.stats.brain=45;   // men at 30%: 0.30 - 0.15 panic = wavering
+  // the blow falls off with distance (B is 8 U away) and comes at most once every ALLY_ROUT_GAP_S
+  const shaken=1-A.CFG.ALLY_ROUT_PANIC*(1-8/A.CFG.ALLY_ROUT_U);
+  assert.ok(Math.abs(ai.info('A').morale-shaken)<.01,'regiment morale shaken: '+ai.info('A').morale.toFixed(3)+' vs '+shaken.toFixed(3));
+  spawnRegiment(e,{id:'C',n:16,x:0,y:-8,frontage:8,side:'blue'});ai.setStance('C','hold');step(.3);
+  e.rout('C','test');step(.3);
+  assert.ok(ai.info('A').morale>=shaken-.005,'a second rout within the gap does not shake it again: '+ai.info('A').morale.toFixed(3));
+  e.shakeMorale('A',ai.info('A').morale-.2);   // the regiment at 0.20: wavering
   step(.5);
   assert.equal(ai.info('A').moraleState,'wavering');
   ai.setStance('A','aggressive');const x0=cx(a);step(6);
   assert.ok(Math.abs(cx(a)-x0)<.8&&!a.charging,'a wavering regiment stays put');
-  for(const m of a.members)m.stats.brain=20;step(.6);
+  e.shakeMorale('A',ai.info('A').morale-.05);step(.6);
   assert.ok(a.routed,'routed on regiment morale');
   assert.equal(ai.info('A').moraleState,'rout');
-  assert.ok(a.members.every(m=>!m.routing),'the men’s routing flag stays the rules’ own');
+  assert.ok(a.members.every(m=>!m.routing&&m.stats.brain===150),'the men keep no morale of their own');
 });
 
 test('manual move: the stance waits until the regiment arrives',()=>{

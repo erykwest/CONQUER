@@ -396,10 +396,6 @@ function peasantSegmentClear(a,b,sourceHouseId,obstacleParts=null){
   for(let i=0;i<=steps;i++){const t=i/steps,p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};if(pointBlockedForPeasant(p,sourceHouseId,obstacleParts))return false}
   return true;
 }
-function smoothPeasantPath(points,sourceHouseId,allowedAt=null,obstacleParts=null){
-  const work=smoothPeasantPathWork(points,sourceHouseId,allowedAt,obstacleParts);let result;
-  do{result=work.next()}while(!result.done);return result.value;
-}
 function* smoothPeasantPathWork(points,sourceHouseId,allowedAt=null,obstacleParts=null){
   if(points.length<=2)return points;
   const prefix=[0];

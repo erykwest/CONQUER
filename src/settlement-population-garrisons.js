@@ -151,7 +151,7 @@ function drawCastleSoldiers(){
         :slot.p;
       withStructureGroundPlane(tower,()=>{
         if(worldPointVisible(p,slot.z,48))
-          drawSoldierFigure(p,slot.z,'archer',slot.id,day+(slot.floor||0)*.15);
+          drawSoldierFigure(p,slot.z,tower.archerProfile==='crossbow'?'crossbowman':'archer',slot.id,day+(slot.floor||0)*.15);
       });
     }
   }

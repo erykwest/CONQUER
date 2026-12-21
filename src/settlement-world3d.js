@@ -14,6 +14,7 @@
 // opt-out. Without WebGL2, or after a renderer failure, draw() shows a "WebGL2 required" notice.
 (()=>{
   let enabled=true;
+  const SCRIPT_URL=document.currentScript?.src||'';      // this script: the tile worker sits next to it
 
   const TEX_SIZE=4096;                                   // world texture 200U, detail texture = build area
   const DETAIL={x0:BUILD_MIN,y0:BUILD_MIN,size:BUILD_MAX-BUILD_MIN};
@@ -216,6 +217,25 @@
         gl_FragDepth=clamp(1.0-(d-uDepth.x)/(uDepth.y-uDepth.x),0.0,1.0);
         o=c*uAlpha;}`]
   };
+  // Instanced figure cards (MAIN-THREAD-LOAD, 15/12/2026): one instance per figure (CARD_INST_FLOATS),
+  // the six corners made here from the quad corner aQuad (0/1 on each axis): the card's corner in card
+  // widths (feet at fy, shifted by ox, oy), turned about the feet by the roll (cos, sin in aR) and its
+  // texture corner; then exactly SRC.card. Before, buildSoldiers wrote those six vertices of 17 numbers
+  // in JS for every figure and frame. aA: anchor xyz, size; aUVR: u0 v0 u1 v1 (u swapped when
+  // mirrored); aO: ox, oy, fy, fade; aS0: capsule seg0, radius; aS1: seg1, flash.
+  SRC.cardI=[`#version 300 es
+      ${CAMERA}
+      in vec2 aQuad;in vec4 aA;in vec4 aUVR;in vec4 aO;in vec2 aR;in vec4 aS0;in vec4 aS1;
+      out vec2 vUV;out vec2 vPx;out vec2 vS0;out vec2 vS1;out float vD0;out float vD1;out float vBias;out float vFlash;out float vFade;
+      vec3 sd(vec3 w){vec2 q=rotq(w.xy);
+        if(uPlan>0.5)return vec3(uV+q*uS,w.z);
+        return vec3(uV.x+(q.x-q.y)*uS*0.8660254,uV.y+(q.x+q.y)*uS*0.5-w.z*uS*0.9,q.x+q.y+0.9*w.z);}
+      void main(){
+        vec2 rel=vec2(aQuad.x-0.5,aQuad.y-aO.z),corner=aO.xy+vec2(rel.x*aR.x-rel.y*aR.y,rel.x*aR.y+rel.y*aR.x);
+        vec3 a=sd(aA.xyz),b0=sd(aA.xyz+aS0.xyz),b1=sd(aA.xyz+aS1.xyz);
+        vPx=corner*aA.w*uS;vS0=b0.xy-a.xy;vS1=b1.xy-a.xy;vD0=b0.z;vD1=b1.z;
+        vBias=uPlan>0.5?aS0.w:aS0.w*1.2;vFlash=aS1.w;vFade=aO.w;
+        gl_Position=cam(aA.xyz,vPx);vUV=vec2(mix(aUVR.x,aUVR.z,aQuad.x),mix(aUVR.y,aUVR.w,aQuad.y));}`,SRC.card[1]];
 
   function ensureGL(){
     if(S.gl)return S.gl;
@@ -2223,7 +2243,7 @@
   // cards in the 64 px atlas / without the 256 px tier.
   let hiAllowed=true,hi2Allowed=true;
   const atlasCapacity=A=>A.w?A.cols*A.rows:Math.floor(4096/A.tile)**2;
-  function clearAtlas(A){A.map.clear();A.next=0;A.free=[];A.full=true;A.tiles=[]}
+  function clearAtlas(A){A.map.clear();A.next=0;A.free=[];A.full=true;A.tiles=[];A.dirty=false}
   function takeSlot(A){
     const cap=atlasCapacity(A);
     if(A.next<cap)return A.next++;
@@ -2235,15 +2255,38 @@
     }
     return A.free.pop();
   }
+  // tileCanvas(A): the canvas a tile of A is painted on. The staged (128 and 256 px) atlases paint on an
+  // OffscreenCanvas when perfSwitch.tileImage is on: the canvas a tile worker has, so a tile painted here
+  // and one painted there are the same to the pixel (WORKERS-W1).
+  const tileImageOn=A=>!!A.staged&&perfSwitch.tileImage&&typeof OffscreenCanvas==='function';
+  function tileCanvas(A,w,h){
+    if(tileImageOn(A))return new OffscreenCanvas(w,h);
+    const c=document.createElement('canvas');c.width=w;c.height=h;return c;
+  }
   function createAtlas(A){
     if(A.staged){A.w=A.sw;A.h=A.sh}
     else A.w=A.h=Math.min(4096,Number(S.gl?.getParameter(S.gl.MAX_TEXTURE_SIZE))||2048);
     A.cols=Math.floor(A.w/A.tile);A.rows=Math.floor(A.h/A.tile);
-    A.canvas=document.createElement('canvas');
-    A.canvas.width=A.staged?A.tile*HI_STAGE:A.w;A.canvas.height=A.staged?A.tile:A.h;
+    A.canvas=tileCanvas(A,A.staged?A.tile*HI_STAGE:A.w,A.staged?A.tile:A.h);A.paths=tileImageOn(A);
     A.g=A.canvas.getContext('2d',{willReadFrequently:true});
   }
   // span > 1: a wider card (vehicles) painted at SOLDIER_SR/span into the same 64px tile.
+  // One tile painted into g at (px, py), T px wide: the figure painters see the view scale of this tile
+  // size and span and a projection reduced to the feet point; clip keeps the paint inside the slot.
+  // Shared by the atlases and the tile worker (src/figure-tile-worker.js does the same steps).
+  // paths: the kingdom's arms as Canvas paths (ConquerHeraldryShapes.paintArms, the worker's way) instead
+  // of the SVG image, for this tile only (perfSwitch.tileImage, the staged atlases).
+  const pathArms=(g,x,y,w,h)=>{window.ConquerHeraldryShapes.paintArms(g,x,y,w,h,State.heraldry);return true};
+  function paintTileAt(g,px,py,T,span,paint,clip,paths=false){
+    const keepView=State.view,keepW2s=w2s,H=paths&&window.ConquerHeraldryShapes?.paintArms?window.__conquerHeraldryCanvas:null,keepArms=H?.paint;
+    State.view={...keepView,scale:SOLDIER_SR*(T/SOLDIER_TILE)/(span>0?span:1)};
+    w2s=()=>({x:px+T/2,y:py+T*SOLDIER_FEET});      // figure painters project only the feet
+    if(H)H.paint=pathArms;
+    if(clip){g.save();g.beginPath();g.rect(px,py,T,T);g.clip()}
+    try{withRenderContext(g,()=>paint(g,px,py))}
+    catch(e){console.error(e)}
+    finally{State.view=keepView;w2s=keepW2s;if(H)H.paint=keepArms;if(clip)g.restore()}
+  }
   function atlasTile(key,paint,span=1,A=soldierAtlas){
     const hit=A.map.get(key);if(hit){hit.used=A.frame;return hit.uv}
     if(!A.canvas)createAtlas(A);
@@ -2252,14 +2295,8 @@
     // The 64 px atlas is painted in place; a 128 px tile in the staging strip (clipped to its slot).
     const px=A.staged?A.tiles.length*T:x,py=A.staged?0:y;
     const g=A.g;g.clearRect(px,py,T,T);   // CPU canvas: tile readback is cheap
-    const keepView=State.view,keepW2s=w2s;
-    State.view={...keepView,scale:SOLDIER_SR*(T/SOLDIER_TILE)/(span>0?span:1)};
-    w2s=()=>({x:px+T/2,y:py+T*SOLDIER_FEET});      // figure painters project only the feet
-    if(A.staged){g.save();g.beginPath();g.rect(px,py,T,T);g.clip()}
     const t0=performance.now();
-    try{withRenderContext(g,()=>paint(g,px,py))}
-    catch(e){console.error(e)}
-    finally{State.view=keepView;w2s=keepW2s;if(A.staged)g.restore()}
+    paintTileAt(g,px,py,T,span,paint,A.staged,A.paths);
     A.paintMs=(A.paintMs||0)+performance.now()-t0;
     const uv=[x/A.w,y/A.h,(x+T)/A.w,(y+T)/A.h];
     A.map.set(key,{uv,slot:i,used:A.frame});A.tiles.push([x,y,px,py]);
@@ -2293,32 +2330,36 @@
   // The mip levels of the tiles just sent (staged atlases): each level blitted from the one above,
   // LINEAR at exactly 2:1, i.e. the 2x2 box average of premultiplied texels (as uploadTileMips).
   // World 3D draws to the default framebuffer: it is bound back afterwards (no state query).
-  function gpuTileMips(gl,A){
-    if(!A.mips||!A.tiles.length)return;
+  function gpuTileMips(gl,A,tiles=A.tiles){
+    if(!A.mips||!tiles.length)return;
     const fb=S.mipFb||(S.mipFb=[gl.createFramebuffer(),gl.createFramebuffer()]),tex=S.tex[A.tex];
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,fb[0]);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,fb[1]);
     for(let lv=1;lv<=A.mips;lv++){
       gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,lv-1);
       gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,lv);
       const s=A.tile>>(lv-1);
-      for(const [x,y] of A.tiles){const sx=x>>(lv-1),sy=y>>(lv-1);gl.blitFramebuffer(sx,sy,sx+s,sy+s,sx>>1,sy>>1,(sx+s)>>1,(sy+s)>>1,gl.COLOR_BUFFER_BIT,gl.LINEAR)}
+      for(const [x,y] of tiles){const sx=x>>(lv-1),sy=y>>(lv-1);gl.blitFramebuffer(sx,sy,sx+s,sy+s,sx>>1,sy>>1,(sx+s)>>1,(sy+s)>>1,gl.COLOR_BUFFER_BIT,gl.LINEAR)}
     }
     gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,null,0);
     gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,null,0);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);   // the only framebuffers this module binds
   }
+  // The texture of a staged atlas (immutable storage, its own mip levels), made once.
+  function stagedTexture(gl,A){
+    if(S.tex[A.tex])return S.tex[A.tex];
+    const t=gl.createTexture();S.tex[A.tex]=t;gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texStorage2D(gl.TEXTURE_2D,A.mips+1,gl.RGBA8,A.w,A.h);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,A.mips);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    if(S.aniso)gl.texParameterf(gl.TEXTURE_2D,S.aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
+    return t;
+  }
   function uploadAtlas(gl,A=soldierAtlas){
     if(!A.dirty)return;
     const t0=performance.now(),p=perf(),T=A.tile;
     if(A.staged){
-      if(!S.tex[A.tex]){
-        const t=gl.createTexture();S.tex[A.tex]=t;gl.bindTexture(gl.TEXTURE_2D,t);
-        gl.texStorage2D(gl.TEXTURE_2D,A.mips+1,gl.RGBA8,A.w,A.h);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,A.mips);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-        if(S.aniso)gl.texParameterf(gl.TEXTURE_2D,S.aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);
-      }
+      stagedTexture(gl,A);
       // One readback for the whole strip (one raster of its pending paths), each tile sent from it
       // with UNPACK_ROW_LENGTH; the mip levels are made on the GPU (gpuTileMips), with no JS loop.
       gl.bindTexture(gl.TEXTURE_2D,S.tex[A.tex]);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
@@ -2341,6 +2382,177 @@
     const ms=performance.now()-t0;
     p.figureAtlasUploadMsTotal=(p.figureAtlasUploadMsTotal||0)+ms;A.uploadMs=(A.uploadMs||0)+ms;
     A.dirty=false;A.full=false;A.tiles=[];
+  }
+  // ---------- WORKERS-W1: soldier pose tiles painted in a worker ----------
+  // A pose a figure is missing while it can keep its last card (stand-in), or one prewarmed for later, is
+  // painted by src/figure-tile-worker.js with the game's own painters, off this thread (W0: 0.12-0.56 ms a
+  // tile there, 0.8-2.25 here between paint and readback). The pixels come back transferred and go
+  // straight into the atlas texture (texSubImage2D, then the tile's mip levels on the GPU, as the staging
+  // strip does); the atlas slot is taken on arrival, so an eviction in between cannot give it away. Only
+  // the staged atlases (128 and 256 px), painted on an OffscreenCanvas with the arms as paths
+  // (perfSwitch.tileImage): the same pixels as a tile painted here. The 64 px atlas is sometimes sent
+  // whole from its own canvas, which never holds the worker's tiles: it stays on this thread.
+  // Still painted here, within the frame budget: figures with no card at all (the dying among them),
+  // so the first scene too. epoch: what the worker paints with (arms, kingdom helmet and shield,
+  // policies) is sent again when it changes; tiles painted with the old one are dropped.
+  // TW_MAX_PENDING: poses in flight at most; past it a figure keeps its card and asks again next frame
+  // (no paint here, no queue of poses that may be stale by the time the worker reaches them).
+  const TW_CHUNK=12,TW_RING=4096,TW_MAX_PENDING=256;
+  const tw={worker:null,state:'off',epoch:0,env:'',mode:null,queue:[],pending:new Map(),frame:0,errors:0,waiters:[],
+    stats:null};
+  function twResetStats(){tw.stats={requested:0,arrived:0,dropped:0,busy:0,batches:0,uploadMs:0,maxPending:0,delayFrames:[],delayMs:[]}}
+  twResetStats();
+  const pageValue=n=>{try{return(0,eval)(n)}catch{return undefined}};   // page constants and helpers (const/function)
+  function workerEnv(){
+    const returns={};for(const n of ['unitHelmet','unitShield']){const f=pageValue(n);if(typeof f==='function')returns[n]=f()}
+    const state={heraldry:State.heraldry||null,policies:State.policies||null,clock:{...State.clock},seed:State.seed,biome:State.biome,view:{...State.view}};
+    return{returns,state,sig:JSON.stringify([state.heraldry,state.policies,returns,state.seed,state.biome])};
+  }
+  // The init message of the worker: the page's painter scripts at their ?v=, its constants, the source
+  // of its pure helpers, the current env (qa/perf/tile-worker-probe.cjs starts a worker with it too).
+  function tileWorkerInit(){
+    const src=name=>[...document.scripts].map(s=>s.src).find(s=>s.includes('/src/'+name+'?')||s.endsWith('/src/'+name));
+    const scripts=['settlement-util.js','settlement-wardrobe.js','heraldry-symbols.js','heraldry-shapes.js','settlement-population-figures.js','settlement-combat-appearance.js','settlement-combat-anim.js'].map(src);
+    if(!scripts.every(Boolean)||!SCRIPT_URL)return null;
+    // WORKERS-W2: the knights' painters (horse, the eight views, the rider), when the page has them.
+    const riders=['settlement-animals.js','assets/mounted-views.js','settlement-mounted2d.js'].map(src),knights=riders.every(Boolean);
+    if(knights)scripts.push(...riders);
+    const values={devicePixelRatio:window.devicePixelRatio};
+    for(const n of ['U','VILLAGER_SKIN','HAIR_COLORS','REIGN_COLOR_1','REIGN_COLOR_2','REIGN_COLOR_1_DARK','REIGN_COLOR_2_DARK']){const v=pageValue(n);if(v!==undefined)values[n]=v}
+    const fns={};for(const n of ['peasantHash','biomeHash','villagerHair','hashString']){const f=pageValue(n);if(typeof f==='function')fns[n]=f.toString()}
+    const env=workerEnv();
+    return{url:new URL('figure-tile-worker.js?v=wk2',SCRIPT_URL).href,env:env.sig,knights,
+      message:{type:'init',scripts,values,fns,returns:env.returns,state:env.state,spec:{SOLDIER_SR,SOLDIER_TILE,SOLDIER_FEET}}};
+  }
+  function failTileWorker(reason){
+    if(tw.state==='failed')return;
+    console.warn('World 3D: tile worker off for this session, poses painted on the main thread:',reason);
+    try{tw.worker?.terminate()}catch{}
+    tw.worker=null;tw.state='failed';tw.queue=[];tw.pending.clear();tw.epoch++;twIdle();
+  }
+  function startTileWorker(){
+    if(tw.state!=='off')return;
+    const init=typeof Worker==='function'&&typeof OffscreenCanvas==='function'?tileWorkerInit():null;
+    if(!init){tw.state='failed';return}
+    try{tw.worker=new Worker(init.url)}catch(e){tw.state='failed';console.warn('World 3D: no tile worker',e);return}
+    tw.state='starting';tw.env=init.env;tw.knights=init.knights;
+    tw.worker.onmessage=onTileWorker;
+    tw.worker.onerror=e=>{e.preventDefault?.();failTileWorker(e.message||'worker error')};
+    tw.worker.postMessage(init.message);
+  }
+  // Pending poses dropped (switch off, atlases reset): what arrives later from the worker is ignored.
+  function resetTileWorker(){tw.queue=[];tw.pending.clear();tw.epoch++;twIdle()}
+  function twIdle(){if(tw.pending.size)return;const w=tw.waiters;tw.waiters=[];for(const f of w)f()}
+  // key (without the atlas prefix) painted by the worker for the atlas of hires; true: it will arrive
+  // (or is there). false: the caller paints it as before.
+  function paintLater(key,job,span=2,hires=1){
+    if(!perfSwitch.tileWorker||!job||tw.state==='failed'||!S.gl||!enabled)return false;
+    const A=atlasFor(hires);if(!tileImageOn(A))return false;
+    const k='civ|'+key,pk=A.tex+'|'+k;
+    if(A.map.has(k)||tw.pending.has(pk))return true;
+    if(tw.state==='off')startTileWorker();
+    if(tw.state==='failed'||(job.kind==='knight'&&!tw.knights))return false;
+    if(tw.pending.size>=TW_MAX_PENDING){tw.stats.busy++;return true}
+    tw.pending.set(pk,{A,frame:tw.frame,t:performance.now()});
+    tw.queue.push({pk,key:k,T:A.tile,span,clip:true,job});
+    tw.stats.requested++;if(tw.pending.size>tw.stats.maxPending)tw.stats.maxPending=tw.pending.size;
+    return true;
+  }
+  // Sends the poses asked for this frame, in chunks (the first ones come back sooner).
+  function flushTileWorker(){
+    if(tw.state!=='ready'||!tw.queue.length)return;
+    const env=workerEnv();
+    if(env.sig!==tw.env){
+      // Arms, helmet, shield or policies changed: poses in flight were painted with the old ones.
+      tw.env=env.sig;tw.epoch++;
+      const now=new Set(tw.queue.map(q=>q.pk));for(const pk of [...tw.pending.keys()])if(!now.has(pk))tw.pending.delete(pk);
+      tw.worker.postMessage({type:'state',returns:env.returns,state:env.state});
+    }
+    const clock={...State.clock};
+    for(let i=0;i<tw.queue.length;i+=TW_CHUNK){
+      const msg={type:'paint',epoch:tw.epoch,clock,tiles:tw.queue.slice(i,i+TW_CHUNK)};
+      if(perfSwitch.tileWorkerLocal)setTimeout(()=>onTileWorker({data:paintHere(msg)}),0);else tw.worker.postMessage(msg);
+      tw.stats.batches++;
+    }
+    tw.queue=[];
+  }
+  // perfSwitch.tileWorkerLocal (tests only): the batch painted on this thread, as the atlas paints a tile,
+  // and received through the same path (slot on arrival, direct upload): the picture then differs from
+  // the worker's only if the worker paints other pixels.
+  // A job as the page paints it: a foot soldier (drawFigure) or a knight (ConquerMounted2D.drawView, kind 'knight').
+  const jobPaint=j=>j.kind==='knight'
+    ?g=>{const s=w2s({x:0,y:0},0);window.ConquerMounted2D.drawView(g,s.x,s.y,Math.max(1.5,State.view.scale*j.sizeU),{...j.o,paint:j.o.paint?window.__conquerHeraldryCanvas?.paint:null})}
+    :()=>window.ConquerCombatAnim.drawFigure({x:0,y:0},0,j.type,'COMBAT_TILE',0,j.livery,j.pose,j.view,true);
+  function paintHere(msg){
+    const tiles=msg.tiles.map(t=>{const c=new OffscreenCanvas(t.T,t.T),g=c.getContext('2d',{willReadFrequently:true});
+      paintTileAt(g,0,0,t.T,t.span,jobPaint(t.job),t.clip,true);
+      return{pk:t.pk,key:t.key,T:t.T,data:g.getImageData(0,0,t.T,t.T).data.buffer}});
+    return{type:'painted',epoch:msg.epoch,tiles};
+  }
+  const ring=(a,v)=>{a.push(v);if(a.length>TW_RING)a.splice(0,a.length-TW_RING)};
+  function onTileWorker(e){
+    const m=e.data;
+    if(m.type==='ready'){tw.state='ready';flushTileWorker();return}
+    if(m.type==='error'){
+      if(tw.state==='starting')return failTileWorker(m.message);
+      // A batch failed: its poses are asked again (here, past the worker) when a figure needs them.
+      tw.errors++;for(const pk of m.keys||[])tw.pending.delete(pk);twIdle();
+      if(tw.errors>8)failTileWorker(m.message);else console.warn('World 3D: tile worker batch failed',m.message);
+      return;
+    }
+    if(m.type!=='painted')return;
+    const gl=S.gl,t0=performance.now(),sent=new Map();
+    for(const t of m.tiles){
+      const req=m.epoch===tw.epoch?tw.pending.get(t.pk):null;
+      if(!req){tw.stats.dropped++;continue}
+      tw.pending.delete(t.pk);
+      const A=req.A;
+      if(!gl||!enabled||A.map.has(t.key)||!tileImageOn(A)||A.tile!==t.T){tw.stats.dropped++;continue}
+      if(!A.canvas)createAtlas(A);   // drawCardSets draws an atlas once it has a canvas
+      const T=A.tile,i=takeSlot(A),x=(i%A.cols)*T,y=Math.floor(i/A.cols)*T;
+      gl.bindTexture(gl.TEXTURE_2D,stagedTexture(gl,A));gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+      gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,T,T,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(t.data));
+      A.map.set(t.key,{uv:[x/A.w,y/A.h,(x+T)/A.w,(y+T)/A.h],slot:i,used:A.frame});
+      A.painted++;A.workerPainted=(A.workerPainted||0)+1;
+      let list=sent.get(A);if(!list)sent.set(A,list=[]);list.push([x,y]);
+      tw.stats.arrived++;ring(tw.stats.delayFrames,tw.frame-req.frame);ring(tw.stats.delayMs,performance.now()-req.t);
+    }
+    for(const [A,list] of sent)gpuTileMips(gl,A,list);
+    if(sent.size){
+      const ms=performance.now()-t0;tw.stats.uploadMs+=ms;
+      const p=perf();p.figureWorkerTilesUploaded=(p.figureWorkerTilesUploaded||0)+[...sent.values()].reduce((n,l)=>n+l.length,0);
+      p.figureAtlasUploadMsTotal=(p.figureAtlasUploadMsTotal||0)+ms;
+      // The figures that stood in switch to their new cards at the next draw. Paused, that draw is asked
+      // for here; running, the loop draws anyway (a request would lift its adaptive cadence).
+      if(!(State.clock?.speed>0)&&typeof requestSceneDraw==='function')requestSceneDraw();
+    }
+    twIdle();
+  }
+  // Once per buildSoldiers: a change of perfSwitch.tileImage repaints the staged atlases on the other
+  // canvas; tileWorker off drops what is pending; the poses asked for are sent.
+  function syncTileWorker(){
+    const mode=!!perfSwitch.tileImage;
+    if(tw.mode!==mode){if(tw.mode!==null)for(const A of [hiAtlas,hi2Atlas]){clearAtlas(A);A.canvas=null;A.g=null}tw.mode=mode;resetTileWorker()}
+    if(!perfSwitch.tileWorker&&(tw.queue.length||tw.pending.size))resetTileWorker();
+    flushTileWorker();
+  }
+  function tileWorkerStats(reset=false){
+    const q=(a,f)=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);return+s[Math.min(s.length-1,Math.floor(f*s.length))].toFixed(1)};
+    const st=tw.stats,out={state:tw.state,on:!!perfSwitch.tileWorker,requested:st.requested,arrived:st.arrived,dropped:st.dropped,batches:st.batches,
+      pending:tw.pending.size,queued:tw.queue.length,maxPending:st.maxPending,busy:st.busy,errors:tw.errors,uploadMs:+st.uploadMs.toFixed(1),
+      delayFrames:{p50:q(st.delayFrames,.5),p90:q(st.delayFrames,.9),max:q(st.delayFrames,1),mean:st.delayFrames.length?+(st.delayFrames.reduce((a,b)=>a+b,0)/st.delayFrames.length).toFixed(2):null},
+      delayMs:{p50:q(st.delayMs,.5),p90:q(st.delayMs,.9),max:q(st.delayMs,1)}};
+    if(reset)twResetStats();
+    return out;
+  }
+  // Resolves when no pose is pending in the worker (or after timeout ms): tests read the picture after it.
+  function tileWorkerIdle(timeout=15000){
+    flushTileWorker();
+    return new Promise(res=>{
+      const done=()=>{clearTimeout(timer);res(tileWorkerStats())};
+      const timer=setTimeout(()=>{tw.waiters=tw.waiters.filter(f=>f!==done);res(tileWorkerStats())},timeout);
+      if(!tw.pending.size)done();else tw.waiters.push(done);
+    });
   }
   // A civilian figure at feet p, z above the ground. key: everything that changes the picture
   // (look, pose, animation phase bucket, facing); paint() draws it with the figure painters, which
@@ -2384,6 +2596,7 @@
     // Pending work is keyed by pose and tier: the same pose may wait for the 128 and the 256 px atlas.
     const pk=d=>d.key+'@'+(d.hires||0);
     for(const d of poses||[])if(d&&d.key&&d.paint&&!atlasFor(d.hires).map.has('civ|'+d.key)&&!prewarmKeys.has(pk(d))){
+      if(d.job&&paintLater(d.key,d.job,d.span||1,d.hires))continue;   // WORKERS-W1: painted by the tile worker
       prewarmQueue.push(d);prewarmKeys.add(pk(d));
     }
     if(prewarmScheduled||!prewarmQueue.length)return;
@@ -2539,10 +2752,28 @@
   // One opaque and one fading set of cards per atlas (64, 128 and 256 px): one draw per atlas
   // texture (alpha-tested opaque cards, so the order between the draws does not matter); the
   // fading cards are drawn after all of them.
-  function buildSoldiers(list){
-    const sets=new Map(ATLASES.map(A=>[A,{opaque:[],fade:[]}])),out=[];
+  // Benchmark switch (qa/perf/troop-ab.cjs): false writes the six vertices per card as before
+  // MAIN-THREAD-LOAD. cardInstancing: one instance of CARD_INST_FLOATS per figure (SRC.cardI), written
+  // into buffers kept from frame to frame, one per caller slot, atlas and kind (each result is drawn
+  // before the same slot builds again).
+  // WORKERS-W1 (16/12/2026): tileImage paints the 128 and 256 px atlases on an OffscreenCanvas with the
+  // arms as Canvas paths (product owner OK 16/12: the canvas change and the arms as paths); tileWorker
+  // (needs tileImage) leaves the poses of figures that can keep their last card to the tile worker.
+  // tileWorkerAll (tests only, qa/perf/pixel-ab.cjs): every missing pose goes to the worker, also of
+  // figures with no card (drawn in 2D until it arrives).
+  // tileWorkerLocal (tests only): the same path, painted on this thread (paintHere).
+  const perfSwitch={cardInstancing:true,tileImage:true,tileWorker:true,tileWorkerAll:false,tileWorkerLocal:false};
+  const CARD_INST_FLOATS=22,instPools=new Map();
+  function instPool(key){
+    let p=instPools.get(key);if(!p){p={data:new Float32Array(64*CARD_INST_FLOATS),n:0};instPools.set(key,p)}
+    p.n=0;return p;
+  }
+  function buildSoldiers(list,slot='front'){
+    const inst=perfSwitch.cardInstancing;
+    const sets=new Map(ATLASES.map(A=>[A,inst?{opaque:instPool(slot+A.tex+'o'),fade:instPool(slot+A.tex+'f')}:{opaque:[],fade:[]}])),out=[];
     const herald=JSON.stringify(State.heraldry||null);
-    if(soldierAtlas.heraldry!==herald){for(const A of ATLASES)clearAtlas(A);soldierAtlas.heraldry=herald}
+    if(soldierAtlas.heraldry!==herald){for(const A of ATLASES)clearAtlas(A);soldierAtlas.heraldry=herald;resetTileWorker()}
+    syncTileWorker();
     for(const A of ATLASES)A.frame++;
     const plan=isPlanView();
     for(const s of list){
@@ -2553,11 +2784,19 @@
       let [u0,v0,u1,v1]=top?atlasTile(top.key,top.paint,1,A):s.paint?atlasTile(s.key,s.paint,span,A):soldierTile(s.type,s.phase,s.livery,s.view);
       if(s.mirror&&!top)[u0,u1]=[u1,u0];
       const fy=top?.5:SOLDIER_FEET,size=top?top.size:SOLDIER_SIZE_U*span;
+      if(inst){
+        const F=CARD_INST_FLOATS;if((v.n+1)*F>v.data.length){const d=new Float32Array(v.data.length*2);d.set(v.data);v.data=d}
+        const d=v.data,o=v.n*F,roll=s.roll&&!top?s.roll:0,a=cap.seg0,b=cap.seg1;v.n++;
+        d[o]=s.p.x;d[o+1]=s.p.y;d[o+2]=s.z;d[o+3]=size;d[o+4]=u0;d[o+5]=v0;d[o+6]=u1;d[o+7]=v1;
+        d[o+8]=ox;d[o+9]=oy;d[o+10]=fy;d[o+11]=fade;d[o+12]=roll?Math.cos(roll):1;d[o+13]=roll?Math.sin(roll):0;
+        d[o+14]=a[0];d[o+15]=a[1];d[o+16]=a[2];d[o+17]=cap.r;d[o+18]=b[0];d[o+19]=b[1];d[o+20]=b[2];d[o+21]=s.flash||0;
+      }else{
       let C=[[ox-.5,oy-fy,u0,v0],[ox+.5,oy-fy,u1,v0],[ox+.5,oy+1-fy,u1,v1],[ox-.5,oy+1-fy,u0,v1]];
       // Rolled card: the corners turn about the feet (ox, oy); corners are screen offsets in card
       // widths on both axes, so this is the same turn as ctx.rotate about the feet.
       if(s.roll&&!top){const c=Math.cos(s.roll),n=Math.sin(s.roll);C=C.map(([x,y,u,w])=>[ox+(x-ox)*c-(y-oy)*n,oy+(x-ox)*n+(y-oy)*c,u,w])}
       for(const k of [0,1,2,0,2,3]){const [cx,cy,u,w]=C[k];v.push(s.p.x,s.p.y,s.z,cx,cy,size,u,w,...cap.seg0,...cap.seg1,cap.r,s.flash||0,fade)}
+      }
       if(s.collide===false){/* the dying: no collider */}
       else if(!s.paint||s.person)out.push({id:s.id,type:s.type,x:s.p.x,y:s.p.y,z0:s.z-CAPSULE.below,z1:s.z+CAPSULE.above,r:CAPSULE.r});
       else if(s.capsule){
@@ -2570,6 +2809,8 @@
       }
     }
     out.push(...overlayColliders);colliders=out;
+    flushTileWorker();   // the poses asked for while building these cards
+    if(inst)return{inst:true,sets:[...sets].map(([A,o])=>({A,opaque:o.opaque.data.subarray(0,o.opaque.n*CARD_INST_FLOATS),fade:o.fade.data.subarray(0,o.fade.n*CARD_INST_FLOATS)}))};
     return{sets:[...sets].map(([A,o])=>({A,opaque:new Float32Array(o.opaque),fade:new Float32Array(o.fade)}))};
   }
   // One upload and one draw per atlas that has cards this frame (prefix: buffer names of the pass).
@@ -2587,9 +2828,23 @@
       if(fading){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
       let b=S.buf[name];if(!b){b=gl.createBuffer();S.buf[name]=b}
       gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
-      drawCards(gl,r,b,data.length,S.tex[A.tex]);
+      if(cards.inst)drawCardsInst(gl,r,b,data.length/CARD_INST_FLOATS,S.tex[A.tex]);
+      else drawCards(gl,r,b,data.length,S.tex[A.tex]);
       if(fading){gl.disable(gl.BLEND);gl.depthMask(maskAfter)}
     }
+  }
+  // The instanced cards (SRC.cardI): a static quad of six corners, one instance per figure.
+  const CARD_QUAD=new Float32Array([0,0,1,0,1,1,0,0,1,1,0,1]);
+  function drawCardsInst(gl,r,b,count,tex){
+    const sp=S.prog.cardI,L=sp.loc,st=CARD_INST_FLOATS*4;useProgram(gl,sp);setCamera(gl,sp,r);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(L.uAtlas,0);
+    if(!S.buf.cardQuad){S.buf.cardQuad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,S.buf.cardQuad);gl.bufferData(gl.ARRAY_BUFFER,CARD_QUAD,gl.STATIC_DRAW)}
+    bindAttrib(gl,sp,'aQuad',S.buf.cardQuad,2,8,0);
+    const inst=[['aA',4,0],['aUVR',4,16],['aO',4,32],['aR',2,48],['aS0',4,56],['aS1',4,72]];
+    for(const [name,size,off] of inst)bindAttrib(gl,sp,name,b,size,st,off);
+    if(!sp.divisors){for(const [name] of inst){const loc=L[name];if(loc!=null&&loc>=0)gl.vertexAttribDivisor(loc,1)}sp.divisors=true}   // kept by the program's own VAO
+    gl.drawArraysInstanced(gl.TRIANGLES,0,6,count);
+    const p=perf();p.cardInstances=(p.cardInstances||0)+count;
   }
   function drawCards(gl,r,b,floats,tex=S.tex.soldierAtlas){
     const sp=S.prog.card,st=CARD_FLOATS*4;useProgram(gl,sp);setCamera(gl,sp,r);
@@ -2751,7 +3006,7 @@
     // Figures inside the open rooms (occupants, archers at the slits) share the room light.
     const inside=(S.frameFigures||[]).filter(f=>/-room-|:slit:/.test(String(f.id)));
     if(inside.length&&ATLASES.some(A=>S.tex[A.tex])){
-      drawCardSets(gl,r,buildSoldiers(inside),'indoor','both',false);
+      drawCardSets(gl,r,buildSoldiers(inside,'indoor'),'indoor','both',false);
       colliders=S.frameColliders||colliders;
     }
     gl.depthMask(true);
@@ -2795,7 +3050,7 @@
     const p=perf();p.settledRubbleUploads=(p.settledRubbleUploads||0)+1;p.settledRubbleBuildMs=performance.now()-t0;
   }
   function drawFront(r){
-    const t0=performance.now(),list=collecting||[];collecting=null;S.frameFigures=list;
+    const t0=performance.now(),list=collecting||[];collecting=null;S.frameFigures=list;tw.frame++;
     // Breach rubble (siege) and ladders/assault towers set against the walls (combat).
     // Mill sails and wheels turn every frame (industries).
     // Gate door leaves, portcullis and torch brackets (gate fittings).
@@ -2834,7 +3089,20 @@
     }
     draw();
   }
-  window.ConquerWorld3D={active,supported,drawBack,drawFront,registerPerson,figureReady:(key,hires=false)=>atlasFor(hires).map.has('civ|'+key),
+  window.ConquerWorld3D={perfSwitch,
+    // Tile worker pilot (qa/perf/tile-worker-probe.cjs): the constants of a tile and one tile painted on
+    // this thread exactly as the atlas paints it (fresh CPU canvas at 0, 0), its RGBA pixels.
+    tileSpec:()=>({SOLDIER_SR,SOLDIER_TILE,SOLDIER_FEET}),
+    // The canvas and the arms follow perfSwitch.tileImage, as the atlas (paths: arms as Canvas paths).
+    _paintTileForTest(paint,hires=1,span=2){const A=atlasFor(hires),T=A.tile,c=tileCanvas(A,T,T),paths=tileImageOn(A);
+      const g=c.getContext('2d',{willReadFrequently:true});paintTileAt(g,0,0,T,span,paint,!!A.staged,paths);return{T,staged:!!A.staged,paths,data:g.getImageData(0,0,T,T).data}},
+    // WORKERS-W1: the tile worker (paintLater, used by ConquerCombatAnim.queueFigure), its counters and
+    // the pose delay (drawn frames and ms from the request to the arrival), idle (tests), init (probes).
+    paintLater,tileWorkerStats,tileWorkerIdle,_tileWorkerInitForTest:tileWorkerInit,
+    // A worker job painted on this thread as the atlas paints it (tests: the same pixels as the worker).
+    _paintJobForTest(job,hires=1,span=2){const A=atlasFor(hires),T=A.tile,c=tileCanvas(A,T,T),paths=tileImageOn(A);
+      const g=c.getContext('2d',{willReadFrequently:true});paintTileAt(g,0,0,T,span,jobPaint(job),!!A.staged,paths);return{T,staged:!!A.staged,paths,data:g.getImageData(0,0,T,T).data}},
+    active,supported,drawBack,drawFront,registerPerson,figureReady:(key,hires=false)=>atlasFor(hires).map.has('civ|'+key),
     // View scale x dpr up to which a combat card is sharp: 4 from the 128 px atlas, else 2.
     // tier 2 (the 256 px atlas): 8, or 0 when this GPU cannot hold it.
     cardViewScale:(tier=1)=>tier===2?(hiAvailable(2)?SOLDIER_SR*2:0):hiAvailable()?SOLDIER_SR:SOLDIER_SR/2,
