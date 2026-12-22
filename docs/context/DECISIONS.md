@@ -1,5 +1,23 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-FATIGUE-261222 — Fatica per reggimento, da Coffee Battles (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** alla domanda se esista la fatica nel combattimento, «si su coffebattles è un po più strutturata e inficia movimento efficacia in combat e morale».
+- **CONTRATTO** (`formation-core.js`, `ConquerFormation.FATIGUE`; regole in `settlement-combat-rules.js`), da Coffee Battles `Resources.update`:
+  - ogni reggimento ha un'energia da 0 a 150, come il morale. V è la salute del reggimento sulla scala di Coffee Battles: 100 per fanti e arcieri, 30 per la cavalleria, per la quota di punti ferita rimasti;
+  - **movimento:** consuma V/180 × M al secondo. M vale 1 in marcia, corsa/passo in corsa, 3 in carica per i fanti e 6 per la cavalleria. La cavalleria consuma ×0,5 in marcia e ×0,25 in carica;
+  - **combattimento:** consuma 3 al secondo (cavalleria 2) per la quota del fronte a contatto; ×3 nel secondo della propria carica;
+  - **riposo:** fermo e fuori dalla mischia recupera V/15 al secondo. In rotta non consuma e non recupera;
+  - **a 0:** non si muove (si ferma e rifiuta gli ordini di movimento, la rotta resta possibile), combatte a 0 e, se è in mischia, perde 1/150 di morale al secondo, fino a cedere;
+  - **ritmo:** tutti i consumi e i recuperi vanno 3 volte più veloci che in Coffee Battles, perché in CONQUER le battaglie si decidono circa 3 volte prima. Con il ritmo di Coffee Battles, in CAMPAL·IA nessun reggimento scendeva sotto il 70%. Confermato dal product owner il 22/12/2026 («Keep ×3»);
+  - la vecchia energia del singolo soldato resta per le unità fuori dai reggimenti.
+  - **gradini** (product owner, 22/12/2026: «mettiamo degli step? a 50% e 25%», poi «procedi» sulla tabella proposta):
+    - **stanco** (50% o meno): velocità ×0,85, velocità di carica ×0,8, spinta ×0,8, recupero del morale dimezzato fuori dalla mischia;
+    - **sfinito** (25% o meno): velocità ×0,7, niente carica (entra in contatto camminando, senza impatto), spinta ×0,8, −1 al combattimento e, in mischia, metà della perdita di morale da esausto;
+    - **IA:** la cavalleria sfinita non ricarica: resta ferma a riprendere fiato finché non torna sopra il 50%.
+- **PROVVISORIO:** tutte le costanti.
+- **CODICE:** `feature/regiment-fatigue`.
+
 ## D-CAV-UNHORSE-261222 — La carica come nella storia: panico, respinta dalle picche, cavalieri invischiati e disarcionati (22/12/2026)
 
 - **DECISO dal product owner (22/12/2026):** ha incollato una nota storica sui tre esiti della carica di cavalleria pesante («Il nemico cede: sfondamento e inseguimento», «Il nemico resiste: impatto, ritirata e nuova carica», «La trappola: rimanere invischiati»), poi ha chiesto «disarcionamenti? e combattimento a terra?» e infine «forka e coninuiamo», cioè sì alla proposta che li traduceva in regole.
@@ -85,7 +103,7 @@
   Pietra, argilla e metallo riempiono un mezzo per peso; legno, cibo, equipaggiamento e lusso per ingombro. Conseguenza voluta: un carro a buoi porta 12,5 legni invece di 20 e 40 di cibo invece di 50.
 - **SUPERA in parte D-WORLD-SPEED-261115:** il carro a buoi è più lento della fanteria (0,8×), non 1,5×; il carretto a cavallo resta 1,5×. I coefficienti sono registrati nei dati ma **non** ancora usati dalle ETA dei convogli (velocità assolute ancora aperte).
 - **COERENZA con D-SOC-CLASS:** gli L1 servi non emigrano di loro volontà, quindi «L1 a piedi» vale per arrivi e visite.
-- **APERTO:** disegni di portatore con gerla, mulo con bisacce, coppia di buoi, carro telato e viaggiatore a cavallo (fino ad allora portatore e mulo si vedono come carretto, il carro a buoi con i cavalli); traino del carro telato (provvisorio: due buoi); traffico reale di visitatori, immigrati ed emigranti (oggi non esiste).
+- **APERTO:** viste fuori profilo dal Blender di carro a buoi, carro telato, fila di muli e viaggiatore a cavallo (i disegni 2D ci sono, su `feature/transport-art`: finché mancano le viste restano di profilo); traino del carro telato (provvisorio: due buoi, così è disegnato); traffico reale di visitatori, immigrati ed emigranti (oggi non esiste).
 - **STATO:** implementato su `feature/transport-weight-volume`, non in main. Test `qa/cargo-scale-regression.cjs`.
 
 ## D-CAV-BREAK-261221 — Sfondamento della cavalleria, calpestamento, picchieri, cariche successive (21/12/2026)

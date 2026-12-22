@@ -144,16 +144,25 @@ test('without the commerce catalogue haulage keeps the old cart/wagon rule',()=>
   h.H.record({siteId:'camp',good:'wood',qty:1});h.H.tick(.8);
   assert.equal(h.H.snapshot().trips[0].vehicle,'wagon');
 });
-test('means without a drawing yet are shown with the nearest approved vehicle, once',()=>{
+test('every land mean of the scale is drawn as itself: porter, mule string, ox wagon, covered wagon',()=>{
   const {V}=world();
-  assert.equal(V.drawnKind('porter'),'cart');assert.equal(V.drawnKind('mule'),'cart');
-  assert.equal(V.drawnKind('coveredWagon'),'wagon');assert.equal(V.drawnKind('coach'),'coach');
+  for(const k of ['porter','mule','cart','wagon','coveredWagon','coach'])assert.equal(V.drawnKind(k),k,k+' has its own picture');
+  assert.deepEqual(Object.keys(V.DRAWN_AS),[],'no stand-in left');
+  assert.equal(V.drawnKind('unknown'),'wagon','an unknown kind still falls back on the wagon');
   const path=[{x:0,y:0},{x:20,y:0}];
   const lay=V.layout({vehicle:'mule',vehicles:2,distance:10,speed:1,good:'wood',qty:3},path);
-  assert.equal(lay.vehicles.length,1,'two mules are not drawn as two carts');
-  assert.equal(lay.vehicles[0].spec.chassis,'cart');
+  assert.equal(lay.vehicles.length,1,'two mules are one string led by one muleteer');
+  assert.equal(lay.vehicles[0].spec.chassis,'pack');assert.equal(lay.vehicles[0].spec.team.length,2);
+  assert.equal(lay.vehicles[0].spec.teamSpecies,'mule');
+  const porter=V.layout({vehicle:'porter',vehicles:1,distance:5,speed:1,good:'stone',qty:.3},path).vehicles[0].spec;
+  assert.equal(porter.chassis,'porter');assert.equal(porter.team.length,0);assert.ok(porter.cargo.length>=1&&porter.cargo.length<=3);
   const wagons=V.layout({vehicle:'wagon',vehicles:2,distance:10,speed:1,good:'stone',qty:20},path);
   assert.equal(wagons.vehicles.length,2);
+  assert.equal(wagons.vehicles[0].spec.teamSpecies,'ox','the freight wagon is drawn by a pair of oxen');
+  assert.equal(wagons.vehicles[0].spec.team.length,2);
+  const covered=V.layout({vehicle:'coveredWagon',vehicles:1,distance:6,speed:1},path).vehicles[0].spec;
+  assert.equal(covered.covered,true);assert.equal(covered.teamSpecies,'ox');assert.deepEqual([...covered.cargo],[]);
+  assert.equal(V.layout({vehicle:'cart',vehicles:1,distance:6,speed:1,good:'food',qty:5},path).vehicles[0].spec.teamSpecies,'horse');
 });
 test('the mastio panel lets the load choose the mean, by land or by sea',()=>{
   const convoys=read('src/settlement-convoys.js');

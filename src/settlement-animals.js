@@ -143,6 +143,66 @@
       }
     }
   };
+  // Pack and draught beasts of the scale of means (D-CARGO-261221, 21/12/2026).
+  // Mule: the horse redrawn smaller, with long ears, a pale mealy muzzle, a short roached mane and a
+  // thinner tail. Same body, legs and back height as the horse, so the pack saddle and bags
+  // (settlement-wagons.js drawPackTrain) sit on the same back line as the riding saddle.
+  const HORSE=SPECIES.horse,COW=SPECIES.cow;
+  SPECIES.mule={...HORSE,
+    headParts:[
+      {d:'M208 34 C202 22,199 10,201 -2 C207 6,212 20,214 31 Z',fill:'earFar'},
+      {d:'M213 32 C210 18,211 4,216 -7 C222 4,223 19,220 30 Z',fill:'ear'},
+      {d:'M238 66 C246 64,253 72,252 80 C251 86,244 88,238 85 C233 80,233 70,238 66 Z',fill:'muzzle'},
+      {d:'M243 76 C246 74,249 75,249 78 C247 80,244 79,243 76 Z',fill:'line'}
+    ],
+    tail:'M64 94 C54 100,48 118,48 140 C48 158,50 172,54 184 C59 178,60 162,61 148 C62 128,65 112,72 104 Z',
+    neck:{root:{x:186,y:110},rootWidth:66,tipWidth:40,mane:6},
+    stride:.68,runStride:.9,scale:1.6,
+    colors:{body:'#7a5a40',shade:'#664a33',line:'#33241a',head:'#7a5a40',headLine:'#33241a',
+      leg:'#7a5a40',legFar:'#5e442f',legLine:'#33241a',eye:'#120c08',mane:'#2a1d14',hoof:'#221812',
+      ear:'#7a5a40',earFar:'#5e442f',muzzle:'#cdb79c'},
+    coats:{
+      brown:{},
+      black:{body:'#3c322b',shade:'#30281f',line:'#120e0b',head:'#3c322b',headLine:'#120e0b',
+        leg:'#3c322b',legFar:'#2a231e',legLine:'#120e0b',mane:'#17120f',hoof:'#0d0a08',ear:'#3c322b',earFar:'#2a231e',muzzle:'#9b8670'},
+      grey:{body:'#8d8a82',shade:'#7a776f',line:'#403e3a',head:'#8d8a82',headLine:'#403e3a',
+        leg:'#8d8a82',legFar:'#6f6c65',legLine:'#403e3a',mane:'#4c4a45',hoof:'#2c2b29',ear:'#8d8a82',earFar:'#6f6c65',muzzle:'#d6d0c4'},
+      white:{body:'#d9d4c8',shade:'#c4beb1',line:'#5e584f',head:'#d9d4c8',headLine:'#5e584f',
+        leg:'#d9d4c8',legFar:'#bdb7aa',legLine:'#5e584f',mane:'#a8a194',hoof:'#4a443d',ear:'#d9d4c8',earFar:'#bdb7aa',muzzle:'#efe9dd'}
+    }
+  };
+  // Ox: the cow rebuilt for the yoke: a long straight back with the hip bones and the withers
+  // showing, a deep chest with a dewlap at the brisket, a tucked flank, thicker legs, a big head
+  // carried forward and lyre horns rising from the poll. Grey-white like the Italian draught
+  // breeds. `yoke` is the art point on top of the neck where the yoke beam rests.
+  SPECIES.ox={...COW,
+    body:'M46 96 C54 88,64 84,76 86 C96 88,116 84,140 82 C160 80,176 74,192 76 C206 78,216 86,222 98 C230 112,231 128,226 140 C224 152,218 164,206 172 C190 178,170 180,148 180 C128 180,110 178,96 174 C82 172,68 168,58 160 C44 150,36 136,38 118 C39 108,41 100,46 96 Z',
+    head:'M196 86 C204 74,220 70,232 74 C242 78,250 92,254 108 C257 120,252 130,242 132 C232 134,222 130,214 124 C204 128,190 130,178 130 C168 126,166 116,170 106 C176 98,186 90,196 86 Z',
+    headParts:[
+      {d:'M206 84 C196 72,182 68,174 72 C178 82,192 90,206 92 Z',fill:'ear'},
+      {d:'M241 104 C251 104,257 112,256 120 C254 129,245 132,239 128 C235 120,236 108,241 104 Z',fill:'muzzle'}
+    ],
+    horn:'M203 84 C197 68,200 52,210 41 C218 32,231 29,239 33 C231 36,223 42,218 50 C213 60,213 72,215 82 Z',
+    farHorn:{x:-9,y:3},eye:{x:226,y:92},
+    legs:jointLegs({hx:80,fx:196,far:16,hindTop:132,foreTop:146,ground:244,w:1.6,wFore:1.5,f:1}),
+    tail:'M44 100 C34 122,28 152,30 188 C25 193,23 201,27 207 C33 204,37 197,35 189 C35 155,41 126,50 106 Z',
+    tailPivot:{x:46,y:102},
+    neck:{root:{x:172,y:118},rootWidth:70,tipWidth:46,tipOnJoint:true},
+    pose:{walk:{x:16,y:2,rot:.02},browse:{x:24,y:84,rot:1.2}},
+    hoof:13,scale:2,stride:.55,shadeY:196,yoke:{x:204,y:80},
+    colors:{body:'#cdc6b8',shade:'#b3ab9b',line:'#4a4337',head:'#cdc6b8',headLine:'#4a4337',
+      leg:'#cdc6b8',legFar:'#a69e8e',legLine:'#4a4337',eye:'#1c1813',
+      ear:'#b3ab9b',muzzle:'#3b352e',hoof:'#26221d',horn:'#e8dfc8',hornFar:'#c4b99f',hornLine:'#4a3f30'},
+    coats:{
+      grey:{},
+      brown:{body:'#a8703f',shade:'#8f5d33',line:'#3e2716',head:'#a8703f',headLine:'#3e2716',
+        leg:'#a8703f',legFar:'#87572f',legLine:'#3e2716',ear:'#8f5d33',muzzle:'#3a2a1e'},
+      black:{body:'#4a3e35',shade:'#3d332b',line:'#16110d',head:'#4a3e35',headLine:'#16110d',
+        leg:'#4a3e35',legFar:'#3a3029',legLine:'#16110d',ear:'#3d332b',muzzle:'#1e1814'},
+      white:{body:'#ebe6da',shade:'#d6cfc0',line:'#5e574b',head:'#ebe6da',headLine:'#5e574b',
+        leg:'#ebe6da',legFar:'#cbc4b4',legLine:'#5e574b',ear:'#d6cfc0',muzzle:'#4a443c'}
+    }
+  };
   // Wildlife, authored for this game (right-facing, ground at y 244).
   // Legs are listed hind near, hind far, fore near, fore far — the order the
   // gallop and rearing poses rely on.
