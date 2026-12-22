@@ -1,7 +1,7 @@
 // Generated from content/codex/*.md. Do not edit; run node tools/export-codex-content.cjs.
 (function(root){root.ConquerWikiEditorial={
   "schemaVersion": 1,
-  "sourceDigest": "e1afa35a7fdb61ff9b6dcf3a7d280ce7d7bf27d9c56b6c83ae60a03de1af9f8f",
+  "sourceDigest": "ff61304643a82df57828f9405c99d044a2b1a83dd37fe169cc15cba92df5cd98",
   "pages": [
     {
       "id": "building:balivo",
@@ -6182,6 +6182,50 @@
       "related": [
         "category:unit",
         "topic:population",
+        "topic:combat"
+      ],
+      "members": []
+    },
+    {
+      "id": "unit:knightFoot",
+      "kind": "entry",
+      "title": "Cavaliere a piedi",
+      "aliases": [
+        "Cavaliere a piedi",
+        "Cavalieri a piedi",
+        "Cavaliere disarcionato"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Cavaliere a piedi è un profilo presente nel [[Combattimento E Assedio|combattimento]]. È il [[Cavaliere]] tirato giù dalla sella in battaglia: tiene i suoi punti ferita e la sua armatura, ma colpisce come un fante, cammina al passo dei fanti e non rimonta a cavallo. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento.",
+          "tokens": [
+            {
+              "text": "Cavaliere a piedi è un profilo presente nel "
+            },
+            {
+              "text": "combattimento",
+              "id": "topic:combat"
+            },
+            {
+              "text": ". È il "
+            },
+            {
+              "text": "Cavaliere",
+              "id": "unit:knight"
+            },
+            {
+              "text": " tirato giù dalla sella in battaglia: tiene i suoi punti ferita e la sua armatura, ma colpisce come un fante, cammina al passo dei fanti e non rimonta a cavallo. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Cavaliere a piedi è un profilo presente nel combattimento. È il Cavaliere tirato giù dalla sella in battaglia: tiene i suoi punti ferita e la sua armatura, ma colpisce come un fante, cammina al passo dei fanti e non rimonta a cavallo. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+      ],
+      "related": [
+        "category:unit",
+        "unit:knight",
         "topic:combat"
       ],
       "members": []

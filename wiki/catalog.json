@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "9305afbe4e8853ed8980d5754f5ef0dad8a40828e1fc0f6b5ac3ee48b3e8b009",
+  "sourceDigest": "23ca4c02a34c6912264c867348b9cd57b7331d86cd24dd06d054dfa661ca2461",
   "catalog": {
     "schemaVersion": 1,
     "categories": [
@@ -5910,6 +5910,53 @@
             "aim": null,
             "front": 1,
             "dmg": 2
+          }
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "unit:knightFoot",
+        "key": "knightFoot",
+        "label": "knightFoot",
+        "category": "unit",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-combat-rules.js",
+          "symbol": "PROFILES.knightFoot"
+        },
+        "properties": {
+          "kind": "combat-profile",
+          "statistics": {
+            "hp": 20,
+            "combat": 3,
+            "armor": 3,
+            "aim": null,
+            "front": 1,
+            "dmg": 1
           }
         },
         "relations": [],

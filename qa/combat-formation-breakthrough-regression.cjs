@@ -131,6 +131,43 @@ test('disengage: riders in a standing melee break contact and ride off',()=>{
   assert.ok(gap>1.5,'out of contact: nearest foe at '+gap.toFixed(2));
   assert.ok(!k.disengaging&&k.state==='idle','arrived: '+k.state);
 });
+test('panic: levies, or shaken infantry, rout before the horses arrive; pikes and steady men hold',()=>{
+  const go=(setup)=>{
+    const e=F.createEngine({world:makeWorld(),seed:1});
+    const d=spawnRegiment(e,{id:'D',n:30,frontage:10,x:16,y:0,heading:Math.PI});setup(d);
+    const k=spawnRegiment(e,{id:'K',n:8,frontage:4,x:0,y:0,heading:0,unitClass:'cavalry',side:'enemy'});
+    e.orderCharge('K','D');
+    let routedAt=null;
+    const res=play(e,8,()=>{
+      if(routedAt===null&&d.routed)routedAt=Math.min(...k.members.map(m=>Math.min(...d.members.map(x=>Math.hypot(x.x-m.x,x.y-m.y)))));
+    });
+    return{d,k,res,routedAt};
+  };
+  const levy=go(d=>{d.levy=true});
+  assert.equal(levy.res.of('panic').length,1,'levies panic');assert.ok(levy.d.routed);
+  assert.equal(levy.res.of('impact').filter(ev=>ev.target==='D').length,0,'routed before any impact');
+  assert.ok(levy.routedAt>1&&levy.routedAt<=B.PANIC_U+1.5,'broke with the horses '+levy.routedAt.toFixed(1)+' U away');
+  const shaken=go(d=>{d.morale=.4});   // (it recovers a little while the riders come on)
+  assert.equal(shaken.res.of('panic').length,1,'shaken infantry panics');
+  const pikes=go(d=>{d.levy=true;d.morale=.45;d.brace=1});
+  assert.equal(pikes.res.of('panic').length,0,'pikes never panic');assert.ok(pikes.res.of('impact')[0]?.braced);
+  const steady=go(()=>{});
+  assert.equal(steady.res.of('panic').length,0,'steady men hold');assert.equal(steady.res.of('impact').length,1);
+});
+test('detach: a knight pulled from the saddle leaves his regiment, which loses a little morale',()=>{
+  const e=F.createEngine({world:makeWorld(),seed:1});
+  const k=spawnRegiment(e,{id:'K',n:8,frontage:4,x:0,y:0,heading:0,unitClass:'cavalry'});
+  run(e,1);
+  const m=k.members[0],m0=k.morale;
+  assert.ok(e.detach(m));
+  assert.ok(m.detached&&m.regimentId==null&&!e.owns(m),'out of the regiment');
+  assert.equal(e.events.filter(ev=>ev.type==='unhorse').length,1);
+  near(k.morale,m0-B.UNHORSE_MORALE,1e-9,'morale: a small loss');
+  run(e,1);
+  assert.equal(k.alive,7,'7 men left');assert.equal(k.unhorsed,1);
+  assert.ok(k.morale>=m0-B.UNHORSE_MORALE-1e-9,'not drained as a death: '+k.morale.toFixed(3));
+  assert.ok(!e.detach(m),'only once');
+});
 // ---- battle AI --------------------------------------------------------------------------------
 function aiSetup(){
   const e=F.createEngine({world:makeWorld(),seed:3}),ai=AI.createBattleAI(e,{archerRange:()=>15}),rules=contact(e),events=[];
@@ -151,7 +188,8 @@ test('AI: cavalry breaks off a standing melee, rides round and charges again',()
     if(dis!==null&&of('impact').length<2)far=Math.max(far,Math.hypot(k.centreX()-d.centreX(),k.centreY()-d.centreY()));
   }
   const im=of('impact').filter(ev=>ev.id==='K'&&ev.target==='D');
-  assert.ok(dis!==null&&dis-first>=AI.CFG.CAV_STATIC_S,'broke off after the standing melee (impact '+first+' s, off '+dis+' s)');
+  // (counted in whole seconds: CAV_STATIC_S of standing melee after the impact, give or take one)
+  assert.ok(dis!==null&&dis-first>=AI.CFG.CAV_STATIC_S-1&&dis-first<=AI.CFG.CAV_STATIC_S+3,'broke off after the standing melee (impact '+first+' s, off '+dis+' s)');
   assert.ok(im.length>=2,'charged again: '+im.length+' impacts');
   assert.ok(far>=AI.CFG.CAV_RUNUP_U+4,'rode off for a run-up: '+far.toFixed(1)+' U from the enemy centre');
 });
@@ -165,17 +203,27 @@ test('AI: two cavalry regiments pass through each other and turn for another pas
   assert.ok(passes('A')>=2&&passes('B')>=2,'passes A '+passes('A')+', B '+passes('B'));
   assert.equal(of('impact').filter(ev=>ev.countered).length,0,'never stopped head-on');
 });
-test('AI: against a pike front the cavalry comes round to a flank or the rear',()=>{
+test('AI: thrown back by pikes, the cavalry trots back to its lines, regroups and charges again',()=>{
   const {e,ai,step,of}=aiSetup();
   const p=spawnRegiment(e,{id:'P',n:30,frontage:10,x:14,y:0,heading:Math.PI,side:'red'});p.brace=1;
   const k=spawnRegiment(e,{id:'K',n:8,frontage:4,x:0,y:0,heading:0,unitClass:'cavalry',side:'blue'});
   ai.setStance('P','hold');ai.attack('K','P');
-  let end=null;
-  for(let s=0;s<12&&!end;s++){step(1);if(of('disengage').length&&k.pathLen)end=k.path[k.pathLen-1]}
-  assert.ok(of('impact')[0]?.braced,'stopped by the pikes');
-  assert.ok(end,'broke off');
-  const a=Math.atan2(end.y-p.centreY(),end.x-p.centreX()),off=Math.abs(F.angDiff(p.h,a));
-  assert.ok(off>Math.PI/4,'run-up point off the pike front ('+(off*180/Math.PI).toFixed(0)+' deg from its facing)');
+  let first=null,off=null,far=0,regroup=false,maxV=0;
+  for(let s=0;s<40;s+=.25){
+    step(.25);
+    const im=of('impact').filter(ev=>ev.braced);
+    if(first===null&&im.length)first=s;
+    if(off===null&&of('disengage').length)off=s;
+    if(off!==null&&im.length<2){far=Math.max(far,Math.hypot(k.centreX()-p.centreX(),k.centreY()-p.centreY()));if(k.disengaging)maxV=Math.max(maxV,k.v)}
+    if(ai.info('K').phase==='regroup')regroup=true;
+  }
+  const im=of('impact').filter(ev=>ev.id==='K'&&ev.target==='P');
+  assert.ok(im[0]?.braced,'stopped by the pikes');
+  assert.ok(off!==null&&off-first<=AI.CFG.CAV_CLASH_S+.75,'no standing melee: off '+(off-first).toFixed(2)+' s after the impact');
+  assert.ok(far>=AI.CFG.CAV_RETIRE_U,'back towards its own lines: '+far.toFixed(1)+' U from the pikes');
+  assert.ok(maxV<=k.walk+1e-6,'at a trot: '+maxV.toFixed(2)+' U/s');
+  assert.ok(regroup,'regrouped');
+  assert.ok(im.length>=2,'charged again: '+im.length);
 });
 // ---- rules and pose (VM) ----------------------------------------------------------------------
 const window={};
@@ -225,6 +273,34 @@ test('engine: two cavalry charges passing strike each other with the lance',()=>
   const l=play(e,8).of('lance');
   assert.ok(l.length>=4&&l.some(ev=>ev.id==='A')&&l.some(ev=>ev.id==='B'),'lance blows both ways: '+l.length);
   assert.ok(l.every(ev=>ev.unit.regimentId!==ev.by.regimentId),'on the enemy');
+});
+test('rules: a lance blow that lands may throw the knight from the saddle (half the blow, alive)',()=>{
+  const thrown=[];window.ConquerFormationGame.unhorse=(u,by)=>{thrown.push(u);u.dismounted=true;return true};
+  let hits=0,un=0;const N=3000;
+  for(let k=0;k<N;k++){
+    const a={id:'a',kind:'knight',faction:'realm'},b={id:'b',kind:'knight',faction:'dev_hostile'};
+    R.ensure(a,'knight');R.ensure(b,'knight');b.stats.hp=6;
+    const d=R.lance(a,b);if(!d)continue;hits++;
+    if(b.dismounted){un++;assert.equal(d,R.LANCE_DMG/2);assert.ok(b.stats.hp>=1&&!b.defeated,'thrown, alive')}
+    else assert.ok(b.defeated,'a full lance blow kills a knight with 6 hp');
+  }
+  near(un/hits,R.LANCE_UNHORSE_P,.05,'share thrown from the saddle');
+  delete window.ConquerFormationGame.unhorse;
+});
+test('rules: an entangled knight fights at -1, the men on foot pierce his armour and pull him down',()=>{
+  const thrown=[];window.ConquerFormationGame.unhorse=(u,by)=>{thrown.push(u);u.dismounted=true;return true};
+  const N=600;let toKnight=0,toKnightFree=0,un=0,hitsOn=0;
+  for(const ent of [false,true])for(let k=0;k<N;k++){
+    const m={id:'m',kind:'infantry',faction:'realm',x:10,y:10},kn={id:'k',kind:'knight',faction:'dev_hostile',x:10.6,y:10,entangled:ent};
+    R.ensure(m,'infantry');R.ensure(kn,'knight');R.reset();
+    for(let i=0;i<8;i++)R.update(.25,[m],[kn],[],()=>true);
+    const lost=kn.stats.maxHp-kn.stats.hp;
+    if(ent){toKnight+=lost;if(kn.dismounted)un++;if(lost||kn.dismounted)hitsOn++}else toKnightFree+=lost;
+  }
+  assert.ok(toKnight>toKnightFree*2,'armour pierced: '+toKnight+' vs '+toKnightFree+' hp');
+  assert.ok(un>0&&un<=hitsOn,'pulled from the saddle '+un+' times in '+hitsOn+' fights where he was hit');
+  assert.ok(thrown.every(u=>u.entangled),'only the entangled');
+  delete window.ConquerFormationGame.unhorse;
 });
 test('pose: knocked down he falls, lies and gets up with his knockT; killed down he stays down',()=>{
   A.setClock(50);

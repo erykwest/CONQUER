@@ -64,7 +64,13 @@
   const BREAK=Object.freeze({FRONT_U:1.6,THROUGH_U:1.5,TIME_S:4,SLOW:Object.freeze({front:.7,flank:.85,rear:.9}),
     KNOCK_SLOW:.95,SHOVE_SLOW:.99,MIN_V:1,KNOCK:Object.freeze({front:.6,flank:.85,rear:.85}),DOWN_S:Object.freeze([2,4]),
     THROW_U:.3,DISORDER_S:Object.freeze({front:5,flank:7,rear:7}),DISORDER_PACE:.35,DISORDER_PUSH:.4,
-    PASS_RADIUS:.45,BRACE_MIN_MORALE:.35,BRACE_COUNTER:.5,RUNOUT_U:3,TRAMPLES:2,HORSE_GAP_S:1});
+    PASS_RADIUS:.45,BRACE_MIN_MORALE:.35,BRACE_COUNTER:.5,RUNOUT_U:3,TRAMPLES:2,HORSE_GAP_S:1,
+    PANIC_U:4,PANIC_MORALE:.5,UNHORSE_MORALE:.04});
+  // Panic before the impact (decision 22/12/2026, from the user's historical notes «il nemico cede»):
+  // a cavalry charge at full speed within PANIC_U of an unbraced regiment on foot of levies (opts.levy)
+  // or already shaken (morale <= PANIC_MORALE) routs it before the horses arrive (event 'panic').
+  // Pikes (brace) and steady troops hold. A knight pulled from the saddle (detach, decision 22/12)
+  // leaves his regiment: it loses UNHORSE_MORALE, less than for a man killed.
   const PRESETS=Object.freeze({
     shieldWall:Object.freeze({type:'block',depth:8,spacing:1.0}),
     allOutCharge:Object.freeze({type:'block',depth:4,spacing:1.35}),
@@ -229,6 +235,7 @@
     // long it may last; disorder of this regiment when it is the one broken into; pike brace (0..1);
     // disengaging (orderDisengage: the men break contact and ride off)
     this.breaking=false;this.breakT=0;this.breakV=0;this.breakSide=null;this.disorderT=0;this.downAny=false;this.brace=clamp(Number(opts.brace)||0,0,1);this.disengaging=false;
+    this.levy=!!opts.levy;this.unhorsed=0;
     this.radius=opts.radius??cls.radius;
     this.sx=opts.spacing?.x??cls.sx;this.sy=opts.spacing?.y??cls.sy;
     this.type=TYPES.includes(opts.formation)?opts.formation:'block';
@@ -602,8 +609,8 @@
     // Break off a melee and ride away along the points (cavalry, decision 21/12/2026 «la cavalleria
     // cerchi di divincolarsi dal combattimento statico»): the men stop holding their ground against
     // their foes and follow their slots until the ride is over.
-    function orderDisengage(id,points){
-      const res=orderRide(id,points,{run:true});
+    function orderDisengage(id,points,o={}){
+      const res=orderRide(id,points,{run:o.run!==false});
       const r=get(id);
       if(res.ok&&r){r.disengaging=true;r.foe.fill(null);r.state='disengaging';api.events.push({type:'disengage',id:r.id,tick:tickCount})}
       return res;
@@ -890,6 +897,37 @@
       for(let i=0;i<r.members.length;i++){const k=r.slotOf[i],m=r.members[i];if(k<0||!r.living(m))continue;r.slotWorld(k,tmp2);s+=(tmp2.x-m.x)*r._c+(tmp2.y-m.y)*r._s;c++}
       if(c&&s/c>0){r.ax-=r._c*s/c;r.ay-=r._s*s/c}
     }
+    // Panic before the impact (BREAK.PANIC_*): every enemy regiment on foot ahead of the charge,
+    // within PANIC_U of its edge, unbraced, of levies or already shaken, routs before contact.
+    function panicAhead(r){
+      if(!(r.v>=r.run))return;   // only a charge at speed frightens
+      if(r._th!==r.h)r.trig();
+      for(const d of regiments){
+        if(d.side===r.side||d.routed||!d.alive||d.unitClass==='cavalry'||r.impactOn.has(d.id))continue;
+        if(d.brace>=.5||!(d.levy||d.morale<=BREAK.PANIC_MORALE))continue;
+        const dx=d.centreX()-r.ax,dy=d.centreY()-r.ay;
+        if(dx*r._c+dy*r._s<=0)continue;   // behind the charge
+        const edge=len2(dx,dy)-Math.max(d.slots.width,d.slots.depth)/2-d.radius;
+        if(edge>BREAK.PANIC_U)continue;
+        r.impactOn.add(d.id);
+        api.events.push({type:'panic',id:r.id,target:d.id,tick:tickCount});
+        startRout(d,'panic');
+      }
+    }
+    // A man taken out of his regiment while alive (a knight pulled from the saddle, decision
+    // 22/12/2026): he no longer counts as one of its men; his regiment loses UNHORSE_MORALE (his hp
+    // and his place are not counted as wounds or a death). Event 'unhorse'.
+    function detach(m){
+      const r=m&&m.regimentId!=null?get(m.regimentId):null;if(!r)return false;
+      const i=r.members.indexOf(m);if(i<0||!r.living(m))return false;
+      m.detached=true;delete m.regimentId;r.foe[i]=null;r.vx[i]=0;r.vy[i]=0;
+      if(r.hpLast!=null)r.hpLast=Math.max(0,r.hpLast-Math.max(0,m.stats?.hp||0));
+      r.aliveLast=Math.max(0,r.aliveLast-1);r.livingCount=Math.max(0,r.livingCount-1);r.men0=Math.max(1,r.men0-1);
+      r.unhorsed++;r.morale=clamp(r.morale-BREAK.UNHORSE_MORALE,0,1);
+      api.events.push({type:'unhorse',id:r.id,unit:m,tick:tickCount});
+      if(r.morale<=MORALE.ROUT)startRout(r,'morale');
+      return true;
+    }
     function stepCharge(r){
       if(!r.charging&&!r.breaking||r.routed)return;
       // a breakthrough rides on even once its target has broken and fled
@@ -898,6 +936,7 @@
       let contact=0;
       for(let i=0;i<r.members.length;i++){const f=r.foe[i],m=r.members[i];if(f&&!(f.knockT>0)&&r.living(m)&&len2(f.x-m.x,f.y-m.y)<r.reach+.35)contact++}
       // first contact hits; riding through, so does every new regiment met (once per charge order)
+      if(!contact&&!r.breaking&&r.unitClass==='cavalry'&&(tickCount+r.serialOffset)%5===0)panicAhead(r);
       if(contact&&(r.breaking||!r.inContact))chargeImpact(r);
       r.inContact=contact>0;
       if(r.breaking){
@@ -1250,7 +1289,7 @@
       let c=0,hp=0,pool=0,q=0,qn=0;
       for(let i=0;i<r.members.length;i++){
         const m=r.members[i],st=m.stats;
-        if(st)pool+=Number.isFinite(st.maxHp)?st.maxHp:Math.max(0,st.hp||0);
+        if(st&&!m.detached)pool+=Number.isFinite(st.maxHp)?st.maxHp:Math.max(0,st.hp||0);
         if(!r.living(m))continue;c++;
         if(st){hp+=Math.max(0,st.hp||0);if(Number.isFinite(st.combat)){q+=st.combat+(st.armor||0);qn++}}
       }
@@ -1302,7 +1341,7 @@
       if(r.routed||!r.alive)return false;
       // world.canRout (optional): the general vetoes a morale rout of the keep garrison in a
       // siege (it holds to the end); a rout ordered as a withdraw is not vetoed
-      if(cause==='morale'&&world.canRout&&!world.canRout(r))return false;
+      if((cause==='morale'||cause==='panic')&&world.canRout&&!world.canRout(r))return false;
       r.routed=true;r.routT=0;r.state='routing';r.clearPhases();r.pathLen=0;r.charging=null;r.retreating=false;r.breaking=false;r.breakT=0;r.disengaging=false;
       const foe=nearestEnemy(r);
       r.fleeDir=foe?Math.atan2(r.centreY()-foe.centreY(),r.centreX()-foe.centreX()):r.h+Math.PI;
@@ -1438,13 +1477,13 @@
       orderMove,orderFace,orderWheel,orderHalt,orderGroup,orderDrag,orderCharge,orderRetreat,orderStop,orderRide,orderDisengage,setFormation,setFrontage,
       frontFromDrag,deployAlongLine,preview,slotOfMember,
       tick,metrics,rally:id=>{const r=get(id);return!!r&&r.routed&&rally(r)},rout:(id,cause)=>{const r=get(id);return!!r&&startRout(r,cause||'order')},
-      shakeMorale,
+      shakeMorale,detach,
       get tickCount(){return tickCount},
       owns:u=>!!u&&u.regimentId!=null&&byId.has(u.regimentId),
       state:id=>{const r=get(id);return r?{id:r.id,state:r.state,x:r.ax,y:r.ay,heading:r.h,frontage:r.slots.frontage,ranks:r.slots.ranks,
         width:r.slots.width,depth:r.slots.depth,alive:r.alive,type:r.type,squeeze:r.squeeze,unreachable:r.unreachable,routed:r.routed,
         morale:r.morale,pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,suppressed:r.suppressT>0,chargeWindow:r.chargeT,
-        breaking:r.breaking,disorder:r.disorderT,brace:r.brace,disengaging:r.disengaging,down:r.members.reduce((c,m)=>c+(m.knockT>0&&r.living(m)?1:0),0),lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
+        breaking:r.breaking,disorder:r.disorderT,brace:r.brace,disengaging:r.disengaging,levy:r.levy,unhorsed:r.unhorsed,down:r.members.reduce((c,m)=>c+(m.knockT>0&&r.living(m)?1:0),0),lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
         deadlockBreaks:r.deadlockBreaks,phases:r.phaseCount}:null}
     };
     return api;
