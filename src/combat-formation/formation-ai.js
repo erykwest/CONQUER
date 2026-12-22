@@ -25,7 +25,7 @@
     SIGHT_U:25,            // fog of war: a regiment sees enemy regiments this far (centre to centre);
                            // the general sees farther (formation-commander SIGHT_U)            // each regiment decides every half second (staggered)
     ARMY_S:2,              // Army AI refresh (Coffee Battles ARMY_AI_REFRESH_S)
-    CHARGE_U:Object.freeze({infantry:6,archer:4,cavalry:12}),   // auto-charge range, edge to edge
+    CHARGE_U:Object.freeze({infantry:6,archer:4,cavalry:12,horseArcher:4}),   // auto-charge range, edge to edge
     COUNTER_U:4,           // defensive: counter-charge an enemy this close
     ELUSIVE_U:7,           // elusive / skirmishers fall back from melee this close
     FALLBACK_U:9,          // how far they fall back
@@ -388,11 +388,12 @@
       if(shooting(cls)){
         const meleeNear=nearest(r,enemies(r),o=>!o.routed&&!shooting(o.unitClass));
         // Keep away from melee, but not so far that the weapon never reaches: ELUSIVE_U for bows and
-        // crossbows, about a pace for javelins (range 5, centre to centre).
-        const keep=meleeNear?Math.min(CFG.ELUSIVE_U,Math.max(.8,range(r)-size(r)-size(meleeNear.reg)-1.5)):0;
+        // crossbows, 2.5 U front to front for javelins (range 5: the front ranks still throw).
+        const keep=meleeNear?Math.min(CFG.ELUSIVE_U,Math.max(1,range(r)-2.5)):0;
         if(a.stance!=='hold'&&meleeNear&&meleeNear.d<keep){fallBack(r,a,meleeNear.reg);return}
         const shoot=nearest(r,enemies(r),o=>!o.routed);
-        const inRange=x=>!!x&&Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range(r)-.5;
+        // in reach: centre to centre (bows, crossbows), or front rank to front rank for short weapons
+        const inRange=x=>!!x&&(Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range(r)-.5||range(r)<=6&&gap(r,x)<=range(r)-1.5);
         const aimAt=found.locked?t:shoot?.reg;
         if(inRange(aimAt)&&(a.fireAtWill||found.locked)){
           if(r.phaseCount&&a.phase==='approach')engine.orderStop(r.id);
