@@ -5,6 +5,13 @@
 - [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).
 - [ ] Bilanciare in partita `ConquerFormation.FORM`.
 - [ ] Decidere se dare un vantaggio a quadrato (cavalleria da ogni lato) e sciolta (meno frecce).
+
+## 2026-12-22 — FATIGUE · Fatica per reggimento
+
+- [x] Energia per reggimento da Coffee Battles: movimento, carica, mischia, riposo; a 0 niente movimento, niente colpi, morale che cala (D-FATIGUE-261222).
+- [x] Ritmo ×3 (`FATIGUE.PACE`) confermato dal product owner («Keep ×3»).
+- [ ] Mostrare energia e morale del reggimento nel pannello di combattimento.
+- [x] Gradini a 50% (stanco) e 25% (sfinito), e la cavalleria sfinita che riprende fiato prima di ricaricare.
 ## 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi
 
 - [x] Panico delle leve e dei reggimenti scossi prima dell'urto (D-CAV-UNHORSE-261222).

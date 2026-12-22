@@ -125,6 +125,9 @@
   // rules: a man of a suppressed regiment fights at -1 and inflicts no losses; a man of the
   // charging regiment gets extra one-sided contests against the men of the regiment he hit.
   function suppressedOf(u){const r=regimentOf(u);return!!r&&r.suppressT>0}
+  // The regiment's energy (ConquerFormation.FATIGUE, 0..150) for a regiment member, null otherwise:
+  // at 0 the rules make him fight at 0 (decision 22/12/2026).
+  function energyOf(u){const r=regimentOf(u);return r?r.energy:null}
   // A knight of a cavalry regiment riding into the enemy or in the second after its impact strikes
   // with the lance: his blows go through armour (decision 21/12/2026, CHARGE_PIERCE in the rules)
   function lancingOf(u){const r=regimentOf(u);return!!r&&r.unitClass==='cavalry'&&(r.breaking||r.chargeT>0)}
@@ -269,7 +272,7 @@
   // Ids of the regiments the given units belong to (members outside regiments are skipped).
   function regimentIdsOf(units){if(!engine)return[];const s=new Set();for(const u of units)if(engine.owns(u))s.add(u.regimentId);return[...s]}
   const api={
-    world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,chargingAgainst,lancingOf,unhorse,dismounted:()=>[...foot],tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
+    world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,energyOf,chargingAgainst,lancingOf,unhorse,dismounted:()=>[...foot],tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
     engine:()=>engine,ai:()=>ai,commander:()=>commander,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
     move:(id,p,o)=>engine?.orderMove(id,p,o),face:(id,h,m)=>engine?.orderFace(id,h,m),wheel:(id,a,s)=>engine?.orderWheel(id,a,s),
     charge:(id,t)=>engine?.orderCharge(id,t),retreat:(id,p)=>engine?.orderRetreat(id,p),stop:id=>engine?.orderStop(id),
