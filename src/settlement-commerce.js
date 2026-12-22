@@ -46,6 +46,7 @@
   // strategic pace against standard infantry = 1 (D-WORLD-SPEED-261115), recorded and
   // not yet used by the convoy ETA.
   const WAGON_CAPACITY=100, WAGON_DAY_COST=0.2;
+  const INN_BEDS=Object.freeze({base:4,perLodging:6});
   const VEHICLES=Object.freeze({
     porter:Object.freeze({capacity:3,volume:3,goldPerDay:.03,horses:0,animal:null,animals:0,passengers:0,
       use:'on-foot-small-cargo',route:'land',rank:1,maxUnits:1,speed:1,label:'A spalla'}),
@@ -251,14 +252,16 @@
       if(entry.operatorHouseId&&!l3House(entry.operatorHouseId))
         entry.operatorHouseId=null;
       entry.guestCapacity=s.type==='tavern'?
-        Math.max(0,Math.floor(finite(entry.guestCapacity))):0;
+        (entry.bedsSet?Math.max(0,Math.floor(finite(entry.guestCapacity))):defaultInnBeds(s)):0;
     }
     for(const s of State.structures||[]){
       if(!completed(s)||!SERVICE_KINDS[s.type])continue;
       if(!c.services[s.id])c.services[s.id]={
         structureId:String(s.id),type:s.type,operatorHouseId:null,
+        // D-VISIT-261221: an inn has beds even before anyone sets them.
+        bedsSet:s.type==='tavern'&&Number.isFinite(+s.guestCapacity)&&s.guestCapacity!=null,
         guestCapacity:s.type==='tavern'?
-          Math.max(0,Math.floor(finite(s.guestCapacity))):0
+          (Number.isFinite(+s.guestCapacity)&&s.guestCapacity!=null?Math.max(0,Math.floor(+s.guestCapacity)):defaultInnBeds(s)):0
       };
     }
     for(const j of Object.values(c.journeys)){
@@ -388,21 +391,25 @@
     return opened;
   }
   // Saturday: households buy L3 goods with their own coins, richest first;
-  // artisans (wallet L2) receive the takings. No coin is created.
-  function sellGoods(c,e){
+  // artisans (wallet L2) receive the takings. No coin is created by residents; visiting
+  // merchants (ConquerVisitors, D-VISIT-261221) buy last with coins from outside.
+  function sellGoods(c,e,day=State.clock?.day){
+    const shoppers=Math.max(0,finite(window.ConquerVisitors?.shoppers?.(day)));
     const pop=residents(),prices=c.market.prices,sold={},demand={};
     // OUTLAWS: brigands holding a road keep merchants away; fewer goods change hands.
     const trade=Math.max(0,Math.min(1,finite(window.ConquerOutlaws?.tradeFactor?.()??1)));
     for(const [id,item] of Object.entries(Market.COMMODITIES)){
       demand[id]=0;sold[id]=0;
-      for(const group of ['L4','L3','L2','L1']){
-        const want=pop[group]*L3_GOODS_NEED[group]*item.tradeWeight;
+      for(const group of ['L4','L3','L2','L1','visitors']){
+        const outside=group==='visitors';
+        const want=outside?shoppers*item.tradeWeight:pop[group]*L3_GOODS_NEED[group]*item.tradeWeight;
         demand[id]+=want;
         const price=Math.max(.01,finite(prices[id]||item.basePrice));
-        const qty=Math.min(want*trade,c.goods[id],Math.max(0,finite(e.wallet[group]))/price);
+        const qty=Math.min(want*trade,c.goods[id],outside?Infinity:Math.max(0,finite(e.wallet[group]))/price);
         if(!(qty>1e-6))continue;
         const paid=roundGold(qty*price);
-        e.wallet[group]=roundGold(Math.max(0,finite(e.wallet[group])-paid));
+        if(outside)c.week.visitorSales=roundGold(finite(c.week.visitorSales)+paid);
+        else e.wallet[group]=roundGold(Math.max(0,finite(e.wallet[group])-paid));
         c.goods[id]=roundGold(c.goods[id]-qty);sold[id]+=qty;
         const makers=Object.values(c.shops).filter(s=>Market.WORKSHOP_OUTPUT[s.kind]===id);
         // Takings follow each shop's output (an advanced workshop makes 2.5x); goods left by a
@@ -464,7 +471,7 @@
     // Week N prices only see week N-1: one commodity per day, at most once a week.
     c.market=Market.stepMarket(c.market,{week});
     if(dow===5){
-      const result=sellGoods(c,e);
+      const result=sellGoods(c,e,day);
       c.week.demand=result.demand;c.week.sold=result.sold;
       c.market=Market.recordMarketWeek(c.market,{week,demand:result.demand,supply:c.week.supply});
     }
@@ -478,13 +485,20 @@
     c.services[s.id].operatorHouseId=id;
     State.dirty=true;return true;
   }
+  // D-VISIT-261221: a completed inn sleeps INN_BEDS.base guests, plus INN_BEDS.perLodging for each
+  // completed guest-lodging annex (`civicAnnex` `inn`), until the lord sets its beds himself.
+  function defaultInnBeds(s){
+    const lodgings=(State.structures||[]).filter(a=>a?.type==='civicAnnex'&&a.annexType==='inn'&&
+      String(a.parentId)===String(s.id)&&completed(a)).length;
+    return INN_BEDS.base+INN_BEDS.perLodging*lodgings;
+  }
   function configureInnCapacity(structureId,beds){
     const c=sync(),s=structure(structureId);
     if(!c||s?.type!=='tavern'||!completed(s)||!Number.isSafeInteger(beds)||
       beds<0||beds>200)return false;
     const occupied=Object.values(c.journeys).filter(j=>j.lodgingId===String(s.id)&&j.status==='lodged').length;
     if(beds<occupied)return false;
-    c.services[s.id].guestCapacity=beds;
+    c.services[s.id].guestCapacity=beds;c.services[s.id].bedsSet=true;
     State.dirty=true;return true;
   }
   function occupancy(innId){
@@ -497,8 +511,10 @@
   // Journeys are manifests waiting for future route/caravan code. Neither
   // cash nor goods are moved by planning an entry in this registry.
   function planJourney({id,originId,destinationId,source='external',houseId=null,
-    cargo=[],coinGold=0,vehicle='wagon',mercenaryCount=0}={}){
+    cargo=[],coinGold=0,vehicle='wagon',mercenaryCount=0,tier=3}={}){
     const c=sync(),local=localId();
+    // D-VISIT-261221: external travellers may be L2 (covered wagon) as well as L3.
+    if(![2,3].includes(tier)||source==='resident'&&tier!==3)return false;
     if(!c||!local||!validId(id)||c.journeys[id]||
       !validId(originId)||!validId(destinationId)||originId===destinationId||
       !['resident','external'].includes(source))return false;
@@ -512,7 +528,8 @@
     const manifest=cargo.map(line=>({good:line.good,qty:line.qty}));
     c.journeys[id]={id,originId,destinationId,source,
       sourceHouseId:source==='resident'?String(houseId):null,
-      tier:3,role:'L3',cargo:manifest,
+      // Resident journeys are L3 merchants; external travellers may be L2 (D-VISIT-261221).
+      ...(source==='resident'?{tier:3,role:'L3'}:{tier,role:'L'+tier}),cargo:manifest,
       chest:{gold:roundGold(coinGold),reservedGold:0},
       escort:{type:'mercenary',count:mercenaryCount,armor:'leather',
         heraldry:'neutral-brown',employer:'merchant',wageMultiplier:2},
@@ -616,7 +633,7 @@
   window.ConquerCommerce=Object.freeze({
     WORKSHOP_KINDS,WORKSHOP_STATES:Urban.WORKSHOP_STATES,LEGACY_KINDS,L3_GOODS_NEED,SERVICE_KINDS,PRIMARY_KINDS,daily,
     WAGON_CAPACITY,WAGON_DAY_COST,VEHICLES,CARGO_WEIGHTS,caravanQuote,
-    CARGO_LOAD,MEANS_BY_ROUTE,TRAVEL_BY_CLASS,measureCargo,unitsFor,chooseVehicle,maxQtyFor,travelMeanFor,
+    INN_BEDS,defaultInnBeds,CARGO_LOAD,MEANS_BY_ROUTE,TRAVEL_BY_CLASS,measureCargo,unitsFor,chooseVehicle,maxQtyFor,travelMeanFor,
     ADVANCED,outputFactor,registerAdvancedShop,hireOf,
     state,sync,registerShop,assignService,configureInnCapacity,occupancy,worksiteForHouse,
     planJourney,reserveJourneyCoins,cancelPlannedJourney,

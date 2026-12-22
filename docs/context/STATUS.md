@@ -38,6 +38,26 @@
 - **Carica contro carica di cavalleria** (stesso giorno): quattro esiti dal confronto di forza all'urto, cioè cede prima, travolgimento con scontri cavallo contro cavallo, alla pari, mischia vorticosa con i cavalieri che girano attorno agli avversari. Test: `combat-formation-breakthrough` (26). Correzione: urto anche al contatto delle regole e protezione contro le cariche che si attraversano a basso frame rate (verificato con tick fino a 0,25 s). Nel browser, layout GIOSTRE a 2×: alla pari, travolgimento (i 3 del regno fermati e in rotta) e mischia vorticosa (sgancio del più debole dopo circa 4 s), screenshot di travolgimento e mischia. GIOSTRE ora ha anche la quarta coppia (cavalleria del regno scossa, morale 0,3, che fugge prima dell'urto). Prestazioni misurate in GIOSTRE a 1×, due prove: 50–54 FPS prima, 41–42 FPS durante la mischia vorticosa (p95 50 ms, picchi isolati di 333–517 ms quando i cavalieri che girano prendono pose nuove), 56 FPS dopo. L'1 FPS dello screenshot precedente era un artefatto della pausa.
 - **Non verificato:** bilanciamento in partita.
 
+### 2026-12-21 — VISIT: mercanti, pellegrini, ospiti nobili, viaggiatori e turismo degli eventi (`feature/migration`, NON MERGE)
+
+- **Cosa cambia** (decisione D-VISIT-261221): cinque tipi di visitatori entrano dal confine col mezzo del loro ceto (o del loro carico, per i mercanti), restano e ripartono. Pedaggio all'arrivo per mercanti e viaggiatori, letti della locanda (4 + 6 per annesso «Guest lodging»), acquisti dei mercanti nelle botteghe con monete forestiere, offerte dei pellegrini alla Chiesa, ospiti nobili nutriti dal castello (+ lealtà L4), spesa dei turisti alle bancarelle nei giorni di festa.
+- **Pannello Economia:** visitatori della settimana per tipo, presenti in paese e in viaggio, entrate da pedaggi, locanda, offerte e feste.
+- **Test:** nuovo `qa/visitors-regression.cjs` (12 prove); `commerce-skeleton` aggiornato (una locanda finita ha 4 letti); tutte le suite che caricano commercio, chiesa, economia, crescita e rendering passano.
+- **Prova nel browser (21–22/12):** villaggio nuovo con mercato, locanda e chiesa: un mercante a dorso di mulo (ancora disegnato come carretto) con un carico di lusso arriva venerdì, dorme in locanda (2 notti, 2 oro), riparte; un pellegrino lascia 0,5 oro; un viaggiatore L2 col carro telato in arrivo. Pedaggio 0: nessuna aliquota fissata. Nessun errore in console.
+- **Nota QA:** `qa/founding-regression.cjs` fallisce a volte anche su `main` `3aa8c738` (fette di pianificazione), indipendente da questo lavoro; `qa/mass-battle-performance.cjs` richiede `playwright`.
+
+### 2026-12-21 — MIGR: immigrazione, emigrazione e traslochi per ceto (`feature/migration`, NON MERGE)
+
+- **Cosa cambia** (decisione D-MIGR-261221):
+  - **Case vuote:** una casa senza la sua famiglia non ha abitanti né lavoratori finché una famiglia del suo ceto non arriva.
+  - **Arrivi:** dal confine più vicino, sulle strade, col mezzo del ceto (L1 a piedi in tre, L2 carro coperto, L3 a cavallo, L4 carrozza). Le case L1 crescono solo se il villaggio è accogliente (felicità L1 ≥ 45 e cibo ≥ 95%) o per famiglie senza casa.
+  - **Upgrade del signore:** la famiglia trasloca in una casa vuota del suo ceto o resta senza casa; a lavori finiti arriva una famiglia del ceto nuovo.
+  - **Partenze L2/L3:** 3 sabati di malcontento, 3 settimane di bottega senza vendite, 2 settimane con banditi, predoni o battaglia; i senza casa dopo 4 settimane.
+  - **Pannello Economia:** famiglie in arrivo, traslochi, in partenza, case vuote e senza casa per ceto, arrivi e partenze del mese, motivo per cui non arriva nessuno.
+- **Test:** nuovo `qa/migration-regression.cjs` (15 prove); le suite che caricano crescita, economia, ceti e rendering.
+- **Prova nel browser (21/12):** villaggio nuovo: le famiglie L1 arrivano a piedi dal confine; dopo l'upgrade di una casa da L1 a L2 la famiglia L1 rimasta senza casa trasloca in una casa vuota e una famiglia L2 arriva col carro coperto (ancora disegnato come carro); nessun errore in console.
+- **Non verificato in partita:** partenze L2/L3 ed emigrazione dei senza casa (solo test). Il cavaliere L3 usa la figura del viaggiatore (`ConquerMounted2D` kind `traveller`, PR #365).
+
 ### 2026-12-21 — CARGO: peso, ingombro e scala dei mezzi di trasporto (`feature/transport-weight-volume`, NON MERGE)
 
 - **Cosa cambia** (decisione D-CARGO-261221):

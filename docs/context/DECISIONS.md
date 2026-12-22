@@ -40,6 +40,40 @@
 - **NON FATTO:** la cattura per riscatto (Azincourt), che toccherebbe economia e prigionieri.
 - **CODICE:** `feature/cavalry-unhorse`, PR 362 (dopo il merge di PR #355).
 
+## D-VISIT-261221 — Visitatori: mercanti, pellegrini, ospiti nobili, viaggiatori, turismo degli eventi (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026):** nella prima versione ci sono **quattro tipi** di visitatori (mercanti al mercato, pellegrini alla chiesa, ospiti nobili al castello, viaggiatori di passaggio) e, aggiunto lo stesso giorno, il **turismo degli eventi**: giostre, sagre, feste portano più visitatori nei giorni dell'evento. Ognuno entra dal confine col mezzo del suo ceto (D-CARGO-261221) e poi riparte.
+- **CONTRATTO** (`src/settlement-visitors.js`, `ConquerVisitors`; stato in `State.economy.visitors`):
+  - **Mercanti (L3):** partono il giovedì per esserci venerdì sera; ognuno porta una merce col mezzo della scala; pagano il pedaggio all'arrivo, dormono in locanda se c'è un letto, il sabato comprano i beni delle botteghe con monete forestiere, ripartono domenica mattina. Sono viaggi esterni di `ConquerCommerce` (`planJourney` → `confirmArrival` → `checkIn` → `depart`).
+  - **Pellegrini (L1, a piedi):** pianificati il venerdì, arrivano sabato sera se l'Ospizio (annesso `almshouse` della chiesa) ha posto, altrimenti domenica mattina; lasciano un'offerta alla Chiesa (`ConquerChurch.pilgrims`) e ripartono domenica.
+  - **Ospiti nobili (L4, carrozza):** servono il mastio e almeno una camera nobiliare; ogni 40 giorni meno 3 per punto di prestigio del castello (minimo 10); restano 3 giorni, il castello li nutre e la lealtà L4 sale se il cibo è bastato.
+  - **Viaggiatori (L2 carro telato o L3 a cavallo):** passano da un confine all'altro, pagano il pedaggio e dormono una notte in locanda se c'è un letto (si riparte la mattina dopo l'arrivo vero).
+  - **Turismo degli eventi:** ogni giorno che uno spiazzo per feste è «in corso» arrivano gruppi in giornata (giostra e torneo: L1, L1, L2, L3, L4; sagra: L1, L1, L1, L2; circo: L1, L1, L2; teatro: L1, L2) e spendono alle bancarelle.
+  - **Pericolo:** con banditi, predoni o una battaglia (`ConquerMigration.dangerNow`) non si pianifica nessun visitatore; i mercanti si riducono col `tradeFactor` dei fuorilegge.
+  - **Locanda:** una locanda finita ha 4 letti, più 6 per ogni annesso «Guest lodging», finché il signore non fissa i letti (`configureInnCapacity`).
+- **IPOTESI (numeri provvisori):** mercanti 1 + 1 ogni 40 abitanti (massimo 4); ognuno compra 0,2 di ogni bene L3 (× peso commerciale); notte in locanda 1 oro al borsellino L3; offerta 0,5 oro per gruppo di pellegrini; 8 posti per Ospizio; 1 oro di spesa per gruppo di turisti al borsellino L2; ospiti nobili 1 cibo al giorno, +2 lealtà L4; viaggiatori nel 40% dei giorni; al massimo 30 gruppi in giro.
+- **CONSEGUENZE:** il pedaggio di FISCO-01 ora ha qualcuno che lo paga (resta 0 finché il signore non fissa un'aliquota); la locanda ha letti veri; le botteghe hanno clienti forestieri.
+- **APERTO:** l'oste L3 come gestore e il suo reddito (oggi la notte va al borsellino L3); ospiti nobili come aggancio della diplomazia; visitatori dentro le scene degli eventi (oggi gli spettatori dello spiazzo sono comparse provvisorie); bilanciamento.
+- **STATO:** implementato su `feature/migration`, non in main. Test `qa/visitors-regression.cjs`.
+
+## D-MIGR-261221 — Immigrazione, emigrazione e traslochi per ceto (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026, modulo di domande):**
+  - **Arrivi L1:** una famiglia di servi arriva a piedi dal confine **solo se le conviene** (cibo e felicità L1); la casa si costruisce per lei. Con fame o malcontento la crescita delle case L1 si ferma. **Supera** la crescita incondizionata (una casa ogni 2,5 giorni).
+  - **Upgrade della casa:** i ceti sono identità fisse (D-SOC-CLASS). Quando il signore alza o abbassa il livello di una casa, **la famiglia trasloca** in una casa vuota del suo ceto o resta senza casa, e **arriva una famiglia nuova** del ceto giusto, con il mezzo del suo ceto. Nessuno cambia ceto con la casa.
+  - **Emigrazione L2/L3:** per **malcontento prolungato**, per **lavoro o clienti assenti**, per **pericolo**. **Non** per le tasse. L1 non parte mai, L4 perde lealtà invece di partire (D-SOC-CLASS invariata).
+  - **Mezzi:** quelli di D-CARGO-261221 (L1 a piedi, L2 carro coperto telato, L3 a cavallo, L4 carrozza).
+- **CONTRATTO** (`src/settlement-migration.js`, `ConquerMigration`; stato in `State.economy.migration`, salvato con l'economia):
+  - **Casa vuota:** `house.vacant = {tier, since, reason}` (salvato con la struttura). `ConquerSocialClasses.capacity` vale 0: nessun abitante, nessun lavoratore, finché la famiglia non arriva.
+  - **Viaggio:** `travellers` con tipo `arrive` / `move` / `leave`, ceto, casa, partenza e arrivo in giorni di gioco. Il percorso segue le strade (`ConquerVehicles.route`) dall'ingresso di confine più vicino. Solo il giorno di arrivo cambia la popolazione; il viaggio sulla mappa è il suo disegno.
+  - **Crescita L1:** `processVillageGrowth` chiede `l1Growth()` prima di una casa; la casa nasce vuota e la famiglia parte subito (`onHouseSpawned`) e la aspetta al cantiere. Le famiglie L1 senza casa hanno sempre la loro casa, anche senza condizioni.
+  - **Riempimento:** ogni giorno al massimo 2 famiglie partono verso case vuote già finite (non verso cantieri): prima le famiglie senza casa dello stesso ceto (trasloco dal centro del villaggio), poi i nuovi arrivi se il ceto è accogliente.
+  - **Il sabato** (dopo il mercato): settimane di malcontento, botteghe senza vendite, settimane di pericolo; i senza casa L1 tolgono felicità L1, i senza casa L4 tolgono lealtà.
+  - **Upgrade:** `changeHouseDensity` chiama `onHouseLevelChanged(casa, ceto prima, ceto dopo)`.
+- **IPOTESI (numeri provvisori):** arrivi con felicità ≥ 45 (L1) / ≥ 50 (L2, L3) e almeno il 95% del cibo della settimana; partenza dopo 3 sabati con felicità < 35, dopo 3 settimane senza una vendita della bottega, dopo 2 settimane con briganti, banditi, predoni o una battaglia in corso (1 famiglia L2 e 1 L3 a settimana); i senza casa L2/L3 emigrano dopo 28 giorni; −1 a settimana a felicità L1 e lealtà L4 per i senza casa; passo sulla mappa 72 U al giorno a piedi (cavallo 2×, carro telato 0,8×, carrozza 1,5×).
+- **NON COPERTO:** la criminalità (il motore CRIME non gira nel gioco), il lavoro degli istruiti (i ruoli di SCOL-01 non esistono ancora: oggi valgono solo le botteghe avanzate dei mercanti L3), il carico degli assedi veri oltre alle battaglie. I lupi e l'orso non fanno fuggire nessuno.
+- **STATO:** implementato su `feature/migration` (sopra `feature/transport-weight-volume`), non in main. Test `qa/migration-regression.cjs`.
+
 ## D-CARGO-261221 — Peso e ingombro; scala dei mezzi di trasporto (21/12/2026)
 
 - **DECISO dal product owner (21/12/2026):** il mezzo dipende dalla quantità. **Merci via terra:** pochissime **a spalla** (zaino, cesto, sacco) · poche **a dorso di mulo** con le bisacce, uno o più muli condotti a piedi · alcune sul **carretto a due ruote** · gran quantità sul **carro a quattro ruote con due buoi**. **Via mare:** molte sulla **nave piccola** · moltissime sulla **nave grande**. **Visitatori, immigrati ed emigranti per ceto:** L1 **a piedi** · L2 **carro coperto telato** · L3 **a cavallo** · L4 **carrozza**.
