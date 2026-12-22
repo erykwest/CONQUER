@@ -178,6 +178,17 @@ test('on the map: families walk, the L2 wagon drives the roads',()=>{
   assert.equal(w.M.draw(),1);
   assert.equal(drawn.c.vehicle,'coveredWagon');assert.equal(drawn.c.emptyReturn,true);
 });
+test('on the map: an L3 family rides as the civilian traveller, on the 2D map and as a 3D card',()=>{
+  const w=world();w.h('h4').vacant={tier:3,since:0,reason:'t'};w.run(0);
+  const t=w.M.state().travellers[0];assert.equal(t.mean,'horse');
+  w.State.clock.day=(t.depart+t.arrive)/2;
+  const flat=[],cards=[];
+  w.window.ConquerMounted2D={draw:(c,x,y,size,o)=>flat.push(o),card:(p,z,id,o)=>cards.push(o)};
+  assert.equal(w.M.draw(),1);assert.equal(flat[0].kind,'traveller');
+  w.window.ConquerWorld3D={active:()=>true};
+  assert.equal(w.M.draw(),1);assert.equal(cards[0].kind,'traveller');
+  assert.match(read('src/settlement-mounted2d.js'),/o\.kind==='traveller'/,'the figure exists');
+});
 test('the game wires migration into growth, upgrades, the economy, the panel and the render',()=>{
   const world=read('src/settlement-world.js'),app=read('src/settlement-app.js'),econ=read('src/settlement-economy.js');
   assert.match(world,/ConquerMigration\?\.l1Growth\?\.\(\)\.allow!==false/);

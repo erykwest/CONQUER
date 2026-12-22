@@ -56,7 +56,7 @@
   - **Pannello Economia:** famiglie in arrivo, traslochi, in partenza, case vuote e senza casa per ceto, arrivi e partenze del mese, motivo per cui non arriva nessuno.
 - **Test:** nuovo `qa/migration-regression.cjs` (15 prove); le suite che caricano crescita, economia, ceti e rendering.
 - **Prova nel browser (21/12):** villaggio nuovo: le famiglie L1 arrivano a piedi dal confine; dopo l'upgrade di una casa da L1 a L2 la famiglia L1 rimasta senza casa trasloca in una casa vuota e una famiglia L2 arriva col carro coperto (ancora disegnato come carro); nessun errore in console.
-- **Non verificato in partita:** partenze L2/L3 ed emigrazione dei senza casa (solo test). Il cavaliere L3 usa la figura del messaggero finché non arriva quella del viaggiatore (`feature/transport-art`).
+- **Non verificato in partita:** partenze L2/L3 ed emigrazione dei senza casa (solo test). Il cavaliere L3 usa la figura del viaggiatore (`ConquerMounted2D` kind `traveller`, PR #365).
 
 ### 2026-12-21 — CARGO: peso, ingombro e scala dei mezzi di trasporto (`feature/transport-weight-volume`, NON MERGE)
 

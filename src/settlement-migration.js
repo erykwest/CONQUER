@@ -293,8 +293,8 @@
       drawVillagerFigure({id:t.id+':'+sex+age,kind:look.kind,sex,age,colors:look.colors,p:at.p,heading:at.h});
     }
   }
-  // The L3 rider: the messenger's mount and saddle, no livery.
-  const RIDER_KIND='messenger';
+  // The L3 rider: the civilian traveller, no livery and no weapons (D-CARGO-261221).
+  const RIDER_KIND='traveller';
   function drawRider(t,path,s){
     const M2=window.ConquerMounted2D;if(!M2)return;
     const a=along(path,s),b=along(path,s+.3);

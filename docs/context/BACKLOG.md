@@ -37,7 +37,7 @@
 - [x] Disegni 2D di portatore con gerla/sacco, mulo con bisacce e mulattiere, coppia di buoi al giogo, carro telato, viaggiatore L3 a cavallo; registrati nel Lab e nella baseline dell'audit (`feature/transport-art`).
 - [ ] Viste fuori profilo dal Blender (`tools/blender/wagon_views.py`, `build_mounted_views.py`) per carro a buoi, carro telato, fila di muli e viaggiatore L3: oggi restano di profilo, e il carro merci ha perso le viste che aveva con i cavalli.
 - [ ] Usare `speed` dei mezzi nelle ETA dei convogli quando si fisseranno le velocità assolute (D-WORLD-SPEED-261115).
-- [ ] Traffico reale di visitatori, immigrati ed emigranti con il mezzo del loro ceto.
+- [x] Traffico reale di visitatori, immigrati ed emigranti con il mezzo del loro ceto (D-MIGR-261221, D-VISIT-261221, PR #358); il cavaliere L3 è la figura `traveller`.
 - [ ] Bilanciare in partita i numeri di peso, ingombro e costi giornalieri.
 
 ## 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria
