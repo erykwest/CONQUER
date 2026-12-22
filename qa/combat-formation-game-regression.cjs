@@ -165,6 +165,25 @@ test('pursuit in the rules: a fleeing man does not strike back and takes double 
   assert.equal(a.stats.hp,a.stats.maxHp,'no return blow');
   assert.ok(!a.engaged,'pursuit is not a melee: the pursuer keeps running');
 });
+test('a knight pulled from the saddle fights on foot, out of his regiment, and stays on foot in a save',()=>{
+  const knights=block('k',8,120,120,'knight'),foes=block('e',12,124.5,120).map(u=>({...u,faction:'dev_hostile'}));
+  reset(knights,foes);
+  assert.ok(FG().formRegiment(knights.map(u=>u.id),{id:'K',frontage:4,heading:0}).ok);
+  assert.ok(FG().formRegiment(foes.map(u=>u.id),{id:'E',frontage:6,heading:Math.PI}).ok);
+  tick(1);
+  const k=C().units().find(u=>u.id==='k0'),hp=k.stats?.hp;
+  assert.ok(FG().unhorse(k,C().enemy()[0]),'unhorsed');
+  assert.ok(k.dismounted&&k.profile==='knightFoot'&&k.knockT>0&&k.regimentId==null,'on foot, down, out of the regiment');
+  assert.ok(FG().owns(k),'moved by the adapter, not by the Combat Engine');
+  assert.ok(!FG().unhorse(k),'only once');
+  const x0=k.x;tick(40);   // 4 s
+  assert.equal(FG().engine().get('K').alive,7,'the regiment counts 7 riders');
+  assert.ok(!(k.knockT>0),'up again');assert.ok(k.x>x0+.3,'walks to the enemy: '+(k.x-x0).toFixed(2)+' U');
+  assert.ok(FG().formRegiment(['k0']).ok===false,'never rides with a cavalry regiment again');
+  const saved=C().serialize().units.find(u=>u.id==='k0');
+  assert.ok(saved.dismounted&&saved.profile==='knightFoot','stays on foot when saved');
+  assert.ok(!('detached' in saved)&&!('entangled' in saved)&&!('knockT' in saved),'transient flags are not saved');
+});
 console.log('combat-formation-game: '+passed+' passed, '+failed+' failed');
 if(failed)process.exitCode=1;
 `)(require,__dirname);

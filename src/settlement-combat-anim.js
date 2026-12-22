@@ -36,9 +36,61 @@
   const KNOCK_FALL=.35,KNOCK_RISE=.6;
   function knock(u,rider=null){const s=entry(u);if(rider)s.foe=rider;mark(now()+8)}
   const easeOut=f=>1-Math.pow(1-Math.min(1,Math.max(0,f)),3);
+  // Pulled from the saddle (decision 22/12/2026): the rider tips back off the horse (the mounted fall
+  // art, ConquerMounted2D fallen(), for UNHORSE_FALL seconds of real time), then the horse bolts away
+  // riderless for HORSE_RUN seconds and fades; the knight lies on foot until he gets up (knockT).
+  // A horse killed under its rider (o.killed, cause 'arrow' / 'pike'): it collapses in KILL_FALL while
+  // the rider is thrown ahead, then lies dead KILL_LIE seconds (the last KILL_FADE fading), with its
+  // blood on the ground (gore).
+  const UNHORSE_FALL=.5,HORSE_RUN=4,HORSE_SPEED=3,KILL_FALL=.9,KILL_LIE=8,KILL_FADE=1.5;
+  const horses=[];
+  function unhorse(u,rider=null,o={}){
+    const s=entry(u),t=now();if(rider)s.foe=rider;s.unhorsedAt=t;s.thrownForward=!!o.killed;
+    const h=Number.isFinite(o.heading)?o.heading:0;
+    // it bolts away from the man who unhorsed him, else straight on
+    let dx=Math.cos(h),dy=Math.sin(h);
+    if(rider){const ex=u.x-rider.x,ey=u.y-rider.y,ed=Math.hypot(ex,ey);if(ed>.05){dx=ex/ed;dy=ey/ed}}
+    if(horses.length>40)horses.shift();
+    const at=o.from||{x:u.x,y:u.y};
+    horses.push({unit:u,x:at.x,y:at.y,dx,dy,heading:h,t0:t,side:o.side||null,killed:!!o.killed,cause:o.cause||null});
+    mark(t+(o.killed?KILL_FALL+KILL_LIE:UNHORSE_FALL+HORSE_RUN));
+    if(o.killed){
+      // blood where it was struck, along its slide and a pool under the carcass
+      const G=window.ConquerGore,hx=Math.cos(h),hy=Math.sin(h),wall=performance.now()/1000;
+      if(G?.addStain){
+        G.addStain({x:at.x+hx*.4,y:at.y+hy*.4},{kind:'splat',size:1.7,dx:hx,dy:hy});
+        for(let k=1;k<=3;k++)G.addStain({x:at.x+hx*(.3+k*.25),y:at.y+hy*(.3+k*.25)},{kind:'splat',size:1.1,dx:hx,dy:hy,showAt:wall+k*.15});
+        G.addStain({x:at.x+hx*.6,y:at.y+hy*.6},{kind:'splat',size:3,showAt:wall+KILL_FALL});
+        G.addStain({x:at.x+hx*.1,y:at.y+hy*.1},{kind:'splat',size:2.4,showAt:wall+KILL_FALL+.6});
+      }
+    }
+  }
+  // Riderless horses still on the field: {unit, x, y (where the horse is now), dx, dy, fall (0..1 of
+  // the rider's fall, then 1), age (seconds), alpha}.
+  function riderless(){
+    const t=now(),out=[];
+    for(let i=horses.length-1;i>=0;i--){
+      const h=horses[i],age=t-h.t0;
+      if(h.killed){
+        if(age>KILL_FALL+KILL_LIE){horses.splice(i,1);continue}
+        out.push({unit:h.unit,x:h.x,y:h.y,dx:h.dx,dy:h.dy,heading:h.heading,killed:true,cause:h.cause,kill:Math.min(1,age/KILL_FALL),
+          falling:age<KILL_FALL,age,alpha:Math.min(1,(KILL_FALL+KILL_LIE-age)/KILL_FADE)});
+        continue;
+      }
+      if(age>UNHORSE_FALL+HORSE_RUN){horses.splice(i,1);continue}
+      const run=Math.max(0,age-UNHORSE_FALL),k=run*HORSE_SPEED*Math.min(1,run/.6);
+      out.push({unit:h.unit,x:h.x+h.dx*k,y:h.y+h.dy*k,dx:h.dx,dy:h.dy,heading:h.heading,fall:Math.min(1,age/UNHORSE_FALL),falling:age<UNHORSE_FALL,
+        age,alpha:age>UNHORSE_FALL+HORSE_RUN-1?Math.max(0,UNHORSE_FALL+HORSE_RUN-age):1});
+    }
+    return out;
+  }
+  // the knight himself is drawn by the falling horse until he lands
+  const unhorsing=u=>{const s=state.get(u);return!!s&&s.unhorsedAt!=null&&now()-s.unhorsedAt<(s.thrownForward?KILL_FALL:UNHORSE_FALL)};
   function knockFall(u){
     const left=u.knockT,dur=u.knockDur;if(!(left>0&&dur>0))return 0;
     const since=dur-left;
+    // thrown from the saddle: he lands already flat (the fall itself was the horse's art)
+    if(state.get(u)?.unhorsedAt!=null&&since<KNOCK_FALL)return 1;
     return since<KNOCK_FALL?easeOut(since/KNOCK_FALL):left<KNOCK_RISE?easeOut(left/KNOCK_RISE):1;
   }
   function dying(u){const s=state.get(u);return !!s&&s.diedAt!==null&&now()<s.diedAt+LAST}
@@ -661,8 +713,8 @@
     drawFigureHand(base.x-bodyW*.40,bodyY+bodyH*.13,scale);   // sword hand (right, screen left) swings with the blade
     ctx.restore();
   }
-  function reset(){lastEventEnd=-1e9;shownTile.clear();seenPoses.clear();releaseZoomCache()}
-  window.ConquerCombatAnim={strike,hurt,fall,knock,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,perf,
+  function reset(){lastEventEnd=-1e9;horses.length=0;shownTile.clear();seenPoses.clear();releaseZoomCache()}
+  window.ConquerCombatAnim={strike,hurt,fall,knock,unhorse,riderless,unhorsing,dying,active,pose,foeOf,attackCurve,drawFigure,queueFigure,reset,perf,
     _tileForTest:(type,livery,pose,view,dying=false)=>poseTile(type,livery,pose,view,dying),
     zoomCacheStats:()=>({pages:zoomCache.pages.length,bytes:zoomCache.pages.length*ZOOM_PAGE*ZOOM_PAGE*4,tiers:[...new Set(zoomCache.pages.map(p=>+p.tier.toFixed(2)))],poses:zoomCache.poses.size,...zoomCache.stats}),
     setClock(t){clockOverride=Number.isFinite(t)?t:null},_setTier2PaintsForTest(n){TIER2_PAINTS_PER_FRAME=Math.max(0,n|0)},_setFallenCardsForTest(on){fallenCards=!!on},_setFallCardsForTest(on){fallCards=!!on},

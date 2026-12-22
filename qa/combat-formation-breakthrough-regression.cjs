@@ -13,20 +13,20 @@ const {test,done}=harness('combat-formation-breakthrough');
 const B=F.BREAK,C=F.CHARGE;
 
 // rules stand-in: contact under 0.75 U marks `engaged` (no damage), as ConquerCombatRules at 10 Hz
-function contact(e){
+function contact(e,gap=.75){
   let k=0;
   return()=>{
     if(++k%2)return;
     const all=[];for(const r of e.regiments)for(const m of r.members)if(!m.defeated){m.engaged=false;all.push([r,m])}
     for(let a=0;a<all.length;a++)for(let b=a+1;b<all.length;b++){
       const [ra,ma]=all[a],[rb,mb]=all[b];if(ra.side===rb.side||ra.routed||rb.routed)continue;
-      if(Math.hypot(ma.x-mb.x,ma.y-mb.y)<.75)ma.engaged=mb.engaged=true;
+      if(Math.hypot(ma.x-mb.x,ma.y-mb.y)<gap)ma.engaged=mb.engaged=true;
     }
   };
 }
 // runs the engine with the stand-in, keeping every event; each(t) runs after each tick
-function play(e,seconds,each=null){
-  const rules=contact(e),events=[];
+function play(e,seconds,each=null,gap=.75){
+  const rules=contact(e,gap),events=[];
   const m=run(e,seconds,{onTick:t=>{for(const ev of e.events)events.push(ev);rules();if(each)each(t)}});
   return{events,m,of:type=>events.filter(ev=>ev.type===type)};
 }
@@ -131,9 +131,97 @@ test('disengage: riders in a standing melee break contact and ride off',()=>{
   assert.ok(gap>1.5,'out of contact: nearest foe at '+gap.toFixed(2));
   assert.ok(!k.disengaging&&k.state==='idle','arrived: '+k.state);
 });
+test('panic: levies, or shaken infantry, rout before the horses arrive; pikes and steady men hold',()=>{
+  const go=(setup)=>{
+    const e=F.createEngine({world:makeWorld(),seed:1});
+    const d=spawnRegiment(e,{id:'D',n:30,frontage:10,x:16,y:0,heading:Math.PI});setup(d);
+    const k=spawnRegiment(e,{id:'K',n:8,frontage:4,x:0,y:0,heading:0,unitClass:'cavalry',side:'enemy'});
+    e.orderCharge('K','D');
+    let routedAt=null;
+    const res=play(e,8,()=>{
+      if(routedAt===null&&d.routed)routedAt=Math.min(...k.members.map(m=>Math.min(...d.members.map(x=>Math.hypot(x.x-m.x,x.y-m.y)))));
+    });
+    return{d,k,res,routedAt};
+  };
+  const levy=go(d=>{d.levy=true});
+  assert.equal(levy.res.of('panic').length,1,'levies panic');assert.ok(levy.d.routed);
+  assert.equal(levy.res.of('impact').filter(ev=>ev.target==='D').length,0,'routed before any impact');
+  assert.ok(levy.routedAt>1&&levy.routedAt<=B.PANIC_U+1.5,'broke with the horses '+levy.routedAt.toFixed(1)+' U away');
+  const shaken=go(d=>{d.morale=.4});   // (it recovers a little while the riders come on)
+  assert.equal(shaken.res.of('panic').length,1,'shaken infantry panics');
+  const pikes=go(d=>{d.levy=true;d.morale=.45;d.brace=1});
+  assert.equal(pikes.res.of('panic').length,0,'pikes never panic');assert.ok(pikes.res.of('impact')[0]?.braced);
+  const steady=go(()=>{});
+  assert.equal(steady.res.of('panic').length,0,'steady men hold');assert.equal(steady.res.of('impact').length,1);
+});
+test('detach: a knight pulled from the saddle leaves his regiment, which loses a little morale',()=>{
+  const e=F.createEngine({world:makeWorld(),seed:1});
+  const k=spawnRegiment(e,{id:'K',n:8,frontage:4,x:0,y:0,heading:0,unitClass:'cavalry'});
+  run(e,1);
+  const m=k.members[0],m0=k.morale;
+  assert.ok(e.detach(m));
+  assert.ok(m.detached&&m.regimentId==null&&!e.owns(m),'out of the regiment');
+  assert.equal(e.events.filter(ev=>ev.type==='unhorse').length,1);
+  near(k.morale,m0-B.UNHORSE_MORALE,1e-9,'morale: a small loss');
+  run(e,1);
+  assert.equal(k.alive,7,'7 men left');assert.equal(k.unhorsed,1);
+  assert.ok(k.morale>=m0-B.UNHORSE_MORALE-1e-9,'not drained as a death: '+k.morale.toFixed(3));
+  assert.ok(!e.detach(m),'only once');
+});
+// cavalry against cavalry: two regiments charging each other head-on, A from the west, B from the east
+function clash(setup,seconds=8){
+  const e=F.createEngine({world:makeWorld(),seed:1});
+  const a=spawnRegiment(e,{id:'A',n:10,frontage:5,x:0,y:0,heading:0,unitClass:'cavalry'});
+  const b=spawnRegiment(e,{id:'B',n:10,frontage:5,x:18,y:0,heading:Math.PI,unitClass:'cavalry',side:'enemy'});
+  setup(a,b,e);
+  const res=play(e,seconds);return{e,a,b,res,imp:id=>res.of('impact').find(ev=>ev.id===id)};
+}
+test('cavalry vs cavalry, panic: shaken cavalry turns away before the clash; fresh cavalry standing holds',()=>{
+  const p=clash((a,b,e)=>{b.morale=.45;e.orderCharge('A','B')});
+  assert.equal(p.res.of('panic').filter(ev=>ev.target==='B').length,1,'B panics');assert.ok(p.b.routed);
+  assert.equal(p.res.of('impact').filter(ev=>ev.target==='B').length,0,'before any impact');
+  const h=clash((a,b,e)=>{e.orderCharge('A','B')});
+  assert.equal(h.res.of('panic').length,0,'fresh, standing: holds');assert.ok(h.imp('A'),'impact');
+});
+test('cavalry vs cavalry, ride-down: the stronger rides through, the weaker is stopped dead, horses go down',()=>{
+  const r=clash((a,b,e)=>{
+    // B: fewer riders left, shaken and disordered
+    for(const m of b.members.slice(0,5))m.defeated=true;b.morale=.9;b.disorderT=20;
+    e.orderCharge('A','B');e.orderCharge('B','A');
+  });
+  const ia=r.imp('A'),ib=r.imp('B');
+  assert.equal(ia?.outcome,'win',JSON.stringify(r.res.of('impact').concat(r.res.of('panic'))));assert.equal(ib?.outcome,'lose',JSON.stringify(ib)||'none');
+  near(ia.loss,C.HIT*C.CAV_SHOCK,1e-9,'the full cavalry shock on the loser');
+  assert.equal(r.res.of('breakthrough').filter(ev=>ev.id==='B').length,0,'the loser does not ride on');
+  assert.equal(r.res.of('through').filter(ev=>ev.id==='A').length,1,'the winner rides through');
+  assert.ok(r.res.of('collide').length>=1&&r.res.of('collide').every(ev=>ev.unit.regimentId==='B'&&ev.by.regimentId==='A'),'horses of the loser go down: '+r.res.of('collide').length);
+});
+test('cavalry vs cavalry, even: half the shock each and through (unchanged)',()=>{
+  const r=clash((a,b,e)=>{e.orderCharge('A','B');e.orderCharge('B','A')});
+  assert.equal(r.imp('A')?.outcome,'even');assert.equal(r.imp('B')?.outcome,'even');
+  assert.equal(r.res.of('through').length,2);
+});
+test('cavalry vs cavalry, stall: both too slow, they lock in a swirling melee, riders circling their foes',()=>{
+  let moved=0,swirl=false;const last=new Map();
+  const r=clash((a,b,e)=>{for(const x of [a,b]){x.run=1.4;x.chargeSpeed=1.8}e.orderCharge('A','B');e.orderCharge('B','A')},10);
+  assert.equal(r.imp('A')?.outcome,'stall');assert.equal(r.imp('B')?.outcome,'stall');
+  near(r.imp('A').loss,C.HIT*C.CAV_SHOCK*.25,1e-9,'a quarter of the shock');
+  assert.equal(r.res.of('breakthrough').length,0,'nobody rides through');
+  // replay with a watch on the riders while they swirl
+  const e=F.createEngine({world:makeWorld(),seed:1});
+  const a=spawnRegiment(e,{id:'A',n:10,frontage:5,x:0,y:0,heading:0,unitClass:'cavalry'});
+  const b=spawnRegiment(e,{id:'B',n:10,frontage:5,x:18,y:0,heading:Math.PI,unitClass:'cavalry',side:'enemy'});
+  for(const x of [a,b]){x.run=1.4;x.chargeSpeed=1.8}e.orderCharge('A','B');e.orderCharge('B','A');
+  play(e,20,()=>{
+    if(a.swirlT>0){swirl=true;for(const m of a.members){if(m.engaged){const p=last.get(m);if(p)moved+=Math.hypot(m.x-p.x,m.y-p.y)}last.set(m,{x:m.x,y:m.y})}}
+  },1);
+  assert.ok(swirl,'swirling');assert.ok(moved>3,'engaged riders keep moving round their foes: '+moved.toFixed(1)+' U');
+  assert.ok(a.swirlT===0,'the swirl ends after SWIRL_S');
+});
+
 // ---- battle AI --------------------------------------------------------------------------------
-function aiSetup(){
-  const e=F.createEngine({world:makeWorld(),seed:3}),ai=AI.createBattleAI(e,{archerRange:()=>15}),rules=contact(e),events=[];
+function aiSetup(gap=.75){
+  const e=F.createEngine({world:makeWorld(),seed:3}),ai=AI.createBattleAI(e,{archerRange:()=>15}),rules=contact(e,gap),events=[];
   // e.events holds this tick's engine events and the orders the AI gave after it, until the next tick
   const step=s=>{for(let t=0,n=Math.round(s/.05);t<n;t++){e.tick(.05);rules();ai.tick(.05);for(const ev of e.events)events.push(ev)}};
   return{e,ai,step,events,of:type=>events.filter(ev=>ev.type===type)};
@@ -151,7 +239,8 @@ test('AI: cavalry breaks off a standing melee, rides round and charges again',()
     if(dis!==null&&of('impact').length<2)far=Math.max(far,Math.hypot(k.centreX()-d.centreX(),k.centreY()-d.centreY()));
   }
   const im=of('impact').filter(ev=>ev.id==='K'&&ev.target==='D');
-  assert.ok(dis!==null&&dis-first>=AI.CFG.CAV_STATIC_S,'broke off after the standing melee (impact '+first+' s, off '+dis+' s)');
+  // (counted in whole seconds: CAV_STATIC_S of standing melee after the impact, give or take one)
+  assert.ok(dis!==null&&dis-first>=AI.CFG.CAV_STATIC_S-1&&dis-first<=AI.CFG.CAV_STATIC_S+3,'broke off after the standing melee (impact '+first+' s, off '+dis+' s)');
   assert.ok(im.length>=2,'charged again: '+im.length+' impacts');
   assert.ok(far>=AI.CFG.CAV_RUNUP_U+4,'rode off for a run-up: '+far.toFixed(1)+' U from the enemy centre');
 });
@@ -165,17 +254,39 @@ test('AI: two cavalry regiments pass through each other and turn for another pas
   assert.ok(passes('A')>=2&&passes('B')>=2,'passes A '+passes('A')+', B '+passes('B'));
   assert.equal(of('impact').filter(ev=>ev.countered).length,0,'never stopped head-on');
 });
-test('AI: against a pike front the cavalry comes round to a flank or the rear',()=>{
+test('AI: in a swirling melee the weaker heart breaks off first',()=>{
+  const {e,ai,step,of}=aiSetup(1);   // (the rules' 1 U contact: two horses cannot come within .75)
+  const a=spawnRegiment(e,{id:'A',n:10,frontage:5,x:0,y:0,heading:0,unitClass:'cavalry',side:'blue'});
+  const b=spawnRegiment(e,{id:'B',n:10,frontage:5,x:18,y:0,heading:Math.PI,unitClass:'cavalry',side:'red'});
+  for(const x of [a,b]){x.run=1.4;x.chargeSpeed=1.8}a.morale=.95;b.morale=.7;
+  ai.attack('A','B');ai.attack('B','A');
+  let first=null,stallAt=null;
+  for(let s=0;s<30&&!first;s+=.25){step(.25);if(stallAt===null&&of('impact').some(ev=>ev.outcome==='stall'))stallAt=s;const d=of('disengage');if(d.length)first={id:d[0].id,s}}
+  assert.ok(stallAt!==null,'they stalled');
+  assert.equal(first?.id,'B','the weaker breaks off first: '+JSON.stringify(first));
+  assert.ok(first.s-stallAt>=AI.CFG.CAV_SWIRL_S-1,'after the swirl: '+(first.s-stallAt).toFixed(2)+' s');
+});
+test('AI: thrown back by pikes, the cavalry trots back to its lines, regroups and charges again',()=>{
   const {e,ai,step,of}=aiSetup();
   const p=spawnRegiment(e,{id:'P',n:30,frontage:10,x:14,y:0,heading:Math.PI,side:'red'});p.brace=1;
   const k=spawnRegiment(e,{id:'K',n:8,frontage:4,x:0,y:0,heading:0,unitClass:'cavalry',side:'blue'});
   ai.setStance('P','hold');ai.attack('K','P');
-  let end=null;
-  for(let s=0;s<12&&!end;s++){step(1);if(of('disengage').length&&k.pathLen)end=k.path[k.pathLen-1]}
-  assert.ok(of('impact')[0]?.braced,'stopped by the pikes');
-  assert.ok(end,'broke off');
-  const a=Math.atan2(end.y-p.centreY(),end.x-p.centreX()),off=Math.abs(F.angDiff(p.h,a));
-  assert.ok(off>Math.PI/4,'run-up point off the pike front ('+(off*180/Math.PI).toFixed(0)+' deg from its facing)');
+  let first=null,off=null,far=0,regroup=false,maxV=0;
+  for(let s=0;s<40;s+=.25){
+    step(.25);
+    const im=of('impact').filter(ev=>ev.braced);
+    if(first===null&&im.length)first=s;
+    if(off===null&&of('disengage').length)off=s;
+    if(off!==null&&im.length<2){far=Math.max(far,Math.hypot(k.centreX()-p.centreX(),k.centreY()-p.centreY()));if(k.disengaging)maxV=Math.max(maxV,k.v)}
+    if(ai.info('K').phase==='regroup')regroup=true;
+  }
+  const im=of('impact').filter(ev=>ev.id==='K'&&ev.target==='P');
+  assert.ok(im[0]?.braced,'stopped by the pikes');
+  assert.ok(off!==null&&off-first<=AI.CFG.CAV_CLASH_S+.75,'no standing melee: off '+(off-first).toFixed(2)+' s after the impact');
+  assert.ok(far>=AI.CFG.CAV_RETIRE_U,'back towards its own lines: '+far.toFixed(1)+' U from the pikes');
+  assert.ok(maxV<=k.walk+1e-6,'at a trot: '+maxV.toFixed(2)+' U/s');
+  assert.ok(regroup,'regrouped');
+  assert.ok(im.length>=2,'charged again: '+im.length);
 });
 // ---- rules and pose (VM) ----------------------------------------------------------------------
 const window={};
@@ -225,6 +336,78 @@ test('engine: two cavalry charges passing strike each other with the lance',()=>
   const l=play(e,8).of('lance');
   assert.ok(l.length>=4&&l.some(ev=>ev.id==='A')&&l.some(ev=>ev.id==='B'),'lance blows both ways: '+l.length);
   assert.ok(l.every(ev=>ev.unit.regimentId!==ev.by.regimentId),'on the enemy');
+});
+test('rules: a lance blow that lands may throw the knight from the saddle (half the blow, alive)',()=>{
+  const thrown=[];window.ConquerFormationGame.unhorse=(u,by)=>{thrown.push(u);u.dismounted=true;return true};
+  let hits=0,un=0;const N=3000;
+  for(let k=0;k<N;k++){
+    const a={id:'a',kind:'knight',faction:'realm'},b={id:'b',kind:'knight',faction:'dev_hostile'};
+    R.ensure(a,'knight');R.ensure(b,'knight');b.stats.hp=6;
+    const d=R.lance(a,b);if(!d)continue;hits++;
+    if(b.dismounted){un++;assert.equal(d,R.LANCE_DMG/2);assert.ok(b.stats.hp>=1&&!b.defeated,'thrown, alive')}
+    else assert.ok(b.defeated,'a full lance blow kills a knight with 6 hp');
+  }
+  near(un/hits,R.LANCE_UNHORSE_P,.05,'share thrown from the saddle');
+  delete window.ConquerFormationGame.unhorse;
+});
+test('rules: an entangled knight fights at -1, the men on foot pierce his armour and pull him down',()=>{
+  const thrown=[];window.ConquerFormationGame.unhorse=(u,by)=>{thrown.push(u);u.dismounted=true;return true};
+  const N=600;let toKnight=0,toKnightFree=0,un=0,hitsOn=0;
+  for(const ent of [false,true])for(let k=0;k<N;k++){
+    const m={id:'m',kind:'infantry',faction:'realm',x:10,y:10},kn={id:'k',kind:'knight',faction:'dev_hostile',x:10.6,y:10,entangled:ent};
+    R.ensure(m,'infantry');R.ensure(kn,'knight');R.reset();
+    for(let i=0;i<8;i++)R.update(.25,[m],[kn],[],()=>true);
+    const lost=kn.stats.maxHp-kn.stats.hp;
+    if(ent){toKnight+=lost;if(kn.dismounted)un++;if(lost||kn.dismounted)hitsOn++}else toKnightFree+=lost;
+  }
+  assert.ok(toKnight>toKnightFree*2,'armour pierced: '+toKnight+' vs '+toKnightFree+' hp');
+  assert.ok(un>0&&un<=hitsOn,'pulled from the saddle '+un+' times in '+hitsOn+' fights where he was hit');
+  assert.ok(thrown.every(u=>u.entangled),'only the entangled');
+  delete window.ConquerFormationGame.unhorse;
+});
+test('rules: a horse killed under its rider (arrow, pike): thrown, 2 hp, never fatal; only mounted riders of a regiment',()=>{
+  const FGs=window.ConquerFormationGame,calls=[];
+  FGs.moraleOf=u=>u.inReg?1:null;FGs.unhorse=(u,by,o)=>{calls.push(o);u.dismounted=true;return true};
+  const mk=o=>{const k={id:'k',kind:'knight',faction:'dev_hostile',inReg:true,...o};R.ensure(k,'knight');return k};
+  const k=mk({});k.stats.hp=2;
+  assert.ok(R.horseKilled(k,{id:'p'},'pike'));assert.equal(calls[0].killed,true);assert.equal(calls[0].cause,'pike');
+  assert.equal(k.stats.hp,1,'the fall hurts, never kills');assert.ok(!k.defeated);
+  assert.ok(!R.horseKilled(mk({inReg:false}),null,'arrow'),'not outside a regiment');
+  assert.ok(!R.horseKilled(mk({dismounted:true}),null,'arrow'),'not on foot');
+  let n=0;const N=4000;for(let i=0;i<N;i++)if(R.pikeHorse(mk({}),{id:'p'}))n++;
+  near(n/N,R.PIKE_HORSE_P,.03,'pike kill rate');
+  // arrows: of the hits on a mounted knight, ARROW_HORSE_P kill the horse instead of wounding him
+  let killed=0,wounded=0;
+  for(let i=0;i<3000;i++){
+    const kn=mk({x:10,y:10,h:0}),archer={id:'a',kind:'archer',faction:'realm',x:10,y:15,h:0,clock:99,reload:0};R.ensure(archer,'archer');
+    calls.length=0;R._shootForTest(.1,[archer],[kn],()=>true);
+    if(calls.length)killed++;else if(kn.stats.hp<kn.stats.maxHp)wounded++;
+  }
+  near(killed/(killed+wounded),R.ARROW_HORSE_P,.04,'share of hits that kill the horse');
+  assert.ok(calls.length===0||calls[0].cause==='arrow');
+  FGs.moraleOf=()=>null;delete FGs.unhorse;
+});
+test('anim: the killed horse collapses, then lies dead and fades; blood on the ground; the rider hidden while thrown',()=>{
+  const stains=[];window.ConquerGore={addStain:(p,o)=>{stains.push({p,o});return{}},enabled:()=>true,hit(){},died(){}};
+  A.setClock(200);
+  const u={id:'kk',x:5,y:5},by={id:'pk',x:6,y:5};
+  A.unhorse(u,by,{heading:0,killed:true,cause:'pike',from:{x:4,y:5}});
+  let h=A.riderless().find(x=>x.unit===u);
+  assert.ok(h&&h.killed&&h.falling&&h.kill<.05&&h.x===4,'collapsing where it was struck');
+  assert.ok(A.unhorsing(u),'the rider is drawn by the fall');
+  A.setClock(200.5);h=A.riderless().find(x=>x.unit===u);assert.ok(h.kill>.4&&h.kill<.7);
+  A.setClock(201);h=A.riderless().find(x=>x.unit===u);assert.ok(!h.falling&&h.kill===1&&h.alpha===1,'lying dead');assert.ok(!A.unhorsing(u),'he lies on foot now');
+  A.setClock(208.5);h=A.riderless().find(x=>x.unit===u);assert.ok(h.alpha<1,'fading');
+  A.setClock(210);assert.ok(!A.riderless().some(x=>x.unit===u),'gone');
+  assert.ok(stains.length>=5&&stains.some(s=>s.o.size>=3),'spray, trail and a pool: '+stains.length);
+  delete window.ConquerGore;
+});
+test('rules: horses meeting head on: the rider goes down, half the time with his horse killed',()=>{
+  const FGs=window.ConquerFormationGame,calls=[];
+  FGs.moraleOf=u=>1;FGs.unhorse=(u,by,o)=>{calls.push(o||{});u.dismounted=true;return true};
+  for(let i=0;i<2000;i++){const k={id:'k'+i,kind:'knight',faction:'realm'};R.ensure(k,'knight');assert.ok(R.collide({id:'w'},k))}
+  near(calls.filter(o=>o.killed&&o.cause==='collision').length/calls.length,R.COLLIDE_KILL_P,.04,'horses killed');
+  FGs.moraleOf=()=>null;delete FGs.unhorse;
 });
 test('pose: knocked down he falls, lies and gets up with his knockT; killed down he stays down',()=>{
   A.setClock(50);
