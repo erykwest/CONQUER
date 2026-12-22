@@ -1,6 +1,32 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-CAV-BREAK-261221 — Sfondamento della cavalleria, calpestamento, picchieri, cariche successive (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026):**
+  - «vorrei rendere più drammatico lo sfondamento di cavalleria. con uomi buttati a terra e fronte scompaginato. inoltre anche il cavalleria contro cavalleria ora è un po innaturale si scontrano e si fermano sul posto»;
+  - «si anche calpestamento»;
+  - «cambio arma della cavalleria che passa da lancia a spada quando ferma sul posto»;
+  - «che la cavalleria cerchi di divincolarsi dal combattimento statico prediligendo movimenti di attraversamento e circolari per cariche successive»;
+  - «la capacità di arrestare le cariche di cavalleria diventa quindi il punto di forza del fronte dei picchieri (con scudo)»;
+  - «mettiamo un bonus molto alto di penetrazione dell'armatura alla carica di cavalleria».
+- **SUPERA** due punti di D-CHARGE-261218, solo per la cavalleria: l'arresto di colpo al contatto e le cariche frontali che si annullano tra due cavallerie.
+- **CONTRATTO** (`formation-core.js`, `ConquerFormation.BREAK`; regole in `settlement-combat-rules.js`):
+  - **Penetrazione:** una carica di cavalleria che colpisce entra di 1,6 U in un fronte non preparato (la metà se colpisce cavalleria ferma). Un fianco, un retro, un fronte più sottile di così, o un'altra carica di cavalleria incontrata di fronte, li attraversa e ne esce di 1,5 U. Rallenta all'impatto (velocità tenuta: fronte 70%, fianco 85%, retro 90%) e per ogni uomo che incontra, e si ferma se scende sotto 1 U/s o dopo 4 s. Speso dentro il nemico, si ferma e combatte; uscito, corre ancora 3 U.
+  - **Uomini a terra:** ogni uomo a piedi sulla traiettoria di un cavallo cade (probabilità 60% di fronte, 85% su fianco e retro, per la velocità del cavaliere sulla velocità di carica) per 2–4 s, sbalzato di 0,3 U; altrimenti è spinto di lato. Ogni uomo tira per la caduta al massimo una volta al secondo. A terra non si muove, combatte a −1 e non mette a segno colpi; poi si rialza. Il motore scrive `knockT`/`knockDur` sull'unità; non si salvano.
+  - **Calpestamento:** chi cade e chi viene cavalcato mentre è a terra (al massimo due volte, caduta compresa) tira un dado: va a segno con dado + combattimento del cavaliere ≥ 5 + armatura (un 6 naturale sempre) e toglie 4 punti ferita, 8 con un 6 naturale. Può uccidere.
+  - **Fronte scompaginato:** il reggimento sfondato è in disordine per 5 s di fronte, 7 s su fianco e retro: i suoi uomini tornano ai posti a un terzo del passo e spinge il 40% in meno.
+  - **Cavalleria contro cavalleria:** due cariche di cavalleria che si incontrano di fronte tolgono ciascuna metà dello shock (0,25) e si attraversano: i cavalieri si scansano di lato invece di respingersi.
+  - **Lancia** (product owner, 21/12/2026, dopo quattro scontri tra cavallerie senza un morto: «mettiamo un bonus molto alto di penetrazione dell'armatura alla carica di cavalleria»): finché la cavalleria sfonda, e nel secondo dopo l'impatto, i colpi dei cavalieri ignorano 3 punti di armatura. Quando due cavallerie si attraversano, ogni cavaliere nemico a portata di lancia riceve un colpo di lancia (al massimo uno al secondo): vince il confronto di dado + combattimento e va a segno, toglie 8 punti ferita.
+  - **Picchieri con scudo:** un reggimento di soli picchieri (figura `pikeman`, ruolo `infantry`; `brace` 1, passato da `formation-game.js`), fermo e non scompaginato, con morale sopra 0,35, colpito di fronte da cavalleria ferma la carica di colpo: nessuno shock né caduti tra i picchieri. I cavalieri perdono 0,25 di morale e sono soppressi per un secondo; i picchieri hanno su di loro la finestra della carica (i confronti in più). Sul fianco, alle spalle o in marcia i picchieri non fermano nulla.
+  - **Ciclo della cavalleria (IA):** dopo 3 s di mischia ferma la cavalleria si sgancia, a meno che uno dei due reggimenti stia per cedere. Fa un giro attorno al nemico, senza attraversarlo, fino a un punto di rincorsa a 4 U più un cerchio di virata dal suo lato più vicino (contro picchieri solo fianchi e retro), e ricarica. Dopo un attraversamento gira subito per la carica successiva. Non succede nelle posizioni «hold» senza bersaglio, «elusive» o con la carica disattivata.
+  - **Arma:** i cavalieri fermi in una mischia impugnano la spada; in carica, in sfondamento e mentre si sganciano la lancia. La spada esiste solo nel profilo 2D, che è sempre la vista dei cavalieri in mischia.
+- **SCELTA DELL'AGENTE, DA CONFERMARE:** «picchieri (con scudo)» è letto come la figura `pikeman` (fanti, ruolo `infantry`). Le leve con lancia e scudo (`levySpear`) non fermano la cavalleria.
+- **PROVVISORIO:** tutte le costanti (`BREAK`, `CAV_*` dell'IA), da bilanciare in partita.
+- **CODICE:** `feature/cavalry-breakthrough`.
+
 ## D-CHARGE-261218 — La carica di Coffee Battles, con lo shock (18/12/2026)
+
+- **SUPERATA IN PARTE il 21/12** da D-CAV-BREAK-261221: per la cavalleria niente più arresto di colpo al contatto, e due cariche di cavalleria che si incontrano di fronte si attraversano.
 
 - **DECISO dal product owner (18/12/2026):** «sì, porta la carica di coffee battles con lo shock». **Supera** la decisione del 09/12 «nessuno shock morale all'urto».
 - **CONTRATTO** (`formation-core.js`, `ConquerFormation.CHARGE`; regole in `settlement-combat-rules.js`):
@@ -10,7 +36,7 @@
   - **Velocità:** la carica ha una velocità sua, nettamente più alta della marcia: fanteria 2 U/s (marcia 0,8, corsa 1,15), cavalleria 4,4 U/s (marcia 1,5), con un'accelerazione più forte. La carica non rallenta in fondo e si ferma di colpo al contatto; finché corre, gli uomini restano nei loro posti.
 - **REGOLA AGGIUNTA, PROVVISORIA:** Coffee Battles non prevede due cariche che si incontrano. Un reggimento che sta caricando chi lo carica, e viene colpito di fronte, non subisce l'impatto: due cariche frontali si annullano.
 - **ASSEDIO:** la guarnigione del mastio non va in rotta nemmeno per una carica (veto `world.canRout`, regola del 14/12).
-- **NON PORTATO:** l'energia consumata nel movimento (CONQUER non la ha), l'impatto sulle unità fuori dai reggimenti, il −1 generale per chi è attaccato sul fianco fuori dalle cariche (la fase 1 ha già il calo di morale sul fianco). Coffee Battles non dà difese contro la cavalleria a picche o quadrati, e nemmeno qui.
+- **NON PORTATO:** l'energia consumata nel movimento (CONQUER non la ha), l'impatto sulle unità fuori dai reggimenti, il −1 generale per chi è attaccato sul fianco fuori dalle cariche (la fase 1 ha già il calo di morale sul fianco). Coffee Battles non dà difese contro la cavalleria a picche o quadrati; dal 21/12 i picchieri con scudo fermano la carica di fronte (D-CAV-BREAK-261221), i quadrati no.
 - **PROVVISORIO:** velocità, accelerazioni e intensità dello shock sono da bilanciare.
 - **CODICE:** `feature/battle-push` (PR 348).
 

@@ -222,15 +222,23 @@
   // CHARGE_EXTRA x frontage extra contests in which only he can land a blow.
   const CHARGE_EXTRA=2;
   const chargeSuppressed=u=>!!window.ConquerFormationGame?.suppressedOf?.(u);
+  // Knocked down by a horse (cavalry breakthrough, decision 21/12/2026): the formation engine sets
+  // knockT (seconds left on the ground). Down, a man fights at -1 and lands no blow, as suppressed.
+  const downed=u=>u.knockT>0;
   const chargingAgainst=(a,b)=>!!window.ConquerFormationGame?.chargingAgainst?.(a,b);
+  // The lance of a cavalry charge (decision 21/12/2026 «un bonus molto alto di penetrazione
+  // dell'armatura alla carica di cavalleria»): while his regiment rides into the enemy, and the
+  // second after its impact, a knight's blows count CHARGE_PIERCE points less of the foe's armour.
+  const CHARGE_PIERCE=3;
+  const lancing=u=>!!window.ConquerFormationGame?.lancingOf?.(u);
   function effectiveCombat(u){
     const v=ensure(u,profileKind(u));
     const rm=regimentMorale(u),morale=rm??v.brain/MAX_B;
     if(morale<=0)return 0;
     // Exhausted (no energy left) fights worse, but still fights: at 0 both
     // sides of a long melee could no longer hit and stood locked forever.
-    // Suppressed (the second after his regiment took a charge impact): -1 (Coffee Battles).
-    const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)?1:0));
+    // Suppressed (the second after his regiment took a charge impact, or down under a horse): -1.
+    const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)||downed(u)?1:0));
     if(base===0)return 0;
     return v.energy<=0?Math.max(1,base-1):base;
   }
@@ -259,7 +267,8 @@
   }
   // round: the melee round (one per combat second) for the once-a-round energy cost; null = always.
   // o (charge impact, optional): canA / canB false = that side lands no blow (suppressed);
-  // extraA / extraB = further contests in which only that side can land one (charging).
+  // extraA / extraB = further contests in which only that side can land one (charging);
+  // pierceA / pierceB = armour points that side's blows ignore (the lance of a cavalry charge).
   function meleePair(a,b,count,round=null,o=null){
     ensure(a,profileKind(a));
     ensure(b,profileKind(b));
@@ -269,8 +278,8 @@
     const contest=(onlyA,onlyB)=>{
       // A natural 6 always lands when its total wins: armour 3 is strong, not immunity.
       const ra=roll(),rb=roll(),sa=ra+ca,sb=rb+cb;
-      if(sa>sb&&ca>0&&!onlyB&&(sa-sb>b.stats.armor||ra===6))hitB++;
-      else if(sb>sa&&cb>0&&!onlyA&&(sb-sa>a.stats.armor||rb===6))hitA++;
+      if(sa>sb&&ca>0&&!onlyB&&(sa-sb>Math.max(0,b.stats.armor-(o?.pierceA||0))||ra===6))hitB++;
+      else if(sb>sa&&cb>0&&!onlyA&&(sb-sa>Math.max(0,a.stats.armor-(o?.pierceB||0))||rb===6))hitA++;
     };
     for(let i=0;i<count;i++)contest(!canB,!canA);
     for(let i=0;i<(o?.extraA||0);i++)contest(true,false);
@@ -449,14 +458,46 @@
       if(attackReady(a,dt,pursuitTimers))pursuitStrike(a,best);
     }
   }
+  // Trampled (cavalry breakthrough, decision 21/12/2026 «si anche calpestamento»): a man a horse
+  // knocks down, or rides over while he is down (event 'knock' / 'trample' of the formation engine,
+  // handed over by formation-game.js). One die: it lands on die + the rider's combat >= 5 + the man's
+  // armour (a natural 6 always) and takes TRAMPLE_DMG hp, twice that on a natural 6.
+  const TRAMPLE_DMG=4;
+  function trample(rider,victim){
+    if(!rider||!living(victim)||victim.defeated)return 0;
+    const v=ensure(victim,profileKind(victim)),die=roll(),c=Math.max(1,effectiveCombat(rider));
+    if(!(die===6||die+c>=5+(v.armor||0)))return 0;
+    const dmg=TRAMPLE_DMG*(die===6?2:1);
+    applyDamage(victim,dmg,rider);
+    window.ConquerCombatAnim?.hurt(victim,0);
+    window.ConquerGore?.hit(victim,'melee',rider,0);
+    if(victim.defeated)fallen(victim,0,rider);
+    return dmg;
+  }
+  // A lance blow as two cavalry regiments ride through each other (event 'lance' of the formation
+  // engine, decision 21/12/2026): one contest, the rider's roll + combat against the foe's; it lands
+  // on a win by more than the foe's armour less CHARGE_PIERCE (a natural 6 always) and takes LANCE_DMG.
+  const LANCE_DMG=8;
+  function lance(rider,victim){
+    if(!rider||!living(rider)||!living(victim)||victim.defeated)return 0;
+    const v=ensure(victim,profileKind(victim)),ca=effectiveCombat(rider),cb=effectiveCombat(victim),ra=roll(),rb=roll();
+    if(!(ca>0&&ra+ca>rb+cb&&(ra+ca-rb-cb>Math.max(0,(v.armor||0)-CHARGE_PIERCE)||ra===6)))return 0;
+    applyDamage(victim,LANCE_DMG,rider);
+    const anim=window.ConquerCombatAnim;anim?.strike(rider,victim,0);anim?.hurt(victim,anim.TIMING?.IMPACT||0);
+    window.ConquerGore?.hit(victim,'melee',rider,0);
+    if(victim.defeated)fallen(victim,0,rider);
+    return LANCE_DMG;
+  }
   // One melee exchange between a defender a and an enemy b (dice, damage, animation).
   function exchange(a,b){
     const frontage=Math.max(1,Math.min(PROFILES[profileKind(a)].front,PROFILES[profileKind(b)].front));
     // the second after a charge impact (Coffee Battles): the suppressed side lands nothing, the
     // charger gets CHARGE_EXTRA x frontage further contests of his own
-    const sa=chargeSuppressed(a),sb=chargeSuppressed(b);
-    const o=sa||sb||chargingAgainst(a,b)||chargingAgainst(b,a)?{canA:!sa,canB:!sb,
-      extraA:chargingAgainst(a,b)?CHARGE_EXTRA*frontage:0,extraB:chargingAgainst(b,a)?CHARGE_EXTRA*frontage:0}:null;
+    const sa=chargeSuppressed(a)||downed(a),sb=chargeSuppressed(b)||downed(b);
+    const la=lancing(a),lb=lancing(b);
+    const o=sa||sb||la||lb||chargingAgainst(a,b)||chargingAgainst(b,a)?{canA:!sa,canB:!sb,
+      extraA:chargingAgainst(a,b)?CHARGE_EXTRA*frontage:0,extraB:chargingAgainst(b,a)?CHARGE_EXTRA*frontage:0,
+      pierceA:la?CHARGE_PIERCE:0,pierceB:lb?CHARGE_PIERCE:0}:null;
     const {hitA,hitB}=meleePair(a,b,frontage,Math.floor(elapsed),o);
     const anim=window.ConquerCombatAnim,gore=window.ConquerGore;
     // Both sides retain the opposed-dice exchange. Each figure starts its
@@ -549,7 +590,7 @@
     for(let i=meleeFlashes.length-1;i>=0;i--)if(elapsed>meleeFlashes[i].at+.65)meleeFlashes.splice(i,1);
     for(let i=stones.length-1;i>=0;i--)if(elapsed>stones[i].start+stones[i].duration+.25)stones.splice(i,1);
   }
-  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,
+  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,trample,TRAMPLE_DMG,CHARGE_PIERCE,lance,LANCE_DMG,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
     get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};

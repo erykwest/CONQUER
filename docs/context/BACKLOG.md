@@ -1,4 +1,14 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria
+
+- [x] Sfondamento con uomini a terra, calpestamento e fronte scompaginato (D-CAV-BREAK-261221).
+- [x] Cavalleria contro cavalleria: si attraversano, con colpi di lancia che penetrano l'armatura.
+- [x] Picchieri con scudo che fermano la carica di fronte.
+- [x] IA: la cavalleria si sgancia dalla mischia ferma, gira e ricarica; spada in mischia.
+- [ ] Confermare che solo i `pikeman` fermano la cavalleria (non le leve con lancia e scudo).
+- [ ] Bilanciare in partita `ConquerFormation.BREAK`, la lancia (8 pf, armatura −3) e il giro dell'IA (oggi 15–25 s attorno a un blocco).
+- [ ] Viste fuori profilo del cavaliere con la spada (oggi la spada c'è solo nel profilo 2D, la vista dei cavalieri in mischia).
+
 ## 2026-12-16 — BATTLE-PUSH · Morale per reggimento e spinta della linea
 
 - [x] Un solo morale per reggimento (D-REG-MORALE-261216, «deve essere per reggimento»): gli uomini nei reggimenti non hanno più un morale proprio e non fuggono da soli; il reggimento va in rotta tutto insieme.

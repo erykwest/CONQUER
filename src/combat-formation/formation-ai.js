@@ -15,6 +15,9 @@
 // - a charge's impact and morale shock are the engine's (ConquerFormation.CHARGE, decision
 //   18/12/2026, superseding the 09/12 "no morale shock"): where cavalry hits matters, a flank or
 //   rear charge breaks a regiment, so the cavalry goes round.
+// - cavalry does not stay in a standing melee (decision 21/12/2026, D-CAV-BREAK-261221): it rides
+//   through what it breaks (ConquerFormation.BREAK), breaks off a melee after CAV_STATIC_S, rides a
+//   loop round the enemy and charges again (cavalryCycle); a pike front it takes from the flank.
 (function(root){
   const CFG=Object.freeze({
     THINK_S:.5,
@@ -35,6 +38,14 @@
     // regiment, a chain of routs in a dense line broke a whole army within a second: CAMPAL·IA)
     ALLY_ROUT_U:14,ALLY_ROUT_PANIC:.15,ALLY_ROUT_GAP_S:4,
     POST_U:2.5,
+    // cavalry cycle (decision 21/12/2026 «la cavalleria cerchi di divincolarsi dal combattimento
+    // statico prediligendo movimenti di attraversamento e circolari per cariche successive»): after
+    // CAV_STATIC_S of standing melee it breaks off (unless one side is about to break), rides a loop
+    // round the enemy (CAV_SEG_U legs, turning at most CAV_TURN each, CAV_LOOP_MAX legs) to a point
+    // CAV_RUNUP_U off its nearest side (a pike front: its flanks and rear only; cavalry: straight
+    // back) and charges again;
+    // after riding through it does the same at once.
+    CAV_STATIC_S:3,CAV_RUNUP_U:4,CAV_SEG_U:2,CAV_TURN:.6,CAV_LOOP_MAX:14,
     LOG:40
   });
   const STANCES=Object.freeze(['hold','defensive','aggressive','elusive']);
@@ -150,6 +161,78 @@
       return{p:best,d:bd};
     }
 
+    // ---- cavalry cycle: break off, ride round, charge again (CFG.CAV_*) -------------------------
+    const angDiff=(a,b)=>{let d=(b-a)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;else if(d<-Math.PI)d+=2*Math.PI;return d};
+    // the enemy regiment most of its men are fighting
+    function meleeFoe(r){
+      const n=new Map();let best=null,bn=0;
+      for(const f of r.foe){const o=f&&f.regimentId!=null?engine.get(f.regimentId):null;if(!o||o.side===r.side||!usable(o))continue;const k=(n.get(o)||0)+1;n.set(o,k);if(k>bn){bn=k;best=o}}
+      return best;
+    }
+    // The loop: from where it stands (turned about when breaking off a melee), legs of CAV_SEG_U
+    // turning at most CAV_TURN, round the enemy (never through it) to the run-up point, then turned
+    // towards the enemy.
+    function ride(r,a,t,fromMelee){
+      // the run-up point lies one turning circle (SEG/TURN) beyond the run-up: the turn towards the
+      // enemy at the end of the loop brings the riders back that much
+      const T={x:cx(t),y:cy(t)},R0=size(t)+size(r),SEG=CFG.CAV_SEG_U,TURN=CFG.CAV_TURN,run=CFG.CAV_RUNUP_U+SEG/TURN;
+      let x=cx(r),y=cy(r),h=fromMelee?r.h+Math.PI:r.h;
+      let S;
+      if(t.unitClass==='cavalry'){const d=Math.hypot(x-T.x,y-T.y)||1;S={x:T.x+(x-T.x)/d*(R0+run),y:T.y+(y-T.y)/d*(R0+run)}}
+      else{
+        // the nearest of its flanks and rear, or its front too unless it is a pike front (t.brace)
+        const fx=Math.cos(t.h),fy=Math.sin(t.h),off=R0+run,cands=[{x:T.x-fy*off,y:T.y+fx*off},{x:T.x+fy*off,y:T.y-fx*off},{x:T.x-fx*off,y:T.y-fy*off}];
+        if(!(t.brace>=.5))cands.push({x:T.x+fx*off,y:T.y+fy*off});
+        let bd=Infinity;
+        for(const c of cands){const d=Math.hypot(c.x-x,c.y-y);if(d<bd){bd=d;S=c}}
+      }
+      const pts=[];let aligning=false;
+      if(fromMelee){x+=Math.cos(h)*SEG;y+=Math.sin(h)*SEG;pts.push({x,y})}
+      for(let k=0;k<CFG.CAV_LOOP_MAX;k++){
+        if(!aligning&&Math.hypot(S.x-x,S.y-y)<SEG*1.2)aligning=true;
+        const toT=Math.atan2(T.y-y,T.x-x);
+        if(aligning&&Math.abs(angDiff(h,toT))<.35)break;
+        let want=aligning?toT:Math.atan2(S.y-y,S.x-x);
+        const radial=Math.atan2(y-T.y,x-T.x);
+        if(Math.hypot(x-T.x,y-T.y)<R0+2){
+          // too close: ride round the enemy on the side of the run-up point, a little outwards
+          const side=Math.sign(angDiff(radial,Math.atan2(S.y-T.y,S.x-T.x)))||1;
+          want=radial+side*(Math.PI/2-.3);
+        }
+        h+=Math.max(-TURN,Math.min(TURN,angDiff(h,want)));
+        x+=Math.cos(h)*SEG;y+=Math.sin(h)*SEG;pts.push({x,y});
+      }
+      a.phase='ride';a.rideId=t.id;a.staticT=0;a.lastAim=null;
+      if(!pts.length){a.phase=null;charge(r,a,t);return}
+      const res=fromMelee?engine.orderDisengage(r.id,pts):engine.orderRide(r.id,pts,{run:true});
+      if(res&&res.ok)say(fromMelee?'si sgancia da '+t.id+' e gira per ricaricare':'attraversa '+t.id+' e gira per ricaricare',r.id);
+      else{a.phase=null;a.rideId=null}
+    }
+    // true: the cycle decided this turn (breaking in, riding the loop, standing melee)
+    function cavalryCycle(r,a){
+      if(a.stance==='elusive'||a.stance==='hold'&&a.lockId==null||a.chargeOverride===false)return false;
+      if(r.breaking){a.phase='break';a.staticT=0;return true}
+      if(a.phase==='ride'){
+        if(r.phaseCount)return true;
+        const t=a.rideId!=null?engine.get(a.rideId):null;a.phase=null;a.rideId=null;
+        if(t&&usable(t)&&!t.routed&&t.side!==r.side){charge(r,a,t);return true}
+        return false;
+      }
+      // rode through and out (the charge is over without a standing melee): round for the next one
+      if(a.phase==='charge'&&!r.charging&&!r.engagedCount){
+        const t=a.targetId!=null?engine.get(a.targetId):null;
+        if(t&&usable(t)&&!t.routed&&t.side!==r.side){ride(r,a,t,false);return true}
+        return false;
+      }
+      if(r.engagedCount&&!r.retreating&&!r.phaseCount){
+        a.staticT=(a.staticT||0)+CFG.THINK_S;
+        const t=meleeFoe(r);
+        if(a.staticT>=CFG.CAV_STATIC_S&&t&&effMorale(r)>CFG.WAVERING&&effMorale(t)>CFG.WAVERING){ride(r,a,t,true);return true}
+        a.phase='melee';return true;
+      }
+      a.staticT=0;return false;
+    }
+
     // ---- target choice (sticky, Coffee Battles issueAttackNearest) ---------------------------
     function target(r,a){
       const lock=a.lockId!=null?engine.get(a.lockId):null;
@@ -180,6 +263,7 @@
       // a player's move order runs to its end before the stance takes over again
       if(a.manual){if(r.phaseCount)return;a.manual=false;a.phase='hold'}
       if(a.pursuit){const t=engine.get(a.pursuit.id);if(t&&usable(t)){pursue(r,a,t);return}a.pursuit=null}
+      if(r.unitClass==='cavalry'&&cavalryCycle(r,a))return;
       if(r.engagedCount&&!r.retreating){a.phase='melee';return}
       // a commander's post (reserve line, fallback, withdraw): march there, then the stance acts
       if(a.post){

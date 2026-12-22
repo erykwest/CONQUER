@@ -36,6 +36,7 @@ Legend: **✅ implemented and tested** · **🟡 partial** · **❌ not implemen
 | Front line holding, refill from the rear of the same file | ✅ | T11 |
 | Individual engagement vs. ordered movement | ✅ | T14: front men engage within the leash, rear ranks hold (< 0.6 U from slot) |
 | Charge, stop, disengage, ordered retreat | ✅ | T14, T15, stop test |
+| Cavalry breakthrough, men knocked down and trampled, pike brace, cavalry vs cavalry pass, cavalry cycle (break off, loop, charge again), sword in a standing melee | ✅ | `combat-formation-breakthrough-regression.cjs` (12, D-CAV-BREAK-261221); the sword in the Lab (`knightSword2d`) |
 | Rout and rally/rejoin | ✅ | T16. Since 16/12/2026 (D-REG-MORALE-261216) from the regiment's own morale: the regiment routs as one at ≤ 0.12 and rallies at 0.4. Nothing is written into rules-owned state |
 | Infantry + cavalry coordinated | ✅ | T13: relative layout kept, arrival within 2.5 s |
 | Commands: move, attack, facing, drag front, line deploy, multi-regiment, preview | 🟡 | ✅ simulation API (tests). Input: only right-click on a regiment-only selection is wired (`issueGroupMove`). No UI to form regiments (console: `ConquerFormationGame.formRegiment(ids)`), no drag/line gestures, preview not drawn (data only; the renderer hook was not added) |
