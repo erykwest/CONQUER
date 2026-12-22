@@ -1,5 +1,5 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-22 — LOOP-PROFILE: costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`)
+### 2026-12-22 — LOOP-PROFILE: costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`, PR #360)
 
 - **Misura (`main` `da80b8e0`, Chrome headless 1440×900 su Iris Xe, TEST e CAMPAL):** profiler a runtime su ogni funzione e metodo `window.Conquer*` chiamato da `simulationFrame`, più un profilo CPU (`cpuprof`). Un solo giro, rumore ±20%: è una classifica.
   - Le chiamate a vuoto non costano nulla: una quindicina di moduli chiamati a ogni frame senza lavoro (Gore, Trebuchets, Vehicles, Terraforming…) sta sotto 0,05 ms/s ciascuno.

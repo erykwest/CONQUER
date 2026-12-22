@@ -1,5 +1,5 @@
 # Livello 5 — Diario delle variazioni del contesto
-### 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`)
+### 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`, PR #360)
 
 - Misurato il costo di ogni sistema chiamato da `simulationFrame` nel villaggio TEST e in CAMPAL: i moduli chiamati a vuoto non costano nulla; il tempo sta in `buildDynamic`, `drawPeasants`, `Wolves.tick`, `fisherIds` e, in battaglia, nella simulazione che avanza a ogni rAF anche per frame mai disegnati.
 - `fisherIds` costruisce la chiave della cache una volta per frame di simulazione: da ~7% del thread principale a meno dello 0,5% nel villaggio TEST.
