@@ -1,4 +1,12 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`)
+
+- Misurato il costo di ogni sistema chiamato da `simulationFrame` nel villaggio TEST e in CAMPAL: i moduli chiamati a vuoto non costano nulla; il tempo sta in `buildDynamic`, `drawPeasants`, `Wolves.tick`, `fisherIds` e, in battaglia, nella simulazione che avanza a ogni rAF anche per frame mai disegnati.
+- `fisherIds` costruisce la chiave della cache una volta per frame di simulazione: da ~7% del thread principale a meno dello 0,5% nel villaggio TEST.
+- La chiave contiene anche la fondazione e le case L1 che possono pescare: una casa alzata di livello, distrutta o abbandonata sul posto smette di pescare (prima restava pescatore con barca e pescato).
+- Lupi e orsi controllano le collisioni con l'istantanea degli ostacoli, come il combattimento: in pace nel villaggio TEST il loro tick passa da ~1 s a ~80 ms ogni 13 s, stesse risposte.
+- ROADMAP e DECISIONS invariate.
+
 ### 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria (`feature/cavalry-breakthrough`, MERGE PR #355 il 21/12)
 
 - **Sfondamento** (D-CAV-BREAK-261221): la cavalleria entra nel fronte o lo attraversa, butta a terra e calpesta gli uomini, scompagina il reggimento. I picchieri con scudo la fermano di fronte. Due cavallerie si attraversano colpendosi di lancia; poi l'IA le fa girare e ricaricare. In mischia ferma i cavalieri usano la spada. Nuovo scenario DEV «CARICHE».

@@ -1,4 +1,16 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco
+
+- [x] `fisherIds` una volta per frame di simulazione (~7% del thread principale nel villaggio TEST).
+- [x] Chiave della cache di `fisherIds` con la fondazione e le case L1 che possono pescare («sì aggiungilo alla PR con il test», 22/12): una casa alzata di livello, distrutta o abbandonata sul posto smette di pescare e perde la barca; prima restava pescatore finché non cambiava altro.
+- [ ] `buildDynamic` (`settlement-world3d.js`): non ricostruire a ogni disegno la geometria dinamica che non è cambiata (~30% della CPU nel villaggio TEST).
+- [ ] Simulazione di movimento e formazioni al ritmo del disegno o a passo fisso, invece che a ogni rAF (in CAMPAL ~metà dei passi cade su frame mai disegnati). Da verificare movimento e collisioni con passi più lunghi.
+- [ ] Villaggio in pausa ridisegnato a 30 FPS da onde e gabbiani: decidere se in pausa bastano 12–15 FPS.
+- [x] Lupi e orsi (`settlement-wolves.js`) con l'istantanea `peasantObstacleSnapshot` («Correggi i lupi», 22/12): il tick dei lupi da ~1 s a ~80 ms su 13 s nel villaggio TEST, stesse risposte.
+- [ ] `laborAllocation` (`settlement-economy.js`) senza cache, ricalcolata più volte per frame dai disegni (`drawWorkers`, turni dei campi): ~3% nel villaggio TEST.
+- [ ] `archerSlots` (`settlement-siege.js`): la chiave `slotKey` serializza tutta la torre e scorre tutte le strutture a ogni disegno, per ogni torre: ~0,75% nel villaggio TEST.
+- [ ] Scheduler a registro per il ciclo (ritmi dichiarati, misura per sistema): utile per i ritmi, non per saltare i moduli inattivi, che non costano.
+
 ## 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria
 
 - [x] Sfondamento con uomini a terra, calpestamento e fronte scompaginato (D-CAV-BREAK-261221).
