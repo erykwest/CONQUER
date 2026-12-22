@@ -152,6 +152,11 @@
       if(ev.type==='knock'){A?.knock?.(ev.unit,ev.by);R?.trample?.(ev.by,ev.unit)}
       else if(ev.type==='trample')R?.trample?.(ev.by,ev.unit);
       else if(ev.type==='lance')R?.lance?.(ev.by,ev.unit);
+      // a charge thrown back by pikes: some horses in contact die on the points (the rules decide)
+      else if(ev.type==='impact'&&ev.braced){
+        const r=E.get(ev.id);if(r)for(let i=0;i<r.members.length;i++){const m=r.members[i],f=r.foe[i];
+          if(f&&!m.defeated&&!m.detached&&Math.hypot(f.x-m.x,f.y-m.y)<r.reach+.6)R?.pikeHorse?.(m,f)}
+      }
     }
     if(foot.size&&footStep(dt))moved=true;
     if(ticks%4===0)entangle();
@@ -200,14 +205,18 @@
   // on the ground UNHORSE_DOWN_S, his horse bolts (ConquerCombatAnim.unhorse) and he fights on foot:
   // profile 'knightFoot', drawn as the knight on foot, moved by footStep. He never mounts again.
   const UNHORSE_DOWN_S=2.5,FOOT_SPEED=.8,FOOT_ENGAGE_U=5;
-  function unhorse(u,by=null){
+  // o.killed: his horse is killed under him (cause 'arrow' / 'pike'): he is thrown THROW_U ahead.
+  const THROW_U=1.3;
+  function unhorse(u,by=null,o={}){
     if(!engine||!u||u.dismounted||u.defeated)return false;
     const r=regimentOf(u);if(!r||r.unitClass!=='cavalry'||!engine.detach(u))return false;
     const h=Number.isFinite(u.facing)?u.facing:r.h;
     u.dismounted=true;u.profile='knightFoot';u.mountedWeapon=null;u.entangled=false;u.standardBearer=false;u.fleeing=false;u.formationMoving=false;
     u.knockT=u.knockDur=UNHORSE_DOWN_S;u.target=null;u.path=null;
     foot.add(u);
-    W.ConquerCombatAnim?.unhorse?.(u,by,{heading:h,side:r.side});
+    const from={x:u.x,y:u.y};
+    if(o.killed){for(let d=THROW_U;d>.2;d-=.3){const nx=u.x+Math.cos(h)*d,ny=u.y+Math.sin(h)*d;if(!world.blocked(nx,ny)){u.x=nx;u.y=ny;break}}}
+    W.ConquerCombatAnim?.unhorse?.(u,by,{heading:h,side:r.side,killed:!!o.killed,cause:o.cause||null,from});
     return true;
   }
   // Knights on foot: on the ground until knockT runs out; then to the nearest foe within

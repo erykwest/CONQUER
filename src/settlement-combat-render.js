@@ -383,7 +383,15 @@
       const facing=h.falling?(r.heading!=null?(w2sRaw({x:h.x+Math.cos(r.heading),y:h.y+Math.sin(r.heading)},0).x>=a0.x?1:-1):1):b.x>=a0.x?1:-1;
       const coat=HORSE_COATS[peasantHash(lookId)%7%4];
       g.save();g.globalAlpha*=h.alpha;
-      if(h.falling)M2.draw(g,s.x,s.y,size,{kind:'knight',facing,mode:'idle',t:0,seed:peasantHash(lookId)%7,coat,
+      if(h.killed){
+        // the horse collapsing (then lying dead) where it was struck; the rider thrown ahead lands
+        // where the knight now lies (land: that distance in the art's units)
+        const hf=w2sRaw({x:h.x+Math.cos(h.heading),y:h.y+Math.sin(h.heading)},0),kf=hf.x>=a0.x?1:-1;
+        const art=size*1.9/256,us=w2sRaw(u,0),land=Math.max(60,Math.hypot(us.x-a0.x,us.y-a0.y)/art);
+        M2.draw(g,s.x,s.y,size,{kind:'knight',facing:kf,mode:'idle',t:0,seed:peasantHash(lookId)%7,coat,kill:h.kill,killedBy:h.cause,
+          thrown:h.falling?{f:h.kill,land}:null,riderless:!h.falling,livery:r.livery||soldierLivery(r.id||u.id),paint:r.livery?null:window.__conquerHeraldryCanvas?.paint,
+          helmet:u.equipment?.helmet||null,shield:u.equipment?.shield||null,crest:u.equipment?.crest||null});
+      }else if(h.falling)M2.draw(g,s.x,s.y,size,{kind:'knight',facing,mode:'idle',t:0,seed:peasantHash(lookId)%7,coat,
         pose:{fall:h.fall},livery:r.livery||soldierLivery(r.id||u.id),paint:r.livery?null:window.__conquerHeraldryCanvas?.paint,
         helmet:u.equipment?.helmet||null,shield:u.equipment?.shield||null,crest:u.equipment?.crest||null});
       else AN.drawAnimal('horse',g,s.x,s.y,size,{t:h.age,seed:peasantHash(lookId)%7,coat,facing,mode:'run',from:'run',blend:1});

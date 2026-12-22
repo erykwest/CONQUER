@@ -4,6 +4,8 @@
 - [x] Panico delle leve e dei reggimenti scossi prima dell'urto (D-CAV-UNHORSE-261222).
 - [x] Contro le picche: urto, ritorno al trotto, riordino, nuova carica.
 - [x] Cavalieri invischiati (−1, armatura ridotta) e disarcionati; combattimento a piedi; cavallo che scappa.
+- [x] Cavallo ucciso da frecce e picche, con sangue; cavaliere sbalzato in avanti.
+- [ ] Viste fuori profilo del cavallo che crolla (oggi solo il profilo 2D).
 - [ ] Cattura per riscatto dei cavalieri a terra (economia, prigionieri).
 - [ ] Bilanciare probabilità di disarcionamento e di panico in partita.
 

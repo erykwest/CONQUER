@@ -242,7 +242,19 @@
   const ENTANGLED_PIERCE=2,UNHORSE_P=.3,UNHORSE_P_DEATH=.5,LANCE_UNHORSE_P=.35;
   const entangled=u=>!!u&&u.entangled===true&&!u.dismounted;
   const onFoot=u=>!!u&&u.kind!=='knight'&&u.combatKind!=='knight'||!!u?.dismounted;
-  const unhorse=(u,by)=>!!window.ConquerFormationGame?.unhorse?.(u,by);
+  const unhorse=(u,by,o)=>!!window.ConquerFormationGame?.unhorse?.(u,by,o);
+  // The horse killed under its rider (decision 22/12/2026): an arrow that hits a mounted knight of
+  // a regiment kills his horse with ARROW_HORSE_P, the pikes that throw a charge back kill the horse
+  // of each rider in contact with PIKE_HORSE_P. The rider is thrown ahead and takes HORSE_FALL_DMG
+  // (never fatal), then fights on foot.
+  const ARROW_HORSE_P=.1,PIKE_HORSE_P=.2,HORSE_FALL_DMG=2;
+  const mountedRider=u=>!!u&&u.kind==='knight'&&!u.dismounted&&regimentMorale(u)!=null;
+  function horseKilled(rider,by,cause){
+    if(!mountedRider(rider)||!living(rider)||!unhorse(rider,by,{killed:true,cause}))return false;
+    const v=ensure(rider,profileKind(rider));v.hp=Math.max(1,v.hp-HORSE_FALL_DMG);
+    return true;
+  }
+  const pikeHorse=(rider,pikeman)=>Math.random()<PIKE_HORSE_P&&horseKilled(rider,pikeman,'pike');
   // the exchange left x wounded (or dead) while entangled: maybe pulled from the saddle instead
   function maybeUnhorse(x,by,hits){
     if(!hits||!entangled(x))return false;
@@ -440,6 +452,7 @@
       const hit=(target.post?postHit():shotHit(shooter,target))&&!(cover&&Math.random()<cover),shot=arrow(shooter,target,hit,profile.trajectory==='flat');
       shooter.onLoose?.(target,hit);
       if(hit&&target.post){target.post.hit?.();continue}
+      if(hit&&mountedRider(target)&&Math.random()<ARROW_HORSE_P&&horseKilled(target,owner||shooter,'arrow'))continue;
       if(hit){
         applyDamage(target,1,owner||shooter);
         window.ConquerCombatAnim?.hurt(target,shot.duration);
@@ -621,7 +634,7 @@
     for(let i=meleeFlashes.length-1;i>=0;i--)if(elapsed>meleeFlashes[i].at+.65)meleeFlashes.splice(i,1);
     for(let i=stones.length-1;i>=0;i--)if(elapsed>stones[i].start+stones[i].duration+.25)stones.splice(i,1);
   }
-  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,trample,TRAMPLE_DMG,CHARGE_PIERCE,lance,LANCE_DMG,ENTANGLED_PIERCE,UNHORSE_P,LANCE_UNHORSE_P,
+  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,trample,TRAMPLE_DMG,CHARGE_PIERCE,lance,LANCE_DMG,horseKilled,pikeHorse,ARROW_HORSE_P,PIKE_HORSE_P,ENTANGLED_PIERCE,UNHORSE_P,LANCE_UNHORSE_P,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
     get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};

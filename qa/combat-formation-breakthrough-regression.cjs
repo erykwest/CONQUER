@@ -302,6 +302,43 @@ test('rules: an entangled knight fights at -1, the men on foot pierce his armour
   assert.ok(thrown.every(u=>u.entangled),'only the entangled');
   delete window.ConquerFormationGame.unhorse;
 });
+test('rules: a horse killed under its rider (arrow, pike): thrown, 2 hp, never fatal; only mounted riders of a regiment',()=>{
+  const FGs=window.ConquerFormationGame,calls=[];
+  FGs.moraleOf=u=>u.inReg?1:null;FGs.unhorse=(u,by,o)=>{calls.push(o);u.dismounted=true;return true};
+  const mk=o=>{const k={id:'k',kind:'knight',faction:'dev_hostile',inReg:true,...o};R.ensure(k,'knight');return k};
+  const k=mk({});k.stats.hp=2;
+  assert.ok(R.horseKilled(k,{id:'p'},'pike'));assert.equal(calls[0].killed,true);assert.equal(calls[0].cause,'pike');
+  assert.equal(k.stats.hp,1,'the fall hurts, never kills');assert.ok(!k.defeated);
+  assert.ok(!R.horseKilled(mk({inReg:false}),null,'arrow'),'not outside a regiment');
+  assert.ok(!R.horseKilled(mk({dismounted:true}),null,'arrow'),'not on foot');
+  let n=0;const N=4000;for(let i=0;i<N;i++)if(R.pikeHorse(mk({}),{id:'p'}))n++;
+  near(n/N,R.PIKE_HORSE_P,.03,'pike kill rate');
+  // arrows: of the hits on a mounted knight, ARROW_HORSE_P kill the horse instead of wounding him
+  let killed=0,wounded=0;
+  for(let i=0;i<3000;i++){
+    const kn=mk({x:10,y:10,h:0}),archer={id:'a',kind:'archer',faction:'realm',x:10,y:15,h:0,clock:99,reload:0};R.ensure(archer,'archer');
+    calls.length=0;R._shootForTest(.1,[archer],[kn],()=>true);
+    if(calls.length)killed++;else if(kn.stats.hp<kn.stats.maxHp)wounded++;
+  }
+  near(killed/(killed+wounded),R.ARROW_HORSE_P,.04,'share of hits that kill the horse');
+  assert.ok(calls.length===0||calls[0].cause==='arrow');
+  FGs.moraleOf=()=>null;delete FGs.unhorse;
+});
+test('anim: the killed horse collapses, then lies dead and fades; blood on the ground; the rider hidden while thrown',()=>{
+  const stains=[];window.ConquerGore={addStain:(p,o)=>{stains.push({p,o});return{}},enabled:()=>true,hit(){},died(){}};
+  A.setClock(200);
+  const u={id:'kk',x:5,y:5},by={id:'pk',x:6,y:5};
+  A.unhorse(u,by,{heading:0,killed:true,cause:'pike',from:{x:4,y:5}});
+  let h=A.riderless().find(x=>x.unit===u);
+  assert.ok(h&&h.killed&&h.falling&&h.kill<.05&&h.x===4,'collapsing where it was struck');
+  assert.ok(A.unhorsing(u),'the rider is drawn by the fall');
+  A.setClock(200.5);h=A.riderless().find(x=>x.unit===u);assert.ok(h.kill>.4&&h.kill<.7);
+  A.setClock(201);h=A.riderless().find(x=>x.unit===u);assert.ok(!h.falling&&h.kill===1&&h.alpha===1,'lying dead');assert.ok(!A.unhorsing(u),'he lies on foot now');
+  A.setClock(208.5);h=A.riderless().find(x=>x.unit===u);assert.ok(h.alpha<1,'fading');
+  A.setClock(210);assert.ok(!A.riderless().some(x=>x.unit===u),'gone');
+  assert.ok(stains.length>=5&&stains.some(s=>s.o.size>=3),'spray, trail and a pool: '+stains.length);
+  delete window.ConquerGore;
+});
 test('pose: knocked down he falls, lies and gets up with his knockT; killed down he stays down',()=>{
   A.setClock(50);
   const u={id:'u',x:0,y:0,knockT:3,knockDur:3},rider={id:'r',x:1,y:0};

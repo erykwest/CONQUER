@@ -6,6 +6,7 @@
   - `qa/combat-formation-breakthrough-regression.cjs` (18): panico, separazione dal reggimento, ritorno e riordino contro le picche, colpo di lancia che disarciona, cavaliere invischiato; `qa/combat-formation-game-regression.cjs` (12): cavaliere a piedi nel gioco vero, anche nel salvataggio;
   - Codex: nuova voce «Cavaliere a piedi» (186 pagine);
   - CARICHE nel browser, 60 s a 2×: leve in rotta per panico prima dell'urto, 7 disarcionati, fino a 8 cavalieri a piedi in campo, picche che respingono le cariche con ritorno e ricarica ogni 15 s circa; nessun errore nella pagina. Screenshot del cavallo senza cavaliere e del cavaliere a piedi.
+- **Cavallo ucciso** (stesso giorno): freccia (10% dei colpi su un cavaliere montato) o picche (20% per cavaliere a contatto nell'urto respinto). Il cavallo crolla con la freccia o la picca spezzata nel petto e il sangue (anche a terra: schizzi, scia, pozza); il cavaliere vola in avanti, atterra di testa e striscia, poi combatte a piedi. Test: `combat-formation-breakthrough` (20). Lab `knightHorseKill2d` (audit: 1 voce nuova, nessuna cambiata). Visto in CARICHE: un cavallo ucciso sulle picche, con la pozza di sangue.
 - **Non verificato:** bilanciamento in partita.
 
 ### 2026-12-21 — CAV-BREAK: sfondamento della cavalleria, calpestamento, picchieri, cariche successive (`feature/cavalry-breakthrough`, MERGE PR #355 il 21/12)

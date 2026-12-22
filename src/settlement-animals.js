@@ -376,6 +376,16 @@
     if(opts.from)pose=transitionPose(species,opts.from,mode,opts.blend??1,t,seed);
     else if(mode==='walk'||mode==='browse')pose=blendedPose(species,t,seed,Math.max(0,Math.min(1,opts.blend??(mode==='browse'?1:0))));
     else pose=transitionPose(species,mode,mode,1,t,seed);
+    // opts.poseAdd (optional): angles and offsets added to the pose on the same rig (a horse
+    // collapsing when it is killed under its rider, settlement-mounted2d.js): legs, bend (arrays),
+    // headX/headY/headRot, tilt, bob; bodyRot with bodyPivot replaces the pose's own.
+    if(opts.poseAdd){
+      const q=opts.poseAdd;pose={...pose};
+      if(q.legs)pose.legs=pose.legs.map((v,i)=>v+(q.legs[i]||0));
+      if(q.bend)pose.bend=(pose.bend||[0,0,0,0]).map((v,i)=>v+(q.bend[i]||0));
+      for(const k of ['headX','headY','headRot','tilt','bob','tail'])if(q[k])pose[k]=(pose[k]||0)+q[k];
+      if(q.bodyPivot){pose.bodyPivot=q.bodyPivot;pose.bodyRot=q.bodyRot||0}
+    }
     size*=sp.scale||1;
     const s=size/256,lw=Math.max(.55,size/90)/s;
     ctx.save();
