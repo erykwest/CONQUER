@@ -20,7 +20,7 @@
     - Scenario DEV «GIOSTRE»: alla pari (10 contro 10), travolgimento (3 contro 10), mischia vorticosa (10 contro 10 partiti a 3 U), cede prima (cavalleria del regno con morale 0,3).
 - **PROVVISORIO:** tutte le probabilità e le costanti, da bilanciare in partita.
 - **NON FATTO:** la cattura per riscatto (Azincourt), che toccherebbe economia e prigionieri.
-- **CODICE:** `feature/cavalry-unhorse` (dopo il merge di PR #355).
+- **CODICE:** `feature/cavalry-unhorse`, PR 362 (dopo il merge di PR #355).
 
 ## D-CAV-BREAK-261221 — Sfondamento della cavalleria, calpestamento, picchieri, cariche successive (21/12/2026)
 
