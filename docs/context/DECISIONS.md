@@ -17,7 +17,7 @@
     - **Alla pari:** come prima, metà shock ciascuno e si attraversano.
     - **Mischia vorticosa:** se entrambi arrivano sotto 2,2 U/s nessuno attraversa; per 8 s i cavalieri girano attorno ai loro avversari invece di stare fermi (un quarto dello shock ciascuno). L'IA fa sganciare per primo il lato con meno morale, dopo 4 s; l'altro resiste 1,6 volte di più.
     - **Correzione del motore emersa dalle prove:** l'urto conta anche il contatto riconosciuto dalle regole (fino a 1 U) e, quando il fronte del bersaglio sarà raggiunto entro il tick, parte subito. Prima una carica lenta fermata a 1 U non colpiva mai, e a basso frame rate due cariche potevano attraversarsi senza urto.
-    - Scenario DEV «GIOSTRE»: alla pari (10 contro 10), travolgimento (3 contro 10), mischia vorticosa (10 contro 10 partiti a 3 U).
+    - Scenario DEV «GIOSTRE»: alla pari (10 contro 10), travolgimento (3 contro 10), mischia vorticosa (10 contro 10 partiti a 3 U), cede prima (cavalleria del regno con morale 0,3).
 - **PROVVISORIO:** tutte le probabilità e le costanti, da bilanciare in partita.
 - **NON FATTO:** la cattura per riscatto (Azincourt), che toccherebbe economia e prigionieri.
 - **CODICE:** `feature/cavalry-breakthrough` (PR 355).

@@ -43,17 +43,20 @@
   // DEV scenario «Giostre» (22/12/2026, cavalry against cavalry): three duels of cavalry charging
   // each other. Even (10 against 10 at full speed: through each other), ride-down (10 against 3:
   // the stronger rides the weaker down) and stall (10 against 10 starting 3 U apart: too slow to ride
-  // through, a swirling melee).
+  // through, a swirling melee), and panic (the realm's cavalry already shaken, morale 0.3: it turns
+  // away before the hostile charge reaches it).
   const JOUST_GROUPS=Object.freeze({
     D:Object.freeze([
       {label:'pari',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[-12]},
       {label:'pochi',role:'knight',kind:'knight',blocks:1,size:3,cols:3,depth:10,centers:[0]},
-      {label:'vicini',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:1.5,centers:[12]}
+      {label:'vicini',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:1.5,centers:[12]},
+      {label:'scossi',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[24]}
     ].map(g=>Object.freeze(g))),
     A:Object.freeze([
       {label:'pari',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[-12]},
       {label:'pochi',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[0]},
-      {label:'vicini',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:1.5,centers:[12]}
+      {label:'vicini',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:1.5,centers:[12]},
+      {label:'scossi',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[24]}
     ].map(g=>Object.freeze(g)))
   });
   const CX=100,CY=100;
@@ -170,6 +173,7 @@
   // «Giostre»: each cavalry regiment locked on its mirror with the charge on.
   function joustOrders(regiments){
     const ai=ConquerFormationGame.ai();if(!ai)throw Error('Battle AI not loaded');
+    const shaken=ConquerFormationGame.engine().get('D-scossi-0');if(shaken)shaken.morale=.3;
     return regiments.map(r=>{const t=(r.side==='D'?'A-':'D-')+r.id.slice(2);if(!ai.attack([r.id],t,{charge:true}))throw Error('Invalid regiment orders '+r.id);return{id:r.id,mode:'charge',target:t}});
   }
   function start(o={}){
@@ -182,7 +186,7 @@
       const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
       if(crossbow){if(typeof status==='function')status('Balestre · balestrieri e arcieri del regno contro armigeri e cavalieri');return}
       if(charges){if(typeof status==='function')status('Cariche · cavalleria nemica contro picchieri, leve e cavalleria del regno');return}
-      if(jousts){if(typeof status==='function')status('Giostre · cavalleria contro cavalleria: alla pari, travolgimento, mischia vorticosa');return}
+      if(jousts){if(typeof status==='function')status('Giostre · cavalleria contro cavalleria: alla pari, travolgimento, mischia vorticosa, cede prima');return}
       if(typeof status==='function')status('Campal battle · 245 contro 245, 28 reggimenti'+(o.ai?' · IA contro IA (attacco nemico, difesa del regno)':''));
     };
     if(typeof requestAnimationFrame!=='function'){go();return roster}
