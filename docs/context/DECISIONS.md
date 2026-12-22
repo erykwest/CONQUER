@@ -1,5 +1,16 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-FIELD-ART-261222 — Artiglieria campale: massi che schiacciano e buttano a terra, dardi che trafiggono, fuoco, serventi al lavoro (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** «artiglieria: mangani, trabucchi, baliste, vorrei vederle in game se funzionano in campal»; «sarebbe figo se la caduta dei massi spiaccicasse la gente o facesse una sorta di piccola esplosione che butta a terra e fa nuvole di polvere»; «che le baliste trafiggano e buttino a terra»; «mancano le animazioni dei serventi che caricano i proiettili»; «proiettili incendiari».
+- **CONTRATTO** (`settlement-field-artillery.js`, `settlement-combat-rules.js` `blast`/`pierce`/`burn`, `formation-core.js` `knockDown`). Valori provvisori, da bilanciare:
+  - **Macchine:** mangano (gittata 5–16 U, un tiro ogni 11 s, 3 serventi), trabucco (8–28 U, 18 s, 4 serventi), balista (2–22 U, 8 s, 3 serventi). Mirano al reggimento nemico più vicino visto dal proprio schieramento (stesse linee di vista degli arcieri), anticipando la sua marcia; errore di tiro in proporzione alla distanza. Meno serventi, ricarica più lenta; nessuno, nessun tiro.
+  - **Masso:** morto chi è entro 0,28 U dal punto (0,36 il trabucco: in un blocco fitto, in media 1–2 uomini e 2–3), schiacciato; entro 0,85 U (1 il trabucco) un dado per uomo: ferito se dado + forza ≥ 5 + armatura; i vivi vanno a terra 1,8–3,2 s, sbalzati lontano dal punto; il cavallo di un cavaliere muore con il 35%; ogni reggimento colpito perde 0,03 di morale (0,05 il trabucco).
+  - **Dardo:** vola dritto, trapassa al massimo 3 uomini in fila: colpisce con dado + 3 ≥ 6 + armatura − 3; 12 punti ferita, ×0,6 per ogni uomo già trapassato; chi non muore lo ferma e va a terra.
+  - **Fuoco:** fuoco a terra di 1,1 U per 10 s (mangano), 1,4 U per 12 s (trabucco), 0,55 U per 6 s (dardo); chi ci sta dentro perde 1 punto ferita con il 20% al secondo, il reggimento 0,008 di morale al secondo.
+  - **Tiro trattenuto:** nessun tiro a parabola se un amico è entro il raggio del colpo + 0,6 U + 0,8 U per ogni secondo di volo dal punto mirato (ricontrollato allo sgancio: altrimenti il punto mirato prima, o niente tiro); nessun dardo con un amico nella sua linea.
+  - **Serventi:** unità di combattimento vere (frecce, mischia, morte), mosse e disegnate dal modulo mentre lavorano; ingaggiati, a terra, in fuga o morenti tornano al renderer del combattimento.
+
 ## D-CAV-UNHORSE-261222 — La carica come nella storia: panico, respinta dalle picche, cavalieri invischiati e disarcionati (22/12/2026)
 
 - **DECISO dal product owner (22/12/2026):** ha incollato una nota storica sui tre esiti della carica di cavalleria pesante («Il nemico cede: sfondamento e inseguimento», «Il nemico resiste: impatto, ritirata e nuova carica», «La trappola: rimanere invischiati»), poi ha chiesto «disarcionamenti? e combattimento a terra?» e infine «forka e coninuiamo», cioè sì alla proposta che li traduceva in regole.

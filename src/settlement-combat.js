@@ -571,6 +571,17 @@
     }
     return out;
   }
+  // The hostiles' own eyes (field artillery aims only at what its side sees, 22/12/2026): every
+  // living hostile soldier, with the same sight radius as the realm's men (observers()).
+  function hostileObservers(){
+    const out=[];
+    for(const e of combat?.enemy||[]){
+      if(e.defeated||e.neutral||e.stats?.hp<=0||e.kind==='wolf'||e.faction==='wildlife')continue;
+      const h=clamp(Math.round(terrainElevation(e)),0,8);
+      out.push({x:e.x,y:e.y,h,r:combatVisionRadius(h),id:e.id});
+    }
+    return out;
+  }
   function lineVisible(source,target,sourceForest,targetForest){
     if(!urbanHouseLineVisible(source,target))return false;
     const length=dist(source,target),steps=Math.floor(length/STEP);
@@ -2613,7 +2624,7 @@
   document.querySelectorAll('[data-combat-fire]').forEach(b=>b.onclick=()=>{
     setTool({kind:'combat-fire',fireKind:b.dataset.combatFire,label:'Click a structure to shoot at it'});syncButtons();
   });
-  $('combatClearEnemies').onclick=()=>{combat.enemy=[];combat.storms=[];window.ConquerTrebuchets?.clear();window.ConquerCombatRules?.reset();alertState='clear';changed();draw()};
+  $('combatClearEnemies').onclick=()=>{combat.enemy=[];combat.storms=[];window.ConquerTrebuchets?.clear();window.ConquerFieldArtillery?.clear();window.ConquerCombatRules?.reset();alertState='clear';changed();draw()};
   document.querySelectorAll('[data-combat-storm]').forEach(b=>b.onclick=()=>{
     setTool({kind:'combat-storm',stormKind:b.dataset.combatStorm,label:'Click the top of a wall to storm it'});syncButtons();
   });
@@ -2650,7 +2661,7 @@
         deep[i]=f>=0&&inForestDeep({x:(x+.5)*STEP,y:(y+.5)*STEP},f)?1:0}
       return{N,STEP,heights,forests,deep,sightU:FOREST_SIGHT_U,sight:combatForestSight(),
         observers:sources.map(s=>({x:s.x,y:s.y,h:s.h,r:s.r,forest:forestAt(s)})),cpuVisible:visible.slice(),cpuMs:window.__conquerPerf?.combatFogMs};
-    },get unitStore(){return unitStore},_spottedForTest:spotted,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
+    },get unitStore(){return unitStore},_spottedForTest:spotted,spotted,hostileObservers,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
     dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],
     recruitKnight,assignCirclePatrol,addPatrol,removePatrol,withdrawPatrols,townRoundPoints,knightRecruitment:()=>{

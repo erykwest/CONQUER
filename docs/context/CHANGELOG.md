@@ -1,4 +1,13 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-22 — FIELD-ARTILLERY · Mangani, trabucchi e baliste in campale (`feature/campal-artillery`, NON MERGE)
+
+- **Artiglieria campale** (D-FIELD-ART-261222): mangani, trabucchi e baliste per entrambi gli schieramenti in battaglia campale, con i modelli Blender delle macchine d'assedio. Puntano il reggimento nemico più vicino che il loro schieramento vede, tengono il tiro se il colpo cadrebbe sui propri, e si fermano senza serventi.
+- **Massi:** chi è sotto il masso resta schiacciato (cadavere «crushed»); attorno, feriti e uomini buttati a terra e sbalzati lontano dal punto, poi si rialzano. Cratere, nuvola di polvere e zolle.
+- **Dardi di balista:** volano dritti e trapassano gli uomini in fila, perdendo forza: di solito trapassano il primo (morto) e si fermano nel secondo, che va a terra.
+- **Proiettili incendiari:** palla di pece per mangano e trabucco, dardo incendiario per la balista; fuoco a terra che brucia chi ci sta dentro e toglie morale.
+- **Serventi:** due all'argano che girano la manovella, il caricatore che porta il masso (o il dardo) dalla pila e lo mette nella cucchiaia, nella fionda o nella scanalatura, lo sgancio al tiro. Sono unità vere: frecce e mischia li uccidono. Anche nell'Asset Lab.
+- Nuovo layout di prova «ARTIGLIERIA»: il regno tiene una linea di picche con arcieri, mangani ai lati, trabucco dietro e baliste sulle ali; i nemici attendono 8 s sotto il tiro, poi avanzano. Test `qa/field-artillery-regression.cjs`.
+
 ### 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi (`feature/cavalry-unhorse`, PR 362, NON MERGE)
 
 - **Carica come nella storia** (D-CAV-UNHORSE-261222): le leve fuggono prima dell'urto; contro le picche la cavalleria colpisce, torna indietro, si riordina e ricarica; i cavalieri rimasti invischiati tra i fanti vengono colpiti nelle fessure e tirati giù di sella, poi combattono a piedi mentre il cavallo scappa.

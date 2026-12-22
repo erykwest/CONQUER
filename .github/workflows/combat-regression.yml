@@ -59,6 +59,9 @@ on:
       - 'qa/melee-outnumbered-regression.cjs'
       - 'qa/archer-cadence-regression.cjs'
       - 'qa/crossbow-armor-piercing-regression.cjs'
+      - 'qa/field-artillery-regression.cjs'
+      - 'src/settlement-field-artillery.js'
+      - 'src/settlement-siege-engines3d.js'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -117,6 +120,9 @@ on:
       - 'qa/melee-outnumbered-regression.cjs'
       - 'qa/archer-cadence-regression.cjs'
       - 'qa/crossbow-armor-piercing-regression.cjs'
+      - 'qa/field-artillery-regression.cjs'
+      - 'src/settlement-field-artillery.js'
+      - 'src/settlement-siege-engines3d.js'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -150,6 +156,7 @@ jobs:
           node --check src/combat-formation/formation-commander.js
           node --check src/combat-formation/formation-panel.js
           node --check src/dev-campal-battle.js
+          node --check src/settlement-field-artillery.js
           node qa/webgl-error-poll-regression.cjs
       - name: Rendering boundaries and combat behavior
         run: |
@@ -178,6 +185,7 @@ jobs:
           node qa/melee-outnumbered-regression.cjs
           node qa/archer-cadence-regression.cjs
           node qa/crossbow-armor-piercing-regression.cjs
+          node qa/field-artillery-regression.cjs
           node qa/diplomacy-regression.cjs
           node qa/messenger-card-regression.cjs
           node qa/foot-views-regression.cjs

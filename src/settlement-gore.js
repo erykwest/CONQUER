@@ -76,7 +76,9 @@
   function hit(target,cause,source,delay=0){
     if(!enabled||!target||!Number.isFinite(target.x))return;
     const w=wound(target);w.cause=cause;w.source=source||null;
-    if(cause==='arrow')w.arrows++;
+    // a ballista bolt counts as one shaft in the body (field artillery, 22/12/2026)
+    if(cause==='arrow'||cause==='bolt')w.arrows++;
+    if(cause==='fire')return;   // a burn leaves no blood on the ground
     const r=rng('hit'+(target.id||'')+':'+(++serial));
     // Blood sprays away from the blow.
     let dx=r()-.5,dy=r()-.5;
@@ -85,7 +87,7 @@
     }
     const off=.12+r()*.25;
     addStain({x:target.x+dx*off+(r()-.5)*.2,y:target.y+dy*off+(r()-.5)*.2},
-      {kind:'splat',z:target.z||0,showAt:realNow()+delay,size:cause==='stone'?1.5:cause==='melee'?1.15:.85,dx,dy});
+      {kind:'splat',z:target.z||0,showAt:realNow()+delay,size:cause==='boulder'?2.1:cause==='stone'?1.5:cause==='melee'||cause==='bolt'?1.15:.85,dx,dy});
   }
   function miss(shot,target){
     if(!enabled||!shot?.from||!shot?.to)return;
@@ -118,7 +120,9 @@
   function chooseMutilation(cause,source,r){
     const roll=r();
     if(cause==='stone')return roll<.7?'crushed':'none';
-    if(cause==='arrow')return'none';
+    // a field engine's stone landing on him (field artillery, 22/12/2026 «spiaccicasse la gente»)
+    if(cause==='boulder')return'crushed';
+    if(cause==='arrow'||cause==='bolt'||cause==='fire')return'none';
     const axe=source?.weapon==='axe',mounted=source&&(source.kind==='knight'||source.combatKind==='knight'||source.kind==='captain');
     const [decap,cleave,arm]=axe?[.4,.25,.15]:mounted?[.3,.1,.2]:[.16,.1,.14];
     if(roll<decap)return'decap';
@@ -145,7 +149,7 @@
       // The killing blow lands on one man of a squad; the rest fall to the same melee.
       const own=i===0?cause:(cause==='arrow'?(r()<.5?'arrow':'melee'):cause);
       const mut=chooseMutilation(own,source,r);
-      const n=own==='arrow'?Math.max(1,Math.min(5,i===0?w.arrows:1+Math.floor(r()*2))):(w.arrows>0&&i===0?Math.min(3,w.arrows):0);
+      const n=own==='arrow'?Math.max(1,Math.min(5,i===0?w.arrows:1+Math.floor(r()*2))):own==='bolt'?1:(w.arrows>0&&i===0?Math.min(3,w.arrows):0);
       const stuck=[];
       for(let k=0;k<n;k++)stuck.push({u:(r()-.5)*.8,v:.15+r()*.75,phi:Math.PI*(.28+r()*.44)});
       const jitter={x:p.x+(r()-.5)*.12,y:p.y+(r()-.5)*.12};

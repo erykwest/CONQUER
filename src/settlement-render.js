@@ -231,9 +231,11 @@ function draw(){
   drawTowerFlags();
   drawCastleSoldiers();
   window.ConquerTrebuchets?.draw();   // enemy trebuchets: the crews at their posts
+  window.ConquerFieldArtillery?.draw();   // field engines: scorched ground, ammo piles, crews at work
   markPhase('castle-units');
   window.ConquerCombat?.drawWorldFigures?.();
   window.ConquerWorld3D.drawFront(r);
+  window.ConquerFieldArtillery?.drawFront();   // field engines: the crewmen on the camera's side of their engine
   window.ConquerFleet?.drawFigures();   // 3D: crews, fires and arrows over the ships of the front pass
   window.ConquerGulls?.draw(performance.now()/1000);   // seagulls over the coast, above the ships
   window.ConquerSiege?.drawOverlay();
