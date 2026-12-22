@@ -9,6 +9,7 @@
     - con il ritmo ×3 i fanti in mischia arrivano a 0, gli arcieri a 21 e la cavalleria a 113. La media dei fanti scende a circa 60 a 30–60 s. Le rotte passano da 17 a 24 e la prima arriva a 8,5 s;
     - ci sono 47 arresti per sfinimento in marcia: un reggimento esausto si ferma, riprende un po' di fiato e riparte, come in Coffee Battles.
   - **CARICHE, 60 s a 2×:** la cavalleria arriva a 0 dopo le cariche ripetute.
+- **Gradini a 50% e 25%** (stanco / sfinito, vedi D-FATIGUE-261222): 2 test in più (velocità da stanco e da sfinito, carica da sfinito che entra camminando senza impatto, cavalleria sfinita che riprende fiato) e il −1 da sfinito nelle regole. CAMPAL·IA, 180 s a 3×: prima rotta a 8,9 s, 17 rotte, 35 arresti per sfinimento, superstiti 176 / 144 (senza gradini 165 / 120: le linee stanche si fanno meno male). CARICHE, 60 s a 2×: la cavalleria arriva a 0, poi riprende fiato.
 - **Non verificato:** bilanciamento in partita; il pannello non mostra ancora l'energia.
 ### 2026-12-22 — CAV-UNHORSE: panico, respinta dalle picche, cavalieri invischiati e disarcionati (`feature/cavalry-unhorse`, PR 362, NON MERGE)
 

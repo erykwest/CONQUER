@@ -118,7 +118,16 @@
   const FATIGUE=Object.freeze({MAX:150,HP:Object.freeze({infantry:100,archer:100,cavalry:30}),MOVE_DIV:180,REST_DIV:15,
     CHARGE_MULT:Object.freeze({infantry:3,archer:3,cavalry:6}),MOVE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.5}),
     CHARGE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.25}),FRONT_U:Object.freeze({infantry:3,archer:3,cavalry:2}),
-    CHARGE_RATE:3,EXHAUSTED_MORALE:1/150,PACE:3});
+    CHARGE_RATE:3,EXHAUSTED_MORALE:1/150,PACE:3,
+    // steps before 0 (decision 22/12/2026 «mettiamo degli step? a 50% e 25%»): tired at or below
+    // TIRED of MAX, spent at or below SPENT. Tired: speed x TIRED_SPEED, charge speed x TIRED_CHARGE,
+    // push x WEARY_PUSH, half the morale recovery. Spent: speed x SPENT_SPEED, no charge (it walks into
+    // contact, no impact), push x WEARY_PUSH, -1 combat (rules), and in combat SPENT_MORALE of the
+    // exhausted morale loss.
+    TIRED:.5,SPENT:.25,TIRED_SPEED:.85,TIRED_CHARGE:.8,SPENT_SPEED:.7,WEARY_PUSH:.8,WEARY_RECOVER:.5,SPENT_MORALE:.5});
+  // 0 fresh, 1 tired, 2 spent, 3 exhausted
+  const fatigueLevel=r=>{const e=r.energy/FATIGUE.MAX;return e<=0?3:e<=FATIGUE.SPENT?2:e<=FATIGUE.TIRED?1:0};
+  const fatigueSpeed=r=>{const l=fatigueLevel(r);return l===1?FATIGUE.TIRED_SPEED:l>=2?FATIGUE.SPENT_SPEED:1};
   // Push of the line: two regiments in contact shove along the line joining their centres; the
   // stronger advances, the weaker gives ground facing the enemy, each pair at its own pace (the
   // line bends). Pressure: half the strength balance (men in contact x quality x mass x morale x
@@ -302,7 +311,13 @@
   const RP=Regiment.prototype;
   RP.living=function(m){return!!m&&!m.defeated&&!(m.stats&&m.stats.hp<=0)&&!m.detached};
   // the fastest a man of this regiment may move now: the charge speed while charging
-  RP.topSpeed=function(){return(this.charging||this.breaking)&&!this.routed&&!this.retreating?Math.max(this.run,this.chargeSpeed):this.run};
+  // (fatigue: a tired regiment is slower and charges slower; a spent one does not charge at all)
+  RP.topSpeed=function(){
+    if(this.routed)return this.run;
+    const k=fatigueSpeed(this);
+    if((this.charging||this.breaking)&&!this.retreating&&!this.walkCharge)return Math.max(this.run*k,this.chargeSpeed*(fatigueLevel(this)===1?FATIGUE.TIRED_CHARGE:1));
+    return this.run*k;
+  };
   // heading trig cached per heading value (slotWorld runs several times per soldier per tick)
   RP.trig=function(){if(this._th!==this.h){this._th=this.h;this._c=Math.cos(this.h);this._s=Math.sin(this.h)}};
   RP.slotWorld=function(k,out){
@@ -503,7 +518,7 @@
       const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
       if(!(r.energy>0))return{ok:false,reason:'exhausted'};   // FATIGUE: no energy, no movement
       r.unreachable=false;r.clearPhases();r.pathLen=0;r.waitT=0;r.noProgressT=0;r.runOrder=!!o.run;r.charging=null;r.retreating=false;r.speedCap=Infinity;
-      r.breaking=false;r.breakT=0;r.disengaging=false;
+      r.breaking=false;r.breakT=0;r.disengaging=false;r.walkCharge=false;
       const goalH=Number.isFinite(o.heading)?o.heading:null;
       if(Number.isFinite(o.frontage)&&o.frontage>0&&(o.frontage|0)!==r.requestedFrontage){
         r.centre(tmp);r.requestedFrontage=o.frontage|0;r.squeeze=0;
@@ -720,7 +735,7 @@
         // a charge runs at the charge speed and does not slow down for its end: it hits at speed
         const charging=(!!r.charging||r.breaking)&&!r.retreating,acc=charging?Math.max(r.accel,r.chargeAccel):r.accel;
         // riding into / through the enemy: never faster than the speed the breakthrough has left
-        const vTop=Math.min(r.speedCap,(charging?r.topSpeed():r.runOrder?r.run:r.walk),r.breaking?r.breakV:Infinity)*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
+        const vTop=Math.min(r.speedCap,(charging&&!r.walkCharge?r.topSpeed():(r.runOrder?r.run:r.walk)*fatigueSpeed(r)),r.breaking?r.breakV:Infinity)*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
         let vWant=Math.max(0,Math.min(vTop-Math.abs(r.omega)*halfW,charging?Infinity:Math.sqrt(2*acc*rem)));
         if(!r.retreating&&Math.abs(turn)>Math.PI/3)vWant=Math.min(vWant,.15*r.walk);   // sharp corner: pivot nearly at a halt
         r.v+=clamp(vWant-r.v,-acc*dt,acc*dt);if(r.v<0)r.v=0;
@@ -822,8 +837,10 @@
     function orderCharge(id,target,o={}){
       const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
       const tp=targetPoint(target);if(!tp)return{ok:false,reason:'no-target'};
-      const res=orderMove(id,chargeAim(r,tp),{run:true,mode:o.mode});
-      r.charging=target;r.chargeAimAt=tickCount;
+      // spent (FATIGUE.SPENT): no charge left in it: it walks into contact, without an impact
+      const spent=fatigueLevel(r)>=2;
+      const res=orderMove(id,chargeAim(r,tp),{run:!spent,mode:o.mode});
+      r.charging=target;r.chargeAimAt=tickCount;r.walkCharge=spent;
       r.impactOn.clear();r.inContact=false;   // a new charge order hits again
       if(res.ok)r.state='charging';
       return res;
@@ -849,6 +866,7 @@
     // braced pike front stops it; two cavalry charges meeting head-on each take half the shock and
     // ride through each other (two infantry charges meeting head-on: no impact, as before).
     function chargeImpact(r){
+      if(r.walkCharge)return;   // a spent regiment walked in: no impact (FATIGUE)
       const cav=r.unitClass==='cavalry';
       for(let i=0;i<r.members.length;i++){
         const f=r.foe[i],m=r.members[i];
@@ -1053,7 +1071,7 @@
         r.chargeAimAt=tickCount;
         const aim=chargeAim(r,tp);
         if(!r.phaseCount||!r.pathLen||len2(aim.x-r.path[r.pathLen-1].x,aim.y-r.path[r.pathLen-1].y)>1){
-          const keep=r.charging;orderMove(r.id,aim,{run:true});r.charging=keep;r.state='charging';
+          const keep=r.charging,walk=r.walkCharge;orderMove(r.id,aim,{run:!walk});r.charging=keep;r.walkCharge=walk;r.state='charging';
         }
       }
     }
@@ -1101,7 +1119,7 @@
     const pushable=r=>r.alive>0&&!r.routed&&!r.retreating&&!r.phaseCount&&r.engagedCount>0;
     function strength(r,n){
       const support=1+PUSH.SUPPORT*Math.min(3,Math.max(0,(r.slots.ranks||1)-1));
-      return n*r.quality*(r.unitClass==='cavalry'?PUSH.CAV_MASS:1)*(.5+.5*r.morale)*support*(1-.5*r.flankShare)*(r.disorderT>0?1-BREAK.DISORDER_PUSH:1);
+      return n*r.quality*(r.unitClass==='cavalry'?PUSH.CAV_MASS:1)*(.5+.5*r.morale)*support*(1-.5*r.flankShare)*(r.disorderT>0?1-BREAK.DISORDER_PUSH:1)*(fatigueLevel(r)>=1?FATIGUE.WEARY_PUSH:1);
     }
     // Pairs in contact and their smoothed balance (bal > 0: the lower-serial regiment `a` wins).
     function updatePressure(dtStep){
@@ -1407,9 +1425,10 @@
       if(r.men0>0)d+=MORALE.DEATH_DRAIN*dead/r.men0;
       if(r.pushBal<0)d+=MORALE.PUSH_DRAIN*-r.pushBal*dt;
       d+=MORALE.FLANK_DRAIN*r.flankShare*dt;
-      if(!(r.energy>0)&&r.engagedCount)d+=FATIGUE.EXHAUSTED_MORALE*FATIGUE.PACE*dt;   // exhausted in combat
+      const fl=fatigueLevel(r);
+      if(fl>=2&&r.engagedCount)d+=FATIGUE.EXHAUSTED_MORALE*FATIGUE.PACE*(fl===3?1:FATIGUE.SPENT_MORALE)*dt;   // spent / exhausted in combat
       r.morale=clamp(r.morale-d,0,1);
-      if(!d&&!r.engagedCount){const cap=moraleCap(r);if(r.morale<cap)r.morale=Math.min(cap,r.morale+MORALE.RECOVER*dt)}
+      if(!d&&!r.engagedCount){const cap=moraleCap(r);if(r.morale<cap)r.morale=Math.min(cap,r.morale+MORALE.RECOVER*(fl>=1?FATIGUE.WEARY_RECOVER:1)*dt)}
     }
     // FATIGUE (Coffee Battles Resources.update), every 5 ticks with the morale.
     function stepEnergy(r,dt){
@@ -1422,7 +1441,7 @@
       }
       const moving=r.v>.05||Math.abs(r.omega)>.02;
       if(moving){
-        const M=r.charging||r.breaking?FATIGUE.CHARGE_MULT[cls]*FATIGUE.CHARGE_FACTOR[cls]:(r.runOrder?r.run/r.walk:1)*FATIGUE.MOVE_FACTOR[cls];
+        const M=(r.charging&&!r.walkCharge)||r.breaking?FATIGUE.CHARGE_MULT[cls]*FATIGUE.CHARGE_FACTOR[cls]:(r.runOrder?r.run/r.walk:1)*FATIGUE.MOVE_FACTOR[cls];
         r.energy=Math.max(0,r.energy-V/FATIGUE.MOVE_DIV*M*dt);
         if(!(r.energy>0)){
           // out of breath: it stops where it is
@@ -1607,7 +1626,7 @@
       owns:u=>!!u&&u.regimentId!=null&&byId.has(u.regimentId),
       state:id=>{const r=get(id);return r?{id:r.id,state:r.state,x:r.ax,y:r.ay,heading:r.h,frontage:r.slots.frontage,ranks:r.slots.ranks,
         width:r.slots.width,depth:r.slots.depth,alive:r.alive,type:r.type,squeeze:r.squeeze,unreachable:r.unreachable,routed:r.routed,
-        morale:r.morale,energy:r.energy,pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,suppressed:r.suppressT>0,chargeWindow:r.chargeT,
+        morale:r.morale,energy:r.energy,fatigue:['fresh','tired','spent','exhausted'][fatigueLevel(r)],pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,suppressed:r.suppressT>0,chargeWindow:r.chargeT,
         breaking:r.breaking,disorder:r.disorderT,brace:r.brace,disengaging:r.disengaging,levy:r.levy,unhorsed:r.unhorsed,swirl:r.swirlT,down:r.members.reduce((c,m)=>c+(m.knockT>0&&r.living(m)?1:0),0),lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
         deadlockBreaks:r.deadlockBreaks,phases:r.phaseCount}:null}
     };

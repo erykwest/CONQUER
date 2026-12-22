@@ -275,6 +275,7 @@
     x.stats.hp=keep.hp;x.defeated=keep.defeated;return false;
   }
   const lancing=u=>!!window.ConquerFormationGame?.lancingOf?.(u);
+  const FATIGUE_SPENT=.25*150;   // ConquerFormation.FATIGUE.SPENT x MAX
   function effectiveCombat(u){
     const v=ensure(u,profileKind(u));
     const rm=regimentMorale(u),morale=rm??v.brain/MAX_B;
@@ -286,7 +287,9 @@
     // fights at 0 (the regiment then loses morale until it breaks, so no melee locks forever).
     const re=window.ConquerFormationGame?.energyOf?.(u);
     if(Number.isFinite(re)&&re<=0)return 0;
-    const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)||downed(u)||entangled(u)?1:0));
+    // spent (a quarter of the energy or less, FATIGUE.SPENT of 150): -1
+    const spent=Number.isFinite(re)&&re<=FATIGUE_SPENT?1:0;
+    const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)||downed(u)||entangled(u)?1:0)-spent);
     if(base===0)return 0;
     return !Number.isFinite(re)&&v.energy<=0?Math.max(1,base-1):base;
   }

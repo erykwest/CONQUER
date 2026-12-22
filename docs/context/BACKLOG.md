@@ -4,7 +4,7 @@
 - [x] Energia per reggimento da Coffee Battles: movimento, carica, mischia, riposo; a 0 niente movimento, niente colpi, morale che cala (D-FATIGUE-261222).
 - [x] Ritmo ×3 (`FATIGUE.PACE`) confermato dal product owner («Keep ×3»).
 - [ ] Mostrare energia e morale del reggimento nel pannello di combattimento.
-- [ ] Valutare effetti graduati prima dello 0 (oggi, come in Coffee Battles, conta solo lo 0) e il riposo della cavalleria voluto dall'IA tra una carica e l'altra.
+- [x] Gradini a 50% (stanco) e 25% (sfinito), e la cavalleria sfinita che riprende fiato prima di ricaricare.
 ## 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi
 
 - [x] Panico delle leve e dei reggimenti scossi prima dell'urto (D-CAV-UNHORSE-261222).

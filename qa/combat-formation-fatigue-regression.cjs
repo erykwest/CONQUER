@@ -62,6 +62,38 @@ test('out of breath it halts and refuses to move; routing it neither tires nor r
   run(e,1);assert.ok(r.energy>0,'standing, it recovers');assert.ok(e.orderMove('I',{x:0,y:0}).ok,'then it may move');
   e.rout('I');r.energy=50;run(e,3);assert.equal(r.energy,50,'routing: no change');
 });
+test('steps: tired marches slower, spent marches slower still and walks in without an impact',()=>{
+  const speed=en=>{const e=F.createEngine({world:makeWorld(),seed:1});const r=spawnRegiment(e,{id:'I',n:20,frontage:5,x:-40,y:0});
+    r.energy=en;e.orderMove('I',{x:40,y:0});let v=0;run(e,5,{onTick:()=>{r.energy=en;v=Math.max(v,r.v)}});return{v,st:e.state('I').fatigue}};
+  const fresh=speed(150),tired=speed(.4*150),spent=speed(.2*150);
+  assert.equal(fresh.st,'fresh');assert.equal(tired.st,'tired');assert.equal(spent.st,'spent');
+  near(tired.v/fresh.v,G.TIRED_SPEED,.03,'tired speed');near(spent.v/fresh.v,G.SPENT_SPEED,.03,'spent speed');
+  const e=F.createEngine({world:makeWorld(),seed:1});
+  const a=spawnRegiment(e,{id:'A',n:20,frontage:5,x:0,y:0,heading:0});const b=spawnRegiment(e,{id:'B',n:20,frontage:5,x:10,y:0,heading:Math.PI,side:'enemy'});
+  a.energy=.2*150;e.orderCharge('A','B');let maxV=0,imp=0;const rules=contact(e);
+  run(e,30,{onTick:()=>{rules();a.energy=Math.min(a.energy,.2*150);maxV=Math.max(maxV,a.v);for(const v of e.events)if(v.type==='impact')imp++}});
+  assert.ok(maxV<=F.CLASSES.infantry.walk*G.SPENT_SPEED+.01,'walks in: '+maxV.toFixed(2));
+  assert.equal(imp,0,'no impact');assert.ok(a.engagedCount>0,'but it fights');assert.ok(b.morale>.95,'the foe is not shaken');
+});
+test('AI: spent cavalry gets its breath back before charging again',()=>{
+  const AI=require(path.join(__dirname,'..','src','combat-formation','formation-ai.js'));
+  const e=F.createEngine({world:makeWorld(),seed:3}),ai=AI.createBattleAI(e,{archerRange:()=>15}),rules=contact(e);
+  const d=spawnRegiment(e,{id:'D',n:30,frontage:10,x:14,y:0,heading:Math.PI,side:'red'});
+  const k=spawnRegiment(e,{id:'K',n:8,frontage:4,x:0,y:0,heading:0,unitClass:'cavalry',side:'blue'});
+  ai.setStance('D','hold');ai.attack('K','D');
+  let breath=false,chargedWhileSpent=false,was=true;
+  for(let t=0;t<Math.round(60/.05);t++){
+    e.tick(.05);rules();
+    if(t===Math.round(8/.05))k.energy=.2*150;   // after the first charge: spent
+    ai.tick(.05);
+    const ph=ai.info('K').phase;if(ph==='breath')breath=true;
+    // a charge started (not one that tired on the way) while spent
+    if(k.charging&&!was&&!k.walkCharge&&k.energy<=G.SPENT*G.MAX)chargedWhileSpent=true;
+    was=!!k.charging;
+  }
+  assert.ok(breath,'it stood off to get its breath back: '+ai.log.map(l=>l.text).join(' | '));
+  assert.ok(!chargedWhileSpent,'never charged spent');
+});
 // rules (VM): a regiment member whose regiment has no energy fights at 0
 const window={};
 const ctx=vm.createContext({window,Math,Number,Object,WeakMap,Map,Set,U:12,soldierHelmetStyle:()=>'cap',performance:{now:()=>0}});
@@ -79,7 +111,8 @@ test('rules: an exhausted regiment lands no blow; with energy it fights normally
     }
     return{toA,toB};
   };
-  const fresh=blows(100),spent=blows(0);
+  const fresh=blows(100),spent=blows(0),weary=blows(30);
+  assert.ok(weary.toB<fresh.toB*.85,'spent (a quarter or less): -1 combat: '+JSON.stringify({weary,fresh}));
   assert.ok(fresh.toB>50,'fresh: '+JSON.stringify(fresh));
   assert.equal(spent.toB,0,'exhausted: no blow lands');assert.ok(spent.toA>fresh.toA,'and he is hit more: '+JSON.stringify(spent));
 });

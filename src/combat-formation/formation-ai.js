@@ -232,8 +232,22 @@
       if(res&&res.ok)say('respinta dalle picche di '+t.id+': torna a riordinarsi',r.id);
       else{a.phase=null;charge(r,a,t)}
     }
+    // fatigue (ConquerFormation.FATIGUE): spent cavalry does not ride in again; it gets its breath
+    // back, standing off, until it is fresh (above TIRED) again
+    const FAT=()=>(W.ConquerFormation||root.ConquerFormation)?.FATIGUE;
+    function recharge(r,a,t){
+      const F=FAT();
+      if(F&&r.energy<=F.SPENT*F.MAX){a.phase='breath';a.rideId=t.id;say('cavalli sfiniti: riprende fiato',r.id);return}
+      charge(r,a,t);
+    }
     function cavalryCycle(r,a){
       if(a.stance==='elusive'||a.stance==='hold'&&a.lockId==null||a.chargeOverride===false)return false;
+      if(a.phase==='breath'){
+        const F=FAT();if(r.engagedCount||!F||r.energy>F.TIRED*F.MAX){a.phase=null}else return true;
+        const t=a.rideId!=null?engine.get(a.rideId):null;a.rideId=null;
+        if(t&&usable(t)&&!t.routed&&t.side!==r.side){say('cavalli riposati: ricarica '+t.id,r.id);charge(r,a,t);return true}
+        return false;
+      }
       if(r.breaking){a.phase='break';a.staticT=0;return true}
       if(a.phase==='retire'){
         if(r.phaseCount)return true;
@@ -245,7 +259,7 @@
       if(a.phase==='regroup'){
         if(time<a.regroupUntil)return true;
         const t=a.rideId!=null?engine.get(a.rideId):null;a.phase=null;a.rideId=null;
-        if(t&&usable(t)&&!t.routed&&t.side!==r.side){say('lance nuove: ricarica '+t.id,r.id);charge(r,a,t);return true}
+        if(t&&usable(t)&&!t.routed&&t.side!==r.side){say('lance nuove: ricarica '+t.id,r.id);recharge(r,a,t);return true}
         return false;
       }
       if(a.repulsedAt!=null){
@@ -256,7 +270,7 @@
       if(a.phase==='ride'){
         if(r.phaseCount)return true;
         const t=a.rideId!=null?engine.get(a.rideId):null;a.phase=null;a.rideId=null;
-        if(t&&usable(t)&&!t.routed&&t.side!==r.side){charge(r,a,t);return true}
+        if(t&&usable(t)&&!t.routed&&t.side!==r.side){recharge(r,a,t);return true}
         return false;
       }
       // rode through and out (the charge is over without a standing melee): round for the next one
