@@ -10,7 +10,7 @@ const path=require('node:path'),fs=require('node:fs'),vm=require('node:vm');
 const {F,makeWorld,spawnRegiment,run,harness,assert,near}=require('./combat-formation-fixture.cjs');
 const AI=require(path.join(__dirname,'..','src','combat-formation','formation-ai.js'));
 const {test,done}=harness('combat-formation-breakthrough');
-const B=F.BREAK,C=F.CHARGE;
+const B=F.BREAK,C=F.CHARGE,W=F.FORM.block.WEAR;
 
 // rules stand-in: contact under 0.75 U marks `engaged` (no damage), as ConquerCombatRules at 10 Hz
 function contact(e,gap=.75){
@@ -112,7 +112,7 @@ test('two cavalry charges meeting head-on: half the shock each, they ride throug
   const res=play(e,8);
   const im=res.of('impact');
   assert.equal(im.length,2,JSON.stringify(im));
-  assert.ok(im.every(ev=>ev.clash&&!ev.countered&&Math.abs(ev.loss-C.HIT*C.CAV_SHOCK*.5)<1e-9),JSON.stringify(im));
+  assert.ok(im.every(ev=>ev.clash&&!ev.countered&&Math.abs(ev.loss-C.HIT*C.CAV_SHOCK*.5*W)<1e-9),JSON.stringify(im));
   assert.equal(res.of('through').length,2,'both out the other side');
   assert.ok(meanX(a)>11&&meanX(b)<5,'passed: A at '+meanX(a).toFixed(1)+', B at '+meanX(b).toFixed(1));
   assert.ok(a.state!=='engaged'&&b.state!=='engaged','no standing melee on the spot');
@@ -191,7 +191,7 @@ test('cavalry vs cavalry, ride-down: the stronger rides through, the weaker is s
   });
   const ia=r.imp('A'),ib=r.imp('B');
   assert.equal(ia?.outcome,'win',JSON.stringify(r.res.of('impact').concat(r.res.of('panic'))));assert.equal(ib?.outcome,'lose',JSON.stringify(ib)||'none');
-  near(ia.loss,C.HIT*C.CAV_SHOCK,1e-9,'the full cavalry shock on the loser');
+  near(ia.loss,C.HIT*C.CAV_SHOCK*W,1e-9,'the full cavalry shock on the loser');
   assert.equal(r.res.of('breakthrough').filter(ev=>ev.id==='B').length,0,'the loser does not ride on');
   assert.equal(r.res.of('through').filter(ev=>ev.id==='A').length,1,'the winner rides through');
   assert.ok(r.res.of('collide').length>=1&&r.res.of('collide').every(ev=>ev.unit.regimentId==='B'&&ev.by.regimentId==='A'),'horses of the loser go down: '+r.res.of('collide').length);
@@ -205,7 +205,7 @@ test('cavalry vs cavalry, stall: both too slow, they lock in a swirling melee, r
   let moved=0,swirl=false;const last=new Map();
   const r=clash((a,b,e)=>{for(const x of [a,b]){x.run=1.4;x.chargeSpeed=1.8}e.orderCharge('A','B');e.orderCharge('B','A')},10);
   assert.equal(r.imp('A')?.outcome,'stall');assert.equal(r.imp('B')?.outcome,'stall');
-  near(r.imp('A').loss,C.HIT*C.CAV_SHOCK*.25,1e-9,'a quarter of the shock');
+  near(r.imp('A').loss,C.HIT*C.CAV_SHOCK*.25*W,1e-9,'a quarter of the shock');
   assert.equal(r.res.of('breakthrough').length,0,'nobody rides through');
   // replay with a watch on the riders while they swirl
   const e=F.createEngine({world:makeWorld(),seed:1});

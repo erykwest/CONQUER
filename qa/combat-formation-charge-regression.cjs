@@ -7,7 +7,7 @@
 const path=require('node:path'),fs=require('node:fs'),vm=require('node:vm');
 const {F,makeWorld,spawnRegiment,run,harness,assert,near}=require('./combat-formation-fixture.cjs');
 const {test,done}=harness('combat-formation-charge');
-const C=F.CHARGE;
+const C=F.CHARGE,W=F.FORM.block.WEAR;   // the regiments hit stand in block: a frontal shock counts WEAR
 
 // rules stand-in: contact under 0.75 U marks `engaged` (no damage), as ConquerCombatRules at 10 Hz
 function contact(e){
@@ -38,9 +38,9 @@ test('cavalry charges infantry in front: half its morale, once, at the cavalry c
   const res=charge(e,'K','D',{seconds:15,until:()=>{seenSuppressed=seenSuppressed||d.suppressT>0;if(afterImpact===null&&d.suppressT>0)afterImpact=d.morale;return false}});
   const h=hit(res.impacts,'K','D');
   assert.equal(h.length,1,'one impact over the whole melee: '+JSON.stringify(res.impacts));
-  assert.equal(h[0].side,'front');near(h[0].loss,C.HIT*C.CAV_SHOCK,1e-9,'loss');
+  assert.equal(h[0].side,'front');near(h[0].loss,C.HIT*C.CAV_SHOCK*W,1e-9,'loss');
   // right after the impact: half its morale (later the riders inside its ranks drain it further)
-  near(afterImpact,1-C.HIT*C.CAV_SHOCK,.02,'morale after the impact');
+  near(afterImpact,1-C.HIT*C.CAV_SHOCK*W,.02,'morale after the impact');
   assert.ok(!d.routed,'half its morale does not break it: '+d.morale.toFixed(3));
   assert.ok(seenSuppressed,'suppressed after the impact');
   assert.ok(d.suppressT===0&&e.get('K').chargeT===0,'the window lasts one second');
@@ -67,8 +67,8 @@ test('infantry in the rear: three quarters of its morale; in front: a quarter',(
   spawnRegiment(e2,{id:'A',n:20,frontage:10,x:0,y:0,heading:0,side:'enemy'});
   const res=charge(e2,'A','D',{seconds:12});
   h=hit(res.impacts,'A','D');
-  assert.equal(h.length,1);assert.equal(h[0].side,'front');near(h[0].loss,.25,1e-9);
-  assert.ok(d2.morale<=.75+1e-9&&d2.morale>.65,'morale '+d2.morale.toFixed(2));
+  assert.equal(h.length,1);assert.equal(h[0].side,'front');near(h[0].loss,.25*W,1e-9);
+  assert.ok(d2.morale<=1-.25*W+1e-9&&d2.morale>.7,'morale '+d2.morale.toFixed(2));
   assert.ok(res.maxV>F.CLASSES.infantry.run,'the infantry charge is faster than its run: '+res.maxV.toFixed(2));
 });
 test('a new charge after breaking contact hits again',()=>{

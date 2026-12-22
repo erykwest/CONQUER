@@ -55,6 +55,11 @@
     // a swirling melee of two cavalries (BREAK.SWIRL_*): the side with less heart breaks off after
     // CAV_SWIRL_S, the other holds on CAV_SWIRL_HOLD times longer
     CAV_SWIRL_S:4,CAV_SWIRL_HOLD:1.6,
+    // the formation fits the moment (decision 22/12/2026 «vantaggi veri alle formazioni»), only for the
+    // armies the AI commands and never over the player's own choice: cavalry in wedge against a
+    // target within WEDGE_U (not a pike front), archers in line, foot in column on a march of
+    // COLUMN_MARCH_U or more with no enemy within COLUMN_FAR_U (back to block within COLUMN_NEAR_U)
+    WEDGE_U:18,WEDGE_OFF_U:23,COLUMN_MARCH_U:10,COLUMN_FAR_U:16,COLUMN_NEAR_U:12,
     LOG:40
   });
   const STANCES=Object.freeze(['hold','defensive','aggressive','elusive']);
@@ -304,11 +309,33 @@
       a.phase='pursuit';
     }
 
+    // ---- formation (CFG.WEDGE_*, COLUMN_*) ------------------------------------------------------
+    const FORM_NAME={wedge:'a cuneo',line:'in linea',column:'in colonna',block:'in blocco'};
+    function formUp(r,a){
+      if(a.formPinned||!a.autoForm&&!doctrine[r.side])return;
+      if(r.engagedCount||r.charging||r.breaking||r.retreating||r.disengaging||r.disorderT>0)return;
+      let want='block';
+      if(r.unitClass==='archer')want='line';
+      else{
+        const f=target(r,a),t=f&&!f.reg.routed?f.reg:null;
+        if(r.unitClass==='cavalry'){
+          if(t&&f.d<(r.type==='wedge'?CFG.WEDGE_OFF_U:CFG.WEDGE_U)&&!(t.brace>=.5))want='wedge';
+        }else if(r.phaseCount&&r.pathLen){
+          const near=nearest(r,enemies(r),o=>!o.routed),end=r.path[r.pathLen-1],left=Math.hypot(end.x-r.ax,end.y-r.ay);
+          if(r.type==='column'?left>2&&(!near||near.d>CFG.COLUMN_NEAR_U):left>CFG.COLUMN_MARCH_U&&(!near||near.d>CFG.COLUMN_FAR_U))want='column';
+        }
+      }
+      if(r.type===want||r.type==='square'||r.type==='loose')return;
+      if(r.type==='block')a.blockFrontage=r.requestedFrontage;   // back in block it takes the same front
+      if(engine.setFormation(r.id,want,want==='block'&&a.blockFrontage?{frontage:Math.min(a.blockFrontage,r.alive)}:{}))say('si dispone '+FORM_NAME[want],r.id);
+    }
+
     // ---- one regiment's decision ----------------------------------------------------------------
     function think(r,a){
       if(r.routed||!usable(r))return;
       // a player's move order runs to its end before the stance takes over again
       if(a.manual){if(r.phaseCount)return;a.manual=false;a.phase='hold'}
+      formUp(r,a);
       if(a.pursuit){const t=engine.get(a.pursuit.id);if(t&&usable(t)){pursue(r,a,t);return}a.pursuit=null}
       if(r.unitClass==='cavalry'&&cavalryCycle(r,a))return;
       if(r.engagedCount&&!r.retreating){a.phase='melee';return}
@@ -461,6 +488,10 @@
         }
         return n;
       },
+      // the player chose this formation: the AI leaves it alone
+      pinForm(list){for(const id of ids(list))rec(engine.get(id)).formPinned=true},
+      // regiments outside a commanded army whose formation the AI may choose (DEV scenarios)
+      autoForm(list,on=true){for(const id of ids(list))rec(engine.get(id)).autoForm=!!on},
       doctrine:()=>({...doctrine}),
       info(id){
         const r=engine.get(id);if(!r)return null;const a=rec(r);

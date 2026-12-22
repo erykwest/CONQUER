@@ -33,7 +33,7 @@
   const CLASSES=Object.freeze({
     infantry:Object.freeze({walk:.8,run:1.15,charge:2,chargeAccel:2.4,accel:1.6,radius:.22,sx:.6,sy:.7,turn:2.2}),
     archer:Object.freeze({walk:.8,run:1.15,charge:2,chargeAccel:2.4,accel:1.6,radius:.22,sx:.75,sy:.8,turn:2.2}),
-    cavalry:Object.freeze({walk:1.5,run:2.2,charge:4.4,chargeAccel:2.2,accel:1.1,radius:.42,sx:1.05,sy:1.6,turn:1.2})
+    cavalry:Object.freeze({walk:1.5,run:2.2,charge:4.4,chargeAccel:2.2,accel:1.1,radius:.42,sx:.9,sy:1.3,turn:1.2})
   });
   // Charge impact (Coffee Battles applyChargeImpact, decision 18/12/2026 «sì, porta la carica di
   // coffee battles con lo shock»; supersedes the 09/12 "no morale shock"). When a charging regiment
@@ -88,6 +88,24 @@
     cavalryFlank:Object.freeze({type:'wedge',depth:6,spacing:1.15})
   });
   const TYPES=Object.freeze(['line','block','column','wedge','square','loose']);
+  // What each formation is good and bad for (decision 22/12/2026 «darei dei vantaggi veri alle
+  // formazioni»). Provisional values.
+  // - block, the neutral one: the wear of its morale (wounds, dead, losing the push) and the shock of
+  //   a charge on its FRONT count WEAR; a flank or rear charge breaks it as before.
+  // - line: two ranks, so every archer shoots (FIRE_RANKS) and more men reach the enemy. Its weakness
+  //   is its shape: ridden through, less push from the ranks behind, slow to turn.
+  // - column: marches PACE faster (not charging); a contact or a charge on its flank counts FLANK.
+  // - wedge, cavalry only: the charge hits HIT harder, rides FRONT_U deeper into a front, throws down
+  //   KNOCK more men and disorders DISORDER longer; it opens the way for the ranks behind, so what
+  //   slows a charge down (the impact, every man met) slows it only DRAG as much. Its own flanks count FLANK, and stopped by pikes
+  //   (they stop a wedge too) its morale pays STOP.
+  // FIRE_RANKS: only the men of the first ranks of a regiment shoot (formation-game.js).
+  const FORM=Object.freeze({
+    block:Object.freeze({WEAR:.75}),line:Object.freeze({}),
+    column:Object.freeze({PACE:1.15,FLANK:1.25}),
+    wedge:Object.freeze({HIT:1.25,FRONT_U:1.4,KNOCK:1.25,DISORDER:1.4,DRAG:.4,FLANK:1.25,STOP:1.25}),
+    FIRE_RANKS:2
+  });
   // One morale per regiment (product decision 16/12/2026, "deve essere per reggimento"): a single
   // value 0..1 per regiment, owned here. Its men keep no morale of their own and never rout alone:
   // settlement-combat-rules.js reads this value for them (ConquerFormationGame.moraleOf). Drained
@@ -286,7 +304,10 @@
   const RP=Regiment.prototype;
   RP.living=function(m){return!!m&&!m.defeated&&!(m.stats&&m.stats.hp<=0)&&!m.detached};
   // the fastest a man of this regiment may move now: the charge speed while charging
-  RP.topSpeed=function(){return(this.charging||this.breaking)&&!this.routed&&!this.retreating?Math.max(this.run,this.chargeSpeed):this.run};
+  RP.topSpeed=function(){return(this.charging||this.breaking)&&!this.routed&&!this.retreating?Math.max(this.run,this.chargeSpeed):this.run*this.pace()};
+  // a formation's trait (FORM), 1 without one; the wedge is a cavalry formation
+  RP.trait=function(k){return this.type==='wedge'&&this.unitClass!=='cavalry'?1:FORM[this.type]?.[k]??1};
+  RP.pace=function(){return this.trait('PACE')};
   // heading trig cached per heading value (slotWorld runs several times per soldier per tick)
   RP.trig=function(){if(this._th!==this.h){this._th=this.h;this._c=Math.cos(this.h);this._s=Math.sin(this.h)}};
   RP.slotWorld=function(k,out){
@@ -702,7 +723,7 @@
         // a charge runs at the charge speed and does not slow down for its end: it hits at speed
         const charging=(!!r.charging||r.breaking)&&!r.retreating,acc=charging?Math.max(r.accel,r.chargeAccel):r.accel;
         // riding into / through the enemy: never faster than the speed the breakthrough has left
-        const vTop=Math.min(r.speedCap,(charging?r.topSpeed():r.runOrder?r.run:r.walk),r.breaking?r.breakV:Infinity)*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
+        const vTop=Math.min(r.speedCap,(charging?r.topSpeed():(r.runOrder?r.run:r.walk)*r.pace()),r.breaking?r.breakV:Infinity)*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
         let vWant=Math.max(0,Math.min(vTop-Math.abs(r.omega)*halfW,charging?Infinity:Math.sqrt(2*acc*rem)));
         if(!r.retreating&&Math.abs(turn)>Math.PI/3)vWant=Math.min(vWant,.15*r.walk);   // sharp corner: pivot nearly at a halt
         r.v+=clamp(vWant-r.v,-acc*dt,acc*dt);if(r.v<0)r.v=0;
@@ -849,7 +870,7 @@
         if(headOn&&!clash){api.events.push({type:'impact',id:r.id,target:d.id,side,loss:0,countered:true,tick:tickCount});return}
         if(cav&&side==='front'&&braceOf(d)>=.5){
           // the pikes stop the charge dead: the shock falls on the riders, the window is the pikes'
-          const counter=CHARGE.HIT*CHARGE.CAV_SHOCK*BREAK.BRACE_COUNTER;
+          const counter=CHARGE.HIT*CHARGE.CAV_SHOCK*BREAK.BRACE_COUNTER*r.trait('STOP');
           r.morale=clamp(r.morale-counter,0,1);r.suppressT=CHARGE.WINDOW_S;
           d.chargeT=CHARGE.WINDOW_S;d.chargeHit.add(r);
           r.breaking=false;r.breakT=0;
@@ -866,14 +887,15 @@
           api.events.push({type:'impact',id:r.id,target:d.id,side,loss:0,cls:r.unitClass,clash:true,outcome,tick:tickCount});
           return;
         }
-        const loss=CHARGE.HIT*CHARGE.SIDE[side]*(cav?CHARGE.CAV_SHOCK:1)*(outcome==='even'?.5:outcome==='stall'?.25:1);
+        const loss=CHARGE.HIT*CHARGE.SIDE[side]*(cav?CHARGE.CAV_SHOCK:1)*(outcome==='even'?.5:outcome==='stall'?.25:1)
+          *r.trait('HIT')*(side==='front'?d.trait('WEAR'):side==='flank'?d.trait('FLANK'):1);
         d.morale=clamp(d.morale-loss,0,1);d.suppressT=CHARGE.WINDOW_S;
         r.chargeT=CHARGE.WINDOW_S;r.chargeHit.add(d);
         if(outcome==='stall'){
           // both too slow to ride through: they lock and swirl
           r.breaking=false;r.breakT=0;r.clearPhases();r.pathLen=0;r.v=0;settleAnchor(r);r.vx.fill(0);r.vy.fill(0);
           r.swirlT=d.swirlT=BREAK.SWIRL_S;r.state='engaged';r.charging=null;   // the charge is spent
-        }else if(cav){d.disorderT=Math.max(d.disorderT,BREAK.DISORDER_S[side]);startBreak(r,d,side,clash)}
+        }else if(cav){d.disorderT=Math.max(d.disorderT,BREAK.DISORDER_S[side]*r.trait('DISORDER'));startBreak(r,d,side,clash)}
         if(outcome==='win')collide(r,d);
         api.events.push({type:'impact',id:r.id,target:d.id,side,loss,cls:r.unitClass,clash,outcome:outcome||undefined,tick:tickCount});
         if(d.morale<=MORALE.ROUT)startRout(d,'morale');   // a broken regiment flees at once (the keep may veto)
@@ -890,7 +912,8 @@
         const t=(d.ax-ds*l-dc*b-r.ax)*fx+(d.ay+dc*l-ds*b-r.ay)*fy;if(t>far)far=t;
       }
       const through=far+r.slots.depth+BREAK.THROUGH_U;
-      let P=side==='front'&&!clash?(d.unitClass==='cavalry'?BREAK.FRONT_U*.5:BREAK.FRONT_U):through;
+      const deep=BREAK.FRONT_U+(r.type==='wedge'&&r.unitClass==='cavalry'?FORM.wedge.FRONT_U:0);
+      let P=side==='front'&&!clash?(d.unitClass==='cavalry'?deep*.5:deep):through;
       if(P>=far)P=through;
       if(r.breaking&&r.pathLen){const e=r.path[r.pathLen-1],left=(e.x-r.ax)*fx+(e.y-r.ay)*fy;if(left>P)P=left}
       let L=0;
@@ -898,7 +921,8 @@
       if(L<.3)return false;   // nowhere to ride: it stops on contact as before
       setPath(r,[{x:r.ax,y:r.ay},{x:r.ax+fx*L,y:r.ay+fy*L}]);
       r.clearPhases();r.pushPhase(PHASE_MARCH,0,0,0,1);
-      r.breakV=r.breaking?r.breakV*BREAK.SLOW[side]:Math.max(r.v,r.walk)*BREAK.SLOW[side];
+      const keep=1-(1-BREAK.SLOW[side])*r.trait('DRAG');
+      r.breakV=(r.breaking?r.breakV:Math.max(r.v,r.walk))*keep;
       if(!r.breaking)r.breakT=BREAK.TIME_S;
       r.breakV=Math.max(BREAK.MIN_V,r.breakV);r.v=Math.min(r.v,r.breakV);
       r.breaking=true;r.breakSide=side;r.breakThrough=P>=through-1e-9;r.state='charging';
@@ -1318,7 +1342,7 @@
         if(s>.3){ux=r.vx[i]/s;uy=r.vy[i]/s}else{if(r._th!==r.h)r.trig();ux=r._c;uy=r._s;s=r.v}
         const px=-uy,py=ux,rx=X[q]+PX[q],ry=Y[q]+PY[q];
         // breaking off (orderDisengage) the horses only shove their way out: nobody goes down
-        const pKnock=r.breaking?BREAK.KNOCK[r.breakSide||'front']*clamp(s/Math.max(1e-6,r.chargeSpeed),0,1):0;
+        const pKnock=r.breaking?BREAK.KNOCK[r.breakSide||'front']*r.trait('KNOCK')*clamp(s/Math.max(1e-6,r.chargeSpeed),0,1):0;
         const cx=Math.floor(rx*inv),cy=Math.floor(ry*inv);
         for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
           const c=hash.key(cx+ox,cy+oy);
@@ -1348,11 +1372,11 @@
               fm.knockT=fm.knockDur=BREAK.DOWN_S[0]+rng()*(BREAK.DOWN_S[1]-BREAK.DOWN_S[0]);
               o.downBy[k]=rider;o.trampleN[k]=1;o.downAny=true;FLAG[j]|=F_DOWN;
               const t=BREAK.THROW_U;PX[j]+=(ux*.6+px*sgn*.8)*t;PY[j]+=(uy*.6+py*sgn*.8)*t;
-              r.breakV*=BREAK.KNOCK_SLOW;
+              r.breakV*=1-(1-BREAK.KNOCK_SLOW)*r.trait('DRAG');
               api.events.push({type:'knock',unit:fm,by:rider,id:r.id,target:o.id,tick:tickCount});
             }else{
               const push=reach-Math.abs(lat)+.04;PX[j]+=px*sgn*push;PY[j]+=py*sgn*push;
-              if(fresh&&r.breaking)r.breakV*=BREAK.SHOVE_SLOW;
+              if(fresh&&r.breaking)r.breakV*=1-(1-BREAK.SHOVE_SLOW)*r.trait('DRAG');
             }
           }
         }
@@ -1387,7 +1411,8 @@
       if(pool>0)d+=MORALE.HP_DRAIN*lostHp/pool;
       if(r.men0>0)d+=MORALE.DEATH_DRAIN*dead/r.men0;
       if(r.pushBal<0)d+=MORALE.PUSH_DRAIN*-r.pushBal*dt;
-      d+=MORALE.FLANK_DRAIN*r.flankShare*dt;
+      d*=r.trait('WEAR');
+      d+=MORALE.FLANK_DRAIN*r.flankShare*r.trait('FLANK')*dt;
       r.morale=clamp(r.morale-d,0,1);
       if(!d&&!r.engagedCount){const cap=moraleCap(r);if(r.morale<cap)r.morale=Math.min(cap,r.morale+MORALE.RECOVER*dt)}
     }
@@ -1574,7 +1599,7 @@
     return api;
   }
 
-  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,MORALE,PUSH,CHARGE,BREAK,HUNGARIAN_MAX,version:1};
+  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,FORM,MORALE,PUSH,CHARGE,BREAK,HUNGARIAN_MAX,version:1};
   if(typeof module!=='undefined'&&module.exports)module.exports=ConquerFormation;
   if(root){root.ConquerFormation=ConquerFormation;if(root.window&&root.window!==root)root.window.ConquerFormation=ConquerFormation}
 })(typeof globalThis!=='undefined'?globalThis:this);

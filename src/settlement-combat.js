@@ -93,8 +93,8 @@
     // are not saved, so a stored flag would leave the man fleeing forever after a load.
     // So are a man's time on the ground under a horse (knockT/knockDur), a knight's drawn sword and
     // being entangled; a knight pulled from the saddle stays on foot (dismounted, profile knightFoot).
-    return {...combat,enemy:combat.enemy.map(({legs,climbing,nextThink,engaged,fleeing,knockT,knockDur,mountedWeapon,entangled,detached,...e})=>e),units:combat.units.map(u=>{
-      const {path,pathIndex,engaged,nextPatrolAt,patrolLoopPosition,patrolBoundaryIndex,patrolPreviousIndex,patrolAnchorIndex,patrolProbeOffset,legs,climbing,stoneClock,fleeing,knockT,knockDur,mountedWeapon,entangled,detached,...stored}=u;
+    return {...combat,enemy:combat.enemy.map(({legs,climbing,nextThink,engaged,fleeing,knockT,knockDur,mountedWeapon,entangled,detached,rearRank,...e})=>e),units:combat.units.map(u=>{
+      const {path,pathIndex,engaged,nextPatrolAt,patrolLoopPosition,patrolBoundaryIndex,patrolPreviousIndex,patrolAnchorIndex,patrolProbeOffset,legs,climbing,stoneClock,fleeing,knockT,knockDur,mountedWeapon,entangled,detached,rearRank,...stored}=u;
       return {...stored,target:u.target&&Number.isFinite(u.target.x)&&Number.isFinite(u.target.y)
         ?{x:u.target.x,y:u.target.y}:null};
     })};
@@ -1321,6 +1321,8 @@
     const out=[];
     for(const u of units){
       if((u.kind!=='archer'&&u.combatKind!=='archer')||!livingUnit(u)||u.routing||u.climbing||u.campState)continue;
+      // in a regiment only the first two ranks shoot (rearRank, formation-game.js); not on the walls
+      if(u.rearRank&&!u.wall)continue;
       let shooter=mobileArcherCache.get(u);
       if(!shooter){shooter={id:u.id,owner:u,clock:0,terrainAt:terrainElevation};mobileArcherCache.set(u,shooter)}
       shooter.x=u.x;shooter.y=u.y;shooter.h=terrainElevation(u)+(u.z||0);shooter.visualZ=shooter.h+.6;
