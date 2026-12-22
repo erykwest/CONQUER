@@ -114,7 +114,7 @@
   // fights at 0 (rules, ConquerFormationGame.energyOf) and, in combat, loses EXHAUSTED_MORALE of its
   // morale per second (Coffee Battles: -1 B a second of 150). PACE speeds every drain and recovery up:
   // a CONQUER battle is decided about three times faster than a Coffee Battles one (CAMPAL·IA, 22/12:
-  // at PACE 1 no regiment ever fell below 70%). Provisional constants.
+  // at PACE 1 no regiment ever fell below 70%; PACE 3 confirmed by the product owner). Provisional constants.
   const FATIGUE=Object.freeze({MAX:150,HP:Object.freeze({infantry:100,archer:100,cavalry:30}),MOVE_DIV:180,REST_DIV:15,
     CHARGE_MULT:Object.freeze({infantry:3,archer:3,cavalry:6}),MOVE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.5}),
     CHARGE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.25}),FRONT_U:Object.freeze({infantry:3,archer:3,cavalry:2}),

@@ -2,7 +2,7 @@
 ## 2026-12-22 — FATIGUE · Fatica per reggimento
 
 - [x] Energia per reggimento da Coffee Battles: movimento, carica, mischia, riposo; a 0 niente movimento, niente colpi, morale che cala (D-FATIGUE-261222).
-- [ ] Confermare il ritmo ×3 (`FATIGUE.PACE`) o tornare a quello di Coffee Battles.
+- [x] Ritmo ×3 (`FATIGUE.PACE`) confermato dal product owner («Keep ×3»).
 - [ ] Mostrare energia e morale del reggimento nel pannello di combattimento.
 - [ ] Valutare effetti graduati prima dello 0 (oggi, come in Coffee Battles, conta solo lo 0) e il riposo della cavalleria voluto dall'IA tra una carica e l'altra.
 ## 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi

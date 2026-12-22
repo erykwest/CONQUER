@@ -9,7 +9,7 @@
   - **combattimento:** consuma 3 al secondo (cavalleria 2) per la quota del fronte a contatto; ×3 nel secondo della propria carica;
   - **riposo:** fermo e fuori dalla mischia recupera V/15 al secondo. In rotta non consuma e non recupera;
   - **a 0:** non si muove (si ferma e rifiuta gli ordini di movimento, la rotta resta possibile), combatte a 0 e, se è in mischia, perde 1/150 di morale al secondo, fino a cedere;
-  - **ritmo:** tutti i consumi e i recuperi vanno 3 volte più veloci che in Coffee Battles, perché in CONQUER le battaglie si decidono circa 3 volte prima. Con il ritmo di Coffee Battles, in CAMPAL·IA nessun reggimento scendeva sotto il 70%. È una scelta dell'agente, da confermare;
+  - **ritmo:** tutti i consumi e i recuperi vanno 3 volte più veloci che in Coffee Battles, perché in CONQUER le battaglie si decidono circa 3 volte prima. Con il ritmo di Coffee Battles, in CAMPAL·IA nessun reggimento scendeva sotto il 70%. Confermato dal product owner il 22/12/2026 («Keep ×3»);
   - la vecchia energia del singolo soldato resta per le unità fuori dai reggimenti.
 - **PROVVISORIO:** tutte le costanti.
 - **CODICE:** `feature/regiment-fatigue`.
