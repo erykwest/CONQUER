@@ -1,4 +1,14 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-21 — CARGO · Peso, ingombro e scala dei mezzi di trasporto
+
+- [x] Peso e ingombro per merce e per mezzo; il limite più stretto decide quanti mezzi (D-CARGO-261221).
+- [x] Scala dei mezzi: a spalla, mulo/i, carretto, carro a buoi; nave piccola e grande. Usata da convogli del Mastio e carrettieri.
+- [x] Mezzi dei viaggiatori per ceto come dati (`travelMeanFor`).
+- [ ] Disegni 2D (e viste dal Blender) di portatore con gerla/sacco, mulo con bisacce e mulattiere, coppia di buoi al giogo, carro telato, viaggiatore L3 a cavallo; registrarli nel Lab e nell'audit.
+- [ ] Usare `speed` dei mezzi nelle ETA dei convogli quando si fisseranno le velocità assolute (D-WORLD-SPEED-261115).
+- [ ] Traffico reale di visitatori, immigrati ed emigranti con il mezzo del loro ceto.
+- [ ] Bilanciare in partita i numeri di peso, ingombro e costi giornalieri.
+
 ## 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria
 
 - [x] Sfondamento con uomini a terra, calpestamento e fronte scompaginato (D-CAV-BREAK-261221).
