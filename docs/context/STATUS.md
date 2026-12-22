@@ -1,4 +1,15 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-22 — CAV-UNHORSE: panico, respinta dalle picche, cavalieri invischiati e disarcionati (`feature/cavalry-unhorse`, PR 362, NON MERGE)
+
+- **Cosa cambia** (D-CAV-UNHORSE-261222): le leve e i reggimenti scossi fuggono prima che la carica di cavalleria arrivi; contro le picche la cavalleria colpisce, torna al trotto verso le proprie linee, si riordina e ricarica; un cavaliere fermo tra due o più fanti combatte peggio, è colpito nelle fessure dell'armatura e può essere tirato giù di sella. Anche un colpo di lancia tra cavallerie può disarcionare. Il disarcionato si rialza e combatte a piedi; il suo cavallo scappa.
+- **Prove:**
+  - `qa/combat-formation-breakthrough-regression.cjs` (18): panico, separazione dal reggimento, ritorno e riordino contro le picche, colpo di lancia che disarciona, cavaliere invischiato; `qa/combat-formation-game-regression.cjs` (12): cavaliere a piedi nel gioco vero, anche nel salvataggio;
+  - Codex: nuova voce «Cavaliere a piedi» (186 pagine);
+  - CARICHE nel browser, 60 s a 2×: leve in rotta per panico prima dell'urto, 7 disarcionati, fino a 8 cavalieri a piedi in campo, picche che respingono le cariche con ritorno e ricarica ogni 15 s circa; nessun errore nella pagina. Screenshot del cavallo senza cavaliere e del cavaliere a piedi.
+- **Cavallo ucciso** (stesso giorno): freccia (10% dei colpi su un cavaliere montato) o picche (20% per cavaliere a contatto nell'urto respinto). Il cavallo crolla con la freccia o la picca spezzata nel petto e il sangue (anche a terra: schizzi, scia, pozza); il cavaliere vola in avanti, atterra di testa e striscia, poi combatte a piedi. Test: `combat-formation-breakthrough` (20). Lab `knightHorseKill2d` (audit: 1 voce nuova, nessuna cambiata). Visto in CARICHE: un cavallo ucciso sulle picche, con la pozza di sangue.
+- **Carica contro carica di cavalleria** (stesso giorno): quattro esiti dal confronto di forza all'urto, cioè cede prima, travolgimento con scontri cavallo contro cavallo, alla pari, mischia vorticosa con i cavalieri che girano attorno agli avversari. Test: `combat-formation-breakthrough` (26). Correzione: urto anche al contatto delle regole e protezione contro le cariche che si attraversano a basso frame rate (verificato con tick fino a 0,25 s). Nel browser, layout GIOSTRE a 2×: alla pari, travolgimento (i 3 del regno fermati e in rotta) e mischia vorticosa (sgancio del più debole dopo circa 4 s), screenshot di travolgimento e mischia. GIOSTRE ora ha anche la quarta coppia (cavalleria del regno scossa, morale 0,3, che fugge prima dell'urto). Prestazioni misurate in GIOSTRE a 1×, due prove: 50–54 FPS prima, 41–42 FPS durante la mischia vorticosa (p95 50 ms, picchi isolati di 333–517 ms quando i cavalieri che girano prendono pose nuove), 56 FPS dopo. L'1 FPS dello screenshot precedente era un artefatto della pausa.
+- **Non verificato:** bilanciamento in partita.
+
 ### 2026-12-21 — CARGO: peso, ingombro e scala dei mezzi di trasporto (`feature/transport-weight-volume`, NON MERGE)
 
 - **Cosa cambia** (decisione D-CARGO-261221):

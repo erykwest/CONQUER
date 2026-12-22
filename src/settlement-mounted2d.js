@@ -14,6 +14,7 @@
   const SKIN='#d99a83',HAND='#e8a58f',STEEL='#9aa3aa',STEEL_DARK='#5d656c',MAIL='#7d858b',LEATHER='#6b4a2e',LEATHER_DARK='#45301f',
     GOLD='#d2ad4b',WOOD='#8a6a40',CLOTH='#5c4a36',HAT='#70777c',OUTLINE='rgba(25,24,22,.88)';
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
   function poly(ctx,pts,fill,stroke,lw){
     ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
     if(fill){ctx.fillStyle=fill;ctx.fill()}
@@ -278,6 +279,51 @@
     body(ctx,{...o,ready:0},false);
     ctx.restore();
   }
+  // Thrown forward over the horse's head when it is killed under him (decision 22/12/2026): the
+  // rider flies head first, lands on his head and shoulders ahead of the horse and slides on.
+  // o.thrown = {f (0..1), land (art units ahead of the seat where he comes to rest)}.
+  function thrownRider(ctx,o){
+    const f=clamp(o.thrown.f,0,1),land=o.thrown.land??220,ground=o.sp.center.y-6;
+    const fly=Math.min(1,f/.6),slide=f<.6?0:ease((f-.6)/.4);
+    // he lands head first and comes to rest with his head on the ground, legs up behind: the seat's
+    // height follows the body's turn so the helm (68 above the seat, 14 round) just meets the ground
+    const rot=2.05*fly-.3*slide,yLand=ground-14+68*Math.cos(rot);
+    const x=SEAT[0]+land*(.8*fly+.2*slide),y=SEAT[1]-70*Math.sin(Math.PI*Math.min(1,fly*1.15))+(yLand-SEAT[1])*fly*fly;
+    // the lance flies ahead and lies on the ground
+    const L=lanceGeometry({...o,attack:0}),lf=fly;
+    ctx.save();ctx.translate(L.grip[0]+lf*(land*.9),L.grip[1]+(ground-4-L.grip[1])*lf*lf);ctx.rotate(Math.atan2(L.dir[1],L.dir[0])*(1-lf));
+    limb(ctx,[[-60,0],[300,0]],WOOD,6,o.lw*.8);poly(ctx,[[322,0],[300,5],[300,-5]],STEEL,OUTLINE,o.lw*.7);ctx.restore();
+    ctx.save();ctx.translate(x,Math.min(y,yLand));ctx.rotate(rot);ctx.translate(-SEAT[0],-SEAT[1]);
+    body(ctx,{...o,ready:0},false);
+    ctx.restore();
+  }
+  // Wounds of a horse killed under its rider (gore, the player's VIOLENZA option): blood running
+  // down its chest and neck, growing as it falls; the arrow or the broken pike that killed it.
+  const BLOOD='#5c0609',BLOOD_DARK='#2e0304',BLOOD_WET='#a3171c';
+  function horseWounds(ctx,o,k,cause){
+    const lw=o.lw;
+    if(cause==='arrow'){   // an arrow in the chest, fletching out
+      line(ctx,[214,118],[178,92],OUTLINE,lw*2.6);line(ctx,[214,118],[178,92],WOOD,lw*1.3);
+      poly(ctx,[[178,92],[170,82],[174,92],[166,90]],'#e8e1cf',OUTLINE,lw*.6);
+    }else if(cause==='pike'){   // a broken pike shaft in the chest
+      line(ctx,[210,124],[254,104],OUTLINE,lw*4.2);line(ctx,[210,124],[254,104],WOOD,lw*2.4);
+      poly(ctx,[[254,104],[262,96],[258,106],[266,104]],WOOD,OUTLINE,lw*.6);
+    }
+    if(!(window.ConquerGore?.enabled?.()??true))return;
+    const g=Math.min(1,.25+k*1.1);
+    ctx.save();ctx.globalAlpha*=.92;
+    // a wound on the chest and one on the neck, each running down
+    for(const [x,y,len,w] of [[208,122,46,11],[196,96,30,8],[214,134,40,7]]){
+      ctx.fillStyle=BLOOD;ctx.beginPath();ctx.ellipse(x,y,w*g,w*.8*g,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=BLOOD;ctx.lineCap='round';ctx.lineWidth=w*.55*g;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-2,y+len*g);ctx.stroke();
+      ctx.fillStyle=BLOOD_DARK;ctx.beginPath();ctx.arc(x,y,w*.35*g,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=BLOOD_WET;ctx.beginPath();ctx.arc(x-w*.3*g,y-w*.3*g,w*.18*g,0,Math.PI*2);ctx.fill();
+    }
+    // down the forelegs, below the caparison's hem
+    ctx.strokeStyle=BLOOD;ctx.lineCap='round';
+    for(const [x,y0,len,w] of [[194,192,44,5],[181,196,34,4],[189,200,26,3]]){ctx.lineWidth=w*g;ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x+1,y0+len*g);ctx.stroke()}
+    ctx.restore();
+  }
   function body(ctx,o,withLance=true){
     if(o.kind==='knight')cloak(ctx,o);
     if(withLance&&o.kind==='knight'){if(o.weapon==='sword')sword(ctx,o);else lance(ctx,o)}
@@ -299,18 +345,39 @@
     const alpha=p.alpha??1;if(alpha<=0)return;
     const state={kind,livery:opts.livery,paint:opts.paint,ready:p.ready||0,attack:p.attack||0,flash:p.flash||0,
       fall:p.fall||0,charge:opts.charge??opts.mode==='run',helmet:opts.helmet||null,shield:opts.shield||null,crest:opts.crest||null,seed:opts.seed||0,
-      weapon:opts.weapon==='sword'?'sword':'lance'};
+      weapon:opts.weapon==='sword'?'sword':'lance',thrown:opts.thrown||null};
     ctx.save();ctx.globalAlpha*=alpha;
-    let unhorsed=null;
-    window.ConquerAnimals.drawAnimal('horse',ctx,x,y,size,{t:opts.t||0,seed:opts.seed||0,coat:opts.coat,
+    let unhorsed=null,thrown=null;
+    // opts.kill (0..1): the horse killed under its rider collapses nose first, then rolls on its
+    // side (the horse's own rig, poseAdd); opts.riderless: no rider in the saddle.
+    const kill=opts.kill!=null?clamp(opts.kill,0,1):null,face=opts.facing>=0?1:-1;
+    let poseAdd=null;
+    if(kill!==null){
+      // nose first about the hind feet, the knees folding; then the whole body sinks onto its folded
+      // legs and its head lies on the ground (what would go under the ground is clipped)
+      const a=ease(Math.min(1,kill/.4)),b=ease(Math.max(0,(kill-.4)/.6)),art=size*1.9/256;
+      poseAdd={bodyPivot:{x:92,y:246},bodyRot:.32*a-.24*b,legs:[.9*b,.8*b,-.7*a-.5*b,-.6*a-.5*b],bend:[1.8*b,1.9*b,-2.2*a,-2.3*a],
+        headRot:.7*a+.35*b,headY:30*a+40*b,headX:8*a+10*b,tail:.4*b};
+      ctx.save();ctx.beginPath();ctx.rect(x-size*4,y-size*4,size*8,size*4+size*.012);ctx.clip();
+      ctx.translate(0,62*b*art);
+    }
+    window.ConquerAnimals.drawAnimal('horse',ctx,x,y,size,{t:opts.t||0,seed:opts.seed||0,coat:opts.coat,poseAdd,
       facing:opts.facing,mode:opts.mode==='idle'?'idle':opts.mode||'idle',from:opts.from==='idle'?'idle':opts.from,blend:opts.blend,
       onBody:(c,info)=>{
         const o={...state,...info};
         if(kind==='knight')caparison(c,o);else blanket(c,o);
         saddle(c,o,kind==='knight');
         if(kind==='knight')crinet(c,o);else bridle(c,o);
-        if(o.fall>0)unhorsed=o;else rider(c,o);
+        if(kill!==null)horseWounds(c,o,kill,opts.killedBy);
+        if(opts.riderless)return;
+        if(o.thrown)thrown=o;else if(o.fall>0)unhorsed=o;else rider(c,o);
       }});
+    if(kill!==null)ctx.restore();
+    if(thrown){
+      const sp=thrown.sp,s=size*(sp.scale||1)/256;
+      ctx.translate(x,y);ctx.scale(thrown.flip*s,s);ctx.translate(-sp.center.x,-sp.center.y);
+      thrownRider(ctx,thrown);
+    }
     if(unhorsed){
       // Same art space as drawAnimal, without the gait's bob and tilt: the ground stays put.
       const sp=unhorsed.sp,s=size*(sp.scale||1)/256;

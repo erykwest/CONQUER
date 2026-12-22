@@ -22,6 +22,9 @@
     infantry:Object.freeze({hp:8,combat:2,armor:1,aim:null,front:1,dmg:1}),
     knight:Object.freeze({hp:20,combat:3,armor:3,aim:null,front:1,dmg:2}),
     captain:Object.freeze({hp:16,combat:3,armor:3,aim:null,front:1,dmg:1}),
+    // A knight pulled from the saddle (decision 22/12/2026) fights on: his hp and armour, a footman's
+    // blow (no horse behind it).
+    knightFoot:Object.freeze({hp:20,combat:3,armor:3,aim:null,front:1,dmg:1}),
     archer:Object.freeze({hp:6,combat:1,armor:0,aim:2,front:1,range:15,dmg:1}),
     // Crossbowman (Coffee Battles 'crossbow'): kind 'archer' to shoot, profile 'crossbow'. Shorter reach
     // than the bow (13 against 15), surer aim (3), a padded jack (armour 1), a slow reload (7 s against
@@ -230,6 +233,47 @@
   // dell'armatura alla carica di cavalleria»): while his regiment rides into the enemy, and the
   // second after its impact, a knight's blows count CHARGE_PIERCE points less of the foe's armour.
   const CHARGE_PIERCE=3;
+  // Entangled (decision 22/12/2026, «rimanere invischiati»; formation-game.js sets u.entangled): a
+  // knight standing in a melee among two or more men on foot fights at -1; their blows count
+  // ENTANGLED_PIERCE points less of his armour (hooks, daggers in the joints), and each exchange in
+  // which they wound him pulls him from the saddle with UNHORSE_P (UNHORSE_P_DEATH if the blow would
+  // have killed him: he lands alive with 1 hp). A lance blow that lands unhorses with LANCE_UNHORSE_P
+  // (half its damage, never fatal).
+  const ENTANGLED_PIERCE=2,UNHORSE_P=.3,UNHORSE_P_DEATH=.5,LANCE_UNHORSE_P=.35;
+  const entangled=u=>!!u&&u.entangled===true&&!u.dismounted;
+  const onFoot=u=>!!u&&u.kind!=='knight'&&u.combatKind!=='knight'||!!u?.dismounted;
+  const unhorse=(u,by,o)=>!!window.ConquerFormationGame?.unhorse?.(u,by,o);
+  // The horse killed under its rider (decision 22/12/2026): an arrow that hits a mounted knight of
+  // a regiment kills his horse with ARROW_HORSE_P, the pikes that throw a charge back kill the horse
+  // of each rider in contact with PIKE_HORSE_P. The rider is thrown ahead and takes HORSE_FALL_DMG
+  // (never fatal), then fights on foot.
+  const ARROW_HORSE_P=.1,PIKE_HORSE_P=.2,HORSE_FALL_DMG=2;
+  const mountedRider=u=>!!u&&u.kind==='knight'&&!u.dismounted&&regimentMorale(u)!=null;
+  function horseKilled(rider,by,cause){
+    if(!mountedRider(rider)||!living(rider)||!unhorse(rider,by,{killed:true,cause}))return false;
+    const v=ensure(rider,profileKind(rider));v.hp=Math.max(1,v.hp-HORSE_FALL_DMG);
+    return true;
+  }
+  const pikeHorse=(rider,pikeman)=>Math.random()<PIKE_HORSE_P&&horseKilled(rider,pikeman,'pike');
+  // Horses meeting head on when one cavalry rides the other down (engine event 'collide', decision
+  // 22/12/2026): the rider goes down with his horse; COLLIDE_KILL_P of the horses die (the rider
+  // thrown ahead), the rest throw him and bolt.
+  const COLLIDE_KILL_P=.5;
+  function collide(winner,rider){
+    if(!mountedRider(rider)||!living(rider))return false;
+    if(Math.random()<COLLIDE_KILL_P)return horseKilled(rider,winner,'collision');
+    return unhorse(rider,winner);
+  }
+  // the exchange left x wounded (or dead) while entangled: maybe pulled from the saddle instead
+  function maybeUnhorse(x,by,hits){
+    if(!hits||!entangled(x))return false;
+    const dead=x.defeated||x.stats.hp<=0;
+    if(Math.random()>=(dead?UNHORSE_P_DEATH:UNHORSE_P))return false;
+    const keep={hp:x.stats.hp,defeated:x.defeated};
+    if(dead){x.stats.hp=1;x.defeated=false}
+    if(unhorse(x,by))return true;
+    x.stats.hp=keep.hp;x.defeated=keep.defeated;return false;
+  }
   const lancing=u=>!!window.ConquerFormationGame?.lancingOf?.(u);
   function effectiveCombat(u){
     const v=ensure(u,profileKind(u));
@@ -238,7 +282,7 @@
     // Exhausted (no energy left) fights worse, but still fights: at 0 both
     // sides of a long melee could no longer hit and stood locked forever.
     // Suppressed (the second after his regiment took a charge impact, or down under a horse): -1.
-    const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)||downed(u)?1:0));
+    const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)||downed(u)||entangled(u)?1:0));
     if(base===0)return 0;
     return v.energy<=0?Math.max(1,base-1):base;
   }
@@ -417,6 +461,7 @@
       const hit=(target.post?postHit():shotHit(shooter,target))&&!(cover&&Math.random()<cover),shot=arrow(shooter,target,hit,profile.trajectory==='flat');
       shooter.onLoose?.(target,hit);
       if(hit&&target.post){target.post.hit?.();continue}
+      if(hit&&mountedRider(target)&&Math.random()<ARROW_HORSE_P&&horseKilled(target,owner||shooter,'arrow'))continue;
       if(hit){
         applyDamage(target,1,owner||shooter);
         window.ConquerCombatAnim?.hurt(target,shot.duration);
@@ -482,6 +527,12 @@
     if(!rider||!living(rider)||!living(victim)||victim.defeated)return 0;
     const v=ensure(victim,profileKind(victim)),ca=effectiveCombat(rider),cb=effectiveCombat(victim),ra=roll(),rb=roll();
     if(!(ca>0&&ra+ca>rb+cb&&(ra+ca-rb-cb>Math.max(0,(v.armor||0)-CHARGE_PIERCE)||ra===6)))return 0;
+    if(!victim.dismounted&&Math.random()<LANCE_UNHORSE_P&&unhorse(victim,rider)){
+      // thrown from the saddle: half the blow, never fatal
+      v.hp=Math.max(1,v.hp-LANCE_DMG/2);
+      window.ConquerCombatAnim?.strike(rider,victim,0);window.ConquerGore?.hit(victim,'melee',rider,0);
+      return LANCE_DMG/2;
+    }
     applyDamage(victim,LANCE_DMG,rider);
     const anim=window.ConquerCombatAnim;anim?.strike(rider,victim,0);anim?.hurt(victim,anim.TIMING?.IMPACT||0);
     window.ConquerGore?.hit(victim,'melee',rider,0);
@@ -494,11 +545,13 @@
     // the second after a charge impact (Coffee Battles): the suppressed side lands nothing, the
     // charger gets CHARGE_EXTRA x frontage further contests of his own
     const sa=chargeSuppressed(a)||downed(a),sb=chargeSuppressed(b)||downed(b);
-    const la=lancing(a),lb=lancing(b);
-    const o=sa||sb||la||lb||chargingAgainst(a,b)||chargingAgainst(b,a)?{canA:!sa,canB:!sb,
+    const la=lancing(a),lb=lancing(b),ea=entangled(a)&&onFoot(b),eb=entangled(b)&&onFoot(a);
+    const o=sa||sb||la||lb||ea||eb||chargingAgainst(a,b)||chargingAgainst(b,a)?{canA:!sa,canB:!sb,
       extraA:chargingAgainst(a,b)?CHARGE_EXTRA*frontage:0,extraB:chargingAgainst(b,a)?CHARGE_EXTRA*frontage:0,
-      pierceA:la?CHARGE_PIERCE:0,pierceB:lb?CHARGE_PIERCE:0}:null;
+      pierceA:(la?CHARGE_PIERCE:0)+(eb?ENTANGLED_PIERCE:0),pierceB:(lb?CHARGE_PIERCE:0)+(ea?ENTANGLED_PIERCE:0)}:null;
     const {hitA,hitB}=meleePair(a,b,frontage,Math.floor(elapsed),o);
+    // a knight entangled among men on foot may be pulled from the saddle by their blows
+    if(ea)maybeUnhorse(a,b,hitA);if(eb)maybeUnhorse(b,a,hitB);
     const anim=window.ConquerCombatAnim,gore=window.ConquerGore;
     // Both sides retain the opposed-dice exchange. Each figure starts its
     // swing with a personal offset and shows the hit at the opposing thrust.
@@ -590,7 +643,7 @@
     for(let i=meleeFlashes.length-1;i>=0;i--)if(elapsed>meleeFlashes[i].at+.65)meleeFlashes.splice(i,1);
     for(let i=stones.length-1;i>=0;i--)if(elapsed>stones[i].start+stones[i].duration+.25)stones.splice(i,1);
   }
-  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,trample,TRAMPLE_DMG,CHARGE_PIERCE,lance,LANCE_DMG,
+  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,trample,TRAMPLE_DMG,CHARGE_PIERCE,lance,LANCE_DMG,horseKilled,pikeHorse,ARROW_HORSE_P,PIKE_HORSE_P,collide,COLLIDE_KILL_P,ENTANGLED_PIERCE,UNHORSE_P,LANCE_UNHORSE_P,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
     get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};
