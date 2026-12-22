@@ -2596,10 +2596,11 @@ function spawnRoad(step){
   return spawnLocalRoad(step);
 }
 // A village whose well cannot be joined to any border (an isolated plateau, a closed basin)
-// still needs one main street: houses are only laid along completed main roads (spawnHouse).
-// The street runs straight through the well along the clearest of four axes, up to
-// VILLAGE_MAIN_STREET_REACH on each side, and stops where a slope, a wood or a building begins.
-// Deleting it is remembered like any main route (deletedMainRoutes).
+// still needs main streets: houses are only laid along completed main roads (spawnHouse).
+// Like the four arterials of a connected village, two straight streets cross at the well: the
+// clearest of four axes and, room permitting, the one at right angles to it (else the next
+// clearest). Each runs up to VILLAGE_MAIN_STREET_REACH on each side and stops where a slope, a
+// wood or a building begins. Deleting them is remembered like any main route (deletedMainRoutes).
 const VILLAGE_MAIN_ROUTE='village-main',VILLAGE_MAIN_STREET_REACH=12;
 function ensureVillageMainStreet(){
   const well=State.structures.find(s=>s.id===State.village.wellId);
@@ -2614,25 +2615,27 @@ function ensureVillageMainStreet(){
     }
     return d>=1?d:0;  // a stub shorter than 1U is left out
   };
-  let best=null;
-  for(let i=0;i<4;i++){
-    const h=base+i*Math.PI/4,f=reach(h),b=reach(h+Math.PI);
-    if(!best||f+b>best.f+best.b+1e-6)best={h,f,b};
-  }
-  if(best.f+best.b<3.4)return 0;  // room for at least two 1.7U segments
-  const at=d=>({x:well.x+Math.cos(best.h)*d,y:well.y+Math.sin(best.h)*d});
-  const line=[...(best.b?[at(-best.b)]:[]),{x:well.x,y:well.y},...(best.f?[at(best.f)]:[])];
-  const pts=subdivideRoadPolyline(line,ROAD_RULES.arterialSegmentMax);
-  let added=0,parent=null;
-  for(let i=0;i<pts.length-1;i++){
-    if(dist(pts[i],pts[i+1])<.16)continue;
-    const road={id:uid(),type:'road',auto:true,roadClass:'arterial-village',routeId:VILLAGE_MAIN_ROUTE,routeSeq:added,
-      a:{...pts[i]},b:{...pts[i+1]},width,appeal:1,parentRoadId:parent,reactive:true};
-    State.structures.push(road);autoPrimaryRoadBridges(road);parent=road.id;added++;
+  // Room for at least two 1.7U segments per street.
+  const axes=[0,1,2,3].map(i=>{const h=base+i*Math.PI/4,f=reach(h),b=reach(h+Math.PI);return{i,h,f,b,len:f+b}}).filter(a=>a.len>=3.4);
+  if(!axes.length)return 0;
+  const first=axes.slice().sort((a,b)=>b.len-a.len||a.i-b.i)[0];
+  const second=axes.find(a=>a.i===(first.i+2)%4)||axes.filter(a=>a!==first).sort((a,b)=>b.len-a.len||a.i-b.i)[0];
+  let added=0;
+  for(const axis of [first,second].filter(Boolean)){
+    const at=d=>({x:well.x+Math.cos(axis.h)*d,y:well.y+Math.sin(axis.h)*d});
+    const line=[...(axis.b?[at(-axis.b)]:[]),{x:well.x,y:well.y},...(axis.f?[at(axis.f)]:[])];
+    const pts=subdivideRoadPolyline(line,ROAD_RULES.arterialSegmentMax);
+    let parent=null;
+    for(let i=0;i<pts.length-1;i++){
+      if(dist(pts[i],pts[i+1])<.16)continue;
+      const road={id:uid(),type:'road',auto:true,roadClass:'arterial-village',routeId:VILLAGE_MAIN_ROUTE,routeSeq:added,
+        a:{...pts[i]},b:{...pts[i+1]},width,appeal:1,parentRoadId:parent,reactive:true};
+      State.structures.push(road);autoPrimaryRoadBridges(road);parent=road.id;added++;
+    }
   }
   if(!added)return 0;
   refreshStaleHouseRoadRefs();invalidateNavigation();
-  window.__conquerAnalytics?.event('VILLAGE_MAIN_STREET',{segments:added,length:+(best.f+best.b).toFixed(2),
+  window.__conquerAnalytics?.event('VILLAGE_MAIN_STREET',{segments:added,streets:second?2:1,length:+(first.len+(second?.len||0)).toFixed(2),
     unreachable:(State.village.roadPlan||[]).filter(r=>r.unreachable).map(r=>r.edge)},'info');
   return added;
 }

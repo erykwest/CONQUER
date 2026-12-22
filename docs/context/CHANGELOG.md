@@ -1,5 +1,12 @@
 # Livello 5 — Diario delle variazioni del contesto
 
+### 2026-12-22 — FOUNDING-STALL · Il villaggio fondato cresce anche se isolato dai confini (`fix/founding-stall`, NON MERGE)
+
+- Su un altopiano chiuso dai pendii il pianificatore delle strade di confine riconosce subito i confini irraggiungibili invece di cercarli per centinaia di giorni; il villaggio riceve due strade maestre proprie e il giocatore l'avviso «Villaggio isolato dai confini».
+- In pianura un percorso già trovato non viene più rifatto da capo quando la mappa cambia durante la pianificazione: la prima casa arriva prima e la barra di stato non resta ferma su «connecting…».
+- Prova: `qa/founding-regression.cjs` e `qa/ui-alerts-regression.mjs` (falliscono su `main`, PASS sul branch).
+- ROADMAP e DECISIONS invariate.
+
 ### 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni (`feature/formation-bonuses`, PR 364)
 
 - D-FORM-TRAITS-261222: cuneo per l'urto, linea per il tiro, blocco per il morale, colonna per la marcia; tirano solo le prime due file; cavalieri più vicini.

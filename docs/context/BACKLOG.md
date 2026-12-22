@@ -1,5 +1,15 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
 
+## 2026-12-22 — FOUNDING-STALL · Villaggio fondato che non cresce
+**FATTO sul branch `fix/founding-stall` (NON MERGE).**
+- [x] Altopiano o conca chiusa: confini irraggiungibili riconosciuti subito, due strade maestre al pozzo, avviso «Villaggio isolato dai confini».
+- [x] Pianificazione delle strade di confine che rifaceva da capo un percorso già trovato a ogni cambio della mappa.
+- [x] Barra di stato a fine pianificazione: N/M strade collegate e isolamento.
+- [ ] Costo della ricerca A* delle strade principali: 7–19 s di CPU per strada in pianura, ~0,6 ms per nodo (euristica octile, memoria del terreno per nodo).
+- [ ] Strade di completamento (`settlement-app-simulation.js`, `completionRoadJob`): stesso annullamento a ogni cambio di navigazione.
+- [ ] Carta di fondazione non applicata e pozzo sempre in cantiere (segnalato il 22/12 da una prova headless come «fondazione prima di `load`»). La causa, trovata il 23/12, è uno script della pagina che non arriva dal server di prova; non è il momento della fondazione. Il blocco con avviso di ricarica è nella PR #371 (`fix/early-founding-charter`, BOOT-SCRIPTS-261223), non in questo branch.
+- [ ] Design: un altopiano isolato resta senza strade verso i confini. Decidere se le rampe o le scalinate debbano portare anche le strade principali.
+
 ## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
 
 - [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).
