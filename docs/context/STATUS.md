@@ -1,4 +1,20 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-22 — CARGO-ART: i mezzi della scala disegnati (`feature/transport-art`, sopra `feature/transport-weight-volume`, NON MERGE)
+
+- **Cosa cambia** (D-CARGO-261221, nel 2D approvato come vuole D-HAULAGE-261106: niente bestie né figure 3D):
+  - **Portatore** (`vehicle:'porter'`): il carrettiere L1 con la **gerla** in spalla (sopra si vedono legna, pietre, una cassetta o un barilotto, secondo la merce; vuota al ritorno) o, per il cibo, un **sacco** su una spalla. Si gira con la strada nelle **8 viste** del popolano (CIVIL-VIEWS): il carico sta dietro, di lato o sopra la schiena.
+  - **Mulo** (nuova specie `mule` da `horse`: più piccolo, orecchie lunghe, muso chiaro, criniera corta) con **basto e bisacce** a righe, cavezza; **uno o due muli in fila** legati e un **mulattiere** a piedi in testa (`vehicles` 1–2 = una sola figura).
+  - **Bue** (nuova specie `ox` da `cow`: corpo più lungo con giogaia, corna a lira, testa avanti): il **carro merci** è tirato da **due buoi sotto il giogo** (trave sui colli, archetti, timone fino al giogo).
+  - **Carro telato** (`coveredWagon`): il carro a buoi con il **telone sui cerchi** (estremità svasate, bocca scura davanti), guidato dal capofamiglia L2; nessun carico a vista.
+  - **Viaggiatore L3 a cavallo** (`ConquerMounted2D` kind `traveller`, dal messaggero): sella con bisaccia su un sottosella semplice, mantello arrotolato, cioppa lunga con bordo, cappello di feltro; niente livrea, niente armi. Solo figura: il traffico dei viaggiatori non c'è ancora.
+  - `ConquerVehicles.KINDS` ha ora `porter`, `mule`, `coveredWagon`; `DRAWN_AS` è vuoto; `paintVehicle` dipinge ogni mezzo uguale per carta WebGL, pittore 2D e Asset Lab. Carrettieri e convogli del Mastio mostrano il mezzo vero.
+- **Viste fuori profilo:** solo carretto e carrozza hanno le viste dal Blender. **Carro a buoi, carro telato e fila di muli restano di profilo** su ogni direzione (il carro merci **perde** le 6 viste, che erano con i cavalli: `KINDS.wagon.views=null`); il viaggiatore resta di profilo come le altre figure senza viste. Il portatore gira già nelle 8 viste del popolano.
+- **Andature invariate:** porter e mule hanno il passo del carretto, il carro telato quello del carro (come quando erano disegnati così); nessun effetto sui tempi dei carrettieri.
+- **Asset Lab:** nuove voci «Portatore con gerla o sacco 2D», «Mulattiere con due muli e bisacce 2D», «Carro a buoi 2D», «Carro telato (famiglie L2) 2D» (Veicoli · Mezzi di trasporto), «Viaggiatore L3 a cavallo 2D» (Popolazione · Viaggiatori), «Mulo 2D» e «Bue 2D» (Fauna); il Lab carica `settlement-vehicles.js`.
+- **Test:** nuovo `qa/vehicles-transport-art-regression.cjs` (8 prove, nella CI *Economy flows*); aggiornati `cargo-scale` (niente più sostituti) e `vehicles` (buoi). Passano anche `haulage`, `road-sign-convoy`, `wagons`, `wagons3d`, `animals`, `animal-views`, `asset-catalog`, `messenger-card`, `urban-livestock`, `l1-carter-market`, `labor-jobs`, `commerce-skeleton`, `convoys-skeleton`, `sea-convoys`, `slopeways`.
+- **Audit del Lab:** le 13 voci toccate (`--ids=…`) e per intero le categorie Fauna (34 render), Veicoli (40), Popolazione (116) e la famiglia Cavalli 2D (6): 0 errori, 0 avvisi, **0 cambiati** (carro, carro con tiro, messaggero, cavaliere e animali invariati). Le 7 voci nuove, riviste nei fogli provini, sono aggiunte a mano a `qa/asset-audit-baseline.json` (la baseline intera è del 24/11 e non è stata rigenerata). **Non eseguito in locale l'audit completo** (le modifiche ai pittori del motore lo richiedono; un quarto da solo supera i 10 minuti): lo fa la CI in 4 job.
+- **Verificato nel browser:** Lab e pagina di gioco (`?assetlab=1&world3d=1`): carte WebGL e pittore 2D di portatore, fila di muli, carro a buoi e carro telato, senza errori in console. **Non verificato:** una partita vera con carrettieri e convogli in movimento.
+
 ### 2026-12-22 — CAV-UNHORSE: panico, respinta dalle picche, cavalieri invischiati e disarcionati (`feature/cavalry-unhorse`, PR 362, NON MERGE)
 
 - **Cosa cambia** (D-CAV-UNHORSE-261222): le leve e i reggimenti scossi fuggono prima che la carica di cavalleria arrivi; contro le picche la cavalleria colpisce, torna al trotto verso le proprie linee, si riordina e ricarica; un cavaliere fermo tra due o più fanti combatte peggio, è colpito nelle fessure dell'armatura e può essere tirato giù di sella. Anche un colpo di lancia tra cavallerie può disarcionare. Il disarcionato si rialza e combatte a piedi; il suo cavallo scappa.
@@ -19,7 +35,7 @@
   - **Carrettieri:** mezzo dalla scala; un carico più grande di un carro a buoi va un carro alla volta, il resto resta in coda. Il libro contabile non cambia.
   - **Viaggiatori per ceto:** `travelMeanFor` (L1 piedi, L2 carro coperto, L3 cavallo, L4 carrozza); solo dati, il traffico non esiste ancora.
 - **Cambi di bilancio voluti:** 100 di lusso servono 2 carri (ingombro 150); il carro a buoi porta 12,5 legni e 40 di cibo. Convogli piccoli via terra vanno a spalla o a mulo.
-- **Disegno:** portatore e mulo non hanno ancora una figura e si vedono come carretto (una sola figura anche per due muli); il carro a buoi ha ancora i cavalli; il carro telato si vedrebbe come carro.
+- **Disegno:** portatore e mulo non hanno ancora una figura e si vedono come carretto (una sola figura anche per due muli); il carro a buoi ha ancora i cavalli; il carro telato si vedrebbe come carro. *Risolto su `feature/transport-art` (voce CARGO-ART sopra).*
 - **Test:** nuovo `qa/cargo-scale-regression.cjs` (12 prove); aggiornate le attese di `commerce-skeleton`, `convoys-skeleton` e `sea-convoys`; passano i 20 script QA che caricano commercio, convogli, carrettieri e veicoli.
 - **Non verificato:** la partita nel browser (pannello del Mastio e carrettieri in movimento).
 

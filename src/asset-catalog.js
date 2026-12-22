@@ -74,8 +74,15 @@
     ['knight8views','Cavaliere a cavallo · 8 viste','Truppe','Cavalli 2D'],['messenger8views','Messaggero a cavallo · 8 viste','Truppe','Cavalli 2D'],
     ['cart8views','Carretto · 8 viste','Veicoli','Carri'],['wagon8views','Carro · 8 viste','Veicoli','Carri'],['coach8views','Carrozza · 8 viste','Veicoli','Carri'],
     ['wagonTeam','Carro con tiro 2D','Veicoli','Carri'],
+    // CARGO (D-CARGO-261221): the means of the scale as the game composes them (ConquerVehicles.paintVehicle):
+    // porter, pack mules, ox wagon, covered wagon; the L3 traveller on horseback.
+    ['transport:porter','Portatore con gerla o sacco 2D','Veicoli','Mezzi di trasporto'],
+    ['transport:mule','Mulattiere con due muli e bisacce 2D','Veicoli','Mezzi di trasporto'],
+    ['transport:wagon','Carro a buoi 2D','Veicoli','Mezzi di trasporto'],
+    ['transport:coveredWagon','Carro telato (famiglie L2) 2D','Veicoli','Mezzi di trasporto'],
+    ['traveller2d','Viaggiatore L3 a cavallo 2D','Popolazione','Viaggiatori'],
     // The other in-game 2D animals (livestock and wildlife), same painter as the horse.
-    ...[['sheep','Pecora'],['goat','Capra'],['cow','Mucca'],['deer','Cerva'],['stag','Cervo'],['wolf','Lupo'],['boar','Cinghiale'],['bear','Orso']]
+    ...[['sheep','Pecora'],['goat','Capra'],['cow','Mucca'],['mule','Mulo'],['ox','Bue'],['deer','Cerva'],['stag','Cervo'],['wolf','Lupo'],['boar','Cinghiale'],['bear','Orso']]
       .map(([k,name])=>[k+'2d',name+' 2D (passo)','Fauna','Animali 2D']),
     // ANIMAL-VIEWS: the same 2D animals in the eight views (E SE S SW / W NW N NE), at rest.
     ...[['sheep','Pecora'],['goat','Capra'],['cow','Mucca'],['horse','Cavallo'],['deer','Cerva'],['stag','Cervo'],['wolf','Lupo'],['boar','Cinghiale'],['bear','Orso']]
@@ -561,6 +568,36 @@
       // guard (engaged), wind-up (attack -.5) and cut (attack 1), the profile art
       [[0,'guardia'],[-.5,'carica il colpo'],[1,'fendente']].forEach(([attack],i)=>M2.draw(g,w*(.2+.3*i),h*.9,Math.min(w/3,h)*.62,
         {kind:'knight',mode:'idle',t:0,facing:1,coat:'grey',weapon:'sword',pose:{ready:1,attack},livery:{main:'#b32628',alt:'#eac15b'},paint:null}));
+      return;
+    }
+    if(subject==='traveller2d'&&M2?.draw&&A){
+      M2.draw(g,w*.48,h*.9,Math.min(w,h)*.36,{kind:'traveller',mode:'idle',t:0,facing:1,coat:'brown'});return;
+    }
+    if(subject.startsWith('transport:')&&window.ConquerVehicles?.paintVehicle&&window.ConquerWagons&&A){
+      // The game's own composition (team, driver, muleteer or porter), at rest; the villager painter
+      // reads State.view.scale, so the figure unit follows the size as in game (size = scale*5.75).
+      const V=window.ConquerVehicles,W2=window.ConquerWagons,vehicle=subject.slice(10),previous=ctx,oldScale=State.view.scale;
+      const paint=(x,y,size,o)=>{State.view.scale=size/5.75;V.paintVehicle(g,x,y,size,{vehicle,facing:1,moving:false,t:0,distance:0,...o})};
+      try{
+        ctx=g;
+        if(vehicle==='porter'){
+          // Four porters: logs in the gerla (profile), stone (three quarters), a sack of grain, a crate seen from behind.
+          const size=Math.min(w*.2,h*.5);
+          [['E',['logs','logs','logs']],['SE',['stone','stone']],['SW',['sack','sack','sack']],['N',['crate','crate']]]
+            .forEach(([view,cargo],i)=>paint(w*(.125+.25*i),h*.72,size,{view,cargo}));
+        }else if(vehicle==='mule'){
+          const team=[{coat:'brown'},{coat:'grey'}],e=W2.packExtent({team}),size=Math.min(w*.3,h*.55),hu=size*1.9/256;
+          paint(w*.5-(e.x0+e.x1)/2*hu,h*.86,size,{team,cargo:['sack','sack','sack']});
+        }else{
+          const team=[{coat:'grey'},{coat:'white'}],covered=vehicle==='coveredWagon',size=Math.min(w*.19,h*.34);
+          const lay=W2.wagonLayout({chassis:'wagon',team,teamSpecies:'ox'}),K=W2.WAGON_SCALE,hu=size*1.9/256;
+          const mid=((-105*K-14)+lay.front)/2;
+          paint(w*.5-mid*hu,h*.84,size,{team,cargo:covered?[]:['sack','crate','barrel','logs','stone','sack']});
+        }
+      }catch(error){
+        console.warn('Asset Lab transport could not render',vehicle,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
       return;
     }
     if((subject==='knight2d'||subject==='messenger2d')&&M2?.draw&&A){

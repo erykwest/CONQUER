@@ -66,6 +66,8 @@ on:
       - 'src/settlement-road-sign-tests.js'
       - 'src/settlement-vehicles.js'
       - 'src/settlement-wagons.js'
+      - 'src/settlement-animals.js'
+      - 'src/settlement-mounted2d.js'
       - 'qa/*routines*.cjs'
       - 'qa/commerce*.cjs'
       - 'qa/urban-workshops*.cjs'
@@ -130,3 +132,4 @@ jobs:
           node qa/road-sign-convoy-regression.cjs
           node qa/diplomacy-regression.cjs
           node qa/vehicles-regression.cjs
+          node qa/vehicles-transport-art-regression.cjs
