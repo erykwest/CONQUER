@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-22 — FATIGUE · Fatica per reggimento
+
+- [x] Energia per reggimento da Coffee Battles: movimento, carica, mischia, riposo; a 0 niente movimento, niente colpi, morale che cala (D-FATIGUE-261222).
+- [ ] Confermare il ritmo ×3 (`FATIGUE.PACE`) o tornare a quello di Coffee Battles.
+- [ ] Mostrare energia e morale del reggimento nel pannello di combattimento.
+- [ ] Valutare effetti graduati prima dello 0 (oggi, come in Coffee Battles, conta solo lo 0) e il riposo della cavalleria voluto dall'IA tra una carica e l'altra.
 ## 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi
 
 - [x] Panico delle leve e dei reggimenti scossi prima dell'urto (D-CAV-UNHORSE-261222).

@@ -104,6 +104,21 @@
     ROUT:.12,          // at or below: the whole regiment routs
     RALLY:.4           // morale after a rally
   });
+  // Fatigue (Coffee Battles Resources, decision 22/12/2026 «su coffebattles è un po più strutturata e
+  // inficia movimento efficacia in combat e morale»): one energy per regiment, 0..MAX. V is the
+  // regiment's health on the Coffee Battles scale (HP x share of its hp left). Moving drains V/MOVE_DIV
+  // x M per second (M: 1 marching, the run over the walk running, CHARGE_MULT charging; x MOVE_FACTOR /
+  // CHARGE_FACTOR, cavalry 0.5 / 0.25); fighting drains FRONT_U x the share of its front in contact per
+  // second (x3 in its charge window); standing still out of combat it recovers V/REST_DIV per second.
+  // Routing it neither tires nor recovers. At 0 it cannot move (it halts and refuses movement orders),
+  // fights at 0 (rules, ConquerFormationGame.energyOf) and, in combat, loses EXHAUSTED_MORALE of its
+  // morale per second (Coffee Battles: -1 B a second of 150). PACE speeds every drain and recovery up:
+  // a CONQUER battle is decided about three times faster than a Coffee Battles one (CAMPAL·IA, 22/12:
+  // at PACE 1 no regiment ever fell below 70%). Provisional constants.
+  const FATIGUE=Object.freeze({MAX:150,HP:Object.freeze({infantry:100,archer:100,cavalry:30}),MOVE_DIV:180,REST_DIV:15,
+    CHARGE_MULT:Object.freeze({infantry:3,archer:3,cavalry:6}),MOVE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.5}),
+    CHARGE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.25}),FRONT_U:Object.freeze({infantry:3,archer:3,cavalry:2}),
+    CHARGE_RATE:3,EXHAUSTED_MORALE:1/150,PACE:3});
   // Push of the line: two regiments in contact shove along the line joining their centres; the
   // stronger advances, the weaker gives ground facing the enemy, each pair at its own pace (the
   // line bends). Pressure: half the strength balance (men in contact x quality x mass x morale x
@@ -273,6 +288,7 @@
     this.path=[];this.pathLen=0;this.pathIndex=1;this.trailLen=0;this.goalH=null;this.runOrder=false;
     this.state='idle';this.routed=false;this.routT=0;this.fleeDir=null;
     // regiment morale and push bookkeeping (MORALE, PUSH)
+    this.energy=FATIGUE.MAX;this.hpShare=1;
     this.morale=1;this.men0=this.alive;this.livingCount=this.alive;this.hpLast=null;this.aliveLast=this.alive;this.mAcc=0;
     this.lossEMA=0;this.quality=1;this.pushBal=0;this.pushSpeed=0;this.pdx=0;this.pdy=0;this.flankShare=0;
     this.cnt=new Map();this.contactN=0;this.flankN=0;
@@ -485,6 +501,7 @@
     // o.mode: 'rotate' (default turn on the centre), 'wheel' (pivot flank), 'backstep'.
     function orderMove(id,target,o={}){
       const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
+      if(!(r.energy>0))return{ok:false,reason:'exhausted'};   // FATIGUE: no energy, no movement
       r.unreachable=false;r.clearPhases();r.pathLen=0;r.waitT=0;r.noProgressT=0;r.runOrder=!!o.run;r.charging=null;r.retreating=false;r.speedCap=Infinity;
       r.breaking=false;r.breakT=0;r.disengaging=false;
       const goalH=Number.isFinite(o.heading)?o.heading:null;
@@ -599,6 +616,7 @@
     // the last point. Turns first like orderMove (about-face past 135 degrees).
     function orderRide(id,points,o={}){
       const r=get(id);if(!r||r.routed||!r.alive||!points||!points.length)return{ok:false,reason:'no-regiment'};
+      if(!(r.energy>0))return{ok:false,reason:'exhausted'};
       const p=[{x:r.ax,y:r.ay}],clear=Math.max(r.radius,r.sx*.5);
       for(const q of points){
         const a=p[p.length-1];if(len2(q.x-a.x,q.y-a.y)<.05)continue;
@@ -1378,6 +1396,7 @@
         if(st){hp+=Math.max(0,st.hp||0);if(Number.isFinite(st.combat)){q+=st.combat+(st.armor||0);qn++}}
       }
       r.livingCount=c;r.quality=qn?q/qn/3:1;   // infantry (combat 2 + armour 1) = 1
+      r.hpShare=pool>0?hp/pool:c?1:0;
       if(r.hpLast==null){r.hpLast=hp;r.aliveLast=c}
       const lostHp=Math.max(0,r.hpLast-hp),dead=Math.max(0,r.aliveLast-c);
       r.hpLast=hp;r.aliveLast=c;
@@ -1388,8 +1407,29 @@
       if(r.men0>0)d+=MORALE.DEATH_DRAIN*dead/r.men0;
       if(r.pushBal<0)d+=MORALE.PUSH_DRAIN*-r.pushBal*dt;
       d+=MORALE.FLANK_DRAIN*r.flankShare*dt;
+      if(!(r.energy>0)&&r.engagedCount)d+=FATIGUE.EXHAUSTED_MORALE*FATIGUE.PACE*dt;   // exhausted in combat
       r.morale=clamp(r.morale-d,0,1);
       if(!d&&!r.engagedCount){const cap=moraleCap(r);if(r.morale<cap)r.morale=Math.min(cap,r.morale+MORALE.RECOVER*dt)}
+    }
+    // FATIGUE (Coffee Battles Resources.update), every 5 ticks with the morale.
+    function stepEnergy(r,dt){
+      if(r.routed||!(dt>0))return;
+      const cls=r.unitClass,V=FATIGUE.HP[cls]*clamp(r.hpShare,0,1);dt*=FATIGUE.PACE;
+      if(r.engagedCount){
+        const share=Math.min(1,r.engagedCount/Math.max(1,r.slots.frontage));
+        r.energy=Math.max(0,r.energy-FATIGUE.FRONT_U[cls]*share*(r.chargeT>0&&r.chargeHit.size?FATIGUE.CHARGE_RATE:1)*dt);
+        return;
+      }
+      const moving=r.v>.05||Math.abs(r.omega)>.02;
+      if(moving){
+        const M=r.charging||r.breaking?FATIGUE.CHARGE_MULT[cls]*FATIGUE.CHARGE_FACTOR[cls]:(r.runOrder?r.run/r.walk:1)*FATIGUE.MOVE_FACTOR[cls];
+        r.energy=Math.max(0,r.energy-V/FATIGUE.MOVE_DIV*M*dt);
+        if(!(r.energy>0)){
+          // out of breath: it stops where it is
+          r.energy=0;r.clearPhases();r.pathLen=0;r.v=0;r.omega=0;r.charging=null;r.breaking=false;r.breakT=0;r.disengaging=false;r.retreating=false;
+          r.state='halting';api.events.push({type:'exhausted',id:r.id,tick:tickCount});
+        }
+      }else r.energy=Math.min(FATIGUE.MAX,r.energy+V/FATIGUE.REST_DIV*dt);
     }
     // An outside blow to a regiment's morale (the battle AI: an allied regiment routing nearby).
     function shakeMorale(id,amount){
@@ -1407,7 +1447,7 @@
       if((tickCount+r.serialOffset)%5!==0)return;
       let engaged=0;for(let i=0;i<r.members.length;i++){const m=r.members[i];if(r.living(m)&&m.engaged)engaged++}
       r.engagedCount=engaged;
-      stepMorale(r,r.mAcc);r.mAcc=0;
+      stepMorale(r,r.mAcc);stepEnergy(r,r.mAcc);r.mAcc=0;
       // the regiment routs as one when its morale breaks (its men never rout alone)
       if(!r.routed&&r.livingCount>0&&r.morale<=MORALE.ROUT){startRout(r,'morale');return}
       if(r.routed){
@@ -1567,14 +1607,14 @@
       owns:u=>!!u&&u.regimentId!=null&&byId.has(u.regimentId),
       state:id=>{const r=get(id);return r?{id:r.id,state:r.state,x:r.ax,y:r.ay,heading:r.h,frontage:r.slots.frontage,ranks:r.slots.ranks,
         width:r.slots.width,depth:r.slots.depth,alive:r.alive,type:r.type,squeeze:r.squeeze,unreachable:r.unreachable,routed:r.routed,
-        morale:r.morale,pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,suppressed:r.suppressT>0,chargeWindow:r.chargeT,
+        morale:r.morale,energy:r.energy,pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,suppressed:r.suppressT>0,chargeWindow:r.chargeT,
         breaking:r.breaking,disorder:r.disorderT,brace:r.brace,disengaging:r.disengaging,levy:r.levy,unhorsed:r.unhorsed,swirl:r.swirlT,down:r.members.reduce((c,m)=>c+(m.knockT>0&&r.living(m)?1:0),0),lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
         deadlockBreaks:r.deadlockBreaks,phases:r.phaseCount}:null}
     };
     return api;
   }
 
-  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,MORALE,PUSH,CHARGE,BREAK,HUNGARIAN_MAX,version:1};
+  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,MORALE,PUSH,CHARGE,BREAK,FATIGUE,HUNGARIAN_MAX,version:1};
   if(typeof module!=='undefined'&&module.exports)module.exports=ConquerFormation;
   if(root){root.ConquerFormation=ConquerFormation;if(root.window&&root.window!==root)root.window.ConquerFormation=ConquerFormation}
 })(typeof globalThis!=='undefined'?globalThis:this);

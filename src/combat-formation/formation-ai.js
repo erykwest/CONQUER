@@ -310,6 +310,8 @@
       // a player's move order runs to its end before the stance takes over again
       if(a.manual){if(r.phaseCount)return;a.manual=false;a.phase='hold'}
       if(a.pursuit){const t=engine.get(a.pursuit.id);if(t&&usable(t)){pursue(r,a,t);return}a.pursuit=null}
+      // out of breath (ConquerFormation.FATIGUE): it cannot move, it stands and recovers
+      if(!(r.energy>0)&&!r.engagedCount){if(a.phase!=='rest')say('esausto, riprende fiato',r.id);a.phase='rest';return}
       if(r.unitClass==='cavalry'&&cavalryCycle(r,a))return;
       if(r.engagedCount&&!r.retreating){a.phase='melee';return}
       // a commander's post (reserve line, fallback, withdraw): march there, then the stance acts

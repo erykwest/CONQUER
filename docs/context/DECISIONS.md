@@ -1,5 +1,19 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-FATIGUE-261222 — Fatica per reggimento, da Coffee Battles (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** alla domanda se esista la fatica nel combattimento, «si su coffebattles è un po più strutturata e inficia movimento efficacia in combat e morale».
+- **CONTRATTO** (`formation-core.js`, `ConquerFormation.FATIGUE`; regole in `settlement-combat-rules.js`), da Coffee Battles `Resources.update`:
+  - ogni reggimento ha un'energia da 0 a 150, come il morale. V è la salute del reggimento sulla scala di Coffee Battles: 100 per fanti e arcieri, 30 per la cavalleria, per la quota di punti ferita rimasti;
+  - **movimento:** consuma V/180 × M al secondo. M vale 1 in marcia, corsa/passo in corsa, 3 in carica per i fanti e 6 per la cavalleria. La cavalleria consuma ×0,5 in marcia e ×0,25 in carica;
+  - **combattimento:** consuma 3 al secondo (cavalleria 2) per la quota del fronte a contatto; ×3 nel secondo della propria carica;
+  - **riposo:** fermo e fuori dalla mischia recupera V/15 al secondo. In rotta non consuma e non recupera;
+  - **a 0:** non si muove (si ferma e rifiuta gli ordini di movimento, la rotta resta possibile), combatte a 0 e, se è in mischia, perde 1/150 di morale al secondo, fino a cedere;
+  - **ritmo:** tutti i consumi e i recuperi vanno 3 volte più veloci che in Coffee Battles, perché in CONQUER le battaglie si decidono circa 3 volte prima. Con il ritmo di Coffee Battles, in CAMPAL·IA nessun reggimento scendeva sotto il 70%. È una scelta dell'agente, da confermare;
+  - la vecchia energia del singolo soldato resta per le unità fuori dai reggimenti.
+- **PROVVISORIO:** tutte le costanti.
+- **CODICE:** `feature/regiment-fatigue`.
+
 ## D-CAV-UNHORSE-261222 — La carica come nella storia: panico, respinta dalle picche, cavalieri invischiati e disarcionati (22/12/2026)
 
 - **DECISO dal product owner (22/12/2026):** ha incollato una nota storica sui tre esiti della carica di cavalleria pesante («Il nemico cede: sfondamento e inseguimento», «Il nemico resiste: impatto, ritirata e nuova carica», «La trappola: rimanere invischiati»), poi ha chiesto «disarcionamenti? e combattimento a terra?» e infine «forka e coninuiamo», cioè sì alla proposta che li traduceva in regole.

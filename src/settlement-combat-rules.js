@@ -282,9 +282,13 @@
     // Exhausted (no energy left) fights worse, but still fights: at 0 both
     // sides of a long melee could no longer hit and stood locked forever.
     // Suppressed (the second after his regiment took a charge impact, or down under a horse): -1.
+    // A regiment member: his regiment's energy (Coffee Battles fatigue, decision 22/12/2026): at 0 he
+    // fights at 0 (the regiment then loses morale until it breaks, so no melee locks forever).
+    const re=window.ConquerFormationGame?.energyOf?.(u);
+    if(Number.isFinite(re)&&re<=0)return 0;
     const base=Math.max(0,v.combat-(morale<=.5?1:0)-(chargeSuppressed(u)||downed(u)||entangled(u)?1:0));
     if(base===0)return 0;
-    return v.energy<=0?Math.max(1,base-1):base;
+    return !Number.isFinite(re)&&v.energy<=0?Math.max(1,base-1):base;
   }
   function applyDamage(u,hits,source){
     const s=ensure(u,profileKind(u));
