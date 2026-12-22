@@ -206,7 +206,7 @@ export function createWatchers(game, center, { econEveryMs = 10000, now = () => 
     const v = S()?.village, plan = Array.isArray(v?.roadPlan) ? v.roadPlan : [];
     if (!v?.founded || !plan.length || !plan.every(r => r?.unreachable)) return [];
     return [{ key: 'village-isolated', severity: 'warn', category: 'construction', title: 'Villaggio isolato dai confini',
-      detail: 'Il pozzo è circondato da pendii che le strade principali non possono attraversare: nessuna strada arriverà ai confini della mappa. Il villaggio cresce lungo la sua strada maestra.',
+      detail: 'Il pozzo è circondato da pendii che le strade principali non possono attraversare: nessuna strada raggiunge i confini della mappa. Il villaggio cresce lungo le sue strade maestre.',
       resolvedTitle: 'Villaggio collegato ai confini', focusId: v.wellId ?? null }];
   }
 

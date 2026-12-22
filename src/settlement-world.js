@@ -477,14 +477,17 @@ function refreshStaleHouseRoadRefs(){
   }
 }
 function rebuildArterialRoute(...args){return finishRoadWork(rebuildArterialWork(...args))}
-// The planned centreline, leg by leg, with the same width, ignore list and nature rule as the search.
-function* arterialPathStillClearWork(path){
+// The polyline about to be built, leg by leg, with the same width, ignore list and nature rule
+// as the search. Synchronous and spatially indexed, so nothing can be placed between this check
+// and the commit that follows it.
+function arterialPolylineStillClear(points){
   const well=State.structures.find(s=>s.id===State.village.wellId),ignore=well?[well.id]:[];
-  for(let i=0;i+1<path.length;i++)if(!(yield* roadRepairSegmentWork(path[i],path[i+1],.62,ignore,null,true)))return false;
+  const index=buildRoadRepairSpatialIndex(ignore);
+  for(let i=0;i+1<points.length;i++)if(!roadRepairSegmentClear(points[i],points[i+1],.62,ignore,index,true))return false;
   return true;
 }
-// changedSince(): true when the map changed while this route was being planned. The path is
-// then checked again before the commit and dropped only if it is actually blocked.
+// changedSince(): true when the map changed while this route was being planned. The road is
+// then checked again just before the commit and dropped only if it is actually blocked.
 function* rebuildArterialWork(routeId,displaced=[],stillValid=()=>true,changedSince=()=>false){
   const plan=arterialRoutePlan(routeId),path=yield* buildArterialRepairWork(routeId,displaced);
   if(!stillValid()||mainRoadRouteDeleted(routeId))return 0;
@@ -509,8 +512,9 @@ function* rebuildArterialWork(routeId,displaced=[],stillValid=()=>true,changedSi
     yield;
   }
   if(!stillValid()||mainRoadRouteDeleted(routeId))return 0;
-  if(changedSince()&&!(yield* arterialPathStillClearWork(path)))return 0;
-  if(!stillValid()||mainRoadRouteDeleted(routeId))return 0;
+  // No yield from here to the commit: a change seen by changedSince() is either checked now or
+  // happens after the road exists (and then repairs it like any other blocked road).
+  if(changedSince()&&!arterialPolylineStillClear(pts))return 0;
   const oldRoadIds=new Set(routeRoads(routeId).map(r=>r.id));
   State.structures=State.structures.filter(r=>!(r.type==='road'&&r.routeId===routeId)&&!oldRoadIds.has(r.primaryBridgeFor)).concat(prepared);
   for(const road of prepared)if(isPrimaryRoad(road))carveForestGroove(road);
@@ -2193,6 +2197,10 @@ function* borderReachabilityWork(start,edges){
 // A route whose path was blocked by a change made while it was planned is planned again, at most this often.
 const FOUNDING_ROUTE_ATTEMPTS=3;
 let foundingRoadJob=null;
+// The relief the `unreachable` flags were proven on (runtime only: every load plans again).
+// Terraforming and earthworks bump reliefBandRevision (clearReliefBandCache) and may open a way
+// down the slopes, so processVillageGrowth plans the flagged routes again when it moves.
+let borderReachRelief=null;
 function connectBorderMainRoadsInFrames(onDone=()=>{}){
   const village=State.village,well=State.structures.find(s=>s.id===village.wellId);
   const plan=ensureRoadPlan();
@@ -2208,9 +2216,10 @@ function connectBorderMainRoadsInFrames(onDone=()=>{}){
     const fresh=plan.filter(r=>!mainRoadRouteDeleted(r.id)&&!routeRoads(r.id).length);
     for(const r of plan)if(!fresh.includes(r))delete r.unreachable;
     if(fresh.length){
-      const reach=yield* borderReachabilityWork(well,fresh.map(r=>r.edge));
+      const revision=reliefBandRevision,reach=yield* borderReachabilityWork(well,fresh.map(r=>r.edge));
       if(!active())return changed;
       for(const r of fresh){if(reach.has(r.edge))delete r.unreachable;else r.unreachable=true}
+      borderReachRelief={village,revision};
     }
     for(const route of plan){
       if(!active())break;
@@ -2783,6 +2792,12 @@ function processVillageGrowth(){
   const well=State.structures.find(s=>s.id===State.village.wellId);if(!well||underConstruction(well))return 0;
   const analyticsT0=performance.now();
   ensureRoadPlan();
+  // The relief changed since the border routes were proven unreachable: plan them again.
+  if(!planningBorderRoads&&borderReachRelief?.village===State.village&&borderReachRelief.revision!==reliefBandRevision&&
+    State.village.roadPlan.some(r=>r.unreachable)){
+    connectBorderMainRoadsInFrames(()=>{markDirty(true,['ground','base']);renderUI();draw()});
+    return 0;
+  }
   // Preserve queued housing growth until the road builder has at least one
   // completed main street; avoid competing road repairs while it runs.
   if(planningBorderRoads&&!primaryRoadList(true).length)return 0;

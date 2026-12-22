@@ -91,6 +91,14 @@ check('a well on an isolated plateau gives up on the borders at once and still g
  run('State.clock.day=4;processVillageGrowth()');
  assert.ok(run("autoList('house').length")>=1,'houses are laid along the main street');
  assert.equal(run('ensureVillageMainStreet()'),0,'the street is built once');
+ // Terraforming or earthworks change the relief (clearReliefBandCache): the flagged routes are planned again, once.
+ run('clearReliefBandCache();processVillageGrowth()');
+ assert.ok(run('!!foundingRoadJob'),'a relief change plans the unreachable border routes again');
+ ticks=0;while(queue.length&&ticks<300){tick();ticks++}
+ assert.equal(run('foundingRoadJob'),null);
+ assert.equal(run('ensureRoadPlan().every(r=>r.unreachable)'),true,'the same relief keeps them unreachable');
+ run('State.clock.day=7;processVillageGrowth()');
+ assert.equal(run('foundingRoadJob'),null,'no replanning while the relief is unchanged');
 });
 check('clearing the city cancels pending roads without recreating structures',()=>{
  prepare(12345,'plains');confirm();tick();
