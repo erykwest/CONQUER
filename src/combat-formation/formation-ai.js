@@ -76,9 +76,11 @@
       return (m&&R?.rangedProfile?R.rangedProfile(m):R?.PROFILES?.archer)?.range||15;
     });
 
+    // Regiments that shoot and skirmish: foot archers (bows, crossbows, javelins) and horse archers.
+    const shooting=c=>c==='archer'||c==='horseArcher';
     function rec(r){
       let a=recs.get(r.id);
-      if(!a){a={id:r.id,stance:r.unitClass==='archer'?'defensive':'hold',fireAtWill:true,lockId:null,chargeOverride:null,
+      if(!a){a={id:r.id,stance:shooting(r.unitClass)?'defensive':'hold',fireAtWill:true,lockId:null,chargeOverride:null,
         manual:false,pinned:false,wasRouted:false,moraleState:'steady',targetId:null,pursuit:null,phase:null,
         lastAim:null,lastAimT:-1e9,nextThink:(serial++%7)*CFG.THINK_S/7};recs.set(r.id,a)}
       return a;
@@ -380,12 +382,15 @@
       const t=found.reg,d=found.d,cls=r.unitClass;
       const voluntary=st==='steady'||st==='shaken';   // wavering men do not go looking for a fight
       if(t.routed){
-        if((a.stance==='aggressive'||found.locked)&&voluntary&&cls!=='archer'){pursue(r,a,t);return}
+        if((a.stance==='aggressive'||found.locked)&&voluntary&&!shooting(cls)){pursue(r,a,t);return}
         a.targetId=null;halt(r,a);return;
       }
-      if(cls==='archer'){
-        const meleeNear=nearest(r,enemies(r),o=>!o.routed&&o.unitClass!=='archer');
-        if(a.stance!=='hold'&&meleeNear&&meleeNear.d<CFG.ELUSIVE_U){fallBack(r,a,meleeNear.reg);return}
+      if(shooting(cls)){
+        const meleeNear=nearest(r,enemies(r),o=>!o.routed&&!shooting(o.unitClass));
+        // Keep away from melee, but not so far that the weapon never reaches: ELUSIVE_U for bows and
+        // crossbows, about a pace for javelins (range 5, centre to centre).
+        const keep=meleeNear?Math.min(CFG.ELUSIVE_U,Math.max(.8,range(r)-size(r)-size(meleeNear.reg)-1.5)):0;
+        if(a.stance!=='hold'&&meleeNear&&meleeNear.d<keep){fallBack(r,a,meleeNear.reg);return}
         const shoot=nearest(r,enemies(r),o=>!o.routed);
         const inRange=x=>!!x&&Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range(r)-.5;
         const aimAt=found.locked?t:shoot?.reg;

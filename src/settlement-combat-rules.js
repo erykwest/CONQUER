@@ -30,7 +30,14 @@
     // than the bow (13 against 15), surer aim (3), a padded jack (armour 1), a slow reload (7 s against
     // the bow's 3 there: 2 s x 7/3 here) and armorPiercing 1: the bolt counts one point less of the
     // target's armour (never below 0). The bolt flies straight (trajectory 'flat'), the arrow arcs.
-    crossbow:Object.freeze({hp:7,combat:1,armor:1,aim:3,front:1,range:13,dmg:1,reload:14/3,armorPiercing:1,trajectory:'flat'})
+    crossbow:Object.freeze({hp:7,combat:1,armor:1,aim:3,front:1,range:13,dmg:1,reload:14/3,armorPiercing:1,trajectory:'flat'}),
+    // Light troops (Coffee Battles light_infantry / horse_archer, 23/12/2026; AI enemies only for now).
+    // Javelin men: unarmoured skirmishers who also fight hand to hand (combat 2); a javelin flies 5 U,
+    // one every 10/3 s (Coffee Battles 5 s against the bow's 3). Kind 'archer' to throw.
+    javelin:Object.freeze({hp:7,combat:2,armor:0,aim:2,front:1,range:5,dmg:1,reload:10/3}),
+    // Horse archers: light riders, no armour, weak in melee; bow at 10 U, one arrow every 7/3 s
+    // (Coffee Battles 3.5 s). Kind 'archer' to shoot, movement class 'horseArcher' (cavalry speed).
+    horseArcher:Object.freeze({hp:9,combat:1,armor:0,aim:2,front:1,range:10,dmg:1,reload:7/3})
   });
   // Faction IDs are data, not a render-side "enemy = black" conditional.
   // A PVP team can supply its own palette / emblems later.

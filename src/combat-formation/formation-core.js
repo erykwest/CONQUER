@@ -33,7 +33,11 @@
   const CLASSES=Object.freeze({
     infantry:Object.freeze({walk:.8,run:1.15,charge:2,chargeAccel:2.4,accel:1.6,radius:.22,sx:.6,sy:.7,turn:2.2}),
     archer:Object.freeze({walk:.8,run:1.15,charge:2,chargeAccel:2.4,accel:1.6,radius:.22,sx:.75,sy:.8,turn:2.2}),
-    cavalry:Object.freeze({walk:1.5,run:2.2,charge:4.4,chargeAccel:2.2,accel:1.1,radius:.42,sx:.9,sy:1.3,turn:1.2})
+    cavalry:Object.freeze({walk:1.5,run:2.2,charge:4.4,chargeAccel:2.2,accel:1.1,radius:.42,sx:.9,sy:1.3,turn:1.2}),
+    // Horse archers (23/12/2026): ride at cavalry speed (Coffee Battles march x2) but shoot and keep
+    // away like archers; none of the knights' charge, impact, entanglement or unhorsing (those test
+    // unitClass 'cavalry'). Looser order than the knights' wedge.
+    horseArcher:Object.freeze({walk:1.5,run:2.4,charge:4.4,chargeAccel:2.2,accel:1.3,radius:.42,sx:1.3,sy:1.7,turn:1.6})
   });
   // Charge impact (Coffee Battles applyChargeImpact, decision 18/12/2026 «sì, porta la carica di
   // coffee battles con lo shock»; supersedes the 09/12 "no morale shock"). When a charging regiment

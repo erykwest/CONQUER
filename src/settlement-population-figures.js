@@ -1098,6 +1098,24 @@ function drawCrossbowHands(base,bodyW,bodyH,bodyY,scale){
   const c=crossbowGeometry(base,bodyW,bodyH,bodyY,scale),rear=c.at(.12),front=c.at(.62);
   drawFigureHand(rear.x,rear.y,scale);drawFigureHand(front.x+c.nx*.4*scale,front.y+c.ny*.4*scale,scale);
 }
+// Javelin man (LIGHT-TROOPS, 23/12/2026): a small round shield on the left arm (screen left side
+// is the right hand: two javelins held upright, iron heads up), as the outlaw axeman's shield.
+function drawJavelins(base,scale,bodyW,bodyH,bodyY,top,pose=null){
+  const ready=pose?.ready||0,dirX=pose?.dirX??1;
+  drawQuarteredShield(base.x+bodyW*.62+dirX*ready*1.2*scale,bodyY+bodyH*.1,2.6*scale,2.6*scale,{main:'#7a6446',alt:'#9b8460'},'#3b2a1a',scale,false,'round');
+  const hx=base.x-bodyW*.5,hy=bodyY+bodyH*.18;
+  ctx.save();ctx.lineCap='round';
+  for(const [dx,lean] of [[-.5,-.10],[.6,.04]]){
+    const bx=hx+dx*scale,by=hy+2.2*scale,tx=bx+lean*9*scale,ty=top-1.6*scale;
+    ctx.strokeStyle='#8a6a43';ctx.lineWidth=Math.max(.7,.75*scale);
+    ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(tx,ty);ctx.stroke();
+    const ux=(tx-bx)/Math.hypot(tx-bx,ty-by),uy=(ty-by)/Math.hypot(tx-bx,ty-by);
+    ctx.fillStyle='#a9adb0';ctx.strokeStyle='#3d4144';ctx.lineWidth=Math.max(.4,.4*scale);
+    ctx.beginPath();ctx.moveTo(tx+ux*2.2*scale,ty+uy*2.2*scale);ctx.lineTo(tx-uy*.7*scale,ty+ux*.7*scale);ctx.lineTo(tx+uy*.7*scale,ty-ux*.7*scale);ctx.closePath();ctx.fill();ctx.stroke();
+  }
+  ctx.restore();
+  drawFigureHand(hx,hy,scale);
+}
 // The spear hand closes on the shaft at the waist: a point of the shaft drawn from (x,gy) up
 // to (x+scale, tipY) (the shaft leans out from the right hand), at height y in the shaft's own
 // (unrotated) frame. Close to the butt pivot, so a lowered pike keeps the hand by the body.
@@ -1158,6 +1176,8 @@ function drawSoldierFigureUnmasked(p,z,type,id,phase=0,liveryOverride=null,posed
       ctx.lineTo(bx-r*.18,by);
       ctx.lineTo(bx+Math.cos(Math.PI*.55)*r,by+Math.sin(Math.PI*.55)*r);ctx.stroke();
     });
+  }else if(type==='javelinman'){
+    add(0,bodyW*.12,()=>drawJavelins(base,scale,bodyW,bodyH,bodyY,top,null));
   }else if(type==='crossbowman'){
     add(bodyW*.3,bodyW*.18,()=>drawCrossbow(base,bodyW,bodyH,bodyY,scale));
   }else if(type==='axeman'){

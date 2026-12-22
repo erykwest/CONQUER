@@ -254,7 +254,7 @@
     pose.appearance=window.ConquerCombatAppearance?.lookOf(unit);
     // a knight pulled from the saddle: drawn by his falling horse until he lands, then on foot
     if(type==='knight'&&unit?.dismounted){if(anim.unhorsing?.(unit))return'S';anim.drawFigure(p,z,'knight',id,State.clock.day,livery,pose,footView(p,unit,foe));return'S'}
-    if(type==='knight'&&drawMountedKnight(p,id,livery,unit,pose,foe,z))return'S';
+    if((type==='knight'||type==='horseArcher')&&drawMountedKnight(p,id,livery,unit,pose,foe,z))return'S';
     const view=footView(p,unit,foe);
     // The captain commands on foot, drawn as the knight figure.
     if(type==='captain'){anim.drawFigure(p,z,'knight',id,State.clock.day,livery,pose,view);return view}
@@ -307,7 +307,7 @@
     if(State.view.scale*dpr>2*W.cardViewScale()*mag+1e-6)return false;
     const phase=r.mode==='idle'?null:M2.phaseOf(r.t,r.mode);
     const attack=Math.round((pose?.attack||0)*4)/4,ready=pose&&pose.ready>.05?1:0,flash=Math.round(Math.max(0,Math.min(1,pose?.flash||0))*3)/3;
-    let key=['knight',view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
+    let key=[opts.bow?'horseArcher':'knight',view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
       opts.crest,opts.helmet,opts.shield,attack,ready,flash,opts.weapon||''].join('|');
     const tilePose=pose?{...pose,attack,ready,flash,alpha:1,fall:0}:pose,o={...opts,pose:tilePose,view,phase,paint:!!opts.paint};
     // The arms are looked up when the tile is painted: a tile of the 128 px atlas draws them as Canvas
@@ -343,7 +343,9 @@
     const paint=livery?null:window.__conquerHeraldryCanvas?.paint,lookId=unit.lookId||id;
     r.livery=livery;r.lookId=lookId;r.id=id;
     const a=w2sRaw(p,0),b=w2sRaw({x:p.x+Math.cos(r.heading),y:p.y+Math.sin(r.heading)},0);
-    const opts={kind:'knight',facing:b.x>=a.x?1:-1,
+    // A horse archer (profile 'horseArcher') rides the messenger's light art with a bow.
+    const archer=unit.profile==='horseArcher';
+    const opts={kind:archer?'messenger':'knight',bow:archer,facing:b.x>=a.x?1:-1,
       mode:r.mode,from:r.from,blend:r.blend,t:r.t,seed:peasantHash(lookId)%7,coat:HORSE_COATS[peasantHash(lookId)%7%4],
       pose,livery:livery||soldierLivery(id),paint,crest:unit.equipment?.crest||(typeof knightCrestKind==='function'?knightCrestKind(lookId):null),
       // The realm's own knights wear the feudal equipment once one is chosen (until then, and for
@@ -356,7 +358,7 @@
     // come from the same art built in 3D. Short actions (guard, blow, flash, fall) keep the profile.
     // Plan view (TOP-VIEW): World 3D draws the knight from above (stylised horse, rider's circle).
     if(typeof isPlanView==='function'&&isPlanView()&&M2.card&&!(pose&&pose.fall>0)&&
-      M2.card(p,z,id,{kind:'knight',coat:opts.coat,livery:opts.livery,heading:{x:Math.cos(r.heading),y:Math.sin(r.heading)}}))return true;
+      M2.card(p,z,id,{kind:opts.kind,coat:opts.coat,livery:opts.livery,heading:{x:Math.cos(r.heading),y:Math.sin(r.heading)}}))return true;
     const view=M2.viewAt?M2.viewAt(p,{x:Math.cos(r.heading),y:Math.sin(r.heading)}):'E';
     // (the sword exists only in the profile art: a knight with his sword drawn keeps the profile too)
     const action=opts.weapon==='sword'||pose&&(pose.ready>.05||Math.abs(pose.attack||0)>.05||pose.flash>.05||pose.fall>0||(pose.alpha??1)<1);
@@ -502,7 +504,7 @@
     for(const c of worldCharacters){
       if(c.wildlife)continue;
       if(c.type==='captain'&&!plan)continue;
-      if(c.type==='knight'&&!c.unit.dismounted){
+      if((c.type==='knight'||c.type==='horseArcher')&&!c.unit.dismounted){
         // Knights: a World 3D card when it can be one (knightCard; in plan view the horse from above,
         // TOP-VIEW), else the overlay draws them.
         if(!c.unit.defeated){const foe=anim.foeOf(c.unit),pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
@@ -559,7 +561,7 @@
     withRenderContext(g,()=>{
       for(const soldier of characters){
         if(soldier.wildlife){window.ConquerWolves?.draw(g,soldier.p);continue}
-        const view=queuedFigures.has(soldier.id)?soldier.type==='knight'?'S':footView(soldier.p,soldier.unit,anim.foeOf(soldier.unit)):drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
+        const view=queuedFigures.has(soldier.id)?soldier.type==='knight'||soldier.type==='horseArcher'?'S':footView(soldier.p,soldier.unit,anim.foeOf(soldier.unit)):drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
         if(soldier.unit.defeated||soldier.unit.stats?.hp<=0)continue;
         if(soldier.flag)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
           drawSquadStandard(soldier.p,soldier.unit.id,soldier.z+(soldier.type==='knight'?.45:0),view||'S',soldier.livery||null,!!soldier.unit.regimentId,
