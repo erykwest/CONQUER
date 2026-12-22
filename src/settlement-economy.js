@@ -953,6 +953,7 @@
       window.ConquerTreasury?.daily?.(day); // FISCO-01: Saturday tax collection, decrees
       window.ConquerChurch?.daily?.(day); // CHIESA-01: Sunday offerings into the Church treasury
       window.ConquerMigration?.daily?.(day); // D-MIGR-261221: families arrive, leave, move house
+      window.ConquerVisitors?.daily?.(day); // D-VISIT-261221: merchants, pilgrims, guests, travellers, tourists
       const today=dateAt(day),tomorrow=dateAt(day+1);
       if(today.year!==tomorrow.year)window.ConquerChurch?.annual?.(day); // bequests, booked in the closing month
       if(today.month!==tomorrow.month||today.year!==tomorrow.year){monthly(day);window.ConquerChurch?.monthly?.(day);window.ConquerMigration?.monthly?.(day)}
@@ -1048,6 +1049,7 @@
       '<div class="kv"><span>Felicità L1 servi · L2 artigiani · L3 istruiti</span><b>'+['L1','L2','L3'].map(g=>fmt(s.happiness[g])).join(' · ')+'</b></div>'+
       '<div class="kv"><span>Lealtà L4 nobiltà</span><b>'+fmt(s.loyaltyL4)+'</b></div>'+
       (window.ConquerMigration?.panelHtml?.()||'')+
+      (window.ConquerVisitors?.panelHtml?.()||'')+
       '<div class="kv"><span>Food policy · castle food issued</span><b>'+({market:'Market only',full:'Full rations',half:'Half rations'}[s.rationMode])+' · '+fmt(s.castleFoodIssued)+'</b></div>'+
       '<div class="kv"><span>L1 costruttori / pastori / boscaioli / carrettieri / inattivi</span><b>'+jobs.building+' / '+jobs.herding+' / '+jobs.logging+' / '+jobs.carter+' / '+jobs.idle+'</b></div>'+
       (jobs.foodRisk?'<div class="legend">⚠ Food supply at risk · protected herders: '+jobs.protectedHerders+'</div>':'')+

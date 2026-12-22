@@ -1,9 +1,11 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
-## 2026-12-21 — MIGR · Immigrazione, emigrazione e traslochi
+## 2026-12-21 — MIGR · Immigrazione, emigrazione, traslochi e visitatori
 
 - [x] Case vuote; arrivi condizionati per ceto col mezzo del ceto; crescita L1 solo per chi arriva (D-MIGR-261221).
 - [x] Upgrade della casa = trasloco della famiglia + arrivo di una famiglia del ceto nuovo; famiglie senza casa.
 - [x] Partenze L2/L3 per malcontento, bottega senza clienti, pericolo; senza casa che emigrano.
+- [x] **Visitatori (fase 2, D-VISIT-261221):** mercanti il sabato (merci con la scala dei mezzi, pedaggio, locanda, acquisti nelle botteghe), pellegrini a piedi alla chiesa (Ospizio, offerte), ospiti nobili in carrozza al castello (camere nobiliari), viaggiatori di passaggio (una notte in locanda), **turismo degli eventi** (giostre, sagre, feste: gruppi in giornata di ogni ceto).
+- [ ] Oste L3 come gestore della locanda e suo reddito; ospiti nobili come aggancio della diplomazia; i visitatori dentro le scene degli eventi al posto delle comparse.
 - [ ] Criminalità come pericolo, quando CRIME girerà nel gioco; ruoli degli istruiti (SCOL-01 fasi 2–3) come «lavoro» per gli L3.
 - [ ] Dire nell'ispettore della casa perché è vuota e chi sta arrivando.
 - [ ] Bilanciare in partita soglie, settimane e passo.

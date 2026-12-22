@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-21 — VISIT · Visitatori e turismo degli eventi (`feature/migration`, NON MERGE)
+
+Nuova decisione D-VISIT-261221: mercanti, pellegrini, ospiti nobili, viaggiatori di passaggio e turisti delle feste entrano col mezzo del loro ceto, restano e ripartono; pagano pedaggio, locanda, offerte e spese. Profili di dominio Popolazione, Commercio, Economia e Crimine arricchiti con i contratti verificati nel codice. ROADMAP invariata.
+
 ### 2026-12-21 — MIGR · Immigrazione, emigrazione e traslochi (`feature/migration`, NON MERGE)
 
 Nuova decisione D-MIGR-261221: le famiglie arrivano, partono e traslocano col mezzo del loro ceto; le case possono restare vuote; le case L1 crescono solo per chi arriva; l'upgrade di una casa fa traslocare la famiglia e arrivare una famiglia del ceto nuovo. Visitatori e turismo degli eventi restano la fase 2. ROADMAP invariata.

@@ -1,4 +1,12 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-21 — VISIT: mercanti, pellegrini, ospiti nobili, viaggiatori e turismo degli eventi (`feature/migration`, NON MERGE)
+
+- **Cosa cambia** (decisione D-VISIT-261221): cinque tipi di visitatori entrano dal confine col mezzo del loro ceto (o del loro carico, per i mercanti), restano e ripartono. Pedaggio all'arrivo per mercanti e viaggiatori, letti della locanda (4 + 6 per annesso «Guest lodging»), acquisti dei mercanti nelle botteghe con monete forestiere, offerte dei pellegrini alla Chiesa, ospiti nobili nutriti dal castello (+ lealtà L4), spesa dei turisti alle bancarelle nei giorni di festa.
+- **Pannello Economia:** visitatori della settimana per tipo, presenti in paese e in viaggio, entrate da pedaggi, locanda, offerte e feste.
+- **Test:** nuovo `qa/visitors-regression.cjs` (12 prove); `commerce-skeleton` aggiornato (una locanda finita ha 4 letti); tutte le suite che caricano commercio, chiesa, economia, crescita e rendering passano.
+- **Prova nel browser (21–22/12):** villaggio nuovo con mercato, locanda e chiesa: un mercante a dorso di mulo (ancora disegnato come carretto) con un carico di lusso arriva venerdì, dorme in locanda (2 notti, 2 oro), riparte; un pellegrino lascia 0,5 oro; un viaggiatore L2 col carro telato in arrivo. Pedaggio 0: nessuna aliquota fissata. Nessun errore in console.
+- **Nota QA:** `qa/founding-regression.cjs` fallisce a volte anche su `main` `3aa8c738` (fette di pianificazione), indipendente da questo lavoro; `qa/mass-battle-performance.cjs` richiede `playwright`.
+
 ### 2026-12-21 — MIGR: immigrazione, emigrazione e traslochi per ceto (`feature/migration`, NON MERGE)
 
 - **Cosa cambia** (decisione D-MIGR-261221):
