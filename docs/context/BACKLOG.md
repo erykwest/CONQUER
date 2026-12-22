@@ -1,4 +1,12 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi
+
+- [x] Panico delle leve e dei reggimenti scossi prima dell'urto (D-CAV-UNHORSE-261222).
+- [x] Contro le picche: urto, ritorno al trotto, riordino, nuova carica.
+- [x] Cavalieri invischiati (−1, armatura ridotta) e disarcionati; combattimento a piedi; cavallo che scappa.
+- [ ] Cattura per riscatto dei cavalieri a terra (economia, prigionieri).
+- [ ] Bilanciare probabilità di disarcionamento e di panico in partita.
+
 ## 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria
 
 - [x] Sfondamento con uomini a terra, calpestamento e fronte scompaginato (D-CAV-BREAK-261221).

@@ -1,5 +1,19 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-CAV-UNHORSE-261222 — La carica come nella storia: panico, respinta dalle picche, cavalieri invischiati e disarcionati (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** ha incollato una nota storica sui tre esiti della carica di cavalleria pesante («Il nemico cede: sfondamento e inseguimento», «Il nemico resiste: impatto, ritirata e nuova carica», «La trappola: rimanere invischiati»), poi ha chiesto «disarcionamenti? e combattimento a terra?» e infine «forka e coninuiamo», cioè sì alla proposta che li traduceva in regole.
+- **COMPLETA** D-CAV-BREAK-261221. Lo sfondamento resta dove il nemico non regge: fianchi, retro, linee sottili, cavalleria.
+- **CONTRATTO** (`formation-core.js` `BREAK.PANIC_*` / `detach`, `formation-ai.js` `CAV_*`, `formation-game.js`, `settlement-combat-rules.js`):
+  - **Il nemico cede:** una carica di cavalleria lanciata (almeno alla corsa) che arriva entro 4 U da un reggimento a piedi senza picche manda in rotta, prima del contatto, le leve (`levySpear`, `levyArcher`) e chi è già scosso (morale ≤ 0,5). Evento `panic`. Picchieri e truppe salde non cedono. La guarnigione del mastio non va in rotta nemmeno così.
+  - **Il nemico resiste (picche):** dopo l'urto contro un fronte di picche (0,8 s di scambio), la cavalleria non resta in mischia. Si sgancia, torna al trotto 10 U verso le proprie linee (lontano dal nemico, piegando verso il centro del proprio esercito), si riordina 3 s («lance nuove») e ricarica. Il giro attorno al nemico resta solo dopo un attraversamento.
+  - **Invischiati:** un cavaliere fermo in mischia con due o più fanti nemici entro 1 U combatte a −1, e i colpi dei fanti contano 2 punti di armatura in meno. La cavalleria si sgancia da una mischia ferma dopo 1,5 s (prima 3 s), e prima ancora quanti più cavalieri ha perso dalla sella.
+  - **Disarcionamento:** un cavaliere invischiato colpito dai fanti cade di sella con il 30% (50% se il colpo l'avrebbe ucciso: atterra vivo con 1 punto ferita). Un colpo di lancia tra cavallerie che va a segno lo disarciona con il 35%: metà danno, mai mortale. Il cavaliere esce dal reggimento (−0,04 di morale al reggimento, meno di un caduto). Il cavallo scappa senza cavaliere ed esce di scena in 4 s; il cavaliere resta a terra 2,5 s.
+  - **Combattimento a piedi:** si rialza come cavaliere a piedi (figura del cavaliere a piedi, profilo `knightFoot`: 20 punti ferita, combattimento 3, armatura 3, colpo da fante). Va a piedi (0,8 U/s) verso il nemico più vicino entro 5 U, altrimenti verso il reggimento amico più vicino. Non rimonta e non torna in un reggimento di cavalleria. Nei salvataggi resta a piedi (`dismounted`, `profile`); `entangled` e `detached` non si salvano.
+- **PROVVISORIO:** tutte le probabilità e le costanti, da bilanciare in partita.
+- **NON FATTO:** la cattura per riscatto (Azincourt), che toccherebbe economia e prigionieri.
+- **CODICE:** `feature/cavalry-breakthrough` (PR 355).
+
 ## D-CAV-BREAK-261221 — Sfondamento della cavalleria, calpestamento, picchieri, cariche successive (21/12/2026)
 
 - **DECISO dal product owner (21/12/2026):**

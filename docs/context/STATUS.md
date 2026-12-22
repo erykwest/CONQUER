@@ -1,4 +1,13 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-22 — CAV-UNHORSE: panico, respinta dalle picche, cavalieri invischiati e disarcionati (`feature/cavalry-breakthrough`, PR 355, NON MERGE)
+
+- **Cosa cambia** (D-CAV-UNHORSE-261222): le leve e i reggimenti scossi fuggono prima che la carica di cavalleria arrivi; contro le picche la cavalleria colpisce, torna al trotto verso le proprie linee, si riordina e ricarica; un cavaliere fermo tra due o più fanti combatte peggio, è colpito nelle fessure dell'armatura e può essere tirato giù di sella. Anche un colpo di lancia tra cavallerie può disarcionare. Il disarcionato si rialza e combatte a piedi; il suo cavallo scappa.
+- **Prove:**
+  - `qa/combat-formation-breakthrough-regression.cjs` (18): panico, separazione dal reggimento, ritorno e riordino contro le picche, colpo di lancia che disarciona, cavaliere invischiato; `qa/combat-formation-game-regression.cjs` (12): cavaliere a piedi nel gioco vero, anche nel salvataggio;
+  - Codex: nuova voce «Cavaliere a piedi» (186 pagine);
+  - CARICHE nel browser, 60 s a 2×: leve in rotta per panico prima dell'urto, 7 disarcionati, fino a 8 cavalieri a piedi in campo, picche che respingono le cariche con ritorno e ricarica ogni 15 s circa; nessun errore nella pagina. Screenshot del cavallo senza cavaliere e del cavaliere a piedi.
+- **Non verificato:** bilanciamento in partita.
+
 ### 2026-12-21 — CAV-BREAK: sfondamento della cavalleria, calpestamento, picchieri, cariche successive (`feature/cavalry-breakthrough`, MERGE PR #355 il 21/12)
 
 - **Cosa cambia** (decisione D-CAV-BREAK-261221, che supera per la cavalleria l'arresto di colpo e l'annullamento delle cariche frontali di D-CHARGE-261218):

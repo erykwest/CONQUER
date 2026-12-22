@@ -264,7 +264,10 @@
       }
       if(r.engagedCount&&!r.retreating&&!r.phaseCount){
         a.staticT=(a.staticT||0)+CFG.THINK_S;
-        const t=meleeFoe(r);
+        // fighting men outside any regiment (knights fallen from the saddle): ride round the target it
+        // was given, else the nearest enemy regiment
+        let t=meleeFoe(r);
+        if(!t){const f=target(r,a);t=f&&!f.reg.routed?f.reg:null}
         // the more knights it has lost from the saddle, the sooner it gets out
         const limit=CFG.CAV_STATIC_S*Math.max(.3,1-2*(r.unhorsed||0)/Math.max(1,r.men0));
         if(a.staticT>=limit&&t&&effMorale(r)>CFG.WAVERING&&effMorale(t)>CFG.WAVERING){ride(r,a,t,true);return true}
