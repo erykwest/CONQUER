@@ -81,7 +81,8 @@
   // individual Combat Engine unit on the ground.
   function formRegiment(unitIds,o={}){
     const E=ensure();if(!E)return{ok:false,reason:'no-engine'};
-    const units=unitsByIds(unitIds).filter(u=>!u.defeated&&!u.routing&&!u.wall&&!u.climbing&&!u.legs?.length&&!u.campState&&CLASS_BY_KIND[u.kind]&&!E.owns(u));
+    // a knight who lost his horse (dismounted) never rides with a cavalry regiment again
+    const units=unitsByIds(unitIds).filter(u=>!u.defeated&&!u.routing&&!u.wall&&!u.climbing&&!u.legs?.length&&!u.campState&&CLASS_BY_KIND[u.kind]&&!u.dismounted&&!E.owns(u));
     if(!units.length)return{ok:false,reason:'no-eligible-units'};
     const kinds=new Set(units.map(u=>CLASS_BY_KIND[u.kind]));
     if(kinds.size>1)return{ok:false,reason:'mixed-unit-classes'};
@@ -92,20 +93,26 @@
     // pikemen with shields (the 'pikeman' figure: troop role 'infantry') brace against cavalry: a
     // charge on their front stops dead (decision 21/12/2026, ConquerFormation.BREAK)
     const brace=o.brace??(units.every(u=>(W.ConquerCombatAppearance?.typeOf?.(u,null)??(u.troopRole==='infantry'?'pikeman':null))==='pikeman')?1:0);
-    const r=E.addRegiment({...o,id:o.id||('reg-'+(serial++)),members:units,unitClass:[...kinds][0],formation:o.formation||'block',frontage:o.frontage||0,heading:h,side:units[0].faction||'realm',brace});
+    // levies (troop roles levySpear / levyArcher) break before a cavalry charge reaches them (BREAK.PANIC_*)
+    const levy=o.levy??units.every(u=>u.troopRole==='levySpear'||u.troopRole==='levyArcher');
+    const r=E.addRegiment({...o,id:o.id||('reg-'+(serial++)),members:units,unitClass:[...kinds][0],formation:o.formation||'block',frontage:o.frontage||0,heading:h,side:units[0].faction||'realm',brace,levy});
     r.standardBearerId=o.standardBearerId||units[0].id;
     for(const u of units)u.standardBearer=u.id===r.standardBearerId;
     return{ok:true,id:r.id,size:units.length};
   }
   // A man leaving a regiment (disband, regiment dropped, session reset) loses its transient flags.
-  function release(r){for(const m of r.members){m.formationHold=false;m.standardBearer=false;m.formationMoving=false;m.fleeing=false;m.knockT=0;m.knockDur=0;m.mountedWeapon=null}}
+  // (A knight already pulled from the saddle is no longer the regiment's: left as he is.)
+  function release(r){for(const m of r.members){if(m.detached)continue;m.formationHold=false;m.standardBearer=false;m.formationMoving=false;m.fleeing=false;m.knockT=0;m.knockDur=0;m.mountedWeapon=null;m.entangled=false}}
   function disband(id){
     const E=engine;if(!E)return false;
     const r=E.get(id);if(!r)return false;
     release(r);
     return E.removeRegiment(id);
   }
-  function owns(u){return!!engine&&engine.owns(u)}
+  // Knights pulled from the saddle (decision 22/12/2026): this adapter moves them on foot (footStep)
+  // until they die; the Combat Engine leaves them alone as it does regiment members.
+  const foot=new Set();
+  function owns(u){return!!engine&&(engine.owns(u)||foot.has(u))}
   // One morale per regiment (decision 16/12/2026): the morale that stands for a regiment
   // member's own in settlement-combat-rules.js (0..1), or null for a unit outside regiments.
   function regimentOf(u){
@@ -126,18 +133,18 @@
     const rb=regimentOf(b);return!!rb&&ra.chargeHit.has(rb);
   }
   function tick(dt){
-    const E=engine;if(!E||!E.regiments.length)return false;
+    const E=engine;if(!E||!E.regiments.length&&!foot.size)return false;
     ticks++;
     // a member climbing or on a wall stays under the Combat Engine's legs until he is down
     const C=combat(),regs=E.regiments,units=ticks%20===0?(C?.units?.()||[]).concat(C?.enemy?.()||[]):null;
     for(let k=regs.length-1;k>=0;k--){
       const r=regs[k];let alive=false;
-      for(let i=0;i<r.members.length;i++){const m=r.members[i];m.formationHold=!!(m.wall||m.climbing||m.legs?.length);if(!m.defeated)alive=true}
+      for(let i=0;i<r.members.length;i++){const m=r.members[i];if(m.detached)continue;m.formationHold=!!(m.wall||m.climbing||m.legs?.length);if(!m.defeated)alive=true}
       // all dead, or a restored/reset session replaced the unit objects: drop the regiment
       if(!alive||units&&!units.includes(r.members[0])){release(r);E.removeRegiment(r.id)}
     }
     // true only when a soldier actually moved (keeps fog/visibility refresh as before)
-    const moved=E.tick(dt)===true;
+    let moved=E.tick(dt)===true;
     // cavalry breakthrough (BREAK): a man a horse knocks down falls (the pose follows his knockT)
     // and is trampled, as is a man ridden over while he is down: the damage is the rules'
     const R=W.ConquerCombatRules,A=W.ConquerCombatAnim;
@@ -145,24 +152,96 @@
       if(ev.type==='knock'){A?.knock?.(ev.unit,ev.by);R?.trample?.(ev.by,ev.unit)}
       else if(ev.type==='trample')R?.trample?.(ev.by,ev.unit);
       else if(ev.type==='lance')R?.lance?.(ev.by,ev.unit);
+      else if(ev.type==='collide')R?.collide?.(ev.by,ev.unit);
+      // a charge thrown back by pikes: some horses in contact die on the points (the rules decide)
+      else if(ev.type==='impact'&&ev.braced){
+        const r=E.get(ev.id);if(r)for(let i=0;i<r.members.length;i++){const m=r.members[i],f=r.foe[i];
+          if(f&&!m.defeated&&!m.detached&&Math.hypot(f.x-m.x,f.y-m.y)<r.reach+.6)R?.pikeHorse?.(m,f)}
+      }
     }
+    if(foot.size&&footStep(dt))moved=true;
+    if(ticks%4===0)entangle();
     // stances, targets, charges and regiment morale read this tick's rout/rally events
     if(ai)ai.tick(dt);
     if(commander)commander.tick(dt);
     for(const r of E.regiments){
-      let bearer=r.members.find(m=>m.id===r.standardBearerId&&!m.defeated&&!(m.stats&&m.stats.hp<=0));
-      if(!bearer)bearer=r.members.find(m=>!m.defeated&&!(m.stats&&m.stats.hp<=0));
+      let bearer=r.members.find(m=>m.id===r.standardBearerId&&!m.defeated&&!m.detached&&!(m.stats&&m.stats.hp<=0));
+      if(!bearer)bearer=r.members.find(m=>!m.defeated&&!m.detached&&!(m.stats&&m.stats.hp<=0));
       r.standardBearerId=bearer?.id||null;
       // knights standing in a melee have drawn their swords; charging, breaking in or riding off they
       // carry the lance (decision 21/12/2026 «cambio arma ... da lancia a spada quando ferma sul posto»)
       const sword=r.unitClass==='cavalry'&&r.state==='engaged'&&!r.phaseCount&&!r.breaking?'sword':null;
       for(let i=0;i<r.members.length;i++){
+        if(r.members[i].detached)continue;
         if(r.unitClass==='cavalry')r.members[i].mountedWeapon=sword;
         const m=r.members[i];m.standardBearer=m===bearer;
         // a routed regiment's men are fleeing: the rules let pursuers strike them (no return blows)
         m.fleeing=r.routed&&!m.defeated;
         m.formationMoving=!m.defeated&&!m.engaged&&(Math.abs(r.vx[i])+Math.abs(r.vy[i])>.02);
       }
+    }
+    return moved;
+  }
+  // Entangled (decision 22/12/2026, «rimanere invischiati»): a knight of a cavalry regiment standing
+  // in a melee with two or more enemy men on foot within ENTANGLE_U fights at -1, the men on foot
+  // strike through part of his armour and may pull him from the saddle (settlement-combat-rules.js).
+  const ENTANGLE_U=1;
+  function entangle(){
+    for(const r of engine.regiments){
+      if(r.unitClass!=='cavalry')continue;
+      const stuck=r.state==='engaged'&&!r.phaseCount&&!r.breaking&&!r.disengaging&&!r.routed;
+      for(const m of r.members){
+        if(m.detached)continue;
+        let n=0;
+        if(stuck&&m.engaged&&!m.defeated)for(const o of r.cnt.keys()){
+          if(o.unitClass==='cavalry')continue;
+          for(const f of o.members){if(f.defeated||f.detached||f.knockT>0||(f.stats&&f.stats.hp<=0))continue;if((f.x-m.x)**2+(f.y-m.y)**2<=ENTANGLE_U*ENTANGLE_U&&++n>=2)break}
+          if(n>=2)break;
+        }
+        m.entangled=n>=2;
+      }
+    }
+  }
+  // Pull a knight from the saddle (called by the rules): he leaves his regiment (engine.detach), lies
+  // on the ground UNHORSE_DOWN_S, his horse bolts (ConquerCombatAnim.unhorse) and he fights on foot:
+  // profile 'knightFoot', drawn as the knight on foot, moved by footStep. He never mounts again.
+  const UNHORSE_DOWN_S=2.5,FOOT_SPEED=.8,FOOT_ENGAGE_U=5;
+  // o.killed: his horse is killed under him (cause 'arrow' / 'pike'): he is thrown THROW_U ahead.
+  const THROW_U=1.3;
+  function unhorse(u,by=null,o={}){
+    if(!engine||!u||u.dismounted||u.defeated)return false;
+    const r=regimentOf(u);if(!r||r.unitClass!=='cavalry'||!engine.detach(u))return false;
+    const h=Number.isFinite(u.facing)?u.facing:r.h;
+    u.dismounted=true;u.profile='knightFoot';u.mountedWeapon=null;u.entangled=false;u.standardBearer=false;u.fleeing=false;u.formationMoving=false;
+    u.knockT=u.knockDur=UNHORSE_DOWN_S;u.target=null;u.path=null;
+    foot.add(u);
+    const from={x:u.x,y:u.y};
+    if(o.killed){for(let d=THROW_U;d>.2;d-=.3){const nx=u.x+Math.cos(h)*d,ny=u.y+Math.sin(h)*d;if(!world.blocked(nx,ny)){u.x=nx;u.y=ny;break}}}
+    W.ConquerCombatAnim?.unhorse?.(u,by,{heading:h,side:r.side,killed:!!o.killed,cause:o.cause||null,from});
+    return true;
+  }
+  // Knights on foot: on the ground until knockT runs out; then to the nearest foe within
+  // FOOT_ENGAGE_U, else to the nearest friendly regiment, at a footman's pace. In contact (the rules
+  // mark him engaged) he stands and fights.
+  function footStep(dt){
+    let moved=false;const C=combat(),all=(C?.units?.()||[]).concat(C?.enemy?.()||[]);
+    for(const u of [...foot]){
+      if(u.defeated||(u.stats&&u.stats.hp<=0)||!all.includes(u)){foot.delete(u);continue}
+      if(u.knockT>0){u.knockT=Math.max(0,u.knockT-dt);if(!(u.knockT>0))u.knockDur=0;continue}
+      if(u.engaged)continue;
+      const side=u.faction||'realm';let goal=null,bd=FOOT_ENGAGE_U*FOOT_ENGAGE_U,stand=.5;
+      for(const e of all){if(e.defeated||e.neutral||e.routing||e.fleeing||(e.faction||'realm')===side||(e.stats&&e.stats.hp<=0))continue;const d=(e.x-u.x)**2+(e.y-u.y)**2;if(d<bd){bd=d;goal=e}}
+      if(!goal){
+        let best=null;bd=Infinity;
+        for(const o of engine.regiments){if(o.side!==side||o.routed||!o.alive)continue;const d=(o.centreX()-u.x)**2+(o.centreY()-u.y)**2;if(d<bd){bd=d;best=o}}
+        if(best){goal={x:best.centreX(),y:best.centreY()};stand=Math.max(best.slots.width,best.slots.depth)/2+best.radius+.6}
+      }
+      if(!goal)continue;
+      const dx=goal.x-u.x,dy=goal.y-u.y,d=Math.hypot(dx,dy);
+      if(d<=stand)continue;
+      const step=Math.min(FOOT_SPEED*dt,d-stand),nx=u.x+dx/d*step,ny=u.y+dy/d*step;
+      if(world.blocked(nx,ny))continue;
+      u.x=nx;u.y=ny;u.facing=Math.atan2(dy,dx);moved=true;
     }
     return moved;
   }
@@ -187,7 +266,7 @@
   // Ids of the regiments the given units belong to (members outside regiments are skipped).
   function regimentIdsOf(units){if(!engine)return[];const s=new Set();for(const u of units)if(engine.owns(u))s.add(u.regimentId);return[...s]}
   const api={
-    world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,chargingAgainst,lancingOf,tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
+    world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,chargingAgainst,lancingOf,unhorse,dismounted:()=>[...foot],tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
     engine:()=>engine,ai:()=>ai,commander:()=>commander,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
     move:(id,p,o)=>engine?.orderMove(id,p,o),face:(id,h,m)=>engine?.orderFace(id,h,m),wheel:(id,a,s)=>engine?.orderWheel(id,a,s),
     charge:(id,t)=>engine?.orderCharge(id,t),retreat:(id,p)=>engine?.orderRetreat(id,p),stop:id=>engine?.orderStop(id),
@@ -196,7 +275,7 @@
     group:(ids,p,o)=>engine?.orderGroup(ids,p,o),
     // slot + footprint preview for the input layer (data only; drawing is the renderer's job)
     preview:(id,p,o)=>engine?.preview(id,p,o)||null,
-    reset(){if(engine)for(const r of engine.regiments)release(r);engine=null;ai=null;commander=null;snapshot=null;snapshotTick=-1}
+    reset(){if(engine)for(const r of engine.regiments)release(r);foot.clear();engine=null;ai=null;commander=null;snapshot=null;snapshotTick=-1}
   };
   W.ConquerFormationGame=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

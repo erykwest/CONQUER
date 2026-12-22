@@ -1,4 +1,17 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi
+
+- [x] Panico delle leve e dei reggimenti scossi prima dell'urto (D-CAV-UNHORSE-261222).
+- [x] Contro le picche: urto, ritorno al trotto, riordino, nuova carica.
+- [x] Cavalieri invischiati (−1, armatura ridotta) e disarcionati; combattimento a piedi; cavallo che scappa.
+- [x] Cavallo ucciso da frecce e picche, con sangue; cavaliere sbalzato in avanti.
+- [x] Carica contro carica di cavalleria: cede prima, travolgimento, alla pari, mischia vorticosa; layout GIOSTRE.
+- [x] Prestazioni della mischia vorticosa misurate: 41–42 FPS contro 56 FPS senza mischia, p95 50 ms.
+- [ ] Ridurre i picchi (333–517 ms) delle pose nuove quando i cavalieri girano nella mischia vorticosa.
+- [ ] Viste fuori profilo del cavallo che crolla (oggi solo il profilo 2D).
+- [ ] Cattura per riscatto dei cavalieri a terra (economia, prigionieri).
+- [ ] Bilanciare probabilità di disarcionamento e di panico in partita.
+
 ## 2026-12-21 — MIGR · Immigrazione, emigrazione, traslochi e visitatori
 
 - [x] Case vuote; arrivi condizionati per ceto col mezzo del ceto; crescita L1 solo per chi arriva (D-MIGR-261221).

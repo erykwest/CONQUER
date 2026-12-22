@@ -1,5 +1,27 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-CAV-UNHORSE-261222 — La carica come nella storia: panico, respinta dalle picche, cavalieri invischiati e disarcionati (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** ha incollato una nota storica sui tre esiti della carica di cavalleria pesante («Il nemico cede: sfondamento e inseguimento», «Il nemico resiste: impatto, ritirata e nuova carica», «La trappola: rimanere invischiati»), poi ha chiesto «disarcionamenti? e combattimento a terra?» e infine «forka e coninuiamo», cioè sì alla proposta che li traduceva in regole.
+- **COMPLETA** D-CAV-BREAK-261221. Lo sfondamento resta dove il nemico non regge: fianchi, retro, linee sottili, cavalleria.
+- **CONTRATTO** (`formation-core.js` `BREAK.PANIC_*` / `detach`, `formation-ai.js` `CAV_*`, `formation-game.js`, `settlement-combat-rules.js`):
+  - **Il nemico cede:** una carica di cavalleria lanciata (almeno alla corsa) che arriva entro 4 U da un reggimento a piedi senza picche manda in rotta, prima del contatto, le leve (`levySpear`, `levyArcher`) e chi è già scosso (morale ≤ 0,5). Evento `panic`. Picchieri e truppe salde non cedono. La guarnigione del mastio non va in rotta nemmeno così.
+  - **Il nemico resiste (picche):** dopo l'urto contro un fronte di picche (0,8 s di scambio), la cavalleria non resta in mischia. Si sgancia, torna al trotto 10 U verso le proprie linee (lontano dal nemico, piegando verso il centro del proprio esercito), si riordina 3 s («lance nuove») e ricarica. Il giro attorno al nemico resta solo dopo un attraversamento.
+  - **Invischiati:** un cavaliere fermo in mischia con due o più fanti nemici entro 1 U combatte a −1, e i colpi dei fanti contano 2 punti di armatura in meno. La cavalleria si sgancia da una mischia ferma dopo 1,5 s (prima 3 s), e prima ancora quanti più cavalieri ha perso dalla sella.
+  - **Disarcionamento:** un cavaliere invischiato colpito dai fanti cade di sella con il 30% (50% se il colpo l'avrebbe ucciso: atterra vivo con 1 punto ferita). Un colpo di lancia tra cavallerie che va a segno lo disarciona con il 35%: metà danno, mai mortale. Il cavaliere esce dal reggimento (−0,04 di morale al reggimento, meno di un caduto). Il cavallo scappa senza cavaliere ed esce di scena in 4 s; il cavaliere resta a terra 2,5 s.
+  - **Combattimento a piedi:** si rialza come cavaliere a piedi (figura del cavaliere a piedi, profilo `knightFoot`: 20 punti ferita, combattimento 3, armatura 3, colpo da fante). Va a piedi (0,8 U/s) verso il nemico più vicino entro 5 U, altrimenti verso il reggimento amico più vicino. Non rimonta e non torna in un reggimento di cavalleria. Nei salvataggi resta a piedi (`dismounted`, `profile`); `entangled` e `detached` non si salvano.
+  - **Cavallo ucciso** (product owner, 22/12/2026: «sarebbe figo un disarcionamento con il cavallo che muore trafitto dalle lance o addirittura con una freccia che scaraventa in avanti il cavaliere mentre lui collassa con la testa a terra e strisciando», poi «serve gore per cavallo»): una freccia che colpisce un cavaliere montato di un reggimento uccide il cavallo con il 10%; le picche che respingono una carica uccidono con il 20% il cavallo di ogni cavaliere a contatto. Il cavallo crolla in avanti (ginocchia che cedono, muso a terra) e si accascia, con la freccia o la picca spezzata nel petto; resta a terra 8 s. Il cavaliere è sbalzato 1,3 U in avanti oltre la testa, atterra di testa e striscia; perde 2 punti ferita, mai mortali, e poi combatte a piedi. Sangue (opzione VIOLENZA): ferite e colature su petto, collo e zampe, schizzi a terra, scia della scivolata e una pozza sotto la carcassa. Disegno: lo scheletro del cavallo 2D approvato (`drawAnimal` `poseAdd`), Lab `knightHorseKill2d`.
+  - **Carica contro carica di cavalleria** (product owner, 22/12/2026: «aggiungerei anche un ultima situazione in caso di carica vs carica di cavalleria», poi «fai tutti e quattro, anche la mischia vorticosa»). All'urto ogni lato vale velocità / velocità di carica × √cavalieri × (0,4 + 0,6 morale) × 0,6 se scompaginato.
+    - **Cede prima:** la cavalleria scossa (morale ≤ 0,5), o ferma/al passo con il morale sotto 0,75, gira i cavalli e fugge prima dell'urto (evento `panic`).
+    - **Travolgimento:** se un lato vale 1,6 volte l'altro, il più forte attraversa; il più debole si ferma di colpo, è scompaginato 5 s e subisce lo shock pieno di cavalleria (0,5). Ogni suo cavaliere incontrato dai vincitori cade con il cavallo con il 30%: metà delle volte il cavallo muore (cavaliere sbalzato), le altre il cavaliere cade e il cavallo scappa.
+    - **Alla pari:** come prima, metà shock ciascuno e si attraversano.
+    - **Mischia vorticosa:** se entrambi arrivano sotto 2,2 U/s nessuno attraversa; per 8 s i cavalieri girano attorno ai loro avversari invece di stare fermi (un quarto dello shock ciascuno). L'IA fa sganciare per primo il lato con meno morale, dopo 4 s; l'altro resiste 1,6 volte di più.
+    - **Correzione del motore emersa dalle prove:** l'urto conta anche il contatto riconosciuto dalle regole (fino a 1 U) e, quando il fronte del bersaglio sarà raggiunto entro il tick, parte subito. Prima una carica lenta fermata a 1 U non colpiva mai, e a basso frame rate due cariche potevano attraversarsi senza urto.
+    - Scenario DEV «GIOSTRE»: alla pari (10 contro 10), travolgimento (3 contro 10), mischia vorticosa (10 contro 10 partiti a 3 U), cede prima (cavalleria del regno con morale 0,3).
+- **PROVVISORIO:** tutte le probabilità e le costanti, da bilanciare in partita.
+- **NON FATTO:** la cattura per riscatto (Azincourt), che toccherebbe economia e prigionieri.
+- **CODICE:** `feature/cavalry-unhorse`, PR 362 (dopo il merge di PR #355).
+
 ## D-VISIT-261221 — Visitatori: mercanti, pellegrini, ospiti nobili, viaggiatori, turismo degli eventi (21/12/2026)
 
 - **DECISO dal product owner (21/12/2026):** nella prima versione ci sono **quattro tipi** di visitatori (mercanti al mercato, pellegrini alla chiesa, ospiti nobili al castello, viaggiatori di passaggio) e, aggiunto lo stesso giorno, il **turismo degli eventi**: giostre, sagre, feste portano più visitatori nei giorni dell'evento. Ognuno entra dal confine col mezzo del suo ceto (D-CARGO-261221) e poi riparte.
@@ -88,7 +110,7 @@
   - **Arma:** i cavalieri fermi in una mischia impugnano la spada; in carica, in sfondamento e mentre si sganciano la lancia. La spada esiste solo nel profilo 2D, che è sempre la vista dei cavalieri in mischia.
 - **SCELTA DELL'AGENTE, DA CONFERMARE:** «picchieri (con scudo)» è letto come la figura `pikeman` (fanti, ruolo `infantry`). Le leve con lancia e scudo (`levySpear`) non fermano la cavalleria.
 - **PROVVISORIO:** tutte le costanti (`BREAK`, `CAV_*` dell'IA), da bilanciare in partita.
-- **CODICE:** `feature/cavalry-breakthrough`.
+- **CODICE:** `feature/cavalry-breakthrough`, MERGE PR #355 il 22/12.
 
 ## D-CHARGE-261218 — La carica di Coffee Battles, con lo shock (18/12/2026)
 

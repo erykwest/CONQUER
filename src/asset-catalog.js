@@ -62,6 +62,9 @@
     ['knight2d','Cavaliere a cavallo 2D','Truppe','Cavalli 2D'],['messenger2d','Messaggero a cavallo 2D','Truppe','Cavalli 2D'],
     // The knight with his sword drawn in a standing melee (decision 21/12/2026): guard, wind-up, cut.
     ['knightSword2d','Cavaliere con la spada (mischia) 2D','Truppe','Cavalli 2D'],
+    // The horse killed under its rider (decision 22/12/2026): it collapses nose first and rolls, the
+    // rider is thrown over its head, lands head first and slides: five moments of the fall.
+    ['knightHorseKill2d','Cavallo ucciso, cavaliere sbalzato 2D','Truppe','Cavalli 2D'],
     // HERALDIC STANDARDS (09/12/2026): each role's regiment standard, realm's arms, in the eight views
     // of its bearer (the herald's card turns), and every shape in the factions' arms.
     ...[['levySpear','leve · lancia'],['levyArcher','leve · arco'],['infantry','fanteria / picche'],['archer','arcieri'],['manAtArms',"uomini d'arme"],['knight','cavalleria']]
@@ -547,6 +550,11 @@
       const s=Math.min(w/4,h/2)*(subject==='knight8views'?.3:.62);   // the raised lance is ~2x the rider's height
       M2.VIEW_NAMES.forEach((view,i)=>M2.drawView(g,w*(.125+.25*(i%4)),h*(i<4?.47:.97),s,
         {kind:subject==='knight8views'?'knight':'messenger',view,phase:null,coat:'grey',seed:0,livery:{main:'#b32628',alt:'#eac15b'},paint:null}));
+      return;
+    }
+    if(subject==='knightHorseKill2d'&&M2?.draw&&A){
+      [0,.2,.45,.7,1].forEach((k,i)=>M2.draw(g,w*(.07+.19*i),h*.88,Math.min(w/5.2,h)*.42,
+        {kind:'knight',mode:'idle',t:0,facing:1,coat:'brown',kill:k,thrown:{f:k,land:200},livery:{main:'#b32628',alt:'#eac15b'},paint:null}));
       return;
     }
     if(subject==='knightSword2d'&&M2?.draw&&A){

@@ -17,7 +17,8 @@
 //   rear charge breaks a regiment, so the cavalry goes round.
 // - cavalry does not stay in a standing melee (decision 21/12/2026, D-CAV-BREAK-261221): it rides
 //   through what it breaks (ConquerFormation.BREAK), breaks off a melee after CAV_STATIC_S, rides a
-//   loop round the enemy and charges again (cavalryCycle); a pike front it takes from the flank.
+//   loop round the enemy and charges again (cavalryCycle); thrown back by a pike front it trots
+//   back to its own lines, regroups and charges again (decision 22/12/2026).
 (function(root){
   const CFG=Object.freeze({
     THINK_S:.5,
@@ -45,7 +46,15 @@
     // CAV_RUNUP_U off its nearest side (a pike front: its flanks and rear only; cavalry: straight
     // back) and charges again;
     // after riding through it does the same at once.
-    CAV_STATIC_S:3,CAV_RUNUP_U:4,CAV_SEG_U:2,CAV_TURN:.6,CAV_LOOP_MAX:14,
+    CAV_STATIC_S:1.5,CAV_RUNUP_U:4,CAV_SEG_U:2,CAV_TURN:.6,CAV_LOOP_MAX:14,
+    // against a pike front (decision 22/12/2026, «il nemico resiste: impatto, ritirata e nuova
+    // carica»): CAV_CLASH_S after the braced impact the riders break off, trot CAV_RETIRE_U back
+    // towards their own lines, regroup for CAV_REGROUP_S (fresh lances) and charge again. A regiment
+    // that has lost knights from the saddle breaks off a standing melee sooner.
+    CAV_CLASH_S:.8,CAV_RETIRE_U:10,CAV_REGROUP_S:3,
+    // a swirling melee of two cavalries (BREAK.SWIRL_*): the side with less heart breaks off after
+    // CAV_SWIRL_S, the other holds on CAV_SWIRL_HOLD times longer
+    CAV_SWIRL_S:4,CAV_SWIRL_HOLD:1.6,
     LOG:40
   });
   const STANCES=Object.freeze(['hold','defensive','aggressive','elusive']);
@@ -209,9 +218,41 @@
       else{a.phase=null;a.rideId=null}
     }
     // true: the cycle decided this turn (breaking in, riding the loop, standing melee)
+    // Thrown back by pikes: trot back towards its own lines (away from the enemy, leaning to the
+    // centre of its own army), then regroup.
+    function retire(r,a,t){
+      const ex=cx(r)-cx(t),ey=cy(r)-cy(t),ed=Math.hypot(ex,ey)||1;
+      let ox=0,oy=0,n=0;for(const o of engine.regiments)if(o!==r&&o.side===r.side&&usable(o)&&!o.routed){ox+=cx(o);oy+=cy(o);n++}
+      let dx=ex/ed,dy=ey/ed;
+      if(n){const fx=ox/n-cx(r),fy=oy/n-cy(r),fd=Math.hypot(fx,fy);if(fd>1){dx+=.7*fx/fd;dy+=.7*fy/fd}}
+      const dd=Math.hypot(dx,dy)||1;dx/=dd;dy/=dd;
+      const L=CFG.CAV_RETIRE_U,pts=[{x:cx(r)+dx*L*.3,y:cy(r)+dy*L*.3},{x:cx(r)+dx*L,y:cy(r)+dy*L}];
+      a.repulsedAt=null;a.phase='retire';a.rideId=t.id;a.staticT=0;a.lastAim=null;
+      const res=engine.orderDisengage(r.id,pts,{run:false});
+      if(res&&res.ok)say('respinta dalle picche di '+t.id+': torna a riordinarsi',r.id);
+      else{a.phase=null;charge(r,a,t)}
+    }
     function cavalryCycle(r,a){
       if(a.stance==='elusive'||a.stance==='hold'&&a.lockId==null||a.chargeOverride===false)return false;
       if(r.breaking){a.phase='break';a.staticT=0;return true}
+      if(a.phase==='retire'){
+        if(r.phaseCount)return true;
+        const t=a.rideId!=null?engine.get(a.rideId):null;
+        a.phase='regroup';a.regroupUntil=time+CFG.CAV_REGROUP_S;
+        if(t&&usable(t))face(r,t);
+        return true;
+      }
+      if(a.phase==='regroup'){
+        if(time<a.regroupUntil)return true;
+        const t=a.rideId!=null?engine.get(a.rideId):null;a.phase=null;a.rideId=null;
+        if(t&&usable(t)&&!t.routed&&t.side!==r.side){say('lance nuove: ricarica '+t.id,r.id);charge(r,a,t);return true}
+        return false;
+      }
+      if(a.repulsedAt!=null){
+        const t=engine.get(a.repulsedBy);
+        if(!t||!usable(t)||t.routed){a.repulsedAt=null}
+        else{if(time-a.repulsedAt>=CFG.CAV_CLASH_S)retire(r,a,t);else a.phase='clash';return true}
+      }
       if(a.phase==='ride'){
         if(r.phaseCount)return true;
         const t=a.rideId!=null?engine.get(a.rideId):null;a.phase=null;a.rideId=null;
@@ -226,8 +267,14 @@
       }
       if(r.engagedCount&&!r.retreating&&!r.phaseCount){
         a.staticT=(a.staticT||0)+CFG.THINK_S;
-        const t=meleeFoe(r);
-        if(a.staticT>=CFG.CAV_STATIC_S&&t&&effMorale(r)>CFG.WAVERING&&effMorale(t)>CFG.WAVERING){ride(r,a,t,true);return true}
+        // fighting men outside any regiment (knights fallen from the saddle): ride round the target it
+        // was given, else the nearest enemy regiment
+        let t=meleeFoe(r);
+        if(!t){const f=target(r,a);t=f&&!f.reg.routed?f.reg:null}
+        // the more knights it has lost from the saddle, the sooner it gets out; in a swirling melee
+        // the weaker heart gets out first
+        const limit=r.swirlT>0&&t?CFG.CAV_SWIRL_S*(effMorale(r)>=effMorale(t)?CFG.CAV_SWIRL_HOLD:1):CFG.CAV_STATIC_S*Math.max(.3,1-2*(r.unhorsed||0)/Math.max(1,r.men0));
+        if(a.staticT>=limit&&t&&effMorale(r)>CFG.WAVERING&&effMorale(t)>CFG.WAVERING){ride(r,a,t,true);return true}
         a.phase='melee';return true;
       }
       a.staticT=0;return false;
@@ -358,6 +405,8 @@
       // rout / rally read from the regiment flag, not engine.events: a rout started between
       // two ticks (engine.rout from a command) would be lost when the next tick clears events
       for(const r of engine.regiments){const a=rec(r);if(r.routed!==a.wasRouted){a.wasRouted=r.routed;if(r.routed)onRout(r);else onRally(r)}}
+      // a charge thrown back by pikes (this tick's engine events): the cavalry cycle retires it
+      for(const ev of engine.events)if(ev.type==='impact'&&ev.braced){const r=engine.get(ev.id);if(r){const a=rec(r);a.repulsedAt=time;a.repulsedBy=ev.target;a.nextThink=Math.min(a.nextThink,time+CFG.CAV_CLASH_S)}}
       if(time>=armyT){armyT=time+CFG.ARMY_S;army()}
       for(const r of engine.regiments){
         const a=rec(r);
