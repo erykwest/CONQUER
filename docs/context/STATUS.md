@@ -1,4 +1,16 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-22 — FATIGUE: fatica per reggimento da Coffee Battles (`feature/regiment-fatigue`, NON MERGE)
+
+- **Cosa cambia** (D-FATIGUE-261222): un'energia per reggimento che cala marciando, caricando e combattendo, e risale da fermi. A 0 il reggimento non si muove, non mette a segno colpi e in mischia perde morale. Ritmo ×3 rispetto a Coffee Battles.
+- **Prove:**
+  - `qa/combat-formation-fatigue-regression.cjs` (5): consumo in marcia e recupero, cavalleria in marcia e in carica, consumo in mischia e morale da esausti, arresto e rifiuto degli ordini, nessun cambio in rotta, regole (nessun colpo da esausti). Le altre suite delle formazioni passano.
+  - **CAMPAL·IA, 180 s a 3×:**
+    - con il ritmo di Coffee Battles l'energia minima resta 106 per i fanti, 117 per gli arcieri e 135 per la cavalleria: nessun effetto;
+    - con il ritmo ×3 i fanti in mischia arrivano a 0, gli arcieri a 21 e la cavalleria a 113. La media dei fanti scende a circa 60 a 30–60 s. Le rotte passano da 17 a 24 e la prima arriva a 8,5 s;
+    - ci sono 47 arresti per sfinimento in marcia: un reggimento esausto si ferma, riprende un po' di fiato e riparte, come in Coffee Battles.
+  - **CARICHE, 60 s a 2×:** la cavalleria arriva a 0 dopo le cariche ripetute.
+- **Gradini a 50% e 25%** (stanco / sfinito, vedi D-FATIGUE-261222): 2 test in più (velocità da stanco e da sfinito, carica da sfinito che entra camminando senza impatto, cavalleria sfinita che riprende fiato) e il −1 da sfinito nelle regole. CAMPAL·IA, 180 s a 3×: prima rotta a 8,9 s, 17 rotte, 35 arresti per sfinimento, superstiti 176 / 144 (senza gradini 165 / 120: le linee stanche si fanno meno male). CARICHE, 60 s a 2×: la cavalleria arriva a 0, poi riprende fiato.
+- **Non verificato:** bilanciamento in partita; il pannello non mostra ancora l'energia.
 ### 2026-12-22 — CARGO-ART: i mezzi della scala disegnati (`feature/transport-art`, sopra `feature/transport-weight-volume`, NON MERGE)
 
 - **Cosa cambia** (D-CARGO-261221, nel 2D approvato come vuole D-HAULAGE-261106: niente bestie né figure 3D):

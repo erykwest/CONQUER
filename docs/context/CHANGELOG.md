@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-22 — FATIGUE · Fatica per reggimento (`feature/regiment-fatigue`, NON MERGE)
+
+- **Fatica** (D-FATIGUE-261222): ogni reggimento ha un'energia che cala marciando, caricando e combattendo e risale da fermo. A 0 si ferma, non mette a segno colpi e in mischia perde morale. Le regole sono quelle di Coffee Battles, con un ritmo 3 volte più veloce.
+- **Gradini:** a metà energia il reggimento è stanco (più lento, carica e spinge meno, recupera meno morale); a un quarto è sfinito (ancora più lento, non carica più, −1 al combattimento). La cavalleria sfinita riprende fiato prima di ricaricare.
 ### 2026-12-22 — CARGO-ART · I mezzi della scala disegnati (`feature/transport-art`, NON MERGE)
 
 Disegnati in 2D i mezzi di D-CARGO-261221 che si vedevano come sostituti: portatore con gerla o sacco (8 viste del popolano), mulo con bisacce e mulattiere (1–2 muli), carro merci a due buoi sotto il giogo, carro telato delle famiglie L2, viaggiatore L3 a cavallo. Nuove specie 2D `mule` e `ox`; `DRAWN_AS` vuoto. Carro a buoi, carro telato e fila di muli restano di profilo finché non si rifanno le viste dal Blender. DECISIONS: aggiornato l'«APERTO» di D-CARGO-261221. ROADMAP invariata.
