@@ -1,4 +1,24 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-22 — CAMPAIGN-03 · Assedio di campagna (P2-c #336, PRD #333)
+
+Branch `feature/campaign-siege`, **impilata su PR #345, NON MERGE**. Specifica: [docs/campaign.md](../campaign.md) («Assedio di campagna (P2-c, #336)»), proposta tecnica `D-CAMPAIGN-SIEGE-261222`.
+
+- [x] Stato v2 (`settlement.siege`, ordini `siege`) con migrazione `MIGRATIONS[1]` severa, provata su 7 stati v1 autentici generati prima delle modifiche (`qa/campaign-v1-states.cjs`).
+- [x] Blocco con consumo esplicito di guarnigione e popolazione, fame e resa oltre la soglia configurabile `surrenderHungerDays`; resa immediata di un insediamento senza guarnigione; granaio chiuso (`besieged` per `recruit`, `resupply`, `transferSettlement`).
+- [x] Assalto con esito da `resolveBattle` (guarnigione come difensore, mura `fortificationPct`), automatico, da hook o esterno (`battle-outcome` con `settlementId`, solo sull'offerta rinviata `siege.assaultSeed`, seme verificato); preso o respinto; nessun cambio di proprietario.
+- [x] Assedio tolto da ritirata (`withdraw`, `march`, `halt`), soccorso vinto dal proprietario, fame degli assedianti, assalitori annientati; effetti che restano.
+- [x] Conquista volontaria: occupa (annessione via `transfer`, 20 uomini di guarnigione, scorte residue) o saccheggia (50%, cibo nelle provviste, resto al più vicino insediamento proprio non assediato).
+- [x] Regressioni `qa/campaign-siege-regression.cjs` e `qa/campaign-e2e-regression.cjs` (partita completa fino alla vittoria senza UI, 6 semi, con restore, eserciti invertiti e percorso esterno) nel workflow `campaign-regression.yml`.
+- [ ] Revisione e merge di PR #345 (#335), poi PR di questa branch.
+- [ ] Taratura di mura (`fortificationPct`), soglia di resa e consumo civile.
+- [ ] Sete: comando dell'ospite che porti `starvationDays`/`thirstDays` dell'assedio locale ConquerSiege sullo stato astratto (v3).
+- [ ] Resa per morale (soglia configurabile), rinviata al collegamento con l'assedio locale: nello stato astratto il morale della guarnigione deriva dai giorni di fame.
+- [ ] Razzia prima della breccia, sortite, guarnigione nelle campali, trasferimento di guarnigione.
+- [ ] Danni a mura e città, riparazioni; bottino trasportato, scarico e convoglio del bottino.
+- [ ] Foraggiamento degli assedianti, macellazione dei cavalli, logoramento della guarnigione, rovina della popolazione.
+- [ ] Blocco dei messaggeri sotto assedio (D-SIEGE-COMMS), oggi solo come stato SOTTO ASSEDIO.
+- [ ] Verifica del seme degli esiti esterni delle campali in `applyBattle` (WORLD-08); per gli assalti è fatta nella v2 (`siege.assaultSeed`).
+
 ## 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria
 
 - [x] Sfondamento con uomini a terra, calpestamento e fronte scompaginato (D-CAV-BREAK-261221).
@@ -65,7 +85,7 @@ Branch `feature/campaign-battles` (PR #345, base `main` dopo il merge di #342), 
 - [x] Merge di PR #342 (#334) il 21/12; `main` riunita in questa branch e PR #345 portata su `main`.
 - [ ] Taratura dei numeri del risolutore (oggi a forze pari l'attaccante perde circa 3 volte su 4 in pianura).
 - [ ] Inseguimento e fuga prima della battaglia; perdita di bagagli e provviste nella ritirata.
-- [ ] Ritirata dentro le mura e guarnigione nelle campali (con l'assedio di #336).
+- [ ] Ritirata dentro le mura e guarnigione nelle campali. Con #336 (CAMPAIGN-03, su branch) la guarnigione combatte negli assalti; sortite e guarnigione nelle campali restano aperte.
 - [ ] Profili per ruolo in CAMPAL (leve, fanti e uomini d'arme oggi condividono `infantry`) e mappatura morale ↔ `brain` (#338).
 - [ ] Controllo d'autorità fra ospite e motore e verifica del seme degli esiti esterni di `applyBattle` (WORLD-08; oggi un `factionId` è rifiutato e il seme è solo dichiarato).
 - [ ] Difensore «per posizione» su terreno neutro (chi teneva la regione), se servirà: richiede un campo di stato.
@@ -82,12 +102,12 @@ Branch `feature/campaign-engine`, **MERGE PR #342 il 21/12/2026**. Specifica: [d
 - [x] Vittoria e sconfitta tramite il seam `transferSettlement`.
 - [x] `serialize`/`restore` versionati con continuazione identica; regressione e workflow CI `campaign-regression.yml`.
 - [x] #335 risoluzione automatica delle battaglie e applicazione degli esiti (su `feature/campaign-battles`, non in main: vedi CAMPAIGN-02).
-- [ ] #336 assedio astratto, resa, assalto e annessione volontaria.
+- [x] #336 assedio astratto, resa, assalto e annessione volontaria (su `feature/campaign-siege`, impilata su PR #345, non in main: vedi CAMPAIGN-03).
 - [ ] #337 avversario scriptato.
 - [ ] #338 adattatore CAMPAL.
 - [ ] #339 vista della campagna e ponte con l'insediamento.
 - [ ] #340 aggancio al salvataggio (bloccata da #304).
-- [ ] **APERTO:** produzione delle scorte o rendita degli insediamenti; tempo di arruolamento; consumo delle guarnigioni; carri 1,5× (convogli); più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità.
+- [ ] **APERTO:** produzione delle scorte o rendita degli insediamenti; tempo di arruolamento; consumo delle guarnigioni (proposta per l'assedio in CAMPAIGN-03: solo sotto blocco); carri 1,5× (convogli); più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità.
 
 ## 2026-12-15 — BATTLE-AI · IA di battaglia dei reggimenti
 
