@@ -255,6 +255,15 @@
     return true;
   }
   const pikeHorse=(rider,pikeman)=>Math.random()<PIKE_HORSE_P&&horseKilled(rider,pikeman,'pike');
+  // Horses meeting head on when one cavalry rides the other down (engine event 'collide', decision
+  // 22/12/2026): the rider goes down with his horse; COLLIDE_KILL_P of the horses die (the rider
+  // thrown ahead), the rest throw him and bolt.
+  const COLLIDE_KILL_P=.5;
+  function collide(winner,rider){
+    if(!mountedRider(rider)||!living(rider))return false;
+    if(Math.random()<COLLIDE_KILL_P)return horseKilled(rider,winner,'collision');
+    return unhorse(rider,winner);
+  }
   // the exchange left x wounded (or dead) while entangled: maybe pulled from the saddle instead
   function maybeUnhorse(x,by,hits){
     if(!hits||!entangled(x))return false;
@@ -634,7 +643,7 @@
     for(let i=meleeFlashes.length-1;i>=0;i--)if(elapsed>meleeFlashes[i].at+.65)meleeFlashes.splice(i,1);
     for(let i=stones.length-1;i>=0;i--)if(elapsed>stones[i].start+stones[i].duration+.25)stones.splice(i,1);
   }
-  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,trample,TRAMPLE_DMG,CHARGE_PIERCE,lance,LANCE_DMG,horseKilled,pikeHorse,ARROW_HORSE_P,PIKE_HORSE_P,ENTANGLED_PIERCE,UNHORSE_P,LANCE_UNHORSE_P,
+  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,trample,TRAMPLE_DMG,CHARGE_PIERCE,lance,LANCE_DMG,horseKilled,pikeHorse,ARROW_HORSE_P,PIKE_HORSE_P,collide,COLLIDE_KILL_P,ENTANGLED_PIERCE,UNHORSE_P,LANCE_UNHORSE_P,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
     get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};

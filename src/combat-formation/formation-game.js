@@ -152,6 +152,7 @@
       if(ev.type==='knock'){A?.knock?.(ev.unit,ev.by);R?.trample?.(ev.by,ev.unit)}
       else if(ev.type==='trample')R?.trample?.(ev.by,ev.unit);
       else if(ev.type==='lance')R?.lance?.(ev.by,ev.unit);
+      else if(ev.type==='collide')R?.collide?.(ev.by,ev.unit);
       // a charge thrown back by pikes: some horses in contact die on the points (the rules decide)
       else if(ev.type==='impact'&&ev.braced){
         const r=E.get(ev.id);if(r)for(let i=0;i<r.members.length;i++){const m=r.members[i],f=r.foe[i];

@@ -52,6 +52,9 @@
     // towards their own lines, regroup for CAV_REGROUP_S (fresh lances) and charge again. A regiment
     // that has lost knights from the saddle breaks off a standing melee sooner.
     CAV_CLASH_S:.8,CAV_RETIRE_U:10,CAV_REGROUP_S:3,
+    // a swirling melee of two cavalries (BREAK.SWIRL_*): the side with less heart breaks off after
+    // CAV_SWIRL_S, the other holds on CAV_SWIRL_HOLD times longer
+    CAV_SWIRL_S:4,CAV_SWIRL_HOLD:1.6,
     LOG:40
   });
   const STANCES=Object.freeze(['hold','defensive','aggressive','elusive']);
@@ -268,8 +271,9 @@
         // was given, else the nearest enemy regiment
         let t=meleeFoe(r);
         if(!t){const f=target(r,a);t=f&&!f.reg.routed?f.reg:null}
-        // the more knights it has lost from the saddle, the sooner it gets out
-        const limit=CFG.CAV_STATIC_S*Math.max(.3,1-2*(r.unhorsed||0)/Math.max(1,r.men0));
+        // the more knights it has lost from the saddle, the sooner it gets out; in a swirling melee
+        // the weaker heart gets out first
+        const limit=r.swirlT>0&&t?CFG.CAV_SWIRL_S*(effMorale(r)>=effMorale(t)?CFG.CAV_SWIRL_HOLD:1):CFG.CAV_STATIC_S*Math.max(.3,1-2*(r.unhorsed||0)/Math.max(1,r.men0));
         if(a.staticT>=limit&&t&&effMorale(r)>CFG.WAVERING&&effMorale(t)>CFG.WAVERING){ride(r,a,t,true);return true}
         a.phase='melee';return true;
       }

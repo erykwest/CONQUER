@@ -5,6 +5,8 @@
 - [x] Contro le picche: urto, ritorno al trotto, riordino, nuova carica.
 - [x] Cavalieri invischiati (−1, armatura ridotta) e disarcionati; combattimento a piedi; cavallo che scappa.
 - [x] Cavallo ucciso da frecce e picche, con sangue; cavaliere sbalzato in avanti.
+- [x] Carica contro carica di cavalleria: cede prima, travolgimento, alla pari, mischia vorticosa; layout GIOSTRE.
+- [ ] Misurare le prestazioni della mischia vorticosa (molte pose nuove da dipingere).
 - [ ] Viste fuori profilo del cavallo che crolla (oggi solo il profilo 2D).
 - [ ] Cattura per riscatto dei cavalieri a terra (economia, prigionieri).
 - [ ] Bilanciare probabilità di disarcionamento e di panico in partita.

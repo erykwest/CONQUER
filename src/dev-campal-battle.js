@@ -40,6 +40,22 @@
       {label:'cavalieri',role:'knight',kind:'knight',blocks:3,size:10,cols:5,depth:16,centers:[-5,5,15]}
     ].map(g=>Object.freeze(g)))
   });
+  // DEV scenario «Giostre» (22/12/2026, cavalry against cavalry): three duels of cavalry charging
+  // each other. Even (10 against 10 at full speed: through each other), ride-down (10 against 3:
+  // the stronger rides the weaker down) and stall (10 against 10 starting 3 U apart: too slow to ride
+  // through, a swirling melee).
+  const JOUST_GROUPS=Object.freeze({
+    D:Object.freeze([
+      {label:'pari',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[-12]},
+      {label:'pochi',role:'knight',kind:'knight',blocks:1,size:3,cols:3,depth:10,centers:[0]},
+      {label:'vicini',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:1.5,centers:[12]}
+    ].map(g=>Object.freeze(g))),
+    A:Object.freeze([
+      {label:'pari',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[-12]},
+      {label:'pochi',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[0]},
+      {label:'vicini',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:1.5,centers:[12]}
+    ].map(g=>Object.freeze(g)))
+  });
   const CX=100,CY=100;
   function team(prefix,faction,sign,groups=GROUPS){
     const result=[];
@@ -151,16 +167,22 @@
     }
     return out;
   }
+  // «Giostre»: each cavalry regiment locked on its mirror with the charge on.
+  function joustOrders(regiments){
+    const ai=ConquerFormationGame.ai();if(!ai)throw Error('Battle AI not loaded');
+    return regiments.map(r=>{const t=(r.side==='D'?'A-':'D-')+r.id.slice(2);if(!ai.attack([r.id],t,{charge:true}))throw Error('Invalid regiment orders '+r.id);return{id:r.id,mode:'charge',target:t}});
+  }
   function start(o={}){
-    const crossbow=o.scenario==='crossbow',charges=o.scenario==='charges';
-    const roster=build(crossbow?{groups:CROSSBOW_GROUPS}:charges?{groups:CHARGE_GROUPS}:{});
-    const opening=o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):charges?()=>chargeOrders(roster.regiments):()=>orders(roster.regiments);
+    const crossbow=o.scenario==='crossbow',charges=o.scenario==='charges',jousts=o.scenario==='jousts';
+    const roster=build(crossbow?{groups:CROSSBOW_GROUPS}:charges?{groups:CHARGE_GROUPS}:jousts?{groups:JOUST_GROUPS}:{});
+    const opening=o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):charges?()=>chargeOrders(roster.regiments):jousts?()=>joustOrders(roster.regiments):()=>orders(roster.regiments);
     if(typeof status==='function')status('Campal battle · preparazione del campo…');
     const go=()=>{
       opening();
       const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
       if(crossbow){if(typeof status==='function')status('Balestre · balestrieri e arcieri del regno contro armigeri e cavalieri');return}
       if(charges){if(typeof status==='function')status('Cariche · cavalleria nemica contro picchieri, leve e cavalleria del regno');return}
+      if(jousts){if(typeof status==='function')status('Giostre · cavalleria contro cavalleria: alla pari, travolgimento, mischia vorticosa');return}
       if(typeof status==='function')status('Campal battle · 245 contro 245, 28 reggimenti'+(o.ai?' · IA contro IA (attacco nemico, difesa del regno)':''));
     };
     if(typeof requestAnimationFrame!=='function'){go();return roster}
@@ -174,5 +196,5 @@
     return roster;
   }
   window.ConquerCampalBattle={GROUPS,build,orders,aiOrders,start,startAI:()=>start({ai:true}),startCrossbow:()=>start({scenario:'crossbow'}),
-    startCharges:()=>start({scenario:'charges'}),CROSSBOW_GROUPS,CHARGE_GROUPS};
+    startCharges:()=>start({scenario:'charges'}),startJousts:()=>start({scenario:'jousts'}),CROSSBOW_GROUPS,CHARGE_GROUPS,JOUST_GROUPS};
 })();

@@ -13,20 +13,20 @@ const {test,done}=harness('combat-formation-breakthrough');
 const B=F.BREAK,C=F.CHARGE;
 
 // rules stand-in: contact under 0.75 U marks `engaged` (no damage), as ConquerCombatRules at 10 Hz
-function contact(e){
+function contact(e,gap=.75){
   let k=0;
   return()=>{
     if(++k%2)return;
     const all=[];for(const r of e.regiments)for(const m of r.members)if(!m.defeated){m.engaged=false;all.push([r,m])}
     for(let a=0;a<all.length;a++)for(let b=a+1;b<all.length;b++){
       const [ra,ma]=all[a],[rb,mb]=all[b];if(ra.side===rb.side||ra.routed||rb.routed)continue;
-      if(Math.hypot(ma.x-mb.x,ma.y-mb.y)<.75)ma.engaged=mb.engaged=true;
+      if(Math.hypot(ma.x-mb.x,ma.y-mb.y)<gap)ma.engaged=mb.engaged=true;
     }
   };
 }
 // runs the engine with the stand-in, keeping every event; each(t) runs after each tick
-function play(e,seconds,each=null){
-  const rules=contact(e),events=[];
+function play(e,seconds,each=null,gap=.75){
+  const rules=contact(e,gap),events=[];
   const m=run(e,seconds,{onTick:t=>{for(const ev of e.events)events.push(ev);rules();if(each)each(t)}});
   return{events,m,of:type=>events.filter(ev=>ev.type===type)};
 }
@@ -168,9 +168,60 @@ test('detach: a knight pulled from the saddle leaves his regiment, which loses a
   assert.ok(k.morale>=m0-B.UNHORSE_MORALE-1e-9,'not drained as a death: '+k.morale.toFixed(3));
   assert.ok(!e.detach(m),'only once');
 });
+// cavalry against cavalry: two regiments charging each other head-on, A from the west, B from the east
+function clash(setup,seconds=8){
+  const e=F.createEngine({world:makeWorld(),seed:1});
+  const a=spawnRegiment(e,{id:'A',n:10,frontage:5,x:0,y:0,heading:0,unitClass:'cavalry'});
+  const b=spawnRegiment(e,{id:'B',n:10,frontage:5,x:18,y:0,heading:Math.PI,unitClass:'cavalry',side:'enemy'});
+  setup(a,b,e);
+  const res=play(e,seconds);return{e,a,b,res,imp:id=>res.of('impact').find(ev=>ev.id===id)};
+}
+test('cavalry vs cavalry, panic: shaken cavalry turns away before the clash; fresh cavalry standing holds',()=>{
+  const p=clash((a,b,e)=>{b.morale=.45;e.orderCharge('A','B')});
+  assert.equal(p.res.of('panic').filter(ev=>ev.target==='B').length,1,'B panics');assert.ok(p.b.routed);
+  assert.equal(p.res.of('impact').filter(ev=>ev.target==='B').length,0,'before any impact');
+  const h=clash((a,b,e)=>{e.orderCharge('A','B')});
+  assert.equal(h.res.of('panic').length,0,'fresh, standing: holds');assert.ok(h.imp('A'),'impact');
+});
+test('cavalry vs cavalry, ride-down: the stronger rides through, the weaker is stopped dead, horses go down',()=>{
+  const r=clash((a,b,e)=>{
+    // B: fewer riders left, shaken and disordered
+    for(const m of b.members.slice(0,5))m.defeated=true;b.morale=.9;b.disorderT=20;
+    e.orderCharge('A','B');e.orderCharge('B','A');
+  });
+  const ia=r.imp('A'),ib=r.imp('B');
+  assert.equal(ia?.outcome,'win',JSON.stringify(r.res.of('impact').concat(r.res.of('panic'))));assert.equal(ib?.outcome,'lose',JSON.stringify(ib)||'none');
+  near(ia.loss,C.HIT*C.CAV_SHOCK,1e-9,'the full cavalry shock on the loser');
+  assert.equal(r.res.of('breakthrough').filter(ev=>ev.id==='B').length,0,'the loser does not ride on');
+  assert.equal(r.res.of('through').filter(ev=>ev.id==='A').length,1,'the winner rides through');
+  assert.ok(r.res.of('collide').length>=1&&r.res.of('collide').every(ev=>ev.unit.regimentId==='B'&&ev.by.regimentId==='A'),'horses of the loser go down: '+r.res.of('collide').length);
+});
+test('cavalry vs cavalry, even: half the shock each and through (unchanged)',()=>{
+  const r=clash((a,b,e)=>{e.orderCharge('A','B');e.orderCharge('B','A')});
+  assert.equal(r.imp('A')?.outcome,'even');assert.equal(r.imp('B')?.outcome,'even');
+  assert.equal(r.res.of('through').length,2);
+});
+test('cavalry vs cavalry, stall: both too slow, they lock in a swirling melee, riders circling their foes',()=>{
+  let moved=0,swirl=false;const last=new Map();
+  const r=clash((a,b,e)=>{for(const x of [a,b]){x.run=1.4;x.chargeSpeed=1.8}e.orderCharge('A','B');e.orderCharge('B','A')},10);
+  assert.equal(r.imp('A')?.outcome,'stall');assert.equal(r.imp('B')?.outcome,'stall');
+  near(r.imp('A').loss,C.HIT*C.CAV_SHOCK*.25,1e-9,'a quarter of the shock');
+  assert.equal(r.res.of('breakthrough').length,0,'nobody rides through');
+  // replay with a watch on the riders while they swirl
+  const e=F.createEngine({world:makeWorld(),seed:1});
+  const a=spawnRegiment(e,{id:'A',n:10,frontage:5,x:0,y:0,heading:0,unitClass:'cavalry'});
+  const b=spawnRegiment(e,{id:'B',n:10,frontage:5,x:18,y:0,heading:Math.PI,unitClass:'cavalry',side:'enemy'});
+  for(const x of [a,b]){x.run=1.4;x.chargeSpeed=1.8}e.orderCharge('A','B');e.orderCharge('B','A');
+  play(e,20,()=>{
+    if(a.swirlT>0){swirl=true;for(const m of a.members){if(m.engaged){const p=last.get(m);if(p)moved+=Math.hypot(m.x-p.x,m.y-p.y)}last.set(m,{x:m.x,y:m.y})}}
+  },1);
+  assert.ok(swirl,'swirling');assert.ok(moved>3,'engaged riders keep moving round their foes: '+moved.toFixed(1)+' U');
+  assert.ok(a.swirlT===0,'the swirl ends after SWIRL_S');
+});
+
 // ---- battle AI --------------------------------------------------------------------------------
-function aiSetup(){
-  const e=F.createEngine({world:makeWorld(),seed:3}),ai=AI.createBattleAI(e,{archerRange:()=>15}),rules=contact(e),events=[];
+function aiSetup(gap=.75){
+  const e=F.createEngine({world:makeWorld(),seed:3}),ai=AI.createBattleAI(e,{archerRange:()=>15}),rules=contact(e,gap),events=[];
   // e.events holds this tick's engine events and the orders the AI gave after it, until the next tick
   const step=s=>{for(let t=0,n=Math.round(s/.05);t<n;t++){e.tick(.05);rules();ai.tick(.05);for(const ev of e.events)events.push(ev)}};
   return{e,ai,step,events,of:type=>events.filter(ev=>ev.type===type)};
@@ -202,6 +253,18 @@ test('AI: two cavalry regiments pass through each other and turn for another pas
   const passes=id=>of('through').filter(ev=>ev.id===id).length;
   assert.ok(passes('A')>=2&&passes('B')>=2,'passes A '+passes('A')+', B '+passes('B'));
   assert.equal(of('impact').filter(ev=>ev.countered).length,0,'never stopped head-on');
+});
+test('AI: in a swirling melee the weaker heart breaks off first',()=>{
+  const {e,ai,step,of}=aiSetup(1);   // (the rules' 1 U contact: two horses cannot come within .75)
+  const a=spawnRegiment(e,{id:'A',n:10,frontage:5,x:0,y:0,heading:0,unitClass:'cavalry',side:'blue'});
+  const b=spawnRegiment(e,{id:'B',n:10,frontage:5,x:18,y:0,heading:Math.PI,unitClass:'cavalry',side:'red'});
+  for(const x of [a,b]){x.run=1.4;x.chargeSpeed=1.8}a.morale=.95;b.morale=.7;
+  ai.attack('A','B');ai.attack('B','A');
+  let first=null,stallAt=null;
+  for(let s=0;s<30&&!first;s+=.25){step(.25);if(stallAt===null&&of('impact').some(ev=>ev.outcome==='stall'))stallAt=s;const d=of('disengage');if(d.length)first={id:d[0].id,s}}
+  assert.ok(stallAt!==null,'they stalled');
+  assert.equal(first?.id,'B','the weaker breaks off first: '+JSON.stringify(first));
+  assert.ok(first.s-stallAt>=AI.CFG.CAV_SWIRL_S-1,'after the swirl: '+(first.s-stallAt).toFixed(2)+' s');
 });
 test('AI: thrown back by pikes, the cavalry trots back to its lines, regroups and charges again',()=>{
   const {e,ai,step,of}=aiSetup();
@@ -338,6 +401,13 @@ test('anim: the killed horse collapses, then lies dead and fades; blood on the g
   A.setClock(210);assert.ok(!A.riderless().some(x=>x.unit===u),'gone');
   assert.ok(stains.length>=5&&stains.some(s=>s.o.size>=3),'spray, trail and a pool: '+stains.length);
   delete window.ConquerGore;
+});
+test('rules: horses meeting head on: the rider goes down, half the time with his horse killed',()=>{
+  const FGs=window.ConquerFormationGame,calls=[];
+  FGs.moraleOf=u=>1;FGs.unhorse=(u,by,o)=>{calls.push(o||{});u.dismounted=true;return true};
+  for(let i=0;i<2000;i++){const k={id:'k'+i,kind:'knight',faction:'realm'};R.ensure(k,'knight');assert.ok(R.collide({id:'w'},k))}
+  near(calls.filter(o=>o.killed&&o.cause==='collision').length/calls.length,R.COLLIDE_KILL_P,.04,'horses killed');
+  FGs.moraleOf=()=>null;delete FGs.unhorse;
 });
 test('pose: knocked down he falls, lies and gets up with his knockT; killed down he stays down',()=>{
   A.setClock(50);
