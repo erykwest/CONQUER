@@ -477,7 +477,15 @@ function refreshStaleHouseRoadRefs(){
   }
 }
 function rebuildArterialRoute(...args){return finishRoadWork(rebuildArterialWork(...args))}
-function* rebuildArterialWork(routeId,displaced=[],stillValid=()=>true){
+// The planned centreline, leg by leg, with the same width, ignore list and nature rule as the search.
+function* arterialPathStillClearWork(path){
+  const well=State.structures.find(s=>s.id===State.village.wellId),ignore=well?[well.id]:[];
+  for(let i=0;i+1<path.length;i++)if(!(yield* roadRepairSegmentWork(path[i],path[i+1],.62,ignore,null,true)))return false;
+  return true;
+}
+// changedSince(): true when the map changed while this route was being planned. The path is
+// then checked again before the commit and dropped only if it is actually blocked.
+function* rebuildArterialWork(routeId,displaced=[],stillValid=()=>true,changedSince=()=>false){
   const plan=arterialRoutePlan(routeId),path=yield* buildArterialRepairWork(routeId,displaced);
   if(!stillValid()||mainRoadRouteDeleted(routeId))return 0;
   if(!plan||!path||path.length<2)return 0;
@@ -500,6 +508,8 @@ function* rebuildArterialWork(routeId,displaced=[],stillValid=()=>true){
     prepared.push(road,...bridges);parent=road.id;added++;
     yield;
   }
+  if(!stillValid()||mainRoadRouteDeleted(routeId))return 0;
+  if(changedSince()&&!(yield* arterialPathStillClearWork(path)))return 0;
   if(!stillValid()||mainRoadRouteDeleted(routeId))return 0;
   const oldRoadIds=new Set(routeRoads(routeId).map(r=>r.id));
   State.structures=State.structures.filter(r=>!(r.type==='road'&&r.routeId===routeId)&&!oldRoadIds.has(r.primaryBridgeFor)).concat(prepared);
@@ -1968,7 +1978,7 @@ function environmentContains(f,p,pad=0,slope){
   return false;
 }
 // Primary roads are allowed to carve woods and cross natural waterways.
-function isPrimaryRoad(s){return s?.type==='road'&&(!!s.manualMain||s.roadClass==='arterial'||s.roadClass==='arterial-manual'||s.roadClass==='arterial-well'||!!s.routeId&&String(s.routeId).startsWith('arterial-'))}
+function isPrimaryRoad(s){return s?.type==='road'&&(!!s.manualMain||s.roadClass==='arterial'||s.roadClass==='arterial-manual'||s.roadClass==='arterial-well'||s.roadClass==='arterial-village'||!!s.routeId&&String(s.routeId).startsWith('arterial-'))}
 function primaryRoadCarvesPoint(p,extra=.62){
   return State.structures.some(s=>isPrimaryRoad(s)&&
     pointSegmentDistance(p,s.a,s.b)<=(Number(s.width)||.62)/2+extra);
@@ -2145,6 +2155,43 @@ function connectSelectedBorderMainRoads(){
   if(changed)invalidateNavigation(false);
   return changed;
 }
+// Every lattice node findRoadRepairWork could expand on its way to the border, for any corridor
+// pad: the same global 0.5U lattice and 8 neighbours, but terrain only (no structures, segment
+// or clearance tests), seeded on the 6-step square nearestFree() searches around the start. A
+// search goal also lies within 6 steps of its border point, so an edge that no node comes
+// within 6 steps of is out of reach of every main-road search towards it.
+function* borderReachabilityWork(start,edges){
+  const step=.5,near=6,N=Math.round(WORLD/step)+1,state=new Uint8Array(N*N); // 1 open, 2 blocked
+  const missing=new Set(edges),reached=new Set();
+  const gap={north:(x,y)=>y,south:(x,y)=>N-1-y,west:x=>x,east:x=>N-1-x};
+  // Best-first towards the nearest edge still missing: open ground reaches each edge in a few
+  // hundred nodes, an enclosed plateau is used up in a few thousand.
+  const priority=(x,y)=>{let f=Infinity;for(const e of missing)f=Math.min(f,gap[e](x,y));return f};
+  let open=new PeasantMinHeap();
+  const visit=(x,y)=>{
+    if(x<0||y<0||x>=N||y>=N)return;
+    const k=y*N+x;if(state[k])return;
+    state[k]=primaryRoadTerrainBlocked({x:x*step,y:y*step})?2:1;
+    if(state[k]===1)open.push({k,f:priority(x,y)});
+  };
+  const cx=Math.round(start.x/step),cy=Math.round(start.y/step);
+  for(let dy=-near;dy<=near;dy++)for(let dx=-near;dx<=near;dx++)visit(cx+dx,cy+dy);
+  let n=0;
+  while(open.length&&missing.size){
+    if(++n%32===0)yield;
+    const k=open.pop().k,x=k%N,y=(k-x)/N;
+    let hit=false;
+    for(const e of missing)if(gap[e](x,y)<=near){missing.delete(e);reached.add(e);hit=true}
+    if(hit&&missing.size){
+      const rest=open.a.map(o=>o.k);open=new PeasantMinHeap();
+      for(const q of rest)open.push({k:q,f:priority(q%N,(q-q%N)/N)});
+    }
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)visit(x+dx,y+dy);
+  }
+  return reached;
+}
+// A route whose path was blocked by a change made while it was planned is planned again, at most this often.
+const FOUNDING_ROUTE_ATTEMPTS=3;
 let foundingRoadJob=null;
 function connectBorderMainRoadsInFrames(onDone=()=>{}){
   const village=State.village,well=State.structures.find(s=>s.id===village.wellId);
@@ -2154,6 +2201,17 @@ function connectBorderMainRoadsInFrames(onDone=()=>{}){
   const active=()=>foundingRoadJob===job&&State.village===village&&village.founded&&State.structures.includes(well);
   function* work(){
     let changed=0;
+    // Main roads may not cross relief bands, so a well on an isolated plateau (or in a closed
+    // basin) can never reach some edges. One terrain flood fill proves it at once; the corridor
+    // searches below would spend minutes of slices on it, route after route, while housing
+    // waits for them (processVillageGrowth). Routes that already have roads keep planning as before.
+    const fresh=plan.filter(r=>!mainRoadRouteDeleted(r.id)&&!routeRoads(r.id).length);
+    for(const r of plan)if(!fresh.includes(r))delete r.unreachable;
+    if(fresh.length){
+      const reach=yield* borderReachabilityWork(well,fresh.map(r=>r.edge));
+      if(!active())return changed;
+      for(const r of fresh){if(reach.has(r.edge))delete r.unreachable;else r.unreachable=true}
+    }
     for(const route of plan){
       if(!active())break;
       if(mainRoadRouteDeleted(route.id))continue;
@@ -2161,13 +2219,14 @@ function connectBorderMainRoadsInFrames(onDone=()=>{}){
       let attempted=0;
       route.planningToBorder=true;
       try{
-        while(active()&&!mainRoadRouteDeleted(route.id)&&!arterialRouteContinuous(route.id)){
+        while(!route.unreachable&&active()&&!mainRoadRouteDeleted(route.id)&&!arterialRouteContinuous(route.id)){
           attempted++;
           const revision=navPerf.navInvalidations||0;
-          const added=yield* rebuildArterialWork(route.id,[],()=>active()&&(navPerf.navInvalidations||0)===revision);
+          // A change made while planning (a site completing, a house placed) no longer throws the
+          // finished path away: it is checked again at the commit and replanned only if blocked.
+          const added=yield* rebuildArterialWork(route.id,[],active,()=>(navPerf.navInvalidations||0)!==revision);
           changed+=added;
-          if(added||(navPerf.navInvalidations||0)===revision)break;
-          // A building changed the terrain while planning: recompute the route.
+          if(added||(navPerf.navInvalidations||0)===revision||attempted>=FOUNDING_ROUTE_ATTEMPTS)break;
           yield;
         }
       }finally{
@@ -2175,7 +2234,7 @@ function connectBorderMainRoadsInFrames(onDone=()=>{}){
           route.connected=arterialRouteContinuous(route.id);
           delete route.planningToBorder;
           window.__conquerAnalytics?.event('MAIN_ROAD_RESULT',{
-            routeId:route.id,edge:route.edge,connected:route.connected,
+            routeId:route.id,edge:route.edge,connected:route.connected,unreachable:!!route.unreachable,
             segments:routeRoads(route.id).length,attempted,
             elapsedMs:+(performance.now()-t0).toFixed(1),
             target:route.target
@@ -2498,7 +2557,7 @@ function spawnArterial(step){
     if(mainRoadRouteDeleted(route.id))continue;
     if(routeRoads(route.id).length&&!arterialRouteContinuous(route.id))rebuildArterialRoute(route.id,[]);
   }
-  const open=plan.filter(p=>!p.connected&&!mainRoadRouteDeleted(p.id));if(!open.length)return false;
+  const open=plan.filter(p=>!p.connected&&!p.unreachable&&!mainRoadRouteDeleted(p.id));if(!open.length)return false;
   // Alternate progress across the two border routes by choosing the one with fewer accepted segments.
   open.sort((p,q)=>routeRoads(p.id).length-routeRoads(q.id).length);
   const route=open[0],existing=routeRoads(route.id),a=existing.length?{...existing[existing.length-1].b}:{x:well.x,y:well.y};
@@ -2530,9 +2589,52 @@ function spawnLocalRoad(step){
   return reconcileSettlementAccessRoads(1)>0;
 }
 function spawnRoad(step){
-  const plan=ensureRoadPlan(),incomplete=plan.some(p=>!p.connected&&!mainRoadRouteDeleted(p.id));
+  // A route the founding planner proved unreachable (borderReachabilityWork) is not grown by
+  // straight segments either: they would stop at the same slope.
+  const plan=ensureRoadPlan(),incomplete=plan.some(p=>!p.connected&&!p.unreachable&&!mainRoadRouteDeleted(p.id));
   if(incomplete)return spawnArterial(step);
   return spawnLocalRoad(step);
+}
+// A village whose well cannot be joined to any border (an isolated plateau, a closed basin)
+// still needs one main street: houses are only laid along completed main roads (spawnHouse).
+// The street runs straight through the well along the clearest of four axes, up to
+// VILLAGE_MAIN_STREET_REACH on each side, and stops where a slope, a wood or a building begins.
+// Deleting it is remembered like any main route (deletedMainRoutes).
+const VILLAGE_MAIN_ROUTE='village-main',VILLAGE_MAIN_STREET_REACH=12;
+function ensureVillageMainStreet(){
+  const well=State.structures.find(s=>s.id===State.village.wellId);
+  if(!State.village.founded||!well||underConstruction(well)||mainRoadRouteDeleted(VILLAGE_MAIN_ROUTE)||primaryRoadList().length)return 0;
+  const width=.62,ignore=[well.id],base=Number.isFinite(State.village.baseRoadAngle)?State.village.baseRoadAngle:0;
+  const reach=h=>{
+    const ux=Math.cos(h),uy=Math.sin(h);let d=0;
+    while(d<VILLAGE_MAIN_STREET_REACH){
+      const n=Math.min(VILLAGE_MAIN_STREET_REACH,d+.09);
+      if(!roadRepairPointClear({x:well.x+ux*n,y:well.y+uy*n},width,ignore,null,true))break;
+      d=n;
+    }
+    return d>=1?d:0;  // a stub shorter than 1U is left out
+  };
+  let best=null;
+  for(let i=0;i<4;i++){
+    const h=base+i*Math.PI/4,f=reach(h),b=reach(h+Math.PI);
+    if(!best||f+b>best.f+best.b+1e-6)best={h,f,b};
+  }
+  if(best.f+best.b<3.4)return 0;  // room for at least two 1.7U segments
+  const at=d=>({x:well.x+Math.cos(best.h)*d,y:well.y+Math.sin(best.h)*d});
+  const line=[...(best.b?[at(-best.b)]:[]),{x:well.x,y:well.y},...(best.f?[at(best.f)]:[])];
+  const pts=subdivideRoadPolyline(line,ROAD_RULES.arterialSegmentMax);
+  let added=0,parent=null;
+  for(let i=0;i<pts.length-1;i++){
+    if(dist(pts[i],pts[i+1])<.16)continue;
+    const road={id:uid(),type:'road',auto:true,roadClass:'arterial-village',routeId:VILLAGE_MAIN_ROUTE,routeSeq:added,
+      a:{...pts[i]},b:{...pts[i+1]},width,appeal:1,parentRoadId:parent,reactive:true};
+    State.structures.push(road);autoPrimaryRoadBridges(road);parent=road.id;added++;
+  }
+  if(!added)return 0;
+  refreshStaleHouseRoadRefs();invalidateNavigation();
+  window.__conquerAnalytics?.event('VILLAGE_MAIN_STREET',{segments:added,length:+(best.f+best.b).toFixed(2),
+    unreachable:(State.village.roadPlan||[]).filter(r=>r.unreachable).map(r=>r.edge)},'info');
+  return added;
 }
 function spawnHouse(step){
   const well=State.structures.find(s=>s.id===State.village.wellId),roads=primaryRoadList(true);
@@ -2685,6 +2787,9 @@ function processVillageGrowth(){
   let guard=0,changed=0,processed=0;
   while(State.clock.day>=State.village.nextGrowthDay&&guard++<8){
     processed++;
+    // Planner done and still no main road at all (an isolated plateau, every route blocked):
+    // the village gets its own main street, or no house could ever be placed.
+    if(!planningBorderRoads&&!primaryRoadList().length&&ensureVillageMainStreet()){changed++;markDirty(true,['ground','base'])}
     const step=State.village.growthStep||0,houses=autoList('house').length,roads=roadList().length,fields=autoList('field').length;
     let kind;
     if(planningBorderRoads)kind='house'; // The road builder owns main arteries.

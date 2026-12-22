@@ -200,6 +200,16 @@ export function createWatchers(game, center, { econEveryMs = 10000, now = () => 
     caravanStatus = statusNow;
   }
 
+  // No border can be reached by a main road from the founding well (settlement-world.js,
+  // borderReachabilityWork): the village grows along its own main street, cut off from the edges.
+  function villageConditions() {
+    const v = S()?.village, plan = Array.isArray(v?.roadPlan) ? v.roadPlan : [];
+    if (!v?.founded || !plan.length || !plan.every(r => r?.unreachable)) return [];
+    return [{ key: 'village-isolated', severity: 'warn', category: 'construction', title: 'Villaggio isolato dai confini',
+      detail: 'Il pozzo è circondato da pendii che le strade principali non possono attraversare: nessuna strada arriverà ai confini della mappa. Il villaggio cresce lungo la sua strada maestra.',
+      resolvedTitle: 'Villaggio collegato ai confini', focusId: v.wellId ?? null }];
+  }
+
   function saveConditions() {
     return game.snapshot?.().saveStatus === 'error'
       ? [{ key: 'save', severity: 'warn', category: 'game', title: 'Salvataggio non riuscito', detail: 'L’ultimo salvataggio non è andato a buon fine.', resolvedTitle: 'Partita salvata' }]
@@ -247,7 +257,7 @@ export function createWatchers(game, center, { econEveryMs = 10000, now = () => 
     if (!S()) return;
     try {
       events();
-      center.sync([...defenseConditions(), ...messageConditions(), ...castleConditions(), ...siteConditions(), ...economyConditions(), ...saveConditions()], day());
+      center.sync([...defenseConditions(), ...messageConditions(), ...castleConditions(), ...siteConditions(), ...villageConditions(), ...economyConditions(), ...saveConditions()], day());
     } catch (err) { console.warn('alert poll failed', err); }
     center.tick();
   }
