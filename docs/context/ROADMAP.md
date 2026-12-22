@@ -18,6 +18,7 @@ La priorità non annulla D-046 (figure 2D), D-049 (allocatore unico) né decide 
 - **Modalità Attacco approvata**, distinta dalla gestione diretta del feudo ma nello stesso mondo persistente finale. Skeleton isolato su feature/march-skeleton con route /march/: marcia, razzia parziale, ritiro, segnaposto di assedio/assalto e conquista facoltativa. **Non è l'integrazione World/Feudal**.
 - **Prossima integrazione, dopo i fondamenti condivisi:** ID e stato unici per compagnie e feudi; transazione di bottino/danni sul ledger e strutture reali; eventi di esito da Combat/Siege; ritiro e annessione volontaria; save/load unico. Milestone/ordine M0–M5 esistente invariati.
 - Limiti e criterio V1: [docs/march.md](../march.md).
+- **P2 WORLD — primo ciclo strategico (PRD #333, 15/12/2026):** ordine #334 motore di campagna → #335 risoluzione automatica delle battaglie → #336 assedio, resa e annessione → #337 avversario scriptato / #338 adattatore CAMPAL → #339 vista e ponte con l'insediamento → #340 aggancio al salvataggio (bloccata da #304). #334 è su `feature/campaign-engine`, non in main ([docs/campaign.md](../campaign.md), D-CAMPAIGN-261215). Milestone M0–M5 invariate.
 
 
 ## Priorità correnti — audit live 30/10/2026

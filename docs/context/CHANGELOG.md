@@ -1,5 +1,5 @@
 # Livello 5 — Diario delle variazioni del contesto
-### 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi (`feature/cavalry-breakthrough`, NON MERGE)
+### 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi (`feature/cavalry-unhorse`, NON MERGE)
 
 - **Carica come nella storia** (D-CAV-UNHORSE-261222): le leve fuggono prima dell'urto; contro le picche la cavalleria colpisce, torna indietro, si riordina e ricarica; i cavalieri rimasti invischiati tra i fanti vengono colpiti nelle fessure e tirati giù di sella, poi combattono a piedi mentre il cavallo scappa.
 - **Cavallo ucciso:** frecce e picche possono uccidere il cavallo; crolla in avanti, sanguinando, e sbalza il cavaliere oltre la testa, che atterra di testa e striscia.
@@ -84,6 +84,10 @@ Gli stendardi volano dal lato sottovento del vento della mappa, come le bandiere
 - **Pilota GPU della visibilità in WebGL2:** non è caricato dal gioco; la decisione su WebGPU («non ora», confermata il 16/12; si procede sui worker) è in D-GPU-COMPUTE-261215.
 - **Strumenti di misura:** in `qa/perf/`, fuori dalla CI.
 - **Documenti:** ROADMAP invariata; DECISIONS con due voci nuove (D-FOG-261215 e D-GPU-COMPUTE-261215, entrambe decise).
+
+### 2026-12-15 — CAMPAIGN-01 · Motore di campagna P2-a (`feature/campaign-engine`, #334, NON MERGE)
+
+Primo pezzo del PRD #333 (P2 WORLD): il motore di campagna puro e deterministico `march/campaign-engine.js`, evoluzione di MARCH con lo skeleton V0 invariato, con lo scenario dati «La Valle del Guado» in `march/campaign-scenarios.js`. Arruolamento da scorte e popolazione, marcia a punti con i rapporti D-WORLD-SPEED, vitto, fame e logoramento con RNG nello stato, allarme per invasione distinta, arresto al contatto (scontri in #335), vittoria quando una fazione resta senza insediamenti, `serialize`/`restore` versionati. Dopo la revisione: movimento in due passi indipendente dall'ordine degli eserciti (niente scontri fantasma), limiti di grandezza per override, uomini e scorte, test rafforzati con verifica a mutazioni. Nuova regressione `qa/campaign-regression.cjs` e workflow `campaign-regression.yml`; specifica in `docs/campaign.md`. ROADMAP e DECISIONS aggiornate (D-CAMPAIGN-261215).
 
 ### 2026-12-15 — BATTLE-AI · IA di battaglia, generale e comandi dei reggimenti (`feature/battle-ai`, PR 331, MERGE PR #331 il 15/12)
 

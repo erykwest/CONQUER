@@ -20,7 +20,7 @@
     - Scenario DEV «GIOSTRE»: alla pari (10 contro 10), travolgimento (3 contro 10), mischia vorticosa (10 contro 10 partiti a 3 U), cede prima (cavalleria del regno con morale 0,3).
 - **PROVVISORIO:** tutte le probabilità e le costanti, da bilanciare in partita.
 - **NON FATTO:** la cattura per riscatto (Azincourt), che toccherebbe economia e prigionieri.
-- **CODICE:** `feature/cavalry-breakthrough` (PR 355).
+- **CODICE:** `feature/cavalry-unhorse` (dopo il merge di PR #355).
 
 ## D-CAV-BREAK-261221 — Sfondamento della cavalleria, calpestamento, picchieri, cariche successive (21/12/2026)
 
@@ -44,7 +44,7 @@
   - **Arma:** i cavalieri fermi in una mischia impugnano la spada; in carica, in sfondamento e mentre si sganciano la lancia. La spada esiste solo nel profilo 2D, che è sempre la vista dei cavalieri in mischia.
 - **SCELTA DELL'AGENTE, DA CONFERMARE:** «picchieri (con scudo)» è letto come la figura `pikeman` (fanti, ruolo `infantry`). Le leve con lancia e scudo (`levySpear`) non fermano la cavalleria.
 - **PROVVISORIO:** tutte le costanti (`BREAK`, `CAV_*` dell'IA), da bilanciare in partita.
-- **CODICE:** `feature/cavalry-breakthrough`.
+- **CODICE:** `feature/cavalry-breakthrough`, MERGE PR #355 il 22/12.
 
 ## D-CHARGE-261218 — La carica di Coffee Battles, con lo shock (18/12/2026)
 
@@ -113,6 +113,12 @@
   - i cittadini arrivano a migliaia, con evitamento di folla e campi di flusso calcolati più volte al secondo;
   - oppure la vista va calcolata per più di ~2000 osservatori a 10 Hz.
   - Le regole (danno, morale, eventi, economia) restano comunque sulla CPU.
+## D-CAMPAIGN-261215 — Motore di campagna: stato autorevole del mondo per la partita (15/12/2026)
+
+- **DECISO dal product owner nel PRD #333 (15/12/2026):** il motore di campagna è lo **stato autorevole del mondo per la partita**. È puro e deterministico, evoluzione di MARCH (lo skeleton V0 resta invariato), con stato JSON versionato, RNG con seme salvato nello stato e un unico oggetto di bilanciamento. Si vince quando la fazione avversaria non possiede più insediamenti; la conquista non è mai automatica: il proprietario cambia solo con `transferSettlement`, che chiamerà l'annessione volontaria di #336.
+- **PROPOSTA TECNICA #334, da confermare:** distanza in leghe intere e costo per lega secondo il terreno; 40/80 punti al giorno per fanteria/cavalleria (rapporti D-WORLD-SPEED-261115 vincolanti, scala assoluta APERTA; carri 60 definiti ma non usati); l'esercito procede al passo del reggimento più lento; un allarme per invasione distinta, emesso subito come evento (il messaggero non è simulato nella P2 locale); movimento giornaliero in due passi, indipendente dall'ordine degli eserciti: un esercito si ferma solo entrando in una regione tenuta tutto il giorno da un esercito ostile (chi si muove lo stesso giorno non ferma nessuno), poi stallo senza perdite fino a #335; limiti di grandezza (override, uomini per reggimento, scorte) perché ogni descrittore accettato produca una partita valida; nello stato solo override scalari della configurazione (le tabelle seguono il codice, compromesso da rivedere per il server WORLD-08); 2 fazioni in v1; un esercito mangia prima dal granaio del proprio insediamento, poi dalle provviste.
+- **APERTO:** produzione delle scorte o rendita; tempo di arruolamento; consumo delle guarnigioni; carri 1,5× nei convogli; più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità (voci in [BACKLOG](BACKLOG.md), CAMPAIGN-01).
+- **STATO:** codice su branch `feature/campaign-engine`, non in main. Specifica: [docs/campaign.md](../campaign.md).
 
 ## D-STANDARDS-261214 — Stendardi dei reggimenti: forme, icone e arme nemiche (14/12/2026)
 

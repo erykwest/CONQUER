@@ -1,5 +1,5 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-22 — CAV-UNHORSE: panico, respinta dalle picche, cavalieri invischiati e disarcionati (`feature/cavalry-breakthrough`, PR 355, NON MERGE)
+### 2026-12-22 — CAV-UNHORSE: panico, respinta dalle picche, cavalieri invischiati e disarcionati (`feature/cavalry-unhorse`, NON MERGE)
 
 - **Cosa cambia** (D-CAV-UNHORSE-261222): le leve e i reggimenti scossi fuggono prima che la carica di cavalleria arrivi; contro le picche la cavalleria colpisce, torna al trotto verso le proprie linee, si riordina e ricarica; un cavaliere fermo tra due o più fanti combatte peggio, è colpito nelle fessure dell'armatura e può essere tirato giù di sella. Anche un colpo di lancia tra cavallerie può disarcionare. Il disarcionato si rialza e combatte a piedi; il suo cavallo scappa.
 - **Prove:**
@@ -310,6 +310,13 @@
   - 21 test che usano dirupi, terreno, macerie e passaggi PASS;
   - `runtime-integrity` e `hardening` PASS;
   - test browser delle carte con SwiftShader PASS.
+
+### 2026-12-15 — CAMPAIGN-01: motore di campagna P2-a (`feature/campaign-engine`, #334, NON MERGE)
+
+- **CODICE (su branch, non in main):** `march/campaign-engine.js` (globale `window.ConquerCampaign` e `module.exports`, UMD puro: niente DOM, storage né stato dell'insediamento) e `march/campaign-scenarios.js` (`ConquerCampaignScenarios`, solo dati: scenario «La Valle del Guado», 2 fazioni, 6 regioni, 8 strade, 6 insediamenti, 2 eserciti). Verbi: `newCampaign`, `recruit`, `march`, `halt`, `resupply`, `command` (dispatcher JSON), `advance`, seam `transferSettlement`; query `pathfind`, `eta`, `contested`, `battleInput`, `outcomeFor`; `validate`/`serialize`/`restore` con `version` 1. Skeleton MARCH (`march/engine.js`, `ui.js`, `index.html`) invariato. Specifica: [docs/campaign.md](../campaign.md).
+- **Regole in breve:** arruolamento che spende scorte e popolazione dell'insediamento (reggimenti = ruoli e blocchi CAMPAL); marcia a punti interi (costo per lega del terreno, fanteria 40 e cavalleria 80 punti al giorno = rapporti D-WORLD-SPEED 1×/2×, al passo del più lento; carri 60 definiti ma non usati), in due passi che non dipendono dall'ordine degli eserciti; vitto prima dal granaio proprio poi dalle provviste; fame con perdita di morale e logoramento casuale dal seme dello stato; un allarme per invasione distinta; arresto al contatto solo contro eserciti fermi nella regione per tutto il giorno, poi stallo fino a #335; vittoria quando una fazione non ha insediamenti, proprietario cambiato solo dal seam. Bilanciamento in un unico `CONFIG` (valori provvisori).
+- **Prove:** `node qa/campaign-regression.cjs` PASS (nuovo, ~0,5 s: descrittore e limiti di grandezza con proprietà «accettato ⇔ costruito», arruolamento, marcia, vitto e logoramento, override di configurazione con effetto verificato, payload degli eventi, allarmi, contatto indipendente dall'ordine degli eserciti, vittoria/sconfitta, serialize/restore in 6 punti con continuazione identica, stati corrotti, fuzz su 10 semi; ogni ramo di validazione coperto da una mutazione uccisa); `node qa/march-regression.cjs` PASS invariato; `node qa/ci-p1-regression.cjs` (inventario con `campaign-regression.yml`) e `node qa/context-guard-regression.cjs` PASS. Nuovo workflow `.github/workflows/campaign-regression.yml`. CI della PR da verificare.
+- **Non verificato:** nessuna UI né prova nel browser (vista in #339); bilanciamento non tarato; scontri solo in stallo; scorte statiche (nessuna produzione).
 
 ### 2026-12-15 — BATTLE-AI: IA di battaglia e comandi dei reggimenti (`feature/battle-ai`, PR 331, MERGE PR #331 il 15/12)
 
