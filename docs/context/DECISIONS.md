@@ -40,6 +40,38 @@
 - **NON FATTO:** la cattura per riscatto (Azincourt), che toccherebbe economia e prigionieri.
 - **CODICE:** `feature/cavalry-unhorse`, PR 362 (dopo il merge di PR #355).
 
+## D-CARGO-261221 — Peso e ingombro; scala dei mezzi di trasporto (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026):** il mezzo dipende dalla quantità. **Merci via terra:** pochissime **a spalla** (zaino, cesto, sacco) · poche **a dorso di mulo** con le bisacce, uno o più muli condotti a piedi · alcune sul **carretto a due ruote** · gran quantità sul **carro a quattro ruote con due buoi**. **Via mare:** molte sulla **nave piccola** · moltissime sulla **nave grande**. **Visitatori, immigrati ed emigranti per ceto:** L1 **a piedi** · L2 **carro coperto telato** · L3 **a cavallo** · L4 **carrozza**.
+- **DECISO dal product owner (21/12/2026):** la quantità si misura con **due grandezze distinte, peso e ingombro** («manca il concetto importante di peso ed ingombro»). Ogni mezzo ha un limite per ciascuna; servono tanti mezzi quanti ne chiede **il limite più stretto**.
+- **CONTRATTO** (`src/settlement-commerce.js`, `ConquerCommerce`):
+  - `CARGO_LOAD`: peso e ingombro di un'unità di ogni merce (base e beni L3); `CARGO_WEIGHTS` resta e coincide con i pesi.
+  - `VEHICLES`: `capacity` = limite di peso (la vecchia scala a punti), `volume` = limite di ingombro, `route` terra/mare, `rank` nella scala, `maxUnits` (un mulattiere conduce fino a 2 muli), `animal`/`animals`, `speed` rispetto alla fanteria.
+  - `chooseVehicle(carico, 'land'|'sea')`: il mezzo più piccolo che porta **tutto** il carico in una volta; oltre il più grande, più unità del più grande. `caravanQuote(…, {vehicle:'land'|'sea'})` sceglie dalla scala e riporta peso, ingombro e limite decisivo (`limitedBy`).
+  - **Convogli del signore:** via terra o via mare, il mezzo lo sceglie il carico; un convoglio viaggia con **un solo mezzo** (il più grande scelto per una delle sue merci) e ogni merce resta nei suoi mezzi. Il campo `route` permette di riscegliere a ogni modifica. Un mezzo indicato per nome resta quello.
+  - **Carrettieri:** scelgono il mezzo dalla scala; un carico più grande di un carro a buoi parte un carro alla volta e il resto aspetta il viaggio successivo. Il libro contabile non cambia (D-HAULAGE-261106).
+  - `TRAVEL_BY_CLASS` / `travelMeanFor(ceto)`: piedi, carro coperto, cavallo, carrozza.
+- **IPOTESI (numeri provvisori, da bilanciare):**
+
+  | Mezzo | Peso | Ingombro | Animali | Velocità |
+  |---|---|---|---|---|
+  | A spalla | 3 | 3 | — | 1× |
+  | Mulo con bisacce (fino a 2) | 12 ciascuno | 12 ciascuno | mulo | 1× |
+  | Carretto a due ruote | 40 | 40 | 1 cavallo | 1,5× |
+  | Carro a buoi | 100 | 100 | 2 buoi | 0,8× |
+  | Nave piccola / grande | 300 / 900 | 300 / 900 | — | — |
+
+  | Merce (1 unità) | cibo | legno | pietra | argilla | metallo | equipaggiamento | lusso |
+  |---|---|---|---|---|---|---|---|
+  | Peso | 2 | 5 | 10 | 10 | 8 | 3 | 1 |
+  | Ingombro | 2,5 | 8 | 4 | 5 | 2 | 4 | 1,5 |
+
+  Pietra, argilla e metallo riempiono un mezzo per peso; legno, cibo, equipaggiamento e lusso per ingombro. Conseguenza voluta: un carro a buoi porta 12,5 legni invece di 20 e 40 di cibo invece di 50.
+- **SUPERA in parte D-WORLD-SPEED-261115:** il carro a buoi è più lento della fanteria (0,8×), non 1,5×; il carretto a cavallo resta 1,5×. I coefficienti sono registrati nei dati ma **non** ancora usati dalle ETA dei convogli (velocità assolute ancora aperte).
+- **COERENZA con D-SOC-CLASS:** gli L1 servi non emigrano di loro volontà, quindi «L1 a piedi» vale per arrivi e visite.
+- **APERTO:** disegni di portatore con gerla, mulo con bisacce, coppia di buoi, carro telato e viaggiatore a cavallo (fino ad allora portatore e mulo si vedono come carretto, il carro a buoi con i cavalli); traino del carro telato (provvisorio: due buoi); traffico reale di visitatori, immigrati ed emigranti (oggi non esiste).
+- **STATO:** implementato su `feature/transport-weight-volume`, non in main. Test `qa/cargo-scale-regression.cjs`.
+
 ## D-CAV-BREAK-261221 — Sfondamento della cavalleria, calpestamento, picchieri, cariche successive (21/12/2026)
 
 - **DECISO dal product owner (21/12/2026):**

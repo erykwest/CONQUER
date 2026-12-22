@@ -22,6 +22,19 @@
 - **Carica contro carica di cavalleria** (stesso giorno): quattro esiti dal confronto di forza all'urto, cioè cede prima, travolgimento con scontri cavallo contro cavallo, alla pari, mischia vorticosa con i cavalieri che girano attorno agli avversari. Test: `combat-formation-breakthrough` (26). Correzione: urto anche al contatto delle regole e protezione contro le cariche che si attraversano a basso frame rate (verificato con tick fino a 0,25 s). Nel browser, layout GIOSTRE a 2×: alla pari, travolgimento (i 3 del regno fermati e in rotta) e mischia vorticosa (sgancio del più debole dopo circa 4 s), screenshot di travolgimento e mischia. GIOSTRE ora ha anche la quarta coppia (cavalleria del regno scossa, morale 0,3, che fugge prima dell'urto). Prestazioni misurate in GIOSTRE a 1×, due prove: 50–54 FPS prima, 41–42 FPS durante la mischia vorticosa (p95 50 ms, picchi isolati di 333–517 ms quando i cavalieri che girano prendono pose nuove), 56 FPS dopo. L'1 FPS dello screenshot precedente era un artefatto della pausa.
 - **Non verificato:** bilanciamento in partita.
 
+### 2026-12-21 — CARGO: peso, ingombro e scala dei mezzi di trasporto (`feature/transport-weight-volume`, NON MERGE)
+
+- **Cosa cambia** (decisione D-CARGO-261221):
+  - **Peso e ingombro:** ogni merce ha un peso e un ingombro per unità (`ConquerCommerce.CARGO_LOAD`, anche per i beni L3); ogni mezzo ha un limite per ciascuno. I mezzi necessari sono quelli chiesti dal limite più stretto.
+  - **Scala dei mezzi:** via terra a spalla → mulo (1–2) → carretto → carro a buoi; via mare nave piccola → nave grande. `chooseVehicle` prende il più piccolo che porta tutto.
+  - **Convogli del Mastio:** il pannello offre «Via terra» / «Via mare»; il mezzo lo sceglie il carico e la riga del convoglio mostra mezzi e limite decisivo («2 × Carro a buoi (limite: ingombro)»).
+  - **Carrettieri:** mezzo dalla scala; un carico più grande di un carro a buoi va un carro alla volta, il resto resta in coda. Il libro contabile non cambia.
+  - **Viaggiatori per ceto:** `travelMeanFor` (L1 piedi, L2 carro coperto, L3 cavallo, L4 carrozza); solo dati, il traffico non esiste ancora.
+- **Cambi di bilancio voluti:** 100 di lusso servono 2 carri (ingombro 150); il carro a buoi porta 12,5 legni e 40 di cibo. Convogli piccoli via terra vanno a spalla o a mulo.
+- **Disegno:** portatore e mulo non hanno ancora una figura e si vedono come carretto (una sola figura anche per due muli); il carro a buoi ha ancora i cavalli; il carro telato si vedrebbe come carro.
+- **Test:** nuovo `qa/cargo-scale-regression.cjs` (12 prove); aggiornate le attese di `commerce-skeleton`, `convoys-skeleton` e `sea-convoys`; passano i 20 script QA che caricano commercio, convogli, carrettieri e veicoli.
+- **Non verificato:** la partita nel browser (pannello del Mastio e carrettieri in movimento).
+
 ### 2026-12-21 — CAV-BREAK: sfondamento della cavalleria, calpestamento, picchieri, cariche successive (`feature/cavalry-breakthrough`, MERGE PR #355 il 21/12)
 
 - **Cosa cambia** (decisione D-CAV-BREAK-261221, che supera per la cavalleria l'arresto di colpo e l'annullamento delle cariche frontali di D-CHARGE-261218):

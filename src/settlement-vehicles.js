@@ -15,7 +15,15 @@
     wagon:{chassis:'wagon',team:2,speed:6.4,gap:2.2},
     coach:{chassis:'carriage',team:2,speed:7.4,gap:2.3}
   });
-  const kindOf=k=>KINDS[k]||KINDS.wagon;
+  // Means of the scale (ConquerCommerce.VEHICLES, D-CARGO-261221) that have no drawing of their own
+  // yet are shown with the nearest approved vehicle: the porter with his basket and the mule with
+  // its saddlebags as the cart, the covered wagon as the wagon. The freight wagon keeps its horses
+  // until the ox team is drawn. Only the picture: the economy uses the real mean.
+  const DRAWN_AS=Object.freeze({porter:'cart',mule:'cart',coveredWagon:'wagon'});
+  const drawnKind=k=>KINDS[k]?k:DRAWN_AS[k]||'wagon';
+  const kindOf=k=>KINDS[drawnKind(k)];
+  // How many units of the good fill one of the mean (weight and bulk), to size the visible load.
+  const bedCapacity=(k,good)=>window.ConquerCommerce?.maxQtyFor?.(k,good)||(drawnKind(k)==='cart'?40:100);
   // What each good looks like in the bed (settlement-wagons.js cargo pieces).
   const CARGO=Object.freeze({food:'sack',wood:'logs',stone:'stone',clay:'stone',metal:'crate',equipment:'crate',luxury:'barrel'});
   const COATS=['brown','black','grey','white'];
@@ -135,18 +143,19 @@
     return Array(n).fill(piece);
   }
   function specFor(c,i){
-    const k=kindOf(c.vehicle),cap=c.vehicle==='cart'?40:100;
+    const k=kindOf(c.vehicle),cap=bedCapacity(c.vehicle,c.good);
     const perVehicle=c.vehicles>1?Math.ceil((c.qty||0)/c.vehicles):(c.qty||0);
     const coat=COATS[(i*2+(c.seed||0))%COATS.length];
     return{chassis:k.chassis,team:Array.from({length:k.team},(_,h)=>({coat:h?COATS[(i*2+1+(c.seed||0))%4]:coat})),
-      cargo:c.emptyReturn||c.vehicle==='coach'?[]:cargoFor(c.good,perVehicle,cap,c.vehicle==='cart'?4:6)};
+      cargo:c.emptyReturn||c.vehicle==='coach'||c.vehicle==='coveredWagon'?[]:cargoFor(c.good,perVehicle,cap,k.chassis==='cart'?4:6)};
   }
   const ground=p=>typeof terrainElevation==='function'?terrainElevation(p):0;
   // Everything one convoy shows this frame: vehicles, drivers and escorts.
   // c: {id, vehicle, vehicles, good, qty, guards, livery, distance, speed, seed}
   function layout(c,points){
     const path=pathOf(points),k=kindOf(c.vehicle),out={vehicles:[],escorts:[]};
-    const count=Math.max(1,Math.min(6,c.vehicles||1)),moving=(c.speed??1)>.05;
+    // A stand-in picture (DRAWN_AS) is one vehicle: two mules are not drawn as two carts.
+    const count=KINDS[c.vehicle]?Math.max(1,Math.min(6,c.vehicles||1)):1,moving=(c.speed??1)>.05;
     for(let i=0;i<count;i++){
       const s=(c.distance||0)-i*k.gap;if(s<0)continue;          // still waiting at the start
       const p=at(path,s);
@@ -225,7 +234,7 @@
     const dot=driverLook(c),cart=k.chassis==='cart';
     // Off-profile views (settlement-mounted2d.js drawVehicleView, built in Blender from this very
     // composition): the vehicle turns with the road. The profile keeps the 2D painter below.
-    const M2=window.ConquerMounted2D,vk=KINDS[c.vehicle]?c.vehicle:'wagon';
+    const M2=window.ConquerMounted2D,vk=drawnKind(c.vehicle);
     const turned=view&&view!=='E'&&view!=='W'&&M2?.drawVehicleView&&window.ConquerMountedViews?.['vehicle:'+vk]?.views?.[view];
     const sx=turned?VIEW_SX[view]:facing;
     // Box collider along the heading: the composition's length, the bed's width (U).
@@ -291,6 +300,6 @@
   }
   function drawTrips(){let n=0;for(const t of trips)n+=draw(t,t.points);return n}
 
-  window.ConquerVehicles=Object.freeze({KINDS,CARGO,route,smooth,makePath,at,headingAt,bendAhead,advance,
+  window.ConquerVehicles=Object.freeze({KINDS,DRAWN_AS,drawnKind,CARGO,route,smooth,makePath,at,headingAt,bendAhead,advance,
     cargoFor,specFor,layout,draw,spawn,tick,drawTrips,trips:()=>trips.slice(),graph,teamSize});
 })();

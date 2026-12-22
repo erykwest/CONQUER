@@ -140,11 +140,16 @@ test('capacity is based on single cargo type, not on coin amount',()=>{
   assert.equal(h.c.WAGON_CAPACITY,100);
   assert.equal(h.c.caravanQuote([{good:'stone',qty:10}],0).wagons,1);
   assert.equal(h.c.caravanQuote([{good:'stone',qty:11}],0).wagons,2);
+  // D-CARGO-261221: weight AND bulk. 100 luxury weigh 100 but take 150 of bulk: two wagons.
   const clothAnalog=h.c.caravanQuote([{good:'luxury',qty:100}],900);
-  assert.equal(clothAnalog.wagons,1);
+  assert.equal(clothAnalog.wagons,2);
   assert.equal(clothAnalog.loadPoints,100);
-  assert.equal(clothAnalog.freePoints,0);
-  assert.equal(clothAnalog.goldPerDay,.2);
+  assert.equal(clothAnalog.loadVolume,150);
+  assert.equal(clothAnalog.limitedBy,'volume');
+  assert.equal(clothAnalog.freePoints,100);
+  assert.equal(clothAnalog.freeVolume,50);
+  assert.equal(clothAnalog.goldPerDay,.4);
+  assert.equal(h.c.caravanQuote([{good:'stone',qty:10}],0).limitedBy,'weight','stone fills the axles first');
   assert.equal(h.c.caravanQuote([{good:'stone',qty:5}],500).freePoints,50);
   assert.equal(h.c.caravanQuote([{good:'stone',qty:5}],0).freePoints,50,
     'even 500 gold cannot fill empty stone capacity');
