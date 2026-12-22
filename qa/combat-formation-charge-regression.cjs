@@ -78,6 +78,7 @@ test('a new charge after breaking contact hits again',()=>{
   const first=charge(e,'A','D',{seconds:10}).impacts;
   e.orderRetreat('A',{x:e.state('A').x-6,y:0});
   run(e,20,{onTick:contact(e),until:()=>e.state('A').state==='idle'});
+  e.get('A').energy=F.FATIGUE.MAX;   // rested (a spent regiment walks in without an impact: fatigue regression)
   const second=charge(e,'A','D',{seconds:10}).impacts;
   assert.equal(hit(first,'A','D').length,1);assert.equal(hit(second,'A','D').length,1,'second charge: '+JSON.stringify(second));
 });
