@@ -1,4 +1,11 @@
 # Livello 2 — Stato tecnico e prove
+
+### 2026-12-22 — FORM-TRAITS: vantaggi delle formazioni e tiro dalle prime due file (`feature/formation-bonuses`, NON MERGE)
+
+- **Cosa cambia** (D-FORM-TRAITS-261222): blocco, linea, colonna e cuneo hanno un effetto proprio; tirano solo le prime due file; cavalieri più vicini; l'IA sceglie la formazione per i suoi eserciti; descrizioni nel pannello; armigeri aggiunti allo scenario CARICHE.
+- **Prove:** `qa/combat-formation-traits-regression.cjs` (11) e una prova del tiro nel gioco vero (`combat-formation-game`). Su 12 cariche contro 40 fanti il cuneo butta a terra 174 uomini, il blocco 137.
+- **Browser, senza errori:** CARICHE (il cuneo travolge gli armigeri, i picchieri fermano la cavalleria) e CAMPAL·IA, 90 s, una partita per versione: 9 rotte invece di 16 su main; vivi 138 e 171 invece di 169 e 195. Una sola partita: indicativo.
+- **Non verificato:** bilanciamento in partita. La fatica per reggimento (PR 363) tocca le stesse righe di morale e marcia.
 ### 2026-12-22 — CAV-UNHORSE: panico, respinta dalle picche, cavalieri invischiati e disarcionati (`feature/cavalry-unhorse`, PR 362, NON MERGE)
 
 - **Cosa cambia** (D-CAV-UNHORSE-261222): le leve e i reggimenti scossi fuggono prima che la carica di cavalleria arrivi; contro le picche la cavalleria colpisce, torna al trotto verso le proprie linee, si riordina e ricarica; un cavaliere fermo tra due o più fanti combatte peggio, è colpito nelle fessure dell'armatura e può essere tirato giù di sella. Anche un colpo di lancia tra cavallerie può disarcionare. Il disarcionato si rialza e combatte a piedi; il suo cavallo scappa.

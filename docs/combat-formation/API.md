@@ -41,7 +41,7 @@ engine.removeRegiment(id); engine.get(id); engine.owns(unit);
 
 `members` are the Combat Engine's own unit objects. The engine writes `x`, `y`, `facing`, `regimentId` and, for a man a horse knocks down, `knockT`/`knockDur`. It reads `defeated`, `stats.hp`, `stats.brain`, `routing`, `engaged` and `formationHold`.
 
-Formations: `line`, `block`, `column`, `wedge`, `square`, `loose`. `ConquerFormation.PRESETS` holds war-host style presets.
+Formations: `line`, `block`, `column`, `wedge`, `square`, `loose`. Their traits (decision D-FORM-TRAITS-261222) are in `ConquerFormation.FORM`, read with `regiment.trait(name)` (1 without one). `FORM.FIRE_RANKS`: `ConquerFormationGame.tick` marks the archers behind the first two ranks with `unit.rearRank`, and `mobileArchers` skips them. The battle AI picks formations for the armies it commands (`ConquerBattleAI.CFG.WEDGE_*`, `COLUMN_*`); `ai.pinForm(ids)` stops it (set by the player's `ConquerFormationGame.setFormation`), `ai.autoForm(ids)` opts a regiment in. `ConquerFormation.PRESETS` holds war-host style presets.
 
 ### Orders (simulation API)
 

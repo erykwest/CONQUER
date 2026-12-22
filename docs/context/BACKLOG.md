@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+
+## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
+
+- [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).
+- [ ] Bilanciare in partita `ConquerFormation.FORM`.
+- [ ] Decidere se dare un vantaggio a quadrato (cavalleria da ogni lato) e sciolta (meno frecce).
 ## 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi
 
 - [x] Panico delle leve e dei reggimenti scossi prima dell'urto (D-CAV-UNHORSE-261222).

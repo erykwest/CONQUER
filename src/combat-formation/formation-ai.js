@@ -137,6 +137,7 @@
     function markAim(a,t){a.lastAim={x:t.x,y:t.y};a.lastAimT=time}
     function charge(r,a,t){
       if(r.charging===t.id)return;
+      formUp(r,a,t);   // ordered to charge from afar: it forms on the move
       const res=engine.orderCharge(r.id,t.id);
       if(res&&res.ok!==false){a.phase='charge';a.targetId=t.id;say('CARICA su '+t.id,r.id)}
     }
@@ -311,13 +312,13 @@
 
     // ---- formation (CFG.WEDGE_*, COLUMN_*) ------------------------------------------------------
     const FORM_NAME={wedge:'a cuneo',line:'in linea',column:'in colonna',block:'in blocco'};
-    function formUp(r,a){
+    function formUp(r,a,charged=null){
       if(a.formPinned||!a.autoForm&&!doctrine[r.side])return;
       if(r.engagedCount||r.charging||r.breaking||r.retreating||r.disengaging||r.disorderT>0)return;
       let want='block';
       if(r.unitClass==='archer')want='line';
       else{
-        const f=target(r,a),t=f&&!f.reg.routed?f.reg:null;
+        const f=charged?{reg:charged,d:0}:target(r,a),t=f&&!f.reg.routed?f.reg:null;
         if(r.unitClass==='cavalry'){
           if(t&&f.d<(r.type==='wedge'?CFG.WEDGE_OFF_U:CFG.WEDGE_U)&&!(t.brace>=.5))want='wedge';
         }else if(r.phaseCount&&r.pathLen){

@@ -1,5 +1,20 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-FORM-TRAITS-261222 — Vantaggi delle formazioni, tiro dalle prime due file, cavalieri più vicini (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** «stringiamo un po le distanze tra i cavalieri inoltre darei dei vantaggi veri alle formazioni»: «quella a cuneo per la cavalleria per massimizzare l'impatto e lo scompaginamento della carica», «quella in linea per permettere di tirare a più arceri (inserendo il limite che sparano solo le prime 2 file)», «quella standard neutra ma riduce il logoramento del morale», «quella in colonna da un piccolo vantaggio al movimento». Alla proposta con i punti deboli: «proviamo».
+- **CONTRATTO** (`ConquerFormation.FORM`):
+  - **Blocco (standard):** ferite, caduti, spinta persa e shock di una carica **di fronte** tolgono il 25% di morale in meno. Una carica sul fianco o alle spalle resta com'era.
+  - **Linea:** su due file, quindi tirano tutti gli arcieri. I punti deboli vengono dalla sua forma: si attraversa, spinge meno, gira lentamente.
+  - **Colonna:** marcia +15%, non in carica. Contatti e cariche sul fianco pesano il 25% in più.
+  - **Cuneo (solo cavalleria):** shock +25%, 1,4 U in più dentro un fronte, 25% di probabilità in più di buttare a terra, disordine +40%, rallentamenti ridotti al 40%. I suoi fianchi pesano il 25% in più. I picchieri fermano anche il cuneo, che perde il 25% di morale in più.
+  - **Tiro:** in un reggimento di arcieri o balestrieri tirano solo le prime due file; chi sta dietro avanza al posto dei caduti. Esclusi torri, mura e uomini fuori dai reggimenti. Un reggimento di arcieri nasce in linea.
+  - **Distanze tra cavalieri:** 0,9 U di lato e 1,3 in profondità (prima 1,05 e 1,6), con un ingombro di 0,84.
+  - **IA:** sceglie la formazione solo per gli eserciti che comanda: cavalleria a cuneo verso il bersaglio (non contro picchieri), arcieri in linea, fanteria in colonna nelle marce lunghe lontano dal nemico. Non tocca una formazione scelta dal giocatore.
+- **NON DECISO:** quadrato e sciolta non hanno vantaggi propri.
+- **PROVVISORIO:** tutti i valori.
+- **CODICE:** `feature/formation-bonuses`.
+
 ## D-CAV-UNHORSE-261222 — La carica come nella storia: panico, respinta dalle picche, cavalieri invischiati e disarcionati (22/12/2026)
 
 - **DECISO dal product owner (22/12/2026):** ha incollato una nota storica sui tre esiti della carica di cavalleria pesante («Il nemico cede: sfondamento e inseguimento», «Il nemico resiste: impatto, ritirata e nuova carica», «La trappola: rimanere invischiati»), poi ha chiesto «disarcionamenti? e combattimento a terra?» e infine «forka e coninuiamo», cioè sì alla proposta che li traduceva in regole.

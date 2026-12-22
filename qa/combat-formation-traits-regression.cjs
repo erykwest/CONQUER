@@ -101,6 +101,13 @@ test('AI: column for a long march, block with its own front again near the enemy
   assert.ok(column,'marched in column');assert.ok(r.engagedCount,'reached the enemy');
   assert.equal(r.type,'block');assert.equal(r.requestedFrontage,5);
 });
+test('AI: ordered to charge from beyond the wedge range, the riders still arrive in wedge',()=>{
+  const {e,a,step}=ai();
+  const k=spawnRegiment(e,{id:'K',n:10,frontage:5,unitClass:'cavalry',side:'blue'});
+  spawnRegiment(e,{id:'D',n:20,frontage:5,x:30,y:0,heading:Math.PI,side:'red'});
+  a.setStance('D','hold');a.autoForm(['K']);a.attack(['K'],'D',{charge:true});step(1);
+  assert.ok(k.charging);assert.equal(k.type,'wedge');
+});
 test('AI: the player keeps his own formations',()=>{
   const {e,a,step}=ai();
   const k=spawnRegiment(e,{id:'K',n:10,frontage:5,unitClass:'cavalry',side:'realm'});
