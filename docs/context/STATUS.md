@@ -1,5 +1,23 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-21 — FORMATION-MOVE: controlli di segmento della mischia e dei fanti più leggeri (`perf/formation-movement`, NON MERGE)
+### 2026-12-21 — CAV-BREAK: sfondamento della cavalleria, calpestamento, picchieri, cariche successive (`feature/cavalry-breakthrough`, MERGE PR #355 il 21/12)
+
+- **Cosa cambia** (decisione D-CAV-BREAK-261221, che supera per la cavalleria l'arresto di colpo e l'annullamento delle cariche frontali di D-CHARGE-261218):
+  - **Sfondamento:** la carica di cavalleria entra di 1,6 U in un fronte, attraversa fianchi, retro, fronti sottili e un'altra carica di cavalleria; rallenta per ogni uomo che incontra.
+  - **Uomini a terra e calpestati:** chi è sulla traiettoria cade per 2–4 s (60% di fronte, 85% su fianco e retro) o viene spinto di lato; a terra non colpisce e combatte a −1, poi si rialza. Calpestamento: 4 punti ferita, 8 con un 6, e può uccidere.
+  - **Fronte scompaginato:** disordine per 5–7 s, gli uomini tornano ai posti lentamente e il reggimento spinge meno.
+  - **Picchieri con scudo** (figura `pikeman`): fermano di fronte la carica, nessuno shock per loro, lo shock va ai cavalieri.
+  - **Cavalleria contro cavalleria:** si attraversano, con colpi di lancia (8 punti ferita, armatura −3) e mezzo shock ciascuna; poi girano e ricaricano.
+  - **Ciclo dell'IA:** dopo 3 s di mischia ferma la cavalleria si sgancia, gira attorno al nemico e ricarica (contro picchieri dai fianchi o dal retro).
+  - **Spada:** i cavalieri fermi in mischia impugnano la spada (profilo 2D; nel Lab `knightSword2d`).
+  - **Scenario DEV «CARICHE»** nel selettore «Layout di prova».
+- **Prove:**
+  - `qa/combat-formation-breakthrough-regression.cjs` (14): penetrazione, uomini a terra che si rialzano, attraversamento, picchieri (fronte, fianco, in marcia), cavalleria contro cavalleria, sganciamento, ciclo dell'IA, regole del calpestamento, del colpo di lancia e dell'uomo a terra, posa;
+  - tutte le 257 regressioni locali passano (prima delle ultime modifiche alla lancia; le suite del combattimento rieseguite dopo);
+  - CARICHE nel browser, 60 s a 2×: 4 passaggi tra cavallerie, picchieri che fermano 3 cariche, leve sfondate con 10 uomini a terra e 4 calpestati a morte, poi in rotta. Con la lancia: la prima giostra costa a ciascuna 50–60 punti ferita su 200, alla seconda una va in rotta;
+  - CAMPAL·IA, 180 s a 3×, due partite: 0–9 uomini a terra per partita; l'IA aggira i reggimenti impegnati, quindi i picchieri di fronte non sono mai stati caricati.
+- **Non verificato:** bilanciamento in partita; le costanti sono provvisorie.
+
+### 2026-12-21 — FORMATION-MOVE: controlli di segmento della mischia e dei fanti più leggeri (`perf/formation-movement`, MERGE PR #354 il 21/12)
 
 - **Base misurata (`main` `3aa8c738`, CAMPAL, HOLD, nebbia accesa, `cpuprof`):**
   - a 980 uomini il tick del combattimento costa 354 ms/s: il motore delle formazioni 148, le regole 113 (di cui `safeMilitarySegment` 68, tutto dal controllo «stesso livello» della mischia), `prepareFootMovement` 63, `world.blocked` 36, `findFoe` 20;
@@ -21,7 +39,7 @@
 - **Provata e scartata: memoria per coppia del controllo di mischia** (approvata dal product owner il 21/12, con vecchiaia massima 0,5 s). Le risposte ricordate erano tutte giuste (7461 controllate, 0 superate), ma colpiva il 22% delle volte su ~270 controlli/s: ~2–3 ms/s. La stima di ~35 ms/s era sbagliata: contava tutte le chiamate a `peasantSegmentClear`, non solo quelle della mischia. Tolta.
 - **Test:** `qa/combat-*-regression.cjs` e `archer-cadence` PASS. Il controllo di costo di `combat-formation-commander` è fallito una volta mentre girava un A/B nel browser; ripassa da solo, come su `main`.
 
-### 2026-12-18 — BATTLE-PUSH: la carica di Coffee Battles, con lo shock (`feature/battle-push`, NON MERGE)
+### 2026-12-18 — BATTLE-PUSH: la carica di Coffee Battles, con lo shock (`feature/battle-push`, MERGE PR #348 il 21/12)
 
 - **Cosa cambia** (decisione D-CHARGE-261218, che supera il «nessuno shock all'urto» del 09/12):
   - **Velocità di carica:** fanteria 2 U/s (corsa 1,15), cavalleria 4,4 U/s (marcia 1,5), con accelerazione più forte. La carica non rallenta in fondo e si ferma di colpo al contatto; finché corre, gli uomini restano nei loro posti e la formazione arriva compatta.
@@ -49,7 +67,7 @@
   - La prova del costo del generale (< 1 ms) fallisce a volte in locale sotto carico, anche su main (1 su 3): è rumore di misura.
 - **Non verificato:** la partita vera oltre CAMPAL·IA. Intensità dello shock, velocità e accelerazioni sono provvisorie.
 
-### 2026-12-16 — BATTLE-PUSH: morale per reggimento e spinta della linea (`feature/battle-push`, NON MERGE)
+### 2026-12-16 — BATTLE-PUSH: morale per reggimento e spinta della linea (`feature/battle-push`, MERGE PR #348 il 21/12)
 
 - **Cosa cambia** (decisione D-REG-MORALE-261216):
   - **Morale:** ogni reggimento ha un solo morale (`formation-core.js`, `ConquerFormation.MORALE`, provvisorio). Gli uomini dei reggimenti non hanno più un morale proprio e non fuggono da soli; le regole leggono quello del reggimento (`ConquerFormationGame.moraleOf`). Il reggimento va in rotta tutto insieme a 0,12 o meno e si raduna a 0,4. Il raduno non scrive più nello stato delle regole.
@@ -288,7 +306,7 @@
 - **Prove (16/12/2026, Node 26 locale):** `node qa/campaign-regression.cjs` PASS (~0,3 s); `node qa/campaign-battle-regression.cjs` PASS (nuovo, ~0,7 s: contratto e mutazioni dei validatori, suite condivisa sui semi 1…25 e `SEEDS` con meta-test, conformità alla formula, garanzie 115/85 e «doppio degli uomini», monotonia, effetti di terreno/ruolo/morale, integrazione nella Valle con valori golden, quattro strade equivalenti auto/hook/rinvio/comando, rifiuti di `applyBattle` (`not-owner`, confronto canonico, seme dichiarato), rollback degli hook, ritirata e distruzione, ordine degli eserciti invertito (anche con fame e granai condivisi), terreno neutro con le fazioni elencate al contrario, purezza, fuzz di continuazione); `node qa/march-regression.cjs` PASS invariato; `node qa/ci-p1-regression.cjs` PASS (inventario e guardia anti-orfani con l'helper coperto dal glob); `node qa/context-guard-regression.cjs` PASS; `tools/context-guard.cjs` verificato in locale con la sua funzione `validate` sull'elenco dei file cambiati (la CLI richiede gli SHA della PR). Prova a mutazioni locale: 53 mutanti del codice di battaglia, tutti uccisi; dopo la revisione altri 8 mutanti mirati sulle correzioni (vitto in ordine d'array, confronto non canonico, `factionId` accettato, bonus su terreno neutro, ordine delle estrazioni e parità neutra, `neutral` mancante, cavalieri ai valori precedenti), tutti uccisi. CI della PR da verificare.
 - **Non verificato:** nessuna UI né prova nel browser (vista #339); adattatore CAMPAL non scritto (#338); bilanciamento non tarato; rebase da fare dopo eventuali revisioni di PR #342 (stessi test T7 e T9).
 
-### 2026-12-15 — CAMPAIGN-01: motore di campagna P2-a (`feature/campaign-engine`, #334, NON MERGE)
+### 2026-12-15 — CAMPAIGN-01: motore di campagna P2-a (`feature/campaign-engine`, #334, MERGE PR #342 il 21/12)
 
 - **CODICE (su branch, non in main):** `march/campaign-engine.js` (globale `window.ConquerCampaign` e `module.exports`, UMD puro: niente DOM, storage né stato dell'insediamento) e `march/campaign-scenarios.js` (`ConquerCampaignScenarios`, solo dati: scenario «La Valle del Guado», 2 fazioni, 6 regioni, 8 strade, 6 insediamenti, 2 eserciti). Verbi: `newCampaign`, `recruit`, `march`, `halt`, `resupply`, `command` (dispatcher JSON), `advance`, seam `transferSettlement`; query `pathfind`, `eta`, `contested`, `battleInput`, `outcomeFor`; `validate`/`serialize`/`restore` con `version` 1. Skeleton MARCH (`march/engine.js`, `ui.js`, `index.html`) invariato. Specifica: [docs/campaign.md](../campaign.md).
 - **Regole in breve:** arruolamento che spende scorte e popolazione dell'insediamento (reggimenti = ruoli e blocchi CAMPAL); marcia a punti interi (costo per lega del terreno, fanteria 40 e cavalleria 80 punti al giorno = rapporti D-WORLD-SPEED 1×/2×, al passo del più lento; carri 60 definiti ma non usati), in due passi che non dipendono dall'ordine degli eserciti; vitto prima dal granaio proprio poi dalle provviste; fame con perdita di morale e logoramento casuale dal seme dello stato; un allarme per invasione distinta; arresto al contatto solo contro eserciti fermi nella regione per tutto il giorno, poi stallo fino a #335; vittoria quando una fazione non ha insediamenti, proprietario cambiato solo dal seam. Bilanciamento in un unico `CONFIG` (valori provvisori).

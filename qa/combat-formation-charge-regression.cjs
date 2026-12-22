@@ -34,13 +34,14 @@ test('cavalry charges infantry in front: half its morale, once, at the cavalry c
   const e=F.createEngine({world:makeWorld(),seed:1});
   const d=spawnRegiment(e,{id:'D',n:20,frontage:10,x:12,y:0,heading:Math.PI});
   spawnRegiment(e,{id:'K',n:8,frontage:4,x:0,y:0,heading:0,unitClass:'cavalry',side:'enemy'});
-  let seenSuppressed=false;
-  const res=charge(e,'K','D',{seconds:15,until:()=>{seenSuppressed=seenSuppressed||d.suppressT>0;return false}});
+  let seenSuppressed=false,afterImpact=null;
+  const res=charge(e,'K','D',{seconds:15,until:()=>{seenSuppressed=seenSuppressed||d.suppressT>0;if(afterImpact===null&&d.suppressT>0)afterImpact=d.morale;return false}});
   const h=hit(res.impacts,'K','D');
   assert.equal(h.length,1,'one impact over the whole melee: '+JSON.stringify(res.impacts));
   assert.equal(h[0].side,'front');near(h[0].loss,C.HIT*C.CAV_SHOCK,1e-9,'loss');
-  assert.ok(d.morale<=1-C.HIT*C.CAV_SHOCK+.05&&d.morale>.35,'morale '+d.morale.toFixed(3));
-  assert.ok(!d.routed,'half its morale does not break it');
+  // right after the impact: half its morale (later the riders inside its ranks drain it further)
+  near(afterImpact,1-C.HIT*C.CAV_SHOCK,.02,'morale after the impact');
+  assert.ok(!d.routed,'half its morale does not break it: '+d.morale.toFixed(3));
   assert.ok(seenSuppressed,'suppressed after the impact');
   assert.ok(d.suppressT===0&&e.get('K').chargeT===0,'the window lasts one second');
   assert.ok(res.maxV>=F.CLASSES.cavalry.charge*.9,'charges at '+res.maxV.toFixed(2)+' U/s (walk '+F.CLASSES.cavalry.walk+')');

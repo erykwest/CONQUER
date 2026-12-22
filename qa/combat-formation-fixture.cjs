@@ -79,13 +79,15 @@ function run(engine,seconds,{dt=.05,ids=null,until=null,onTick=null,overlapEvery
   for(let t=0;t<steps;t++){
     engine.tick(dt);out.ticks++;out.time+=dt;
     for(const r of regs){
-      for(const m of r.members){
+      r.members.forEach((m,i)=>{
         const p=prev.get(m),d=Math.hypot(m.x-p.x,m.y-p.y);
-        if(d>out.maxStep)out.maxStep=d;
+        // a man thrown down or shoved aside by a horse this tick (BREAK) is moved by the horse
+        const byHorse=r.shovedTick&&r.shovedTick[i]===engine.tickCount;
+        if(!byHorse&&d>out.maxStep)out.maxStep=d;
         // against the pace the man may keep now: running, or the charge speed while charging
-        const ratio=d/((r.topSpeed?r.topSpeed():r.run)*dt);if(ratio>out.maxStepRatio)out.maxStepRatio=ratio;
+        const ratio=d/((r.topSpeed?r.topSpeed():r.run)*dt);if(!byHorse&&ratio>out.maxStepRatio)out.maxStepRatio=ratio;
         p.x=m.x;p.y=m.y;
-      }
+      });
       // an about-face is an instant re-labelling of ranks, not a rotation of the block
       const about=(r.aboutFaces||0)!==lastAbout.get(r);
       const jump=Math.abs(F.angDiff(lastH.get(r),r.h));

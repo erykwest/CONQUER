@@ -60,6 +60,8 @@
     // The in-game 2D horse (settlement-animals.js) and everything that rides or pulls with it.
     ['horse2d','Cavallo 2D (passo)','Fauna','Cavalli 2D'],['horse2dGraze','Cavallo 2D (pascola)','Fauna','Cavalli 2D'],
     ['knight2d','Cavaliere a cavallo 2D','Truppe','Cavalli 2D'],['messenger2d','Messaggero a cavallo 2D','Truppe','Cavalli 2D'],
+    // The knight with his sword drawn in a standing melee (decision 21/12/2026): guard, wind-up, cut.
+    ['knightSword2d','Cavaliere con la spada (mischia) 2D','Truppe','Cavalli 2D'],
     // HERALDIC STANDARDS (09/12/2026): each role's regiment standard, realm's arms, in the eight views
     // of its bearer (the herald's card turns), and every shape in the factions' arms.
     ...[['levySpear','leve · lancia'],['levyArcher','leve · arco'],['infantry','fanteria / picche'],['archer','arcieri'],['manAtArms',"uomini d'arme"],['knight','cavalleria']]
@@ -545,6 +547,12 @@
       const s=Math.min(w/4,h/2)*(subject==='knight8views'?.3:.62);   // the raised lance is ~2x the rider's height
       M2.VIEW_NAMES.forEach((view,i)=>M2.drawView(g,w*(.125+.25*(i%4)),h*(i<4?.47:.97),s,
         {kind:subject==='knight8views'?'knight':'messenger',view,phase:null,coat:'grey',seed:0,livery:{main:'#b32628',alt:'#eac15b'},paint:null}));
+      return;
+    }
+    if(subject==='knightSword2d'&&M2?.draw&&A){
+      // guard (engaged), wind-up (attack -.5) and cut (attack 1), the profile art
+      [[0,'guardia'],[-.5,'carica il colpo'],[1,'fendente']].forEach(([attack],i)=>M2.draw(g,w*(.2+.3*i),h*.9,Math.min(w/3,h)*.62,
+        {kind:'knight',mode:'idle',t:0,facing:1,coat:'grey',weapon:'sword',pose:{ready:1,attack},livery:{main:'#b32628',alt:'#eac15b'},paint:null}));
       return;
     }
     if((subject==='knight2d'||subject==='messenger2d')&&M2?.draw&&A){

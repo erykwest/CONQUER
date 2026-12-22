@@ -26,6 +26,20 @@
       {label:'cavalieri',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:16,centers:[8]}
     ].map(g=>Object.freeze(g)))
   });
+  // DEV scenario «Cariche» (21/12/2026, D-CAV-BREAK-261221): three hostile cavalry regiments; one
+  // charges the realm pikes in front (the brace stops it), one a block of levies (the breakthrough:
+  // men thrown down and trampled, the front disordered), one the realm cavalry (they ride through
+  // each other). Then each breaks off, rides round and charges again (the battle AI).
+  const CHARGE_GROUPS=Object.freeze({
+    D:Object.freeze([
+      {label:'fanti',role:'infantry',kind:'infantry',blocks:1,size:20,cols:5,depth:4,centers:[-5]},
+      {label:'fanti_leva',role:'levySpear',kind:'infantry',blocks:1,size:20,cols:5,depth:4,centers:[5]},
+      {label:'cavalieri',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:6,centers:[15]}
+    ].map(g=>Object.freeze(g))),
+    A:Object.freeze([
+      {label:'cavalieri',role:'knight',kind:'knight',blocks:3,size:10,cols:5,depth:16,centers:[-5,5,15]}
+    ].map(g=>Object.freeze(g)))
+  });
   const CX=100,CY=100;
   function team(prefix,faction,sign,groups=GROUPS){
     const result=[];
@@ -125,15 +139,28 @@
     }
     return out;
   }
+  // «Cariche»: the realm foot holds (facing the riders), its cavalry and each hostile cavalry
+  // regiment are locked on their target with the charge on (the AI's cavalry cycle does the rest).
+  function chargeOrders(regiments){
+    const ai=ConquerFormationGame.ai();if(!ai)throw Error('Battle AI not loaded');
+    const pair={'A-cavalieri-0':'D-fanti-0','A-cavalieri-1':'D-fanti_leva-0','A-cavalieri-2':'D-cavalieri-0','D-cavalieri-0':'A-cavalieri-2'};
+    const out=[];
+    for(const r of regiments){
+      if(pair[r.id]){if(!ai.attack([r.id],pair[r.id],{charge:true}))throw Error('Invalid regiment orders '+r.id);out.push({id:r.id,mode:'charge',target:pair[r.id]});continue}
+      ai.setStance([r.id],'hold');out.push({id:r.id,mode:'hold'});
+    }
+    return out;
+  }
   function start(o={}){
-    const crossbow=o.scenario==='crossbow';
-    const roster=build(crossbow?{groups:CROSSBOW_GROUPS}:{});
-    const opening=o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):()=>orders(roster.regiments);
+    const crossbow=o.scenario==='crossbow',charges=o.scenario==='charges';
+    const roster=build(crossbow?{groups:CROSSBOW_GROUPS}:charges?{groups:CHARGE_GROUPS}:{});
+    const opening=o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):charges?()=>chargeOrders(roster.regiments):()=>orders(roster.regiments);
     if(typeof status==='function')status('Campal battle · preparazione del campo…');
     const go=()=>{
       opening();
       const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
       if(crossbow){if(typeof status==='function')status('Balestre · balestrieri e arcieri del regno contro armigeri e cavalieri');return}
+      if(charges){if(typeof status==='function')status('Cariche · cavalleria nemica contro picchieri, leve e cavalleria del regno');return}
       if(typeof status==='function')status('Campal battle · 245 contro 245, 28 reggimenti'+(o.ai?' · IA contro IA (attacco nemico, difesa del regno)':''));
     };
     if(typeof requestAnimationFrame!=='function'){go();return roster}
@@ -146,5 +173,6 @@
     requestAnimationFrame(wait);
     return roster;
   }
-  window.ConquerCampalBattle={GROUPS,build,orders,aiOrders,start,startAI:()=>start({ai:true}),startCrossbow:()=>start({scenario:'crossbow'}),CROSSBOW_GROUPS};
+  window.ConquerCampalBattle={GROUPS,build,orders,aiOrders,start,startAI:()=>start({ai:true}),startCrossbow:()=>start({scenario:'crossbow'}),
+    startCharges:()=>start({scenario:'charges'}),CROSSBOW_GROUPS,CHARGE_GROUPS};
 })();

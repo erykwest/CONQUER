@@ -1,4 +1,14 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria
+
+- [x] Sfondamento con uomini a terra, calpestamento e fronte scompaginato (D-CAV-BREAK-261221).
+- [x] Cavalleria contro cavalleria: si attraversano, con colpi di lancia che penetrano l'armatura.
+- [x] Picchieri con scudo che fermano la carica di fronte.
+- [x] IA: la cavalleria si sgancia dalla mischia ferma, gira e ricarica; spada in mischia.
+- [ ] Confermare che solo i `pikeman` fermano la cavalleria (non le leve con lancia e scudo).
+- [ ] Bilanciare in partita `ConquerFormation.BREAK`, la lancia (8 pf, armatura −3) e il giro dell'IA (oggi 15–25 s attorno a un blocco).
+- [ ] Viste fuori profilo del cavaliere con la spada (oggi la spada c'è solo nel profilo 2D, la vista dei cavalieri in mischia).
+
 ## 2026-12-16 — BATTLE-PUSH · Morale per reggimento e spinta della linea
 
 - [x] Un solo morale per reggimento (D-REG-MORALE-261216, «deve essere per reggimento»): gli uomini nei reggimenti non hanno più un morale proprio e non fuggono da soli; il reggimento va in rotta tutto insieme.
@@ -46,13 +56,13 @@
 - [ ] Decidere se lo stendardo si stringe di scorcio quando il vento va verso chi guarda (oggi tiene sempre la larghezza approvata).
 ## 2026-12-16 — CAMPAIGN-02 · Battaglie di campagna (P2-b #335, PRD #333)
 
-Branch `feature/campaign-battles`, impilata su `feature/campaign-engine` (PR #342), NON MERGE. Specifica: [docs/campaign.md](../campaign.md) («Battaglie (P2-b, #335)»), proposta tecnica `D-CAMPAIGN-BATTLE-261216`.
+Branch `feature/campaign-battles` (PR #345, base `main` dopo il merge di #342), NON MERGE. Specifica: [docs/campaign.md](../campaign.md) («Battaglie (P2-b, #335)»), proposta tecnica `D-CAMPAIGN-BATTLE-261216`.
 
 - [x] Interfaccia `resolveBattle` con contratto di formato unico (`validateBattleInput`, `validateBattleOutcome`) e risolutore automatico deterministico (numeri, ruolo, morale, terreno) in `CONFIG.battle`.
 - [x] Fase battaglie dopo il movimento: perdite, morale e ritirata applicati allo stato; sconfitto nella regione amica adiacente più economica o distrutto; più eserciti per lato; indipendente dall'ordine degli eserciti (vitto compreso); terreno neutro senza bonus del difensore.
 - [x] Hook `advance(s, days, hooks)` a tre stati con rollback; esiti esterni con `applyBattle` / comando `battle-outcome` dallo stesso codice.
 - [x] Suite di scenari condivisa `qa/campaign-battle-suite.cjs` (riusabile da #338) e regressione `qa/campaign-battle-regression.cjs` nel workflow `campaign-regression.yml`.
-- [ ] Merge di PR #342 (#334), poi rebase e PR di questa branch con CI verde.
+- [x] Merge di PR #342 (#334) il 21/12; `main` riunita in questa branch e PR #345 portata su `main`.
 - [ ] Taratura dei numeri del risolutore (oggi a forze pari l'attaccante perde circa 3 volte su 4 in pianura).
 - [ ] Inseguimento e fuga prima della battaglia; perdita di bagagli e provviste nella ritirata.
 - [ ] Ritirata dentro le mura e guarnigione nelle campali (con l'assedio di #336).
@@ -62,7 +72,7 @@ Branch `feature/campaign-battles`, impilata su `feature/campaign-engine` (PR #34
 
 ## 2026-12-15 — CAMPAIGN-01 · Motore di campagna (P2-a #334, PRD #333)
 
-Branch `feature/campaign-engine`, NON MERGE. Specifica: [docs/campaign.md](../campaign.md), decisione `D-CAMPAIGN-261215`.
+Branch `feature/campaign-engine`, **MERGE PR #342 il 21/12/2026**. Specifica: [docs/campaign.md](../campaign.md), decisione `D-CAMPAIGN-261215`.
 
 - [x] Descrittore dati validato e scenario «La Valle del Guado» (2 fazioni, 6 regioni, un insediamento per regione).
 - [x] Arruolamento da scorte e popolazione, reggimenti allineati a ruoli e blocchi CAMPAL.
@@ -793,7 +803,7 @@ Branch `fix/messages-notifications`. Dettagli in [STATUS](STATUS.md).
 
 **DECISO / NON IMPLEMENTATO:** rapporti **fanteria 1×**, **messaggero a piedi 1×**, **cavalleria 2×**, **messaggero a cavallo 2×**, **carri mercanti/rifornimenti/immigrati 1,5×**; il riferimento è la velocità **strategica** di fanteria nella World Map, non unità/giorno arbitrariamente scelte. [D-WORLD-SPEED-261115](DECISIONS.md#d-world-speed-261115--rapporti-di-velocita-strategica-terrestri-15112026) · [SRS mobile v0.15 draft #222](https://github.com/erykwest/CONQUER/pull/222).
 
-- **15/12/2026:** nel motore di campagna (#334, `feature/campaign-engine`, non in main) sono applicati solo **fanteria 1× (40 punti al giorno)** e **cavalleria 2× (80)**, valore assoluto provvisorio. Carri 1,5× (60) è una costante definita ma **non usata** da nessuna unità (convogli ancora aperti, voce sotto); i messaggeri non sono simulati. [docs/campaign.md](../campaign.md).
+- **15/12/2026:** nel motore di campagna (#334, in main con PR #342 dal 21/12) sono applicati solo **fanteria 1× (40 punti al giorno)** e **cavalleria 2× (80)**, valore assoluto provvisorio. Carri 1,5× (60) è una costante definita ma **non usata** da nessuna unità (convogli ancora aperti, voce sotto); i messaggeri non sono simulati. [docs/campaign.md](../campaign.md).
 - [ ] Definire un **unico parametro autorevole** `V_fanteria` e calcolare velocità di tutti i cinque tipi come `1×, 1×, 2×, 2×, 1,5×` prima di modificatori di percorso.
 - [ ] Usare l'ETA del **messaggero pedone a 1×**, quando non ci sono cavalli; allarmi di invasione, rapporti e ordini devono poter partire senza inventare recapiti anticipati.
 - [ ] Armonizzare convogli di **mercanti, rifornimenti e immigrati** sul valore **1,5×**, senza applicarlo automaticamente a imbarcazioni o altri mezzi non inclusi.
