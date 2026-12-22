@@ -212,6 +212,7 @@ function draw(){
   window.ConquerLivestock?.draw();
   drawPeasants();
   window.ConquerHaulage?.draw?.(); // Loaded carts to stockyards, empty return on completed roads
+  window.ConquerMigration?.draw?.(); // families arriving, leaving or moving house (D-MIGR-261221)
   window.ConquerRoadSignTests?.drawVehicles?.(); // lord/merchant convoys and coach trips on the roads
   window.ConquerDiplomacy?.drawCard?.();   // 3D: the courier on his horse, a depth-tested card
   window.ConquerSoldiers?.drawCards?.();   // 3D: outpost relay riders, the same kind of card

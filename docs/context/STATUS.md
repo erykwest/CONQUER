@@ -1,4 +1,16 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-21 — MIGR: immigrazione, emigrazione e traslochi per ceto (`feature/migration`, NON MERGE)
+
+- **Cosa cambia** (decisione D-MIGR-261221):
+  - **Case vuote:** una casa senza la sua famiglia non ha abitanti né lavoratori finché una famiglia del suo ceto non arriva.
+  - **Arrivi:** dal confine più vicino, sulle strade, col mezzo del ceto (L1 a piedi in tre, L2 carro coperto, L3 a cavallo, L4 carrozza). Le case L1 crescono solo se il villaggio è accogliente (felicità L1 ≥ 45 e cibo ≥ 95%) o per famiglie senza casa.
+  - **Upgrade del signore:** la famiglia trasloca in una casa vuota del suo ceto o resta senza casa; a lavori finiti arriva una famiglia del ceto nuovo.
+  - **Partenze L2/L3:** 3 sabati di malcontento, 3 settimane di bottega senza vendite, 2 settimane con banditi, predoni o battaglia; i senza casa dopo 4 settimane.
+  - **Pannello Economia:** famiglie in arrivo, traslochi, in partenza, case vuote e senza casa per ceto, arrivi e partenze del mese, motivo per cui non arriva nessuno.
+- **Test:** nuovo `qa/migration-regression.cjs` (15 prove); le suite che caricano crescita, economia, ceti e rendering.
+- **Prova nel browser (21/12):** villaggio nuovo: le famiglie L1 arrivano a piedi dal confine; dopo l'upgrade di una casa da L1 a L2 la famiglia L1 rimasta senza casa trasloca in una casa vuota e una famiglia L2 arriva col carro coperto (ancora disegnato come carro); nessun errore in console.
+- **Non verificato in partita:** partenze L2/L3 ed emigrazione dei senza casa (solo test). Il cavaliere L3 usa la figura del messaggero finché non arriva quella del viaggiatore (`feature/transport-art`).
+
 ### 2026-12-21 — CARGO: peso, ingombro e scala dei mezzi di trasporto (`feature/transport-weight-volume`, NON MERGE)
 
 - **Cosa cambia** (decisione D-CARGO-261221):

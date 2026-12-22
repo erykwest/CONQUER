@@ -21,6 +21,8 @@
     return normalized(h?.socialTier??h?.houseLevel);
   }
   function capacity(h){
+    // A vacant house (ConquerMigration, D-MIGR-261221) holds nobody until its family arrives.
+    if(h?.vacant)return 0;
     const count=Number(h?.householdResidents);
     if(Number.isSafeInteger(count)&&count>=0&&count<=120)return count;
     // New houses retain the existing 3*prestige capacity until D1-D3 becomes active.

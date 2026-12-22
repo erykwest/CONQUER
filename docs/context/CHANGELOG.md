@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-21 — MIGR · Immigrazione, emigrazione e traslochi (`feature/migration`, NON MERGE)
+
+Nuova decisione D-MIGR-261221: le famiglie arrivano, partono e traslocano col mezzo del loro ceto; le case possono restare vuote; le case L1 crescono solo per chi arriva; l'upgrade di una casa fa traslocare la famiglia e arrivare una famiglia del ceto nuovo. Visitatori e turismo degli eventi restano la fase 2. ROADMAP invariata.
+
 ### 2026-12-21 — CARGO · Peso, ingombro e scala dei mezzi di trasporto (`feature/transport-weight-volume`, NON MERGE)
 
 Nuova decisione D-CARGO-261221: ogni merce ha peso e ingombro, ogni mezzo un limite per ciascuno, e il mezzo si sceglie dalla scala (a spalla, mulo, carretto, carro a buoi; nave piccola, nave grande). Convogli del Mastio e carrettieri la usano; i viaggiatori hanno il mezzo del loro ceto come dato. Supera in parte D-WORLD-SPEED-261115 (carro a buoi 0,8×). ROADMAP invariata.

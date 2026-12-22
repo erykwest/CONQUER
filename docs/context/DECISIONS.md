@@ -1,5 +1,23 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-MIGR-261221 — Immigrazione, emigrazione e traslochi per ceto (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026, modulo di domande):**
+  - **Arrivi L1:** una famiglia di servi arriva a piedi dal confine **solo se le conviene** (cibo e felicità L1); la casa si costruisce per lei. Con fame o malcontento la crescita delle case L1 si ferma. **Supera** la crescita incondizionata (una casa ogni 2,5 giorni).
+  - **Upgrade della casa:** i ceti sono identità fisse (D-SOC-CLASS). Quando il signore alza o abbassa il livello di una casa, **la famiglia trasloca** in una casa vuota del suo ceto o resta senza casa, e **arriva una famiglia nuova** del ceto giusto, con il mezzo del suo ceto. Nessuno cambia ceto con la casa.
+  - **Emigrazione L2/L3:** per **malcontento prolungato**, per **lavoro o clienti assenti**, per **pericolo**. **Non** per le tasse. L1 non parte mai, L4 perde lealtà invece di partire (D-SOC-CLASS invariata).
+  - **Mezzi:** quelli di D-CARGO-261221 (L1 a piedi, L2 carro coperto telato, L3 a cavallo, L4 carrozza).
+- **CONTRATTO** (`src/settlement-migration.js`, `ConquerMigration`; stato in `State.economy.migration`, salvato con l'economia):
+  - **Casa vuota:** `house.vacant = {tier, since, reason}` (salvato con la struttura). `ConquerSocialClasses.capacity` vale 0: nessun abitante, nessun lavoratore, finché la famiglia non arriva.
+  - **Viaggio:** `travellers` con tipo `arrive` / `move` / `leave`, ceto, casa, partenza e arrivo in giorni di gioco. Il percorso segue le strade (`ConquerVehicles.route`) dall'ingresso di confine più vicino. Solo il giorno di arrivo cambia la popolazione; il viaggio sulla mappa è il suo disegno.
+  - **Crescita L1:** `processVillageGrowth` chiede `l1Growth()` prima di una casa; la casa nasce vuota e la famiglia parte subito (`onHouseSpawned`) e la aspetta al cantiere. Le famiglie L1 senza casa hanno sempre la loro casa, anche senza condizioni.
+  - **Riempimento:** ogni giorno al massimo 2 famiglie partono verso case vuote già finite (non verso cantieri): prima le famiglie senza casa dello stesso ceto (trasloco dal centro del villaggio), poi i nuovi arrivi se il ceto è accogliente.
+  - **Il sabato** (dopo il mercato): settimane di malcontento, botteghe senza vendite, settimane di pericolo; i senza casa L1 tolgono felicità L1, i senza casa L4 tolgono lealtà.
+  - **Upgrade:** `changeHouseDensity` chiama `onHouseLevelChanged(casa, ceto prima, ceto dopo)`.
+- **IPOTESI (numeri provvisori):** arrivi con felicità ≥ 45 (L1) / ≥ 50 (L2, L3) e almeno il 95% del cibo della settimana; partenza dopo 3 sabati con felicità < 35, dopo 3 settimane senza una vendita della bottega, dopo 2 settimane con briganti, banditi, predoni o una battaglia in corso (1 famiglia L2 e 1 L3 a settimana); i senza casa L2/L3 emigrano dopo 28 giorni; −1 a settimana a felicità L1 e lealtà L4 per i senza casa; passo sulla mappa 72 U al giorno a piedi (cavallo 2×, carro telato 0,8×, carrozza 1,5×).
+- **NON COPERTO:** la criminalità (il motore CRIME non gira nel gioco), il lavoro degli istruiti (i ruoli di SCOL-01 non esistono ancora: oggi valgono solo le botteghe avanzate dei mercanti L3), il carico degli assedi veri oltre alle battaglie. I lupi e l'orso non fanno fuggire nessuno.
+- **STATO:** implementato su `feature/migration` (sopra `feature/transport-weight-volume`), non in main. Test `qa/migration-regression.cjs`.
+
 ## D-CARGO-261221 — Peso e ingombro; scala dei mezzi di trasporto (21/12/2026)
 
 - **DECISO dal product owner (21/12/2026):** il mezzo dipende dalla quantità. **Merci via terra:** pochissime **a spalla** (zaino, cesto, sacco) · poche **a dorso di mulo** con le bisacce, uno o più muli condotti a piedi · alcune sul **carretto a due ruote** · gran quantità sul **carro a quattro ruote con due buoi**. **Via mare:** molte sulla **nave piccola** · moltissime sulla **nave grande**. **Visitatori, immigrati ed emigranti per ceto:** L1 **a piedi** · L2 **carro coperto telato** · L3 **a cavallo** · L4 **carrozza**.

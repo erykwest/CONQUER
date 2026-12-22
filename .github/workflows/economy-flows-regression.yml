@@ -30,6 +30,9 @@ on:
       - 'qa/storage-yard-regression.cjs'
       - 'qa/haulage-regression.cjs'
       - 'qa/cargo-scale-regression.cjs'
+      - 'qa/migration-regression.cjs'
+      - 'src/settlement-migration.js'
+      - 'src/settlement-social-classes.js'
       - 'qa/l1-carter-market-regression.cjs'
       - 'src/settlement-haulage.js'
       - 'src/settlement-population-figures.js'
@@ -99,6 +102,7 @@ jobs:
           node --check src/settlement-haulage.js
           node qa/haulage-regression.cjs
           node qa/cargo-scale-regression.cjs
+          node qa/migration-regression.cjs
           node qa/l1-carter-market-regression.cjs
           node qa/economy-balance-regression.cjs
           node qa/economy-builder-integration.cjs

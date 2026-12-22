@@ -1,4 +1,13 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-21 — MIGR · Immigrazione, emigrazione e traslochi
+
+- [x] Case vuote; arrivi condizionati per ceto col mezzo del ceto; crescita L1 solo per chi arriva (D-MIGR-261221).
+- [x] Upgrade della casa = trasloco della famiglia + arrivo di una famiglia del ceto nuovo; famiglie senza casa.
+- [x] Partenze L2/L3 per malcontento, bottega senza clienti, pericolo; senza casa che emigrano.
+- [ ] Criminalità come pericolo, quando CRIME girerà nel gioco; ruoli degli istruiti (SCOL-01 fasi 2–3) come «lavoro» per gli L3.
+- [ ] Dire nell'ispettore della casa perché è vuota e chi sta arrivando.
+- [ ] Bilanciare in partita soglie, settimane e passo.
+
 ## 2026-12-21 — CARGO · Peso, ingombro e scala dei mezzi di trasporto
 
 - [x] Peso e ingombro per merce e per mezzo; il limite più stretto decide quanti mezzi (D-CARGO-261221).
