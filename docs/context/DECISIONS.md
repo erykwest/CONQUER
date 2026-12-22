@@ -69,7 +69,7 @@
   Pietra, argilla e metallo riempiono un mezzo per peso; legno, cibo, equipaggiamento e lusso per ingombro. Conseguenza voluta: un carro a buoi porta 12,5 legni invece di 20 e 40 di cibo invece di 50.
 - **SUPERA in parte D-WORLD-SPEED-261115:** il carro a buoi è più lento della fanteria (0,8×), non 1,5×; il carretto a cavallo resta 1,5×. I coefficienti sono registrati nei dati ma **non** ancora usati dalle ETA dei convogli (velocità assolute ancora aperte).
 - **COERENZA con D-SOC-CLASS:** gli L1 servi non emigrano di loro volontà, quindi «L1 a piedi» vale per arrivi e visite.
-- **APERTO:** disegni di portatore con gerla, mulo con bisacce, coppia di buoi, carro telato e viaggiatore a cavallo (fino ad allora portatore e mulo si vedono come carretto, il carro a buoi con i cavalli); traino del carro telato (provvisorio: due buoi); traffico reale di visitatori, immigrati ed emigranti (oggi non esiste).
+- **APERTO:** viste fuori profilo dal Blender di carro a buoi, carro telato, fila di muli e viaggiatore a cavallo (i disegni 2D ci sono, su `feature/transport-art`: finché mancano le viste restano di profilo); traino del carro telato (provvisorio: due buoi, così è disegnato); traffico reale di visitatori, immigrati ed emigranti (oggi non esiste).
 - **STATO:** implementato su `feature/transport-weight-volume`, non in main. Test `qa/cargo-scale-regression.cjs`.
 
 ## D-CAV-BREAK-261221 — Sfondamento della cavalleria, calpestamento, picchieri, cariche successive (21/12/2026)

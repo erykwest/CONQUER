@@ -23,7 +23,8 @@
 - [x] Peso e ingombro per merce e per mezzo; il limite più stretto decide quanti mezzi (D-CARGO-261221).
 - [x] Scala dei mezzi: a spalla, mulo/i, carretto, carro a buoi; nave piccola e grande. Usata da convogli del Mastio e carrettieri.
 - [x] Mezzi dei viaggiatori per ceto come dati (`travelMeanFor`).
-- [ ] Disegni 2D (e viste dal Blender) di portatore con gerla/sacco, mulo con bisacce e mulattiere, coppia di buoi al giogo, carro telato, viaggiatore L3 a cavallo; registrarli nel Lab e nell'audit.
+- [x] Disegni 2D di portatore con gerla/sacco, mulo con bisacce e mulattiere, coppia di buoi al giogo, carro telato, viaggiatore L3 a cavallo; registrati nel Lab e nella baseline dell'audit (`feature/transport-art`).
+- [ ] Viste fuori profilo dal Blender (`tools/blender/wagon_views.py`, `build_mounted_views.py`) per carro a buoi, carro telato, fila di muli e viaggiatore L3: oggi restano di profilo, e il carro merci ha perso le viste che aveva con i cavalli.
 - [ ] Usare `speed` dei mezzi nelle ETA dei convogli quando si fisseranno le velocità assolute (D-WORLD-SPEED-261115).
 - [ ] Traffico reale di visitatori, immigrati ed emigranti con il mezzo del loro ceto.
 - [ ] Bilanciare in partita i numeri di peso, ingombro e costi giornalieri.

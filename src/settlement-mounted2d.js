@@ -1,12 +1,16 @@
 'use strict';
 // CONQUER mounted figures, flat 2D: the approved 2D horse (settlement-animals.js)
 // with gear and a rider drawn in the foot soldiers' flat style (parted livery,
-// dark outline, steel caps). Two kinds:
+// dark outline, steel caps). Three kinds:
 //   knight    - quartered caparison with a gold hem, crinet, steel chanfron and plume,
 //               war saddle; rider in mail and surcoat, great helm, kite shield with the
 //               realm arms, lance with a pennon;
 //   messenger - riding saddle on a livery blanket, saddlebag; rider dressed like a
-//               foot soldier (parted tunic, kettle hat), reins in hand.
+//               foot soldier (parted tunic, kettle hat), reins in hand;
+//   traveller - the L3 civilian on horseback (D-CARGO-261221: travellers by class): the
+//               messenger's riding saddle and saddlebag on a plain cloth, a rolled cloak
+//               behind the cantle; rider in a merchant's long coat and a felt hat, no
+//               livery and no weapons (opts.colors [coat, trim] or the L3 palette).
 // Everything is drawn in the horse's art space (256 box, art facing right, y down)
 // through drawAnimal's onBody hook, so it follows the gait. The realm arms are
 // painted un-mirrored whatever the facing.
@@ -77,6 +81,18 @@
     poly(ctx,[[96,86],[150,84],[154,124],[94,128]],livery.main,OUTLINE,lw);
     ctx.save();ctx.beginPath();ctx.rect(124,80,40,50);ctx.clip();poly(ctx,[[96,86],[150,84],[154,124],[94,128]],livery.alt,null,lw);ctx.restore();
     line(ctx,[94,126],[154,122],GOLD,lw*2.4,'butt');
+  }
+  // Traveller: a plain saddle cloth with a darker border, and his cloak rolled behind the cantle.
+  const TRAVELLER=Object.freeze({coat:'#56708f',trim:'#b5a160',hat:'#4a3426',hose:'#5c4a36',cloth:'#5d5442',roll:'#8a7a5c'});
+  function travelCloth(ctx,o){
+    poly(ctx,[[94,86],[152,84],[156,126],[92,130]],o.palette.cloth,OUTLINE,o.lw);
+    line(ctx,[92,126],[156,122],LEATHER_DARK,o.lw*2,'butt');
+  }
+  function bedroll(ctx,o){
+    poly(ctx,[[84,70],[104,70],[104,84],[84,84]],o.palette.roll,OUTLINE,o.lw);
+    ctx.fillStyle=o.palette.roll;ctx.strokeStyle=OUTLINE;ctx.lineWidth=o.lw;
+    ctx.beginPath();ctx.ellipse(84,77,4,7,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    line(ctx,[94,69],[94,85],LEATHER_DARK,o.lw*1.6,'butt');
   }
   function saddle(ctx,o,war){
     const {lw}=o;
@@ -165,14 +181,24 @@
     ctx.beginPath();ctx.arc(x,y,4.5,0,Math.PI*2);ctx.fill();ctx.stroke();
   }
   function torso(ctx,o){
+    if(o.kind==='traveller')return travellerCoat(ctx,o);
     const {lw,livery}=o,pts=[[103,90],[143,90],[137,34],[109,34]];
     poly(ctx,pts,livery.main,null,lw);
     ctx.save();ctx.beginPath();ctx.rect(123,30,30,62);ctx.clip();poly(ctx,pts,livery.alt,null,lw);ctx.restore();
     poly(ctx,pts,null,OUTLINE,lw);
     line(ctx,[108,80],[139,80],LEATHER_DARK,lw*2.2,'butt');                                        // belt
   }
+  // The traveller's long coat (cioppa): one colour, a trimmed collar, the skirt over the thigh.
+  function travellerCoat(ctx,o){
+    const {lw}=o,P=o.palette;
+    poly(ctx,[[103,90],[143,90],[137,34],[109,34]],P.coat,OUTLINE,lw);
+    line(ctx,[110,38],[136,38],P.trim,lw*2.4,'butt');
+    line(ctx,[108,80],[139,80],LEATHER_DARK,lw*2.2,'butt');
+    poly(ctx,[[104,82],[140,84],[152,110],[116,110]],P.coat,OUTLINE,lw);
+    line(ctx,[118,108],[150,108],P.trim,lw*1.6,'butt');
+  }
   function legs(ctx,o){
-    const c=o.kind==='knight'?MAIL:CLOTH;
+    const c=o.kind==='knight'?MAIL:o.kind==='traveller'?o.palette.hose:CLOTH;
     limb(ctx,[[120,84],[142,116],[134,152]],c,13,o.lw);
     poly(ctx,[[128,150],[150,150],[150,158],[128,158]],o.kind==='knight'?STEEL_DARK:LEATHER_DARK,OUTLINE,o.lw);
     line(ctx,[138,118],[140,148],LEATHER_DARK,o.lw*1.4);                                           // stirrup leather
@@ -204,6 +230,12 @@
           poly(ctx,[[110,19],[112,10],[123,5],[134,10],[136,19]],STEEL,OUTLINE,lw);                  // cervelliera
         }
       }
+    }else if(o.kind==='traveller'){
+      ctx.fillStyle=SKIN;ctx.beginPath();ctx.arc(123,20,12,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=OUTLINE;ctx.lineWidth=lw;ctx.stroke();
+      // Felt hat: a soft crown and a wide brim turned up at the back.
+      poly(ctx,[[112,14],[113,2],[122,-3],[132,1],[134,14]],o.palette.hat,OUTLINE,lw);
+      poly(ctx,[[104,12],[106,17],[142,17],[146,13],[138,10],[110,10]],o.palette.hat,OUTLINE,lw);
     }else if(o.kind==='knight'){
       poly(ctx,[[112,34],[134,34],[136,10],[130,4],[116,4],[110,10]],STEEL,OUTLINE,lw);           // great helm
       line(ctx,[122,18],[136,18],'#16181a',lw*1.6,'butt');                                         // visor slit
@@ -252,7 +284,7 @@
     const sp=o.sp,j={x:(sp.joint.a.x+sp.joint.b.x)/2+o.pose.headX,y:(sp.joint.a.y+sp.joint.b.y)/2+o.pose.headY};
     // To the bit at the corner of the mouth (head at rest: about 20,27 past the throat joint).
     line(ctx,[150,64],[j.x+20,j.y+27],LEATHER_DARK,o.lw*1.3);
-    limb(ctx,[[122,44],[138,62],[150,64]],o.livery.main,9,o.lw);
+    limb(ctx,[[122,44],[138,62],[150,64]],o.kind==='traveller'?o.palette.coat:o.livery.main,9,o.lw);
     hand(ctx,150,64,o.lw);
     poly(ctx,[[100,74],[112,74],[112,90],[100,90]],LEATHER,OUTLINE,o.lw);                           // satchel
   }
@@ -341,9 +373,10 @@
   // opts: kind, facing (1 right / -1 left), mode ('idle'|'walk'|'run'), from, blend,
   // t, seed, coat, pose (ConquerCombatAnim fields), livery {main,alt}, paint, weapon ('lance' | 'sword').
   function draw(ctx,x,y,size,opts={}){
-    const p=opts.pose||{},kind=opts.kind==='messenger'?'messenger':'knight';
+    const p=opts.pose||{},kind=opts.kind==='messenger'||opts.kind==='traveller'?opts.kind:'knight';
+    const palette=kind==='traveller'?{...TRAVELLER,...(opts.colors?{coat:opts.colors[0],trim:opts.colors[1]||TRAVELLER.trim}:{})}:null;
     const alpha=p.alpha??1;if(alpha<=0)return;
-    const state={kind,livery:opts.livery,paint:opts.paint,ready:p.ready||0,attack:p.attack||0,flash:p.flash||0,
+    const state={kind,palette,livery:opts.livery,paint:opts.paint,ready:p.ready||0,attack:p.attack||0,flash:p.flash||0,
       fall:p.fall||0,charge:opts.charge??opts.mode==='run',helmet:opts.helmet||null,shield:opts.shield||null,crest:opts.crest||null,seed:opts.seed||0,
       weapon:opts.weapon==='sword'?'sword':'lance',thrown:opts.thrown||null};
     ctx.save();ctx.globalAlpha*=alpha;
@@ -365,8 +398,9 @@
       facing:opts.facing,mode:opts.mode==='idle'?'idle':opts.mode||'idle',from:opts.from==='idle'?'idle':opts.from,blend:opts.blend,
       onBody:(c,info)=>{
         const o={...state,...info};
-        if(kind==='knight')caparison(c,o);else blanket(c,o);
+        if(kind==='knight')caparison(c,o);else if(kind==='traveller')travelCloth(c,o);else blanket(c,o);
         saddle(c,o,kind==='knight');
+        if(kind==='traveller')bedroll(c,o);
         if(kind==='knight')crinet(c,o);else bridle(c,o);
         if(kill!==null)horseWounds(c,o,kill,opts.killedBy);
         if(opts.riderless)return;
@@ -431,7 +465,8 @@
     const i=set.poses.indexOf(name);return i<0?0:i;
   }
   function artView(g,x,y,size,o,view,phase){
-    const set=window.ConquerMountedViews?.[o.kind==='knight'?'knight':'messenger'],V=set?.views?.[view];
+    // Only the kinds built in Blender have off-profile views (the traveller keeps the profile).
+    const set=o.kind==='traveller'?null:window.ConquerMountedViews?.[o.kind==='knight'?'knight':'messenger'],V=set?.views?.[view];
     const sp=window.ConquerAnimals?.SPECIES?.horse;if(!V||!sp)return false;
     const fi=frameIndex(set,o,phase),frame=V.frames[fi]||V.frames[0];
     const coat=sp.coatColors?.[o.coat]||sp.colors,L=o.livery||{main:'#b53636',alt:'#eac15b'};
@@ -462,14 +497,14 @@
     const moving=o.mode==='walk',seed=o.seed||0;
     const c=moving?performance.now()/1000*WALK_HZ+seed/(Math.PI*2):0;
     const phase=moving?Math.floor((c-Math.floor(c))*CARD_PHASES):null;
-    const key=['mounted',o.kind||'knight',o.coat||'',o.livery?JSON.stringify(o.livery):'',view,phase===null?'idle':phase].join('|');
+    const key=['mounted',o.kind||'knight',o.coat||'',o.livery?JSON.stringify(o.livery):'',view,phase===null?'idle':phase,o.colors?o.colors.join(','):''].join('|');
     const paint=g=>{
       const s=w2s({x:0,y:0},0),size=Math.max(1.5,State.view.scale*CARD_SIZE);
       // Profile (E/W): the approved hand-drawn art itself, with its gait at this stride phase. The other
       // six views come from the same art built in 3D (artView); without them, the nearest profile.
       if(view!=='E'&&view!=='W'&&artView(g,s.x,s.y,size,o,view,phase))return;
       const t=phase===null?0:(phase+.5)/CARD_PHASES/WALK_HZ;
-      draw(g,s.x,s.y,size,{kind:o.kind,coat:o.coat,livery:o.livery,mode:moving?'walk':'idle',from:moving?'walk':'idle',
+      draw(g,s.x,s.y,size,{kind:o.kind,coat:o.coat,livery:o.livery,colors:o.colors,mode:moving?'walk':'idle',from:moving?'walk':'idle',
         blend:1,t,seed:0,facing:view==='E'||view==='NE'||view==='SE'?1:-1});
     };
     // The horse and rider are a box collider (oriented, half-width = the body's radius), not a capsule.
