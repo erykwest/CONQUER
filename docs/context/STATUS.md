@@ -41,6 +41,7 @@
   - il caricamento rigenerava il paesaggio di uno scenario (il campo piatto di CAMPAL), che diventava collinare e 6 volte più lento da disegnare: il visore rimette quello della base;
   - camera iniziale e impostazioni di luce e meteo registrate;
   - la topologia aggiorna le strutture per id invece di sostituirle: disegno da 56 a 25 ms in una prova.
+- **Test riparato di passaggio:** `qa/vehicle-cards-browser.mjs` falliva già su main (anche su `fix/founding-stall` e `feature/light-troops`): la #365 ha aggiunto animale e telone in fondo alla chiave della carta del mezzo, e il test cercava la vista come ultimo campo. Ora la legge come terzultimo.
 - **Non verificato:** registrazioni lunghe (oltre 10 minuti) e la memoria che occupano; replay di partite con il villaggio in vita normale (civili fuori allarme) per molti giorni; GPU vere (le prove sono headless).
 
 ### 2026-12-22 — FORM-TRAITS: vantaggi delle formazioni e tiro dalle prime due file (`feature/formation-bonuses`, PR 364)
