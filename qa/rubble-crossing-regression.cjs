@@ -8,7 +8,9 @@
 //  - burning rubble blocks soldiers too.
 //   node qa/rubble-crossing-regression.cjs   (QA_CHROME: a Chrome/Chromium executable; CI: workflow converge-regression)
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
-const {chromium}=require('playwright');
+// A browser test: where Playwright is not installed (the generic loop over qa/*-regression.cjs in
+// settlement-routing-spawn.yml) it is skipped; workflow converge-regression installs it and runs it.
+let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP rubble-crossing: Playwright not installed (runs in converge-regression)');process.exit(0)}
 const root=path.resolve(__dirname,'..');
 const server=http.createServer((req,res)=>{
   const file=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
