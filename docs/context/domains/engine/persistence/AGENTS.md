@@ -7,4 +7,4 @@
 - Verify live save version, migrations, cloud-read-before-write, ownership/RLS and error semantics. No destructive changes to a live database as a side effect of editing Git.
 - Do not expose secrets/client service keys or enable disabled telemetry without explicit auth/schema/storage/rate-limit contract. Maintain local fallback and visual sandbox isolation.
 
-**Evidence:** `node --test tests/hardening.test.mjs tests/runtime-integrity.test.mjs`, save safety and schema/migration checks when relevant.
+**Evidence:** `node --test tests/hardening.test.mjs tests/runtime-integrity.test.mjs`, save safety (`qa/save-safety-regression.cjs`), the boot script-load guard (`qa/script-load-guard-regression.cjs`: a page whose own script did not arrive never boots or saves) and schema/migration checks when relevant.
