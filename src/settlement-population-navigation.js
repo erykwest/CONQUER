@@ -409,12 +409,12 @@ function peasantSegmentClear(a,b,sourceHouseId,obstacleParts=null){
 function* smoothPeasantPathWork(points,sourceHouseId,allowedAt=null,obstacleParts=null){
   if(points.length<=2)return points;
   const prefix=[0];
-  for(let i=0;i<points.length-1;i++){prefix.push(prefix.at(-1)+peasantSegmentTravelCost(points[i],points[i+1]));if(i%32===0)yield}
+  for(let i=0;i<points.length-1;i++){prefix.push(prefix.at(-1)+peasantSegmentTravelCost(points[i],points[i+1]));if(i%16===0)yield}
   const out=[points[0]];let i=0;
   while(i<points.length-1){
     let chosen=i+1;
     for(let j=points.length-1;j>i+1;j--){
-      if(j%8===0)yield;
+      yield;                                                             // one long shortcut test: up to a few ms
       if(!peasantSegmentClear(points[i],points[j],sourceHouseId,obstacleParts))continue;
       if(allowedAt){const length=dist(points[i],points[j]);let valid=true;for(let k=0;k<=Math.ceil(length/.5);k++){const t=k/Math.max(1,Math.ceil(length/.5));if(!allowedAt({x:points[i].x+(points[j].x-points[i].x)*t,y:points[i].y+(points[j].y-points[i].y)*t},obstacleParts)){valid=false;break}}if(!valid)continue;}
       const originalCost=prefix[j]-prefix[i],shortcutCost=peasantSegmentTravelCost(points[i],points[j]);

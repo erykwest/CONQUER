@@ -50,6 +50,7 @@
   let devFogOff=false;
   function restore(raw){
     combat=Object.assign(defaults(),raw&&[1,2].includes(raw.version)?raw:{});
+    stormJob=null;
     // This builder starts with the terrain explored (known) but not currently
     // visible. The fog still hides unseen contacts and darkens unobserved areas.
     if(combat.version!==2){combat.seen='';combat.version=2}
@@ -1630,7 +1631,8 @@
   const best=(list,score)=>{let b=null,bs=Infinity;for(const a of list){const s=score(a);if(s<bs){bs=s;b=a}}return b};
   // Legs from where the unit is to target {wall:{wallId,t}} or {ground:{x,y}}.
   // up/down: which accesses may be used to climb and to come down.
-  function planLegs(u,target,{up='stairs',down='stairs'}={}){
+  // approach(access): the caller's own ground leg to the access (null: not yet, or no way).
+  function planLegs(u,target,{up='stairs',down='stairs',approach=null}={}){
     const ww=WW();if(!ww)return null;
     const legs=[],here=unitWall(u);let pos={x:u.x,y:u.y};
     if(here&&target.wall&&ww.component(here)===ww.component(target.wall)){
@@ -1647,7 +1649,8 @@
     const tc=ww.component(target.wall);
     const a=best(accesses(up).filter(a=>a.comp===tc),a=>Math.hypot(a.ground.x-pos.x,a.ground.y-pos.y)+(ww.route(a.entry,target.wall)?.length??Infinity));
     if(!a)return null;
-    legs.push(groundLeg(pos,a.ground,u),climbLeg(a,true));
+    const walk=approach?approach(a):groundLeg(pos,a.ground,u);if(!walk)return null;
+    legs.push(walk,climbLeg(a,true));
     const r=ww.route(a.entry,target.wall);if(r)legs.push({kind:'wall',points:r.points,end:target.wall});
     return legs;
   }
@@ -1770,8 +1773,9 @@
       e.legs=[groundLeg(e,open,e),{kind:'keepClimb',keepId:keep.id,elapsed:0,duration:Math.max(.6,K.climbDuration(keep)/1000)}];
       return;
     }
+    const walk=stormLeg(e,storm,performance.now());if(!walk)return;
     const g=K.ladderGeom(keep),i=combat.enemy.filter(x=>x.assault===storm.id).indexOf(e);
-    e.legs=[groundLeg(e,storm.foot,e),{kind:'climb',from:{x:g.base.x,y:g.base.y,z:0},
+    e.legs=[walk,{kind:'climb',from:{x:g.base.x,y:g.base.y,z:0},
       to:{x:g.top.x,y:g.top.y,z:g.zTop-terrainElevation(g.top)},duration:CLIMB_S*1.2,elapsed:0,toWall:null,keepId:keep.id,stagger:Math.max(0,i)*.9}];
   }
   function keepStep(dt){
@@ -1838,17 +1842,68 @@
     const far=Math.hypot(spot.x-e.x,spot.y-e.y);
     if(far<=.25||e.legs?.length)return;
     // Close by, straight to the post (the posts stand in the wall's clearance band, where the grid
-    // router never reaches). Farther off: one search per frame budget, and a failed search waits
-    // RAM_RETRY_MS: a crew of ten re-planning a failed route every think froze the page (ASSEDIO 22/12/2026).
+    // router never reaches). Farther off: the storm's shared way (stormLeg).
     if(far<2.5){e.legs=[{kind:'ground',points:[{x:e.x,y:e.y,z:0},{x:spot.x,y:spot.y,z:0}]}];return}
-    if(seekBudget<=0){e.nextThink=0;return}
-    seekBudget--;
     // On the wrong side of the shut gate (inside, after a breach elsewhere): not crew any more.
     if(storm.foot&&apartByCircuit(e,storm.foot)){e.assault=null;e.legs=null;return}
     // Route to the ram's foot (open ground in front of the gate), then step in to the post.
-    const foot=storm.foot||spot,leg=groundLeg(e,foot,e),last=leg.points.at(-1);
-    if(leg.points.length>=2&&last&&Math.hypot(last.x-foot.x,last.y-foot.y)<.6){leg.points.push({x:spot.x,y:spot.y,z:0});e.legs=[leg]}
-    else e.nextThink=performance.now()+RAM_RETRY_MS;
+    const leg=stormLeg(e,storm,performance.now());
+    if(leg){leg.points.push({x:spot.x,y:spot.y,z:0});e.legs=[leg]}
+  }
+  // ---------- the way to a storm point, shared by its men (SIEGE-STALL-261223) ----------
+  // All the men of a storm walk to the same foot. Each used to run his own grid search (1-2 s of
+  // computing from the camp to the walls): 42 searches froze the page for 72 s when the ASSEDIO
+  // assault began. Now a man who sees the foot walks straight; the others join a way already found,
+  // at the farthest point of it they can see; only when none serves is a search started, one at a
+  // time for all the storms and STORM_SEARCH_RATE slices per game second, and the men wait for it.
+  // A man with no way stays where he is and asks again later (before, a leg with no way ended at once
+  // and the climb put him at the ladder's foot).
+  const STORM_SEARCH_RATE=400,STORM_WAIT_MS=250,STORM_END_U=.9;
+  const stormWays=new WeakMap();let stormJob=null;
+  const navKey=()=>(typeof navPerf!=='undefined'?navPerf.navInvalidations||0:0)+':'+(State.structures?.length||0);
+  const wayClear=(path,id,kind,parts)=>path.slice(1).every((p,i)=>safeMilitarySegment(path[i],p,id,kind,parts));
+  // The last open point before the foot, which may lie in the wall's clearance: a step out from the wall.
+  function stormEnd(storm,parts){
+    const foot=storm.foot,free=p=>!militaryNav(()=>pointBlockedForPeasant(p,undefined,parts));
+    if(free(foot))return foot;
+    const out={x:foot.x-Math.cos(storm.heading)*STORM_END_U,y:foot.y-Math.sin(storm.heading)*STORM_END_U};
+    return free(out)?out:foot;
+  }
+  function stormWaysOf(storm,parts){
+    const key=navKey();let w=stormWays.get(storm);
+    if(!w)stormWays.set(storm,w={key,end:stormEnd(storm,parts),paths:[],fails:0,retryAt:0});
+    // Something was built, fell or opened: keep the ways that are still clear.
+    if(w.key!==key){w.key=key;w.fails=w.retryAt=0;w.end=stormEnd(storm,parts);w.paths=w.paths.filter(p=>dist(p.at(-1),w.end)<.01&&wayClear(p,undefined,'infantry',parts))}
+    return w;
+  }
+  function stormLeg(e,storm,now){
+    const parts=meleeObstacles(),w=stormWaysOf(storm,parts),kind=e.kind||'infantry',foot=storm.foot;
+    const go=points=>({kind:'ground',points:[e,...points,...(w.end===foot?[]:[foot])].map(p=>({x:p.x,y:p.y,z:0}))});
+    if(safeMilitarySegment(e,w.end,e.id,kind,parts))return go([w.end]);
+    if(dist(e,foot)<1.5)return{kind:'ground',points:[{x:e.x,y:e.y,z:0},{x:foot.x,y:foot.y,z:0}]};
+    for(const path of w.paths)for(let i=path.length-1;i>=0;i--)if(safeMilitarySegment(e,path[i],e.id,kind,parts))return go(path.slice(i));
+    if(apartByCircuit(e,w.end)){e.nextThink=now+RAM_RETRY_MS;return null}
+    if(!stormJob&&now>=w.retryAt){
+      const from={x:e.x,y:e.y},roads=roadNetworkPath(from,w.end,e.id);
+      if(roads?.length>1&&wayClear(roads,e.id,kind,parts)){w.paths.push(roads.map(p=>({x:p.x,y:p.y})));return go(roads.slice(1))}
+      stormJob={storm,e,kind,work:findPeasantPathWork(from,{x:w.end.x,y:w.end.y},e.id,14,(p,snapshot)=>cliffClearForFootprint(p,kind,snapshot||parts))};
+    }
+    e.nextThink=now+STORM_WAIT_MS;return null;
+  }
+  // The search under way, a slice of it per tick (by game time, so the same at any frame rate).
+  let stormSlices=0;
+  function stormSearchStep(dt){
+    const j=stormJob;if(!j){stormSlices=0;return}
+    if(j.storm.done||j.storm.burnt||!(combat.storms||[]).includes(j.storm)){stormJob=null;return}
+    stormSlices+=dt*STORM_SEARCH_RATE;let step=null;
+    while(stormSlices>=1&&!step?.done){stormSlices--;step=militaryNav(()=>j.work.next())}
+    if(!step?.done)return;
+    stormJob=null;stormSlices=0;
+    const path=step.value,parts=meleeObstacles(),w=stormWaysOf(j.storm,parts);
+    if(path?.length>1&&wayClear(path,j.e.id,j.kind,parts)){w.fails=0;w.paths.push(path.map(p=>({x:p.x,y:p.y})));return}
+    // No way for him: another man tries next, and a storm nobody can reach asks less and less often,
+    // so it does not keep the search from the others.
+    const now=performance.now();w.fails++;w.retryAt=now+RAM_RETRY_MS*Math.min(5,w.fails);j.e.nextThink=w.retryAt+STORM_WAIT_MS*2;
   }
   const RAM_RETRY_MS=4000;
   // Swing the rams that are manned; a blow lands at 72% of each swing.
@@ -1967,7 +2022,7 @@
       const inside=!storm||e.cameDown;
       if(!inside){
         const i=combat.enemy.filter(x=>x.assault===storm.id).indexOf(e);
-        const legs=planLegs(e,{wall:{wallId:storm.wallId,t:storm.t}},{up:'storm'});
+        const legs=planLegs(e,{wall:{wallId:storm.wallId,t:storm.t}},{up:'storm',approach:a=>stormLeg(e,combat.storms.find(s=>s.id===a.id),now)});
         if(legs){for(const l of legs)if(l.kind==='climb')l.stagger=Math.max(0,i)*.9;e.legs=legs}
         return;
       }
@@ -1997,8 +2052,10 @@
       return;
     }
     if(e.legs?.length)return;
-    const below=best(combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)),u=>Math.hypot(u.x-e.x,u.y-e.y));
+    // Down after the garrison, but only inside the castle: with the gate open he used to leave it by the
+    // gate and cross the map after a squad in the village, the wall he had taken forgotten (SIEGE-STALL-261223).
     const campaign=circleData(),keep=campaign&&keepOf(campaign);
+    const below=best(combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&(!campaign||campaign.sectorAt(u))),u=>Math.hypot(u.x-e.x,u.y-e.y));
     const goal=below||keep?.anchors?.[2]||keep?.centroid;
     if(goal&&seekBudget>0){seekBudget--;const legs=planLegs(e,{ground:{x:goal.x,y:goal.y}},{down:'stairs'});if(legs){e.legs=legs;e.cameDown=true}}
   }
@@ -2536,6 +2593,7 @@
     // A DEV scenario director (src/dev-siege-scenario.js) runs its phases on game time.
     window.ConquerSiegeScenario?.tick?.(dt);
     window.ConquerCamp?.synchronize();
+    stormSearchStep(dt);
     const thinkAt=performance.now();seekBudget=window.__conquerSeekOff?0:3;   // QA switch: compare with no seeking
     if(combat.enemy.length&&!window.__conquerSeekOff){const foes=hostileFoes();if(foes.length)for(const u of combat.units)defenderThink(u,thinkAt,foes)}
     if(combat.enemy.length)retreatGateWatch();

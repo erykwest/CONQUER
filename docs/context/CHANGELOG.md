@@ -1,4 +1,10 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-23 — SIEGE-STALL · Blocco all'inizio dell'assalto e inseguimento fuori dal castello (`fix/siege-assault-stall`)
+
+- Gli assalitori di una scala, torre o ariete condividono la strada, cercata a fette nel tempo di gioco: l'inizio dell'assalto dell'ASSEDIO non ferma più la pagina (da 72 s reali a 0,25 s nel tick peggiore). Chi non ha una strada aspetta invece di comparire ai piedi della scala.
+- Chi scende dal muro insegue solo difensori dentro il castello. `combat-sectors` torna tutta verde, con 3 casi nuovi.
+- BACKLOG: aggiunti i difetti aperti della verifica delle macchine d'assedio (tiratore fantasma sulla porta, fossato, mantelletto). Profilo di dominio `military/siege` aggiornato. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-23 — CI-REDS · I due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
 
 - `qa/tile-worker-browser.mjs` mette in pausa dopo che `start()` ha avviato la battaglia da sola: prima, su un runner lento, la pausa veniva annullata e il test falliva a caso.

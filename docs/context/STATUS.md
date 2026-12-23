@@ -1,4 +1,14 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-23 — SIEGE-STALL: blocco all'inizio dell'assalto e inseguimento fuori dal castello (`fix/siege-assault-stall`, sopra `feature/new-siege-test`, NON MERGE)
+
+- **Blocco, causa misurata (profiler di Chrome, ASSEDIO):** quando il regista ordina l'assalto, ~170 uomini chiedono insieme la strada verso scale, torri e ariete; ognuno faceva per intero la propria ricerca a griglia, 1-2 s l'una, senza limiti. 42 ricerche = 72 s reali per 0,4 s di gioco. Il 45% del tempo era in `ConquerCoast.shore()`, che riscriveva tutta la costa in JSON a ogni punto campionato.
+- **Correzione (`settlement-combat.js`):** gli uomini di uno stesso punto d'assalto condividono la strada (`stormWaysOf`, `stormLeg`): chi vede il piede della scala ci va dritto, gli altri entrano in una strada già trovata nel punto più avanzato che vedono. Una sola ricerca alla volta per tutti i punti, divisa in fette sul tempo di gioco (`stormSearchStep`, `STORM_SEARCH_RATE` 400 al secondo). Un punto irraggiungibile riprova sempre più di rado (4-20 s) e non ferma gli altri. Vale per scala, torre, ariete e scala del Mastio.
+- **Cambio di comportamento:** chi non ha una strada resta dov'è e riprova; prima compariva ai piedi della scala.
+- `settlement-coast.js`: la costa si riconosce dagli stessi array, il testo si confronta solo quando cambiano. `settlement-population-navigation.js`: la levigatura del percorso cede il passo a ogni prova (stesso risultato).
+- **Inseguimento, causa:** sceso dal muro, l'uomo puntava la squadra più vicina ovunque fosse; da quando le porte sono attraversabili dalla griglia, usciva dal castello. Ora sceglie solo bersagli dentro un settore di `ConquerCircle`, altrimenti prosegue verso il Mastio.
+- **Misure (Chromium headless, senza disegno, PC condiviso):** primi 40 s d'assalto 7,1 s reali, tick peggiore 0,25 s (prima 53,5 s). Tutti hanno una strada entro 8 s di gioco. ASSEDIO da 0 a 345 s completo, da 265 a 285 s in 6,4 s reali. FPS con il disegno non misurati.
+- **Prove:** `combat-sectors` 21/21 (prima 16/18; 3 casi nuovi che sul codice vecchio falliscono), `coast` con il caso della costa ricordata, `qa/circle-*.test.mjs` e altre 95 suite di combattimento, assedio, mare, incendio e navigazione PASS. Colpi subiti su scala e torre e attraversamento del fossato identici a prima.
+
 ### 2026-12-23 — CI-REDS: i due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
 
 - **`tile-worker`, instabile (2 fallimenti su 13 run fra il 22 e il 23/12, #360 e #377):** `ConquerCampalBattle.start()` aspetta che la scena si calmi (6 frame calmi, o oltre 4 s) e poi preme da sola «×1». `qa/tile-worker-browser.mjs` metteva in pausa e aspettava 300 ms: su un runner lento il «×1» arrivava dopo, la battaglia avanzava fra una foto e l'altra e il test diceva «the scene is not still». Non era un errore del worker.

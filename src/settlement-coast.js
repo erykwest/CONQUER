@@ -36,8 +36,15 @@
   const bounds=poly=>{let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(const p of poly){a=Math.min(a,p.x);b=Math.min(b,p.y);c=Math.max(c,p.x);d=Math.max(d,p.y)}return{minX:a,minY:b,maxX:c,maxY:d}};
   function shore(){
     const seas=seasOf();if(!seas.length)return null;
+    // Asked for every point a route samples: writing the whole coast out as JSON each time was 45% of a
+    // grid search (SIEGE-STALL-261223). Same seas with the same coastline arrays: same shore. The text
+    // is compared only when one of them is another object (a map loaded again).
+    const lines=seas.map(sea=>sea.coastlines||sea.coastline);
+    const same=cache.lines&&cache.lines.length===lines.length&&lines.every((l,i)=>l===cache.lines[i]&&l.length===cache.sizes[i]&&seas[i].side===cache.sides[i]);
+    if(same)return cache.data;
+    const memo={lines,sizes:lines.map(l=>l.length),sides:seas.map(sea=>sea.side)};
     const key=JSON.stringify(seas.map(sea=>[sea.side,sea.coastlines||[sea.coastline]]));
-    if(cache.key===key)return cache.data;
+    if(cache.key===key){Object.assign(cache,memo);return cache.data}
     const all=[];
     for(const sea of seas)for(const c of sea.coastlines||[sea.coastline]){
     if(c.length<2)continue;
@@ -65,7 +72,7 @@
     }
     all.push(...stretches);
     }
-    cache={key,data:{side:seas[0].side,D:SEA_DIR[seas[0].side]||{x:0,y:1},stretches:all}};
+    cache={...memo,key,data:{side:seas[0].side,D:SEA_DIR[seas[0].side]||{x:0,y:1},stretches:all}};
     return cache.data;
   }
   const pip=(p,poly)=>{let k=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)k=!k}return k};
