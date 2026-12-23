@@ -12,6 +12,14 @@
 - [x] `qa/figure-hands-feet-regression.cjs` controlla le gambe sul disegno e non sul testo del sorgente.
 - [ ] Decidere se far partire `settlement-qa` anche quando una PR impilata passa alla base `main` (evento `edited`). Oggi non parte da solo: vedi [CI](../CI.md).
 
+## 2026-12-23 — BOOT-SCRIPTS · Script che non arriva al caricamento
+
+- [x] Guardia in `index.html`: uno script proprio che non arriva fa comparire un avviso bloccante con ricarica; la partita non parte e non si salva nulla, nemmeno con una mappa nuova.
+- [x] Regressione `qa/script-load-guard-regression.cjs` nel workflow Runtime integrity.
+- [ ] Stessa guardia per `camp/index.html`, che usa lo stesso bootstrap.
+- [ ] Server locale che regga più browser in parallelo per `preview-local.sh`/`.bat` e per le prove headless: la coda di `http.server` è 5 e gli script cadono.
+
+
 ## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
 
 - [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).

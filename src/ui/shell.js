@@ -807,7 +807,8 @@ function Toast({ snap }) {
 const alertCenter = createAlertCenter();
 const JOURNAL_KEY = 'conquer.journal.';
 let journalSeed = null, journalTimer = 0;
-const saveJournal = () => { if (journalSeed != null) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
+// A page whose own script did not arrive (index.html guard) never writes over the stored journal.
+const saveJournal = () => { if (journalSeed != null && !globalThis.__CONQUER_SCRIPT_LOAD_FAILURES__?.length) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
 function syncJournalStore() {
   const seed = typeof State !== 'undefined' ? State.seed : null;
   if (seed == null || String(seed) === journalSeed) return;
