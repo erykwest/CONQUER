@@ -28,7 +28,17 @@ Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balest
 Proiettili in volo: asta corta e scura con punta chiara, di lunghezza fissa per arma (freccia, quadrello, giavellotto), al posto della striscia chiara.
 Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta gittata, combattono anche in mischia) e arcieri a cavallo (veloci, tirano e non si fanno prendere). Per ora solo nemici IA; scenario LEGGERI nel Layout di prova. ROADMAP e DECISIONS invariati.
 
-### 2026-12-23 — CAMPAIGN-04 · Avversario scriptato P2-d (`feature/campaign-opponent`, #337, PR #366)
+### 2026-12-23 — CAMPAIGN-05 · Battaglia CAMPAL come risolutore P2-e (`feature/campaign-campal`, #338, PR #370)
+
+- **Adattatore** (`march/campaign-campal.js`, D-CAMPAIGN-CAMPAL-261223, proposta tecnica): dagli eserciti di campagna costruisce la scena, combatte la battaglia a reggimenti del gioco senza pagina e restituisce lo stesso esito a 4 chiavi dell'automatico. Motore di campagna, suite condivisa e tutto `src/` invariati.
+- **Blocchi per ruolo:** in campo gli uomini si dividono per ruolo e non per reggimento, così un esercito logorato in tanti reggimenti minimi non ne ricava un vantaggio. Arcieri di leva distinti dagli arcieri (vita di partenza), come le leve dai fanti (armatura).
+- **La battaglia finisce prima dell'annientamento:** è battuto chi ha nei ranghi al massimo metà degli uomini e meno del nemico in proporzione; la cavalleria insegue per 10 s; dopo 300 s è pareggio. Così lo sconfitto ha superstiti da ritirare.
+- **Non è l'automatico in grande:** nei casi soverchianti sono d'accordo, altrove non sempre (in 90 battaglie miste casuali lo stesso vincitore 74 volte; terreno ignorato, cavalleria e arcieri molto forti, a forze pari un vincitore che dipende dalla grandezza). Le misure sono in `docs/campaign.md`; quanto siano accettabili resta aperto.
+- **Assalti:** li lascia al risolutore automatico, perché CAMPAL non ha mura.
+- **Test e CI:** nuovi `qa/campaign-campal-regression.cjs` (con `--full` per i lotti manuali) e `qa/campaign-campal-kit.cjs`; uno step, cinque filtri e un limite di 15 minuti in `campaign-regression.yml`. Il test confronta uomo per uomo la battaglia senza pagina con il tick vero del gioco: se `settlement-combat.js` cambia, avvisa.
+- **Documenti:** `docs/campaign.md` (sezione «Battaglia CAMPAL», seam, limiti), `docs/CI.md`, `docs/combat-formation/API.md`, DECISIONS, STATUS, BACKLOG, ROADMAP e i profili dei domini Campaign, Combat e Formations.
+
+### 2026-12-23 — CAMPAIGN-04 · Avversario scriptato P2-d (`feature/campaign-opponent`, #337, MERGE PR #366)
 
 - **Avversario** (`march/campaign-opponent.js`, D-CAMPAIGN-OPPONENT-261223, proposta tecnica): una funzione pura, `opponentTurn(s, factionId)`, dà gli ordini di un giorno. Recluta, soccorre gli insediamenti minacciati, attacca il più debole, assedia, assalta e conquista. Motore e stato invariati; non è l'IA dei signori di WORLD-07.
 - **Partite che finiscono:** contro 5 giocatori scriptati vince sempre entro 88 giorni sui semi della suite (limite del test: 120). Contro 26 giocatori, 118 partite su 4.368 restano senza vincitore; fra due avversari identici, più della metà. Per chiuderle tutte serve una regola del gioco (produzione, pareggio o resa): resta aperta.
