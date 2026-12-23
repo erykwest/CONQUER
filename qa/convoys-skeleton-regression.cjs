@@ -79,6 +79,13 @@ test('no mastio, no gift: goods and/or coins required, each good once (own wagon
     {good:'food',qty:3},{good:'food',qty:2}]}),false);
   assert.equal(h.convoys.planLordConvoy({...p,id:'two',cargo:[
     {good:'food',qty:3},{good:'stone',qty:2}]}),true);
+  // By land the scale picks one mean for the convoy: 3 food fit one mule, 2 stone (weight 20)
+  // need two; goods are never mixed, so three mules.
+  assert.equal(h.convoys.state().lordConvoys.two.transport.mode,'mule');
+  assert.equal(h.convoys.state().lordConvoys.two.transport.wagons,3,'each good on its own beasts');
+  h.convoys.cancelLordConvoy('two');
+  assert.equal(h.convoys.planLordConvoy({...p,id:'two',vehicle:'wagon',cargo:[
+    {good:'food',qty:3},{good:'stone',qty:2}]}),true);
   assert.equal(h.convoys.state().lordConvoys.two.transport.wagons,2,'one wagon per good');
   h.convoys.cancelLordConvoy('two');
   assert.equal(h.convoys.planLordConvoy({...p,cargo:[{good:'gold',qty:1}]}),false);

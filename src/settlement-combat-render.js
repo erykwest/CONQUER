@@ -252,6 +252,8 @@
     const foe=anim.foeOf(unit);
     const pose=anim.pose(unit,index||0,w2sRaw(p,0),foe?w2sRaw(foe,0):null);
     pose.appearance=window.ConquerCombatAppearance?.lookOf(unit);
+    // a knight pulled from the saddle: drawn by his falling horse until he lands, then on foot
+    if(type==='knight'&&unit?.dismounted){if(anim.unhorsing?.(unit))return'S';anim.drawFigure(p,z,'knight',id,State.clock.day,livery,pose,footView(p,unit,foe));return'S'}
     if(type==='knight'&&drawMountedKnight(p,id,livery,unit,pose,foe,z))return'S';
     const view=footView(p,unit,foe);
     // The captain commands on foot, drawn as the knight figure.
@@ -339,6 +341,7 @@
     if(mode!==r.mode){r.from=r.mode||mode;r.mode=mode;r.blend=0}
     r.blend=Math.min(1,(r.blend??1)+dt/.45);r.t+=dt*(moving?Math.min(2,.6+State.clock.speed*.1):1);
     const paint=livery?null:window.__conquerHeraldryCanvas?.paint,lookId=unit.lookId||id;
+    r.livery=livery;r.lookId=lookId;r.id=id;
     const a=w2sRaw(p,0),b=w2sRaw({x:p.x+Math.cos(r.heading),y:p.y+Math.sin(r.heading)},0);
     const opts={kind:'knight',facing:b.x>=a.x?1:-1,
       mode:r.mode,from:r.from,blend:r.blend,t:r.t,seed:peasantHash(lookId)%7,coat:HORSE_COATS[peasantHash(lookId)%7%4],
@@ -367,6 +370,33 @@
       else M2.draw(ctx,s.x,s.y,size,opts);
     });
     return true;
+  }
+  // Knights pulled from the saddle (decision 22/12/2026, ConquerCombatAnim.riderless): first the
+  // rider tipping back off his horse (the mounted fall art), then the horse bolting away riderless
+  // and fading. Same coat and livery as the knight had.
+  function drawRiderless(g){
+    const A=window.ConquerCombatAnim,M2=window.ConquerMounted2D,AN=window.ConquerAnimals;
+    const list=A?.riderless?.();if(!list?.length||!M2||!AN)return;
+    for(const h of list){
+      const u=h.unit,r=riders.get(u)||{},lookId=r.lookId||u.lookId||u.id,size=Math.max(1.5,State.view.scale*5.75);
+      const s=w2s({x:h.x,y:h.y},.08),b=w2sRaw({x:h.x+h.dx,y:h.y+h.dy},0),a0=w2sRaw({x:h.x,y:h.y},0);
+      const facing=h.falling?(r.heading!=null?(w2sRaw({x:h.x+Math.cos(r.heading),y:h.y+Math.sin(r.heading)},0).x>=a0.x?1:-1):1):b.x>=a0.x?1:-1;
+      const coat=HORSE_COATS[peasantHash(lookId)%7%4];
+      g.save();g.globalAlpha*=h.alpha;
+      if(h.killed){
+        // the horse collapsing (then lying dead) where it was struck; the rider thrown ahead lands
+        // where the knight now lies (land: that distance in the art's units)
+        const hf=w2sRaw({x:h.x+Math.cos(h.heading),y:h.y+Math.sin(h.heading)},0),kf=hf.x>=a0.x?1:-1;
+        const art=size*1.9/256,us=w2sRaw(u,0),land=Math.max(60,Math.hypot(us.x-a0.x,us.y-a0.y)/art);
+        M2.draw(g,s.x,s.y,size,{kind:'knight',facing:kf,mode:'idle',t:0,seed:peasantHash(lookId)%7,coat,kill:h.kill,killedBy:h.cause,
+          thrown:h.falling?{f:h.kill,land}:null,riderless:!h.falling,livery:r.livery||soldierLivery(r.id||u.id),paint:r.livery?null:window.__conquerHeraldryCanvas?.paint,
+          helmet:u.equipment?.helmet||null,shield:u.equipment?.shield||null,crest:u.equipment?.crest||null});
+      }else if(h.falling)M2.draw(g,s.x,s.y,size,{kind:'knight',facing,mode:'idle',t:0,seed:peasantHash(lookId)%7,coat,
+        pose:{fall:h.fall},livery:r.livery||soldierLivery(r.id||u.id),paint:r.livery?null:window.__conquerHeraldryCanvas?.paint,
+        helmet:u.equipment?.helmet||null,shield:u.equipment?.shield||null,crest:u.equipment?.crest||null});
+      else AN.drawAnimal('horse',g,s.x,s.y,size,{t:h.age,seed:peasantHash(lookId)%7,coat,facing,mode:'run',from:'run',blend:1});
+      g.restore();
+    }
   }
   let worldCharacters=null;
   const FIGURE_TILE_BUDGET=24,FIGURE_TILE_BUDGET_MOVING=4;
@@ -472,7 +502,7 @@
     for(const c of worldCharacters){
       if(c.wildlife)continue;
       if(c.type==='captain'&&!plan)continue;
-      if(c.type==='knight'){
+      if(c.type==='knight'&&!c.unit.dismounted){
         // Knights: a World 3D card when it can be one (knightCard; in plan view the horse from above,
         // TOP-VIEW), else the overlay draws them.
         if(!c.unit.defeated){const foe=anim.foeOf(c.unit),pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
@@ -562,6 +592,7 @@
     }
     // Paused swings/falls share the simulation's visual scheduler with fire,
     // collapses and scene requests, avoiding a second draw in the same RAF.
+    drawRiderless(g);
     drawEffects(g,(p,z)=>w2sRaw(p,z),window.ConquerCombatRules?.visualEffects?.());
     window.ConquerDiplomacy?.draw(g);
     window.ConquerSoldiers?.draw(g);   // outpost relay riders and burning signal fires

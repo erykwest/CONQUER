@@ -130,15 +130,30 @@
     const base=source(workerBaseId(worker,roster));
     return base?{x:base.x+.18,y:base.y+.18}:null;
   }
+  // The scale of means (D-CARGO-261221): the smallest land mean that takes the queued load in one
+  // go, by weight AND bulk (a back basket, one or two mules, the cart, the ox wagon). A load larger
+  // than one ox wagon goes a wagonful at a time; the rest stays queued for the next trip.
+  function meanFor(good,qty){
+    const C=window.ConquerCommerce,load=C?.measureCargo?.([{good,qty}]);
+    if(!load)return{vehicle:good==='wood'||qty>45?'wagon':'cart',qty,units:1};   // no catalogue: the old rule
+    const vehicle=C.chooseVehicle(load,'land'),most=C.VEHICLES[vehicle].maxUnits||1;
+    const carried=Math.min(qty,C.maxQtyFor(vehicle,good)*most);
+    const units=Math.max(1,Math.min(most,C.unitsFor(vehicle,C.measureCargo([{good,qty:carried}]))?.units||1));
+    return{vehicle,qty:carried,units};
+  }
   function dispatch(job,worker,day){
     const route=plan(job);if(!route)return false;
+    const mean=meanFor(job.good,job.qty);
+    if(!(mean.qty>0))return false;
     const trip={id:'local-haul-'+(++sequence),key:job.key,siteId:job.siteId,
       baseId:route.baseId,destinationId:route.destinationId,destination:job.destination,
-      workerId:worker.id,good:job.good,qty:job.qty,origin:job.origin,
-      vehicle:job.good==='wood'||job.qty>45?'wagon':'cart',vehicles:1,guards:0,seed:sequence%4,
+      workerId:worker.id,good:job.good,qty:mean.qty,origin:job.origin,
+      vehicle:mean.vehicle,vehicles:mean.units,guards:0,seed:sequence%4,
       legs:route.legs,points:route.legs[0],distance:0,speed:0,phase:'departing',
       remain:0,emptyReturn:true,virtualSource:!!job.origin};
-    trips.push(trip);pending.delete(job.key);
+    trips.push(trip);
+    const rest=job.qty-mean.qty;
+    if(rest>1e-6)job.qty=rest;else pending.delete(job.key);
     return true;
   }
   function abandon(t,day){
@@ -263,7 +278,8 @@
       returning:trips.filter(t=>t.phase==='returning').length,
       unloading:trips.filter(t=>t.phase==='unloading').length,
       trips:trips.map(t=>({id:t.id,siteId:t.siteId,baseId:t.baseId,destinationId:t.destinationId,
-        destination:t.destination,workerId:t.workerId,good:t.good,qty:t.qty,phase:t.phase,emptyReturn:t.emptyReturn}))};
+        destination:t.destination,workerId:t.workerId,good:t.good,qty:t.qty,vehicle:t.vehicle,vehicles:t.vehicles,
+        phase:t.phase,emptyReturn:t.emptyReturn}))};
   }
   window.ConquerHaulage=Object.freeze({
     record,tick,draw,reset,snapshot,plan,workerDemand,workerStation,onShift,
