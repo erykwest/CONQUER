@@ -1,4 +1,11 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (P3, solo nemici IA)
+
+- [x] Profili, classe di movimento a cavallo, comportamento da schermagliatori, figure, scenario LEGGERI.
+- [ ] Arco dell'arciere a cavallo anche nelle 6 viste non di profilo (pipeline Blender dall'arte approvata).
+- [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
+- [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
+
 ## 2026-12-22 — CAMPAIGN-03 · Assedio di campagna (P2-c #336, PRD #333)
 
 Branch `feature/campaign-siege`, **impilata su PR #345, NON MERGE**. Specifica: [docs/campaign.md](../campaign.md) («Assedio di campagna (P2-c, #336)»), proposta tecnica `D-CAMPAIGN-SIEGE-261222`.
