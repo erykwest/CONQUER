@@ -16,6 +16,7 @@ const CLOCK_SAFE=new Map([
  ['combat-engage','limit of 20 s against a route search that never ends'],
  ['terraforming','limits of 10 s for work that takes less than 0.3 s'],
  ['wolves','uses a fake clock'],
+ ['regional-map3d','prints how long each scene takes to build, asserts no duration'],
  ['regression-runner','this file'],
 ]);
 const files=discover(root),name=f=>f.slice(3,-'-regression.cjs'.length);
