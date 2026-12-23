@@ -19,6 +19,11 @@
 - [ ] Piano alto a graticcio delle torri W3: con la griglia dei piani copre due piani (circa 2,6 U) e non solo l'ultimo. `towerTimberFloorZ` usa ancora `livello-1`. Decidere se riportarlo a un piano.
 - [ ] Rigenerare la baseline dell'audit del Lab dopo aver rivisto i fogli della CI.
 
+## 2026-12-23 — CI-SUITE-PARALLEL · `settlement-qa` in parallelo
+
+- [x] Suite completa su un processo per core, con i test sul tempo reale da soli (`tools/run-regressions.cjs`).
+- [ ] La bozza #304 propone un runner con lo stesso nome ma sequenziale: se riprende, tenere questo.
+
 ## 2026-12-23 — CI-REDS · Rossi condivisi di `Main fixes`
 
 - [x] `tile-worker`: la pausa arriva dopo l'avvio automatico della battaglia; il test controlla che l'orologio resti fermo.

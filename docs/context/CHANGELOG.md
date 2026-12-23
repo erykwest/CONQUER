@@ -15,6 +15,10 @@
 - Le torri in pietra hanno feritoie e finestre anche all'ultimo piano, rimasto cieco da quando la griglia dei piani (#299) ne ha aggiunto uno. Vale per tutte le forme e per le L1. Ogni torre guadagna i posti da arciere di quel piano.
 - Una feritoia non si disegna più sopra la porta del camminamento, e i drappi del mastio non coprono più la finestra sotto. ROADMAP e DECISIONS invariate.
 
+### 2026-12-23 — CI-SUITE-PARALLEL · `settlement-qa` in parallelo (`ci/settlement-qa-parallel`, NON MERGE)
+
+- La suite completa gira su un processo per core con `tools/run-regressions.cjs`; i test che misurano il tempo reale girano da soli. Nessun test tolto, nome del check invariato. Nuovo `qa/regression-runner-regression.cjs`. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-23 — CI-REDS · I due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
 
 - `qa/tile-worker-browser.mjs` mette in pausa dopo che `start()` ha avviato la battaglia da sola: prima, su un runner lento, la pausa veniva annullata e il test falliva a caso.
