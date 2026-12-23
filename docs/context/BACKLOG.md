@@ -1,5 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
 
+## 2026-12-23 — QA-RIDER-LEGS · Test delle gambe dei cavalieri
+
+- [x] `qa/figure-hands-feet-regression.cjs` controlla le gambe sul disegno e non sul testo del sorgente.
+- [ ] Decidere se far partire `settlement-qa` anche quando una PR impilata passa alla base `main` (evento `edited`). Oggi non parte da solo: vedi [CI](../CI.md).
+
 ## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
 
 - [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).
