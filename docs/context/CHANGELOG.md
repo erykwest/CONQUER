@@ -1,4 +1,10 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-23 — WEATHER-FX · Il meteo conta in battaglia (`feature/weather-combat`, PR 375)
+
+- Nebbia, pioggia, temporale e neve accorciano la vista; vento, pioggia, temporale e neve accorciano il tiro degli archi; il temporale peggiora la mira. Il bagnato frena il fuoco, il vento lo spinge. Valori provvisori.
+- `qa/seasonal-solar-regression.cjs` esegue il fattore di vista invece di cercarne il testo; `wiki/catalog.json` rigenerato.
+- DECISIONS: aggiunta D-WEATHER-FX-261223. ROADMAP invariata.
+
 ### 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (`feature/light-troops`)
 
 

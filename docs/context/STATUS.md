@@ -1,4 +1,12 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-23 — WEATHER-FX, primo blocco: il meteo conta in battaglia (`feature/weather-combat`, PR 375)
+
+- **CODICE (su branch):** `settlement-weather.js` espone `weatherCombat()` (vista, gittata e mira per tipo di meteo), `weatherGroundWet()` e `weatherFireWind()`. Li leggono `combatVisionFactor` (`settlement-combat.js`), i tiri di `settlement-combat-rules.js` e la propagazione di `settlement-fire.js`. Valori provvisori, decisione D-WEATHER-FX-261223.
+- **Prove:** nuovo `qa/weather-combat-regression.cjs` PASS. Non provata una battaglia completa con la nebbia.
+- **CI della PR, corretta il 23/12:**
+  - `qa/seasonal-solar-regression.cjs` cercava il testo esatto di `combatVisionFactor`, che ora moltiplica anche per il meteo. Il test esegue la funzione: un terzo del raggio di notte, per il fattore del meteo, e nessun cambiamento dove `settlement-weather.js` non è caricato. Fallisce se la notte viene ignorata.
+  - `wiki/catalog.json` rigenerato (`node tools/export-codex.cjs`): cambia solo `sourceDigest`.
+
 ### 2026-12-23 — LIGHT-TROOPS: fanteria leggera (giavellotti) e arcieri a cavallo (`feature/light-troops`)
 
 - **CODICE:** `settlement-combat-rules.js`: profili `javelin` (gittata 5, ricarica 10/3 s, combat 2, armatura 0) e `horseArcher` (gittata 10, ricarica 7/3 s, combat 1, armatura 0), kind `archer`. `formation-core.js`: classe `horseArcher` (velocità della cavalleria, fatica di Coffee Battles horse_archer), fuori dalla logica dei cavalieri (carica, impatto, invischiamento, disarcionamento); `formation-game.js`: classe dal profilo. `formation-ai.js`/`formation-commander.js`: `horseArcher` si comporta come un reggimento di tiro; distanza di sottrazione alla mischia legata alla gittata (giavellotti 2,5 U fronte a fronte) e portata misurata fronte a fronte per armi corte (≤ 6). Figure: `javelinman` (scudo tondo, due giavellotti); arciere a cavallo = arte approvata del messaggero con arco e faretra (`settlement-mounted2d.js` `bow`, solo nella vista di profilo; le altre viste restano il messaggero). Scenario `LEGGERI` nel Layout di prova (IA contro IA, schermagliatori nemici in attitudine aggressiva). Codex: `Fante leggero.md`, `Arciere a cavallo.md`.
