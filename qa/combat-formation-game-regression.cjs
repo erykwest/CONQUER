@@ -22,6 +22,18 @@ test('scripts load: core + game adapter expose their APIs without touching the r
   assert.equal(typeof context.window.ConquerFormation.createEngine,'function');
   assert.equal(typeof FG().formRegiment,'function');
 });
+test('archers: only the first two ranks shoot; in line all of them do; not saved',()=>{
+  const foes=Array.from({length:6},(_,i)=>({id:'e'+i,kind:'infantry',combatKind:'infantry',faction:'dev_hostile',x:130,y:118.5+i*.6,facing:Math.PI}));
+  reset(block('a',18,120,120,'archer'),foes);
+  const res=FG().formRegiment(block('a',18,0,0).map(u=>u.id),{id:'R',formation:'block',frontage:6,heading:0});assert.ok(res.ok,JSON.stringify(res));
+  FG().ai().setStance(['R'],'hold');
+  const shooting=new Set(),R=context.window.ConquerCombatRules,up=R.update;
+  R.update=function(dt,f,e,shooters){for(const s of shooters)shooting.add(s.id);return up.apply(this,arguments)};
+  tick(20);assert.equal(shooting.size,12,'block of three ranks: 12 of 18 shoot ('+shooting.size+')');
+  assert.ok(C().serialize().units.every(u=>!('rearRank' in u)),'transient flag');
+  FG().setFormation('R','line');shooting.clear();tick(20);R.update=up;
+  assert.equal(shooting.size,18,'line: all shoot ('+shooting.size+')');
+});
 test('form a regiment from single-figure soldiers; squads are refused',()=>{
   reset(block('i',18,120,120).concat([{id:'sq',kind:'squad',combatKind:'spearman',faction:'realm',x:110,y:110}]),[]);
   const bad=FG().formRegiment(['sq']);assert.equal(bad.ok,false);

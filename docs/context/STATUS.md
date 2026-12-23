@@ -1,5 +1,13 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-22 — FATIGUE: fatica per reggimento da Coffee Battles (`feature/regiment-fatigue`, NON MERGE)
+
+### 2026-12-22 — FORM-TRAITS: vantaggi delle formazioni e tiro dalle prime due file (`feature/formation-bonuses`, PR 364)
+
+- **Cosa cambia** (D-FORM-TRAITS-261222): blocco, linea, colonna e cuneo hanno un effetto proprio; tirano solo le prime due file; cavalieri più vicini; l'IA sceglie la formazione per i suoi eserciti; descrizioni nel pannello; armigeri aggiunti allo scenario CARICHE.
+- **Prove:** `qa/combat-formation-traits-regression.cjs` (11) e una prova del tiro nel gioco vero (`combat-formation-game`). Su 12 cariche contro 40 fanti il cuneo butta a terra 174 uomini, il blocco 137.
+- **Browser, senza errori:** CARICHE (il cuneo travolge gli armigeri, i picchieri fermano la cavalleria) e CAMPAL·IA, 90 s, una partita per versione: 9 rotte invece di 16 su main; vivi 138 e 171 invece di 169 e 195. Una sola partita: indicativo.
+- **Non verificato:** bilanciamento in partita. Unito alla fatica per reggimento (#363): la velocità è fatica × formazione, il calo di morale somma le due regole.
+
+### 2026-12-22 — FATIGUE: fatica per reggimento da Coffee Battles (`feature/regiment-fatigue`, MERGE PR #363)
 
 - **Cosa cambia** (D-FATIGUE-261222): un'energia per reggimento che cala marciando, caricando e combattendo, e risale da fermi. A 0 il reggimento non si muove, non mette a segno colpi e in mischia perde morale. Ritmo ×3 rispetto a Coffee Battles.
 - **Prove:**
