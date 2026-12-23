@@ -72,6 +72,7 @@ async function run(){
   const pcm=Buffer.concat(chunks);assert.equal(pcm.length,4608000);fs.writeFileSync(path.join(out,'soundtrack.wav'),wav(pcm));
   if(errors.length)throw Error(errors.join('\n'));
  }finally{if(browser)await browser.close();await new Promise(r=>srv.close(r))}
+ if(args.includes('--frames-only'))return;
  const blender=arg('--blender',process.env.BLENDER||'blender');
  const run=spawnSync(blender,['-b','--factory-startup','-P',path.join(__dirname,'mux.py'),'--',out],{stdio:'inherit'});
  if(run.error||run.status!==0)throw Error('Blender encoding failed: '+(run.error||run.status));
