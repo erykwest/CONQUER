@@ -43,6 +43,34 @@
   - la topologia aggiorna le strutture per id invece di sostituirle: disegno da 56 a 25 ms in una prova.
 - **Test riparato di passaggio:** `qa/vehicle-cards-browser.mjs` falliva già su main (anche su `fix/founding-stall` e `feature/light-troops`): la #365 ha aggiunto animale e telone in fondo alla chiave della carta del mezzo, e il test cercava la vista come ultimo campo. Ora la legge come terzultimo.
 - **Non verificato:** registrazioni lunghe (oltre 10 minuti) e la memoria che occupano; replay di partite con il villaggio in vita normale (civili fuori allarme) per molti giorni; GPU vere (le prove sono headless).
+### 2026-12-23 — BOOT-SCRIPTS: uno script che non arriva ferma il gioco invece di romperlo in silenzio (`fix/early-founding-charter`, NON MERGE)
+
+- **Causa** del villaggio che «fondato prima di `load`» non cresce mai (segnalazione del 22/12, seme 1292718625, pozzo a 128,128): non era il momento della fondazione. Uno script classico di `index.html` non era arrivato e gli script successivi giravano senza i suoi globali.
+  - Senza `settlement-economy.js` la carta di fondazione (`window.ConquerEconomy?.foundingCharter?.`, `settlement-app-input.js`) non fa nulla: il pozzo si paga con le risorse provvisorie e resta in cantiere, `processVillageGrowth` esce su `underConstruction(well)`, il giorno resta «Lun» (`settlement-app-calendar-ui.js`, `weekday(...)??0`). Nessun errore in pagina.
+  - Senza `settlement-world.js` piazzare il pozzo lancia `pointInPolygon is not defined` (`buildableTerrainElevationForStructure`, `settlement-castle.js`), mentre `terrainElevation` esiste già.
+- **Prove (headless, main a1213b72, `python -m http.server`):**
+  - `settlement-economy.js` bloccato, fondazione dopo `load`: oro 10000→9950, legno 9990, pozzo in cantiere, «4/4 border main roads connected · 103 segments», 0 errori. È la stessa firma del log del 22/12, che però non registrava le richieste fallite: lì la perdita dello script è dedotta.
+  - Tutti gli script presenti e fondazione davvero prima di `load` (`load` trattenuto, `readyState` interactive): carta applicata, pozzo completato a 0,22 giorni. Il momento non conta.
+  - `http.server` ascolta con una coda di 5. Con 18 richieste contemporanee 78 su 570 sono rifiutate; con tre browser in parallelo ogni caricamento perde almeno 5 script.
+- **Cosa cambia:**
+  - Una guardia inline in testa a `index.html`, prima del primo script, registra gli script propri `./src/` che non arrivano in `window.__CONQUER_SCRIPT_LOAD_FAILURES__`. Mostra un avviso bloccante «Caricamento incompleto» con «Ricarica la pagina» e rende inerte `#wrap`.
+  - `settlement-app-bootstrap.js` in quel caso non carica, non ripara e non salva, e ignora le scorciatoie da tastiera: `inert` non ferma i tasti ascoltati su `window`, e Spazio toglieva la pausa.
+  - Il journal degli avvisi (`src/ui/shell.js`, per seme) non viene riscritto.
+  - `saveBlocked()` resta vero anche con una mappa nuova, e il salvataggio manuale dice di ricaricare.
+- **Prove dopo:**
+  - `qa/script-load-guard-regression.cjs` (nuova, nel workflow Runtime integrity) fallisce su main in ciascuna delle quattro parti (guardia, bootstrap e tastiera, salvataggi, journal) e passa sul branch.
+  - PASS: save-safety, regional-demo, refactor-app-population, refactor-module-boundaries, builder-placement, calendar-speed, mastio-selection-zoom, settlement-routing-spawn, urban-density, camp, asset-catalog, upgrades-dev, social-classes, commerce-skeleton, stonecolor, storage-yard, multi-wells, autumn-foliage, construction-priority, context-guard; `tests/runtime-integrity` e `hardening` 16/16.
+  - Browser con `settlement-economy.js` bloccato: avviso a tutta pagina, nessuna chiave `conquer.settlement.0.0` scritta, `saveLocal()` false.
+  - Partita vera salvata (giorno 2,8) e poi ricaricata con `settlement-economy.js` bloccato: dopo 10 s, Spazio e altri 8 s, salvataggio (229753 byte), journal (909 byte) e seme sono identici byte per byte, e il tempo resta fermo.
+  - Tutti i test `qa/*.cjs` non-browser che leggono `index.html`: 66 su 67 PASS; l'ultimo, `asset-audit-scope.cjs`, è uno strumento CLI che chiede `--github-output`, e la sua regressione passa.
+  - Browser con uno script del `<head>` bloccato: avviso a DOMContentLoaded; «Ricarica» porta a un avvio normale.
+  - Browser senza blocchi: nessun avviso, salvataggio scritto, fondazione prima di `load` con carta applicata.
+- **Non coperto:**
+  - `camp/index.html` usa lo stesso bootstrap ma non ha la guardia, quindi si comporta come prima.
+  - Gli errori di esecuzione di uno script (non di download) restano fuori dalla guardia.
+  - `preview-local.sh` e `.bat` usano lo stesso `http.server`.
+  - Le prove headless del 22/12 fatte in parallelo sullo stesso server, senza registrare le richieste fallite, vanno ripetute da sole prima di fidarsi dei risultati.
+
 
 ### 2026-12-22 — FORM-TRAITS: vantaggi delle formazioni e tiro dalle prime due file (`feature/formation-bonuses`, PR 364)
 

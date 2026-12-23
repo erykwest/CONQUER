@@ -20,6 +20,13 @@
 - [ ] Animazioni sull'orologio reale nel visore: caduta e polvere dei crolli, girata dei civili, comparsa del sangue alle velocità diverse da 1×.
 - [ ] Notifiche del gioco (avvisi, «Costruzione completata») che compaiono nel visore.
 - [ ] Segui un'unità con la camera; punti di vista per più di due fazioni.
+## 2026-12-23 — BOOT-SCRIPTS · Script che non arriva al caricamento
+
+- [x] Guardia in `index.html`: uno script proprio che non arriva fa comparire un avviso bloccante con ricarica; la partita non parte e non si salva nulla, nemmeno con una mappa nuova.
+- [x] Regressione `qa/script-load-guard-regression.cjs` nel workflow Runtime integrity.
+- [ ] Stessa guardia per `camp/index.html`, che usa lo stesso bootstrap.
+- [ ] Server locale che regga più browser in parallelo per `preview-local.sh`/`.bat` e per le prove headless: la coda di `http.server` è 5 e gli script cadono.
+
 
 ## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
 
