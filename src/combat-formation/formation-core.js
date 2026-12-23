@@ -33,7 +33,11 @@
   const CLASSES=Object.freeze({
     infantry:Object.freeze({walk:.8,run:1.15,charge:2,chargeAccel:2.4,accel:1.6,radius:.22,sx:.6,sy:.7,turn:2.2}),
     archer:Object.freeze({walk:.8,run:1.15,charge:2,chargeAccel:2.4,accel:1.6,radius:.22,sx:.75,sy:.8,turn:2.2}),
-    cavalry:Object.freeze({walk:1.5,run:2.2,charge:4.4,chargeAccel:2.2,accel:1.1,radius:.42,sx:.9,sy:1.3,turn:1.2})
+    cavalry:Object.freeze({walk:1.5,run:2.2,charge:4.4,chargeAccel:2.2,accel:1.1,radius:.42,sx:.9,sy:1.3,turn:1.2}),
+    // Horse archers (23/12/2026): ride at cavalry speed (Coffee Battles march x2) but shoot and keep
+    // away like archers; none of the knights' charge, impact, entanglement or unhorsing (those test
+    // unitClass 'cavalry'). Looser order than the knights' wedge.
+    horseArcher:Object.freeze({walk:1.5,run:2.4,charge:4.4,chargeAccel:2.2,accel:1.3,radius:.42,sx:1.3,sy:1.7,turn:1.6})
   });
   // Charge impact (Coffee Battles applyChargeImpact, decision 18/12/2026 «sì, porta la carica di
   // coffee battles con lo shock»; supersedes the 09/12 "no morale shock"). When a charging regiment
@@ -133,9 +137,10 @@
   // morale per second (Coffee Battles: -1 B a second of 150). PACE speeds every drain and recovery up:
   // a CONQUER battle is decided about three times faster than a Coffee Battles one (CAMPAL·IA, 22/12:
   // at PACE 1 no regiment ever fell below 70%; PACE 3 confirmed by the product owner). Provisional constants.
-  const FATIGUE=Object.freeze({MAX:150,HP:Object.freeze({infantry:100,archer:100,cavalry:30}),MOVE_DIV:180,REST_DIV:15,
-    CHARGE_MULT:Object.freeze({infantry:3,archer:3,cavalry:6}),MOVE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.5}),
-    CHARGE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.25}),FRONT_U:Object.freeze({infantry:3,archer:3,cavalry:2}),
+  // horseArcher: Coffee Battles horse_archer (hp 30, moveEnergyFactor .45, chargeEnergyFactor .30, chargeMult 5).
+  const FATIGUE=Object.freeze({MAX:150,HP:Object.freeze({infantry:100,archer:100,cavalry:30,horseArcher:30}),MOVE_DIV:180,REST_DIV:15,
+    CHARGE_MULT:Object.freeze({infantry:3,archer:3,cavalry:6,horseArcher:5}),MOVE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.5,horseArcher:.45}),
+    CHARGE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.25,horseArcher:.3}),FRONT_U:Object.freeze({infantry:3,archer:3,cavalry:2,horseArcher:2}),
     CHARGE_RATE:3,EXHAUSTED_MORALE:1/150,PACE:3,
     // steps before 0 (decision 22/12/2026 «mettiamo degli step? a 50% e 25%»): tired at or below
     // TIRED of MAX, spent at or below SPENT. Tired: speed x TIRED_SPEED, charge speed x TIRED_CHARGE,

@@ -3,8 +3,10 @@
 // Pure and deterministic evolution of the MARCH prototype (march/engine.js stays the unchanged V0 skeleton):
 // no DOM, no storage, no access to the settlement game state, no module-level mutable state. Every function works
 // on the plain JSON state it receives; the only randomness is the seeded generator stored in s.rng.
-// Out of scope here, with seams kept open: battles (#335), sieges/annexation (#336), scripted opponent (#337),
-// CAMPAL adapter (#338), view and settlement bridge (#339), save integration (#340). See docs/campaign.md.
+// P2-b (issue #335): automatic battle resolution (resolveBattle) and the battles phase that applies losses, morale and
+// retreat; externally computed outcomes (CAMPAL #338, played by the view #339) go through the same code path.
+// Out of scope here, with seams kept open: sieges/annexation (#336), scripted opponent (#337), CAMPAL adapter (#338),
+// view and settlement bridge (#339), save integration (#340). See docs/campaign.md.
 (function(root){
   // ------------------------------------------------------------------ 1. constants
   const SCHEMA='conquer.campaign', VERSION=1, DESCRIPTOR_FORMAT='conquer.campaign.descriptor';
@@ -32,7 +34,26 @@
     fedMoraleGain:1,           // fed day away from own land
     restMoraleGain:5,          // fed day in a region whose settlement is own faction (replaces fedMoraleGain)
     maxAdvanceDays:100,
-    eventLimit:200
+    eventLimit:200,
+    // Automatic battle resolution (#335): an abstract integer formula, not a simulation (docs/campaign.md, «Battaglie»).
+    // A table like roles and terrain: never overridden per campaign, so resolveBattle stays a pure function of its input.
+    battle:{
+      power:{levySpear:2,levyArcher:2,infantry:3,archer:3,manAtArms:5,knight:10},               // strength per man, by role
+      exposurePct:{levySpear:120,levyArcher:120,infantry:100,archer:100,manAtArms:80,knight:70}, // share of the side's loss rate (armour, horse)
+      // effectiveness by combatKind and terrain; in forest, marsh and mountains a knight is worth about one foot soldier
+      // per man (10 x 35/30/35 against 3 x 100/90/100), below a man-at-arms (5 x 100/90/100)
+      terrainPct:{
+        infantry:{plains:100,forest:100,hills:100,marsh:90, mountains:100},
+        archer:  {plains:100,forest:75, hills:125,marsh:100,mountains:110},
+        knight:  {plains:130,forest:35, hills:90, marsh:30, mountains:35}
+      },
+      // the side whose settlement is in the region; no bonus on neutral ground (a region without a settlement)
+      defenderPct:{plains:110,forest:115,hills:120,marsh:110,mountains:125},
+      moraleFloorPct:50,  // morale 0 fights at 50% of its strength, morale 100 at 100%
+      luckPct:15,         // each side's luck is drawn between 100-15 and 100+15 percent
+      winnerLossPct:15,loserLossMinPct:30,loserLossMaxPct:70, // side loss rates (percent of men, before exposure)
+      winMoraleGain:10,lossMoraleBase:15,moralePerLossPct:50  // morale after the battle
+    }
   });
   // Scalar keys a campaign may override (stored in s.config), with their inclusive integer range. The tables above are
   // never overridden per campaign. The bounds keep every accepted campaign inside safe-integer arithmetic.
@@ -43,13 +64,12 @@
   const REASONS=Object.freeze(['game-over','unknown-command','unknown-settlement','unknown-army','unknown-region',
     'unknown-faction','not-owner','invalid-role','insufficient-population','insufficient-food','insufficient-wood',
     'insufficient-gold','insufficient-equipment','insufficient-horses','exhausted','same-region','no-path','no-order',
-    'no-own-settlement','nothing-to-load','invalid-days','same-owner']);
+    'no-own-settlement','nothing-to-load','invalid-days','same-owner','invalid-hooks','no-battle','stale-battle','invalid-outcome']);
   const EVENT_TYPES=Object.freeze(['campaign-started','regiment-recruited','march-ordered','army-halted',
     'army-resupplied','movement-arrived','region-invaded','encounter','army-starving','army-exhausted',
-    'army-destroyed','settlement-transferred','campaign-ended']);
-  // Reserved for later slices, never emitted by v1: #335 battles, #336 operations (names from docs/march.md).
-  const RESERVED_EVENT_TYPES=Object.freeze(['battle-resolved','army-retreated','raid-resolved','siege-started',
-    'assault-resolved','operation-withdrawn','fief-annexed']);
+    'army-destroyed','settlement-transferred','campaign-ended','battle-resolved','army-retreated']);
+  // Reserved for #336 operations (names from docs/march.md), never emitted yet.
+  const RESERVED_EVENT_TYPES=Object.freeze(['raid-resolved','siege-started','assault-resolved','operation-withdrawn','fief-annexed']);
   // MIGRATIONS[n](state of version n) -> state of version n+1. Empty in v1.
   const MIGRATIONS=Object.freeze({});
   const ID_RE=/^[a-zA-Z0-9_-]{1,48}$/, COLOR_RE=/^#[0-9a-fA-F]{6}$/, MAX_LEAGUES=99;
@@ -192,7 +212,9 @@
     for(const step of a.order.path){const c=legCost(s,from,step);if(c===null)return null;total+=c;from=step;}
     return Math.ceil((total-a.order.progress)/armySpeedPoints(s,a));
   }
-  // Regions (in s.regions order) holding armies of two factions. Defender = settlement owner, else first army's faction.
+  // Regions (in s.regions order) holding armies of two factions. Defender = settlement owner; in a region without a
+  // settlement (neutral ground) the labels are a convention: defender = the present faction with the lower index in
+  // s.factions (#335: never the order of s.armies), and battleInput marks the battle neutral, so neither side gains.
   function contested(s){
     const res=[];
     for(const r of s.regions){
@@ -200,14 +222,16 @@
       for(const a of here)if(!fids.includes(a.factionId))fids.push(a.factionId);
       if(fids.length<2)continue;
       const st=settlementIn(s,r.id);
-      const def=st&&fids.includes(st.factionId)?st.factionId:here[0].factionId;
+      const def=st&&fids.includes(st.factionId)?st.factionId:s.factions.map(f=>f.id).find(f=>fids.includes(f));
       const att=fids.find(f=>f!==def);
       const side=f=>({factionId:f,armyIds:here.filter(a=>a.factionId===f).map(a=>a.id)});
       res.push({regionId:r.id,terrain:r.terrain,attacker:side(att),defender:side(def)});
     }
     return res;
   }
-  // Shared input of the auto-resolver (#335, which adds seed: randomSeed(s)) and of the CAMPAL adapter (#338). Deep copy.
+  // Shared battle input without the seed: the battles phase adds seed = randomSeed(s) (#335); the CAMPAL adapter (#338)
+  // receives the same object through hooks.resolveBattle. Deep copy; armies of each side in s.armies order. neutral:true
+  // (only in a region without a settlement) = nobody holds the region: no defender bonus, the labels do not matter.
   function battleInput(s,regionId){
     const k=contested(s).find(x=>x.regionId===regionId);
     if(!k)return null;
@@ -215,7 +239,10 @@
       const a=army(s,id);
       return {armyId:a.id,morale:a.morale,regiments:a.regiments.map(r=>({id:r.id,role:r.role,combatKind:CONFIG.roles[r.role].combatKind,men:r.men}))};
     })});
-    return {regionId:k.regionId,terrain:k.terrain,attacker:side(k.attacker),defender:side(k.defender)};
+    const input={regionId:k.regionId,terrain:k.terrain};
+    if(!settlementIn(s,regionId))input.neutral=true;
+    input.attacker=side(k.attacker);input.defender=side(k.defender);
+    return input;
   }
   function outcomeFor(s,factionId){
     if(!s.outcome||!faction(s,factionId))return null;
@@ -434,31 +461,63 @@
       case 'march':return march(s,cmd);
       case 'halt':return halt(s,cmd);
       case 'resupply':return resupply(s,cmd);
+      case 'battle-outcome':return applyBattle(s,cmd);
       default:return fail('unknown-command');
     }
   }
-  function advance(s,days){
+  // hooks (optional, plain object): {resolveBattle(input)} where input = battleInput + seed (a copy). The hook returns
+  // undefined (built-in automatic resolver), null (battle postponed: no mutation, the region stays contested and is
+  // fought again on the next tick) or an outcome, validated with validateBattleOutcome. An invalid outcome rolls the
+  // whole advance back ({ok:false, reason:'invalid-outcome'}); a throwing hook rolls it back and rethrows. Hooks are
+  // synchronous and must not call commands on s.
+  function advance(s,days,hooks){
     const n=days===undefined?1:days;
     if(!Number.isInteger(n)||n<1||n>cfg(s).maxAdvanceDays)return fail('invalid-days');
+    let resolver;
+    if(hooks!==undefined){
+      if(!isPlain(hooks))return fail('invalid-hooks');
+      try{resolver=hooks.resolveBattle;}catch(_){return fail('invalid-hooks');}
+      if(resolver!==undefined&&typeof resolver!=='function')return fail('invalid-hooks');
+    }
     if(s.outcome)return fail('game-over');
+    const call=resolver?input=>resolver.call(hooks,input):null;
+    const snapshot=call?jsonCopy(s):null;
     const out=[];let done=0;
-    for(;done<n&&!s.outcome;done++)tick(s,out);
+    try{
+      for(;done<n&&!s.outcome;done++){
+        if(!tick(s,out,call)){rollback(s,snapshot);return fail('invalid-outcome');}
+      }
+    }catch(ex){
+      if(snapshot)rollback(s,snapshot);
+      throw ex;
+    }
     return {ok:true,days:done,events:jsonCopy(out)};
+  }
+  // In-place restore that keeps the identity of s and the key order of STATE_KEYS (references to inner objects go stale).
+  function rollback(s,snapshot){
+    for(const k of Object.keys(s))delete s[k];
+    Object.assign(s,snapshot);
   }
 
   // ------------------------------------------------------------------ 6. daily tick
-  function tick(s,out){
+  // false = a hook gave an invalid outcome (advance rolls the whole call back).
+  function tick(s,out,call){
     const c=cfg(s);
     s.day++;
     supply(s,out,c);
     move(s,out,c);
-    // #335 battles(s,out,hooks): resolve contested(s) via hooks.resolveBattle(battleInput + randomSeed(s)), apply results.
-    // #336 sieges(s,out): blockade, surrender, assault; ownership still changes only through transfer().
+    if(!battles(s,out,call))return false;
+    // #336 sieges(s,out): blockade, surrender, assault (garrison as defender via resolveBattle and applyCasualties);
+    // ownership still changes only through transfer().
+    return true;
   }
   // Own granary first (region whose settlement is the army's faction), then provisions; hunger costs morale and men.
+  // Armies are served in id order (code units, not locale), not in s.armies order: who eats first from a shared granary
+  // and which regiment takes which hunger draw never depend on the order of the array (#335: battles follow).
   function supply(s,out,c){
     const destroyed=[];
-    for(const a of s.armies){
+    const served=s.armies.slice().sort((p,q)=>p.id<q.id?-1:p.id>q.id?1:0);
+    for(const a of served){
       const st=settlementIn(s,a.regionId),home=!!st&&st.factionId===a.factionId;
       let left=dailyFood(s,a);
       if(home){const t=Math.min(left,st.stock.food);st.stock.food-=t;left-=t;}
@@ -519,7 +578,7 @@
           emit(s,out,'region-invaded',{regionId:a.regionId,settlementId:st.id,ownerFactionId:st.factionId,
             invaderFactionId:a.factionId,armyId:a.id});
         }
-        // Contact: stop on entering a region held by a hostile army. Until #335 the armies stand off without losses.
+        // Contact: stop on entering a region held by a hostile army; the battles phase resolves it the same day.
         if(hostileHolder(a.regionId,a.factionId)){a.order=null;break;}
         if(!a.order.path.length){
           a.order=null; // leftover progress is lost on arrival
@@ -534,6 +593,276 @@
       const here=armiesIn(s,k.regionId);
       if(here.some(b=>entering.has(b.id)))emit(s,out,'encounter',{regionId:k.regionId,armyIds:here.map(b=>b.id)});
     }
+  }
+
+  // ------------------------------------------------------------------ 6b. battles (#335)
+  // Battle input: battleInput(s, regionId) + seed, i.e. {regionId?, terrain, neutral?, seed, attacker, defender} with
+  // side = {factionId, armies:[{armyId, morale, regiments:[{id, role, combatKind, men}]}]}; neutral is a boolean, absent
+  // = false (the defender holds the region). Other top-level keys are ignored (room for #336, e.g. a defence bonus).
+  // A #336 garrison joins as a force with armyId = settlementId.
+  // Outcome (exactly these keys, JSON only): {winner:'attacker'|'defender'|null, lossesByRegiment:{[regimentId]: men lost},
+  // finalMorale:{[armyId]: absolute morale 0..100}, retreat:'attacker'|'defender'|null (the side that leaves; the
+  // engine picks the region)}. A draw (winner null, retreat null) can only come from an external source.
+  const SIDES=Object.freeze(['attacker','defender']);
+  const OUTCOME_KEYS=Object.freeze(['winner','lossesByRegiment','finalMorale','retreat']);
+  // Error list 'path: reason' ([] = valid). Never throws; accepts objects of another realm.
+  function validateBattleInput(input){
+    const e=[];
+    try{
+      if(!isPlain(input))return ['input: must be a plain object'];
+      if(typeof input.terrain!=='string'||!has(CONFIG.terrain,input.terrain))e.push('terrain: unknown '+show(input.terrain));
+      if(has(input,'neutral')&&input.neutral!==true&&input.neutral!==false)e.push('neutral: true or false');
+      if(!isU32(input.seed))e.push('seed: integer 0..4294967295');
+      const ids=new Set(),fids=[];
+      for(const k of SIDES){
+        const side=input[k];
+        if(!exactKeys(side,['factionId','armies'],k,e))continue;
+        if(!isId(side.factionId))e.push(k+'.factionId: invalid');
+        else fids.push(side.factionId);
+        const list=side.armies;
+        if(!Array.isArray(list)||!list.length){e.push(k+'.armies: must be a non-empty array');continue;}
+        for(let i=0;i<list.length;i++){
+          const f=list[i],p=k+'.armies['+i+']';
+          if(!exactKeys(f,['armyId','morale','regiments'],p,e))continue;
+          if(!isId(f.armyId))e.push(p+'.armyId: invalid');
+          else if(ids.has(f.armyId))e.push(p+'.armyId: duplicate '+f.armyId);
+          else ids.add(f.armyId);
+          if(!isInt(f.morale)||f.morale<0||f.morale>100)e.push(p+'.morale: integer 0..100');
+          const regs=f.regiments;
+          if(!Array.isArray(regs)||!regs.length){e.push(p+'.regiments: must be a non-empty array');continue;}
+          for(let j=0;j<regs.length;j++){
+            const g=regs[j],q=p+'.regiments['+j+']';
+            if(!exactKeys(g,['id','role','combatKind','men'],q,e))continue;
+            if(!isId(g.id))e.push(q+'.id: invalid');
+            else if(ids.has(g.id))e.push(q+'.id: duplicate '+g.id);
+            else ids.add(g.id);
+            if(!isRole(g.role))e.push(q+'.role: unknown '+show(g.role));
+            else if(g.combatKind!==CONFIG.roles[g.role].combatKind)e.push(q+'.combatKind: must be '+CONFIG.roles[g.role].combatKind);
+            if(!isMen(g.men))e.push(q+'.men: integer 1..'+MAX_MEN);
+          }
+        }
+      }
+      if(fids.length===2&&fids[0]===fids[1])e.push('defender.factionId: must differ from the attacker');
+    }catch(ex){e.push('input: unreadable ('+(ex&&ex.message)+')');}
+    return e;
+  }
+  // Own enumerable keys of m must be exactly keys; every value an integer in range(key).
+  function checkMap(m,path,keys,range,e){
+    if(!isPlain(m)){e.push(path+': must be a plain object');return;}
+    const own=new Set(Object.keys(m)),want=new Set(keys);
+    for(const k of own)if(!want.has(k))e.push(path+': unexpected key '+show(k));
+    for(const k of keys){
+      if(!own.has(k)){e.push(path+': missing '+k);continue;}
+      const v=m[k],[lo,hi]=range(k);
+      if(!isInt(v)||v<lo||v>hi)e.push(path+'.'+k+': integer '+lo+'..'+hi);
+    }
+  }
+  // The single format contract of an outcome (hooks, applyBattle, shared suite, CAMPAL #338). Input errors come first,
+  // prefixed 'input-'. Never throws.
+  function validateBattleOutcome(input,outcome){
+    const e=validateBattleInput(input).map(x=>'input-'+x);
+    if(e.length)return e;
+    try{
+      if(!isPlain(outcome))return ['outcome: must be a plain object'];
+      const own=Object.keys(outcome);
+      if(own.length!==OUTCOME_KEYS.length||!OUTCOME_KEYS.every(k=>own.includes(k)))return ['outcome: keys must be exactly '+OUTCOME_KEYS.join(',')];
+      const w=outcome.winner,r=outcome.retreat;
+      if(w!==null&&!SIDES.includes(w))e.push('outcome.winner: attacker, defender or null');
+      if(r!==null&&!SIDES.includes(r))e.push('outcome.retreat: attacker, defender or null');
+      else if(r!==null&&w===null)e.push('outcome.retreat: must be null without a winner');
+      else if(r!==null&&r===w)e.push('outcome.retreat: only the beaten side retreats');
+      const men=new Map(),armyIds=[];
+      for(const k of SIDES)for(const f of input[k].armies){armyIds.push(f.armyId);for(const g of f.regiments)men.set(g.id,g.men);}
+      checkMap(outcome.lossesByRegiment,'outcome.lossesByRegiment',[...men.keys()],id=>[0,men.get(id)],e);
+      checkMap(outcome.finalMorale,'outcome.finalMorale',armyIds,()=>[0,100],e);
+    }catch(ex){e.push('outcome: unreadable ('+(ex&&ex.message)+')');}
+    return e;
+  }
+  // Strength of one side: sum over its armies of floor(raw * morale factor / 100), raw = sum men * power * terrainPct.
+  function sideStrength(side,terrain,b){
+    let total=0;
+    for(const f of side.armies){
+      let raw=0;
+      for(const g of f.regiments)raw+=g.men*b.power[g.role]*b.terrainPct[g.combatKind][terrain];
+      total+=Math.floor(raw*(b.moraleFloorPct+Math.floor((100-b.moraleFloorPct)*f.morale/100))/100);
+    }
+    return total;
+  }
+  // Built-in automatic resolver: deterministic, integers only, never a draw, independent of the order of armies and
+  // regiments. Uses only input.seed: two draws on a local stream (attacker first), plus a third one only for a tie on
+  // neutral ground. On neutral ground there is no defender bonus and the side with the lower factionId (code-unit order)
+  // draws first, so swapping the labels gives the same result for each faction with every seed. Pure: never mutates the
+  // input (deep-frozen inputs welcome) and returns null for an invalid input.
+  function resolveBattle(input){
+    let x;
+    try{
+      if(!isPlain(input))return null;
+      const src={terrain:input.terrain,seed:input.seed,attacker:input.attacker,defender:input.defender};
+      if(has(input,'neutral'))src.neutral=input.neutral;
+      x=cloneData(src,0);
+    }catch(_){return null;}
+    if(validateBattleInput(x).length)return null;
+    const b=CONFIG.battle,t=x.terrain,neutral=x.neutral===true,probe={rng:{state:x.seed}};
+    const luck=()=>100-b.luckPct+randomInt(probe,2*b.luckPct+1);
+    const first=neutral&&x.defender.factionId<x.attacker.factionId?'defender':'attacker',second=first==='attacker'?'defender':'attacker';
+    const l={};l[first]=luck();l[second]=luck();
+    const A=Math.max(1,Math.floor(sideStrength(x.attacker,t,b)*l.attacker/100));
+    const D=Math.max(1,Math.floor(Math.floor(sideStrength(x.defender,t,b)*(neutral?100:b.defenderPct[t])/100)*l.defender/100));
+    // A tie holds for the defender of the region; on neutral ground a third draw decides (0 = the side that drew first).
+    const winner=A>D?'attacker':A<D?'defender':neutral?(randomInt(probe,2)===0?first:second):'defender';
+    const loser=winner==='attacker'?'defender':'attacker';
+    const W=winner==='attacker'?A:D,L=winner==='attacker'?D:A;
+    const winnerPct=Math.floor(b.winnerLossPct*2*L/(W+L));
+    const loserPct=b.loserLossMinPct+Math.floor((b.loserLossMaxPct-b.loserLossMinPct)*(W-L)/(W+L));
+    const clamp=v=>v<0?0:v>100?100:v;
+    const losses=[],morale=[];
+    for(const k of SIDES){
+      const won=k===winner,pct=won?winnerPct:loserPct;
+      for(const f of x[k].armies){
+        morale.push([f.armyId,won?clamp(f.morale+b.winMoraleGain-Math.floor(winnerPct*b.moralePerLossPct/100))
+          :clamp(f.morale-b.lossMoraleBase-Math.floor(loserPct*b.moralePerLossPct/100))]);
+        // Round half up, no RNG; a winner loses at most ~18% (+ half a man), so every winning regiment survives.
+        for(const g of f.regiments)losses.push([g.id,Math.min(g.men,Math.floor((g.men*pct*b.exposurePct[g.role]+5000)/10000))]);
+      }
+    }
+    return {winner,lossesByRegiment:Object.fromEntries(losses),finalMorale:Object.fromEntries(morale),retreat:loser};
+  }
+  // Region a beaten faction falls back to from regionId: an adjacent region whose settlement belongs to factionId and
+  // that hosts no army of another faction (a region without a settlement is never friendly); the cheapest leg wins,
+  // ties to the lower index in s.regions (the pathfind rule). null if there is none.
+  function retreatDestination(s,regionId,factionId){
+    let best=null,bestCost=0,bestIndex=0;
+    for(const nb of neighbors(s,regionId)){
+      const st=settlementIn(s,nb.regionId);
+      if(!st||st.factionId!==factionId)continue;
+      if(s.armies.some(a=>a.regionId===nb.regionId&&a.factionId!==factionId))continue;
+      const index=s.regions.findIndex(r=>r.id===nb.regionId);
+      if(best===null||nb.cost<bestCost||(nb.cost===bestCost&&index<bestIndex)){best=nb.regionId;bestCost=nb.cost;bestIndex=index;}
+    }
+    return best;
+  }
+  // The single writer of a battle outcome (auto, hook, external). input and outcome are already validated.
+  function applyOutcome(s,out,input,outcome,source){
+    const lost=outcome.lossesByRegiment,total={attacker:[0,0],defender:[0,0]},survivors=new Set();
+    for(const k of SIDES)for(const f of input[k].armies){
+      let left=0;
+      for(const g of f.regiments){total[k][0]+=g.men;total[k][1]+=lost[g.id];left+=g.men-lost[g.id];}
+      if(left>0)survivors.add(f.armyId);
+    }
+    const side=outcome.retreat;
+    const dest=side?retreatDestination(s,input.regionId,input[side].factionId):null;
+    const leaving=side?input[side].armies.some(f=>survivors.has(f.armyId)&&army(s,f.armyId)):false;
+    emit(s,out,'battle-resolved',{regionId:input.regionId,terrain:input.terrain,seed:input.seed,source,
+      winner:outcome.winner,retreat:side,retreatTo:leaving?dest:null,
+      attackerFactionId:input.attacker.factionId,defenderFactionId:input.defender.factionId,
+      armyIds:input.attacker.armies.concat(input.defender.armies).map(f=>f.armyId),
+      attackerMen:total.attacker[0],defenderMen:total.defender[0],attackerLosses:total.attacker[1],defenderLosses:total.defender[1]});
+    applyCasualties(s,out,input,outcome);
+    if(side)applyRetreat(s,out,input[side],dest);
+  }
+  // Losses and morale on every army of the input, in s.armies order; an army left without regiments is destroyed
+  // (cause 'battle'), whatever its side. Forces that are not armies (a #336 garrison) are left to their caller.
+  function applyCasualties(s,out,input,outcome){
+    const ids=new Set(),lost=outcome.lossesByRegiment,destroyed=[];
+    for(const k of SIDES)for(const f of input[k].armies)ids.add(f.armyId);
+    for(const a of s.armies){
+      if(!ids.has(a.id))continue;
+      for(const g of a.regiments)if(has(lost,g.id))g.men-=lost[g.id];
+      a.regiments=a.regiments.filter(g=>g.men>0);
+      a.morale=outcome.finalMorale[a.id];
+      if(!a.regiments.length){
+        destroyed.push(a.id);
+        emit(s,out,'army-destroyed',{armyId:a.id,factionId:a.factionId,regionId:a.regionId,cause:'battle'});
+      }
+    }
+    if(destroyed.length)s.armies=s.armies.filter(a=>!destroyed.includes(a.id));
+  }
+  // Every surviving army of the beaten side moves at once to dest (order and leg progress lost; no movement points,
+  // no minimum morale, no alert: the region is friendly and free of enemies), or is destroyed (cause 'no-retreat').
+  function applyRetreat(s,out,side,dest){
+    const ids=new Set(side.armies.map(f=>f.armyId)),destroyed=[];
+    for(const a of s.armies){
+      if(!ids.has(a.id))continue;
+      if(dest){
+        const from=a.regionId;
+        a.regionId=dest;a.order=null;
+        emit(s,out,'army-retreated',{armyId:a.id,factionId:a.factionId,from,to:dest});
+      }else{
+        destroyed.push(a.id);
+        emit(s,out,'army-destroyed',{armyId:a.id,factionId:a.factionId,regionId:a.regionId,cause:'no-retreat'});
+      }
+    }
+    if(destroyed.length)s.armies=s.armies.filter(a=>!destroyed.includes(a.id));
+  }
+  const cloneOutcome=v=>{try{return cloneData(v,0);}catch(_){return undefined;}};
+  // Battles phase, after the movement: one battle per region contested now (list taken once, in s.regions order). A seed
+  // is always drawn, even when the battle is postponed or resolved by a hook, so the rng stream never depends on who
+  // resolves. A retreat only enters an own region free of enemies, which is not contested: the list stays valid.
+  // Returns false when a hook gives an invalid outcome.
+  function battles(s,out,call){
+    for(const k of contested(s)){
+      const input=battleInput(s,k.regionId);
+      if(!input)continue;
+      input.seed=randomSeed(s);
+      let outcome=null,source='auto';
+      if(call){
+        const given=call(jsonCopy(input));
+        if(given===null)continue;
+        if(given!==undefined){
+          outcome=cloneOutcome(given);
+          if(validateBattleOutcome(input,outcome).length)return false;
+          source='hook';
+        }
+      }
+      applyOutcome(s,out,input,outcome||resolveBattle(input),source);
+    }
+    return true;
+  }
+  // Canonical text of the forces of a battle input (terrain, neutral, sides; regionId and seed excluded): independent of
+  // key order and of the order of armies and regiments, which the resolver contract makes irrelevant. null when the
+  // forces are not well formed. Never throws.
+  function forcesKey(input){
+    try{
+      if(!isPlain(input))return null;
+      const src={terrain:input.terrain,seed:0,attacker:input.attacker,defender:input.defender};
+      if(has(input,'neutral'))src.neutral=input.neutral;
+      const x=cloneData(src,0);
+      if(validateBattleInput(x).length)return null;
+      const byId=(p,q)=>p[0]<q[0]?-1:p[0]>q[0]?1:0;
+      const side=k=>[x[k].factionId,x[k].armies.map(f=>[f.armyId,f.morale,f.regiments.map(g=>[g.id,g.role,g.men]).sort(byId)]).sort(byId)];
+      return JSON.stringify([x.terrain,x.neutral===true,side('attacker'),side('defender')]);
+    }catch(_){return null;}
+  }
+  // Externally computed outcome (e.g. a CAMPAL battle played by the player, asynchronous): {input, outcome} where input
+  // is the one the engine gave (seed included). Rejections in order: game-over; not-owner when the command carries a
+  // factionId (a battle outcome belongs to the host, i.e. the view or the CAMPAL adapter, never to an order source that
+  // speaks for a faction, such as the scripted opponent #337); unknown-region; no-battle; stale-battle (the forces are
+  // no longer those of battleInput(s, regionId); key order and the order of armies and regiments do not count);
+  // invalid-outcome. Validates everything, then applies through applyOutcome (source 'external'); the engine keeps
+  // using its own copy of the input, never the caller's. The seed is the one the caller declares, recorded as such in
+  // the event: the engine keeps no record of the seeds it drew for postponed battles (that would be a state field).
+  function applyBattle(s,cmd){
+    if(s.outcome)return fail('game-over');
+    let factionId,input,raw,regionId;
+    try{factionId=isPlain(cmd)?cmd.factionId:undefined;}catch(_){factionId=null;}
+    if(factionId!==undefined)return fail('not-owner');
+    try{
+      const o=isPlain(cmd)?cmd:{};
+      input=o.input;raw=o.outcome;
+      regionId=isPlain(input)?input.regionId:undefined;
+    }catch(_){regionId=undefined;}
+    if(typeof regionId!=='string'||!region(s,regionId))return fail('unknown-region');
+    const current=battleInput(s,regionId);
+    if(!current)return fail('no-battle');
+    let seed;
+    try{seed=input.seed;}catch(_){seed=undefined;}
+    if(forcesKey(input)!==forcesKey(current))return fail('stale-battle');
+    current.seed=seed;
+    const outcome=cloneOutcome(raw);
+    if(validateBattleOutcome(current,outcome).length)return fail('invalid-outcome');
+    const out=[];
+    applyOutcome(s,out,current,outcome,'external');
+    return {ok:true,events:jsonCopy(out)};
   }
 
   // ------------------------------------------------------------------ 7. ownership seam
@@ -738,9 +1067,10 @@
   // ------------------------------------------------------------------ 9. export
   const api=Object.freeze({SCHEMA,VERSION,DESCRIPTOR_FORMAT,STOCK_KEYS,CONFIG,OVERRIDABLE,OVERRIDE_RANGE,MAX_MEN,MAX_STOCK,REASONS,EVENT_TYPES,RESERVED_EVENT_TYPES,
     validateDescriptor,newCampaign,validate,valid,serialize,restore,
-    recruit,march,halt,resupply,command,advance,transferSettlement,
+    recruit,march,halt,resupply,command,advance,applyBattle,transferSettlement,
     army,settlement,region,settlementIn,armiesIn,neighbors,legCost,pathfind,armyMen,armySpeedPoints,dailyFood,
-    provisionCapacity,eta,contested,battleInput,outcomeFor,effectiveConfig,
+    provisionCapacity,eta,contested,battleInput,retreatDestination,outcomeFor,effectiveConfig,
+    resolveBattle,validateBattleInput,validateBattleOutcome,
     random,randomInt,randomSeed});
   root.ConquerCampaign=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

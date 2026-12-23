@@ -1,7 +1,7 @@
 'use strict';
 // Crossbowmen + armorPiercing (18/12/2026, P0 from the Coffee Battles unit catalogue). Real combat
 // rules, seeded Math.random:
-//  · a crossbowman (kind 'archer', profile 'crossbow') looses with his own profile: range 13,
+//  · a crossbowman (kind 'archer', profile 'crossbow') looses with his own profile: range 10,
 //    aim 3, reload mean 14/3 s; an archer keeps range 15, aim 2, reload 2 s;
 //  · armorPiercing 1 takes one point off the target's armour, never below 0;
 //  · against a knight (armour 3) a bolt lands far more often than an arrow.
@@ -23,7 +23,7 @@ const xb={id:'xb',kind:'archer',profile:'crossbow',x:0,y:0};
 const bow={id:'bow',kind:'archer',x:0,y:0};
 R.ensure(xb,'crossbow');R.ensure(bow,'archer');
 const P=R.PROFILES.crossbow;
-assert.equal(P.range,13);assert.equal(P.aim,3);assert.equal(P.armorPiercing,1);assert.equal(xb.stats.armor,1);
+assert.equal(P.range,10);assert.equal(P.aim,3);assert.equal(P.armorPiercing,1);assert.equal(xb.stats.armor,1);
 assert.equal(R.rangedProfile({owner:xb}),P,'a shooter takes his owner\'s profile');
 assert.equal(R.rangedProfile({owner:bow}),R.PROFILES.archer);
 assert.equal(R.rangedProfile({post:{}}),R.PROFILES.archer,'a post with no shooting owner shoots as an archer');
