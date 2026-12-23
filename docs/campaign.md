@@ -1,6 +1,6 @@
-# CONQUER — Motore di campagna (P2-a #334, P2-b #335, P2-c #336)
+# CONQUER — Motore di campagna (P2-a #334, P2-b #335, P2-c #336, P2-d #337)
 
-Stato: #334 **in main** (PR #342, unita il 21/12/2026); #335 su branch `feature/campaign-battles` (PR #345, 16/12/2026, **non in main**); #336 su branch `feature/campaign-siege`, **impilata su PR #345, non in main** (22/12/2026). Issue [#334](https://github.com/erykwest/CONQUER/issues/334), [#335](https://github.com/erykwest/CONQUER/issues/335) e [#336](https://github.com/erykwest/CONQUER/issues/336), figlie del PRD [#333](https://github.com/erykwest/CONQUER/issues/333) «P2 WORLD — primo ciclo strategico giocabile». Decisioni: [D-CAMPAIGN-261215](context/DECISIONS.md), [D-CAMPAIGN-BATTLE-261216](context/DECISIONS.md) e [D-CAMPAIGN-SIEGE-261222](context/DECISIONS.md) (proposte tecniche da confermare).
+Stato: #334 **in main** (PR #342, unita il 21/12/2026); #335 su branch `feature/campaign-battles` (PR #345, 16/12/2026, **non in main**); #336 su branch `feature/campaign-siege` (PR #361), **impilata su PR #345, non in main** (22/12/2026); #337 su branch `feature/campaign-opponent`, **impilata su PR #361, non in main** (23/12/2026). Issue [#334](https://github.com/erykwest/CONQUER/issues/334), [#335](https://github.com/erykwest/CONQUER/issues/335), [#336](https://github.com/erykwest/CONQUER/issues/336) e [#337](https://github.com/erykwest/CONQUER/issues/337), figlie del PRD [#333](https://github.com/erykwest/CONQUER/issues/333) «P2 WORLD — primo ciclo strategico giocabile». Decisioni: [D-CAMPAIGN-261215](context/DECISIONS.md), [D-CAMPAIGN-BATTLE-261216](context/DECISIONS.md), [D-CAMPAIGN-SIEGE-261222](context/DECISIONS.md) e [D-CAMPAIGN-OPPONENT-261223](context/DECISIONS.md) (proposte tecniche da confermare).
 
 ## Scopo e confini
 
@@ -12,13 +12,15 @@ Contenuto di #335 (vedi [Battaglie](#battaglie-p2-b-335)): interfaccia `resolveB
 
 Contenuto di #336 (vedi [Assedio di campagna](#assedio-di-campagna-p2-c-336)): **stato v2** con `settlement.siege` e ordini `siege`, migrazione `MIGRATIONS[1]` provata su stati v1 autentici; macchina a stati astratta **blocco → fame → resa** (sete e resa per morale rinviate, con le ragioni in [Razione, fame e resa](#razione-fame-e-resa)), **assalto → preso | respinto** (esito da `resolveBattle` con la guarnigione come difensore e il moltiplicatore delle mura), assedio **tolto** (ritirata, soccorso che batte l'assediante, assedianti morti di fame); **consumo esplicito di guarnigione e popolazione** durante il blocco; conquista **volontaria** dopo la resa o la presa: **occupa** (annessione con guarnigione minima staccata dall'esercito e scorte residue) o **saccheggia** (bottino, proprietario invariato); una **partita completa fino alla vittoria senza UI** in `qa/campaign-e2e-regression.cjs`.
 
+Contenuto di #337 (vedi [Avversario scriptato](#avversario-scriptato-p2-d-337)): in un file separato, la funzione pura `opponentTurn(s, factionId)` che restituisce gli ordini di un giorno per una fazione: recluta, difende gli insediamenti minacciati, attacca il più debole, assedia e conquista. Motore e stato invariati (`VERSION` resta 2). Non è l'IA dei signori di WORLD-07.
+
 Fuori da #334, con i seam già pronti (vedi [Seam](#seam-per-335340)):
 
 | Issue | Contenuto |
 |---|---|
 | #335 | **Fatto su `feature/campaign-battles` (PR #345, non in main):** risoluzione automatica delle battaglie (`resolveBattle`) e applicazione degli esiti: perdite, morale, ritirata |
-| #336 | **Fatto su `feature/campaign-siege` (impilata su PR #345, non in main):** assedio astratto, resa per fame, assalto, soccorso, conquista volontaria (occupa o saccheggia). Il saccheggio emette `raid-resolved`; la **razzia prima della breccia** (MARCH V0 `raiding`) è rinviata |
-| #337 | Avversario scriptato |
+| #336 | **Fatto su `feature/campaign-siege` (PR #361, impilata su PR #345, non in main):** assedio astratto, resa per fame, assalto, soccorso, conquista volontaria (occupa o saccheggia). Il saccheggio emette `raid-resolved`; la **razzia prima della breccia** (MARCH V0 `raiding`) è rinviata |
+| #337 | **Fatto su `feature/campaign-opponent` (impilata su PR #361, non in main):** avversario scriptato minimo, funzione pura `opponentTurn(s, factionId)` in `march/campaign-opponent.js` |
 | #338 | Adattatore CAMPAL (battaglia a reggimenti reale) |
 | #339 | Vista della campagna (evoluzione di `march/ui.js`) e ponte con l'insediamento |
 | #340 | Aggancio al salvataggio dell'insediamento (bloccata da #304) |
@@ -36,15 +38,17 @@ Fuori da #334, con i seam già pronti (vedi [Seam](#seam-per-335340)):
 |---|---|
 | `march/campaign-engine.js` | Motore UMD: globale `window.ConquerCampaign` nel browser, `module.exports` in Node. Nessuna dipendenza. Contiene anche il risolutore automatico delle battaglie (#335). |
 | `march/campaign-scenarios.js` | Solo dati, UMD: `window.ConquerCampaignScenarios = {ids, get(id)}`. `get` restituisce una copia profonda del descrittore (l'originale è congelato). Il motore non dipende da questo file. |
+| `march/campaign-opponent.js` | Avversario scriptato (#337), UMD: `window.ConquerCampaignOpponent = {opponentTurn, TUNING}`. Dipende solo dal motore: `require('./campaign-engine.js')` in Node, `window.ConquerCampaign` nel browser. |
 | `qa/campaign-regression.cjs` | Regressione Node del motore (#334). |
 | `qa/campaign-battle-regression.cjs` | Regressione Node delle battaglie (#335). |
 | `qa/campaign-battle-suite.cjs` | Suite di scenari di battaglia condivisa (helper CommonJS, non è un test `*-regression`): la usano oggi la regressione di #335 e domani quella dell'adattatore CAMPAL (#338). |
 | `qa/campaign-siege-regression.cjs` | Regressione Node dell'assedio (#336). |
 | `qa/campaign-e2e-regression.cjs` | Partita completa fino alla vittoria senza UI, con ordini scriptati per entrambe le fazioni (#336). |
+| `qa/campaign-opponent-regression.cjs` | Regressione Node dell'avversario scriptato: difesa, regole una per una e partite intere contro giocatori scriptati (#337). |
 | `qa/campaign-v1-states.cjs` | Solo dati: stati v1 autentici generati dal motore v1 prima di #336, per provare la migrazione v1 → v2 (vedi [Stato v2 e migrazioni](#stato-v2-e-migrazioni)). |
 | `.github/workflows/campaign-regression.yml` | Workflow CI dedicato. |
 
-Nel browser basta caricare i due script (prima il motore). In Node: `require('./march/campaign-engine.js')`.
+Nel browser bastano i tre script, con il motore **per primo** (`campaign-engine.js`, poi `campaign-scenarios.js` e `campaign-opponent.js`): l'avversario legge `window.ConquerCampaign` al caricamento. Nessuna pagina carica l'avversario prima di #339. In Node: `require('./march/campaign-engine.js')`, `require('./march/campaign-opponent.js')`.
 
 ## API (`ConquerCampaign`, congelata)
 
@@ -75,7 +79,7 @@ I comandi mutano lo stato sul posto, ma **validano tutto prima di mutare**: un r
 | `withdraw(s, {armyId, factionId?})` → `{lifted}` | #336. L'esercito lascia l'assedio a qualunque stadio (su un insediamento caduto vale «non annettere»): ordine `null`; se era l'ultimo assediante l'assedio è tolto (`operation-withdrawn`, causa `withdraw`, `lifted: true`). Gli effetti restano (cibo mangiato, perdite, morale). | `game-over`, `unknown-army`, `not-owner`, `not-besieging` |
 | `conquer(s, {armyId, mode, factionId?})` → `{mode, events}` | #336. Conquista volontaria di un insediamento caduto (`surrendered` o `stormed`) da parte di un suo assediante: `mode:'occupy'` annette (`fief-annexed`, poi `settlement-transferred` con causa `annex` ed eventualmente `campaign-ended`), `mode:'sack'` saccheggia (`raid-resolved`, proprietario invariato). Vedi [Occupa o saccheggia](#occupa-o-saccheggia). | `game-over`, `unknown-army`, `not-owner`, `not-besieging`, `invalid-mode`, `not-fallen`, `contested`, `insufficient-men` (solo `occupy`: l'esercito ha al più `occupyGarrisonMen` uomini) |
 | `applyBattle(s, {input, outcome})` → `{events}` | Applica un esito di battaglia calcolato fuori dal motore (per esempio una battaglia CAMPAL giocata dal giocatore, asincrona): `input` è quello che il motore ha dato all'hook, seme compreso. Valida tutto prima di mutare, poi applica con lo stesso codice dell'automatico (`source:'external'`); il motore usa sempre la propria copia dell'ingresso, mai quella del chiamante. **Niente `factionId`:** un esito di battaglia spetta all'ospite (vista, adattatore CAMPAL), mai a una fonte d'ordini che parla per una fazione. Un ingresso con la chiave propria `settlementId` è un **assalto** (#336, [percorso dell'assalto](#assalto-e-mura)). Vedi [Battaglie](#battaglie-p2-b-335). | `game-over`, `not-owner` (il comando porta un `factionId`, qualunque sia), `unknown-region` (ingresso non semplice o regione sconosciuta), solo per un assalto `unknown-settlement` (insediamento sconosciuto o non in `input.regionId`), `no-battle` (regione non contesa; per un assalto: nessun assalto proposto e rinviato in sospeso, cioè `siege.assaultSeed` nullo, oppure `assaultInput` nullo), `stale-battle` (le forze non sono più quelle di `battleInput(s, regionId)` o di `assaultInput(s, settlementId)`; l'ordine delle chiavi, degli eserciti e dei reggimenti non conta; per un assalto anche un seme diverso da `siege.assaultSeed`, mancante compreso), `invalid-outcome` (esito non valido; per una campale anche il seme mancante) |
-| `command(s, cmd)` | Dispatcher per ordini JSON `{type, ...}` con `type` uguale a `recruit`, `march`, `halt`, `resupply`, `besiege`, `assault`, `withdraw`, `conquer` o `battle-outcome` (= `applyBattle` con `{input, outcome}`) (avversario, replay, log, server). I quattro verbi d'assedio sono tutto ciò che serve all'avversario scriptato #337. | `unknown-command` |
+| `command(s, cmd)` | Dispatcher per ordini JSON `{type, ...}` con `type` uguale a `recruit`, `march`, `halt`, `resupply`, `besiege`, `assault`, `withdraw`, `conquer` o `battle-outcome` (= `applyBattle` con `{input, outcome}`) (avversario, replay, log, server). L'avversario scriptato #337 usa solo questo dispatcher, sempre con `factionId`. | `unknown-command` |
 | `advance(s, days=1, hooks?)` → `{days, events}` | Esegue `days` giorni (1…`maxAdvanceDays`) e restituisce copie degli eventi emessi. `hooks` facoltativo: oggetto semplice con `resolveBattle` facoltativo (hook a tre stati, rollback dell'intera chiamata su esito non valido: vedi [Battaglie](#battaglie-p2-b-335)). | `invalid-days`, `invalid-hooks`, `game-over`; durante l'esecuzione `invalid-outcome` (stato ripristinato) |
 
 Codici di rifiuto (`REASONS`, elenco chiuso):
@@ -130,7 +134,7 @@ Battaglie (funzioni pure, non lanciano mai per input sbagliati, accettano oggett
 
 ### RNG
 
-`random(s)`, `randomInt(s, n)`, `randomSeed(s)`: mulberry32 con lo stato in `s.rng.state`, stessa sequenza di `ConquerUtil.rng(seed)` (`src/settlement-util.js`). È l'unica fonte di casualità dello stato: la usano il logoramento da fame, il seme di ogni battaglia (#335) e di ogni assalto (#336) e in futuro l'avversario (#337).
+`random(s)`, `randomInt(s, n)`, `randomSeed(s)`: mulberry32 con lo stato in `s.rng.state`, stessa sequenza di `ConquerUtil.rng(seed)` (`src/settlement-util.js`). È l'unica fonte di casualità dello stato: la usano il logoramento da fame, il seme di ogni battaglia (#335) e di ogni assalto (#336). L'**avversario scriptato (#337) non la usa**: estrarre da `s.rng` muterebbe lo stato, quindi stima le probabilità con `resolveBattle` su semi locali costanti (vedi [Avversario scriptato](#avversario-scriptato-p2-d-337)).
 
 ## Stato v2 e migrazioni
 
@@ -470,6 +474,113 @@ Ultima fase del giorno (vitto → movimento → battaglie → assedi). Per ogni 
 6. un secondo esercito azzurro (uomini d'arme e leve) nasce a Roccalta e raggiunge l'oste a Guadonero; giorno 48: battaglia di Montevetta, entrambi gli eserciti vermigli distrutti senza ritirata; i due eserciti assediano Vettalta (`joined: true`); uno si ritira a rifornirsi a Torre (giorno 50) e torna (giorno 58) mentre l'assedio tiene;
 7. giorno 60: Vettalta si arrende per fame; `occupy`: `fief-annexed`, `settlement-transferred`, `campaign-ended`; `outcomeFor` dà `victory` all'Azzurra e `defeat` alla Vermiglia.
 
+## Avversario scriptato (P2-d, #337)
+
+`march/campaign-opponent.js`: la risposta minima a «l'avversario recluta, muove, assedia e difende» (user story 32 e 33 del PRD #333). È **una sola funzione pura**, senza personalità, livelli di difficoltà o memoria: WORLD-07 (IA dei signori) sostituirà il file dietro la stessa funzione. Già nel PRD #333: funzione pura `turnoAvversario(stato) → ordini`; recluta se può, difende insediamenti minacciati, «attacca la regione nemica adiacente più debole»; l'issue #337 aggiunge «assedia». Nome, regole e numeri qui sotto sono **PROPOSTA TECNICA #337, da confermare** ([D-CAMPAIGN-OPPONENT-261223](context/DECISIONS.md)).
+
+**Deviazione dal testo (PROPOSTA TECNICA #337):** il bersaglio è l'insediamento più debole **raggiungibile**, non solo quello adiacente, e prima di tutto una capitale che può prendere d'assalto (vedi D-CAMPAIGN-OPPONENT-261223).
+
+### Contratto
+
+- `ConquerCampaignOpponent.opponentTurn(s, factionId)` → `[{type, …, factionId}]`: gli ordini di **un giorno**, da dare a `ConquerCampaign.command(s, ordine)` in quest'ordine. Vale per qualunque fazione, quindi anche per entrambe. `TUNING` è l'altra (e ultima) chiave esportata, congelata.
+- Restituisce `[]` per uno stato nullo, una fazione sconosciuta o una partita finita. Se una sua conquista chiude la partita, l'elenco finisce lì.
+- **Pura:** pianifica su una copia JSON dello stato, vi esegue i propri ordini con `command` e restituisce solo quelli accettati; applicati subito allo stato vero danno lo stesso risultato, quindi **nessun ordine è rifiutato**. Uno stato congelato in profondità va bene. Niente `Math.random`, ora di sistema o stato di modulo; non legge né estrae `s.rng`, non legge `s.events`, e il piano non dipende dall'ordine di `s.armies`.
+- **Nessuna memoria:** bastano gli ordini di marcia e d'assedio già nello stato, e le partite finiscono (vedi sotto). `VERSION` resta 2.
+- Non detta mai l'esito di una battaglia: `battle-outcome` con `factionId` è rifiutato dal motore.
+
+### Regole, in ordine
+
+Parole usate sotto:
+
+- **colonna:** gli eserciti propri fermi nella stessa regione, o in marcia insieme (stesso tratto, stesso progresso, stessa destinazione). Gli eserciti **esausti** (morale sotto `minMoraleToMarch`, non possono marciare) fanno colonna a parte: riposano e non trattengono gli altri;
+- **minaccia** a un insediamento: un esercito ostile nella sua regione, oppure già in cammino sull'ultimo tratto verso di essa (progresso > 0). Una marcia ordinata oggi non è ancora nota;
+- **probabilità:** percentuale di vittorie di `resolveBattle` su 32 semi locali costanti (ci si ferma a 8 se il risultato è unanime);
+- **giorni alla resa:** `floor(cibo / siegeFood) + surrenderHungerDays − hungryDays`.
+
+1. **Conquista** ogni insediamento caduto che assedia, se la regione non è contesa. Occupa con l'esercito i cui primi 20 uomini valgono meno; saccheggia solo se nessun esercito proprio ha più di 20 uomini.
+2. **Recluta** negli insediamenti non assediati il primo ruolo dell'elenco `roles` che può pagare, che il granaio può rifornire per intero e che, se non è una leva, lascia l'oro per armare come leve il resto della popolazione.
+   - In pace un reggimento al giorno per insediamento; senza limite se un insediamento proprio è minacciato.
+   - Con il nemico già nella regione, solo se tutti insieme vincono almeno 60 volte su 100.
+   - Se lì ci sono due o più eserciti fermi, prima li rifornisce tutti: il motore dà le reclute al primo dell'array, e così il piano non dipende da quale sia.
+3. **Umore.** *Disperato*: cibo dei granai aperti più provviste per meno di 25 giorni. *Nemico inerme*: nessun esercito nemico e nessuno che il nemico possa armare.
+   - Soglia per attaccare: 70; 15 se disperato o contro un nemico inerme.
+   - Soglia per l'assalto: 70; 50 se disperato; 15 contro un nemico inerme.
+4. **Difende**, in ordine: insediamenti assediati, poi invasi, poi la capitale, poi l'indice di regione. Va la colonna più vicina che vince almeno 60 volte su 100 e arriva prima della caduta.
+   - Gli eserciti fermi nell'insediamento contano con il soccorso **solo se questo arriva prima che si combatta**; se arriva un giorno dopo deve vincere da solo.
+   - Un soccorso già in marcia è rivalutato ogni giorno contro i soli nemici che troverà all'arrivo: continua da 50 su 100, altrimenti si ferma o cambia meta.
+   - Chi è richiamato: gli eserciti fermi in terra propria per ogni minaccia; chi marcia fra due insediamenti propri solo per uno assediato o già invaso; chi marcia contro il nemico, o assedia, **solo per uno assediato**, mai per una semplice incursione.
+   - Chi sta per concludere un assedio non torna: insediamento già caduto, assalto da almeno 70 su 100, oppure granaio nemico vuoto, se la resa arriva prima che finiscano le provviste e se dopo fa ancora in tempo a soccorrere.
+   - Un esercito locale senza un soccorso che combatta al suo fianco, con meno di 35 probabilità su 100, si ritira nell'insediamento proprio sicuro più vicino; altrimenti resta.
+5. **Le altre colonne**, dalla più forte:
+   - continua una marcia che ha ancora senso (almeno 50 su 100; 15 se disperato o contro un nemico inerme);
+   - in terra nemica, con un esercito nemico davanti, resta e combatte se vince almeno 50 volte su 100, altrimenti se ne va. Poche reclute davanti alla città non bastano quindi a farlo scappare;
+   - assedia dove si trova; ordina l'assalto alla soglia; se ne va se né le mura né la fame cedono in tempo (con gli eserciti nemici al 20% dei propri o meno, l'assedio può durare 40 giorni oltre le provviste);
+   - aspetta dove si possono ancora armare uomini, finché ha meno di 20 reggimenti;
+   - **solo la colonna principale attacca:** prima una capitale che può prendere d'assalto, poi l'insediamento nemico raggiungibile **più debole** (forza degli eserciti + guarnigione × mura), poi il più vicino, poi l'indice di regione. Raggiungibile = nessun altro insediamento o esercito nemico sul percorso. Nel conto entrano anche le colonne nemiche che possono arrivare entro 3 giorni;
+   - le altre si uniscono alla colonna principale;
+   - altrimenti torna a casa, o passa a un granaio più pieno.
+
+### TUNING
+
+Numeri del comportamento di questo avversario, congelati in testa al suo file e **non** in `CONFIG`: non sono regole del gioco e spariranno con il file. Ogni numero di gioco (mura, 20 uomini di guarnigione, 2 giorni di preparazione, costi, razioni, forza) è letto da `CONFIG` ed `effectiveConfig(s)`.
+
+| Chiave | Valore | Significato |
+|---|---|---|
+| `roles` | uomo d'arme, cavaliere, fante, arciere, leva, leva arciera | preferenza d'arruolamento |
+| `calmRecruits` | 1 | reggimenti al giorno per insediamento in pace |
+| `musterRegiments` | 20 | una colonna con almeno tanti reggimenti non aspetta più reclute (la prima mobilitazione nella Valle arriva a 19) |
+| `attackOdds` | 70 | % per iniziare un attacco o un assalto |
+| `keepOdds` | 50 | % per continuare una marcia, e per un assalto che non può aspettare |
+| `defendOdds` | 60 | % per un soccorso, o per reclutare davanti al nemico |
+| `standOdds` | 35 | sotto questa % si lascia l'insediamento che non si può tenere |
+| `desperateOdds` | 15 | % accettata quando il cibo sta per finire o il nemico è inerme |
+| `larderDays` | 25 | giorni di cibo sotto i quali è disperato |
+| `cowedPct`, `cowedDays` | 20, 40 | con gli eserciti nemici al 20% dei propri o meno, l'assedio può superare le provviste di 40 giorni |
+| `moveGranaryDays`, `newGranaryDays` | 3, 10 | lascia un granaio con meno di 3 giorni per uno con almeno 10 |
+| `fights`, `sureFights`, `seedStep` | 32, 8, 1000003 | stima delle probabilità: semi `seedStep × 1…32`, stop a 8 se unanime |
+
+### Protocollo giornaliero per l'ospite
+
+```js
+// una volta al giorno, in un solo passo, quando il giocatore chiude la giornata
+for (const o of ConquerCampaignOpponent.opponentTurn(s, foe)) ConquerCampaign.command(s, o);
+ConquerCampaign.advance(s, 1, hooks);
+```
+
+- Gli ordini del giocatore si applicano quando li dà. L'avversario pianifica **una volta al giorno, dopo di lui**, e i suoi ordini si applicano **subito**, appena prima di `advance`. Chiamarlo due volte nello stesso giorno recluterebbe due volte.
+- Mai pianificare le due parti dallo stesso stato per applicare dopo: gli id dei nuovi eserciti vengono da `s.nextId` e slittano se l'altra parte recluta prima (ordini rifiutati, misurato). Con due avversari: pianifica e applica uno, poi l'altro.
+- Non conosce le marce ordinate oggi dal giocatore (progresso 0); vede invece gli assedi e gli arruolamenti del giorno.
+- Una battaglia rinviata da un hook va risolta prima di pianificare il giorno dopo.
+- A partita finita `opponentTurn` dà `[]`; `command` e `advance` danno `game-over`.
+
+### Risultati misurati
+
+Valle del Guado, 23/12/2026, entrambi i lati ed entrambi gli ordini di turno per ogni seme, limite 200 giorni. «Senza vincitore» = nessuna vittoria entro il limite.
+
+| Giocatore scriptato (semi 1–300) | Partite | Vinte dall'avversario | Giorno di fine |
+|---|---|---|---|
+| passivo | 1200 | 1200 | 32 |
+| sulla porta (arma una leva al giorno quando il nemico è davanti alla città) | 1200 | 1200 | 32–49 |
+| chiuso dietro le mura | 1200 | 1200 | 32–56 |
+| razziatore | 1200 | 1199, 1 senza vincitore | 27–66 |
+| maresciallo | 1200 | 1200 | 79–89 |
+
+- **Limite della regressione: 120 giorni.** Sui 6 semi della suite le 120 partite finiscono tutte, la più lunga al giorno 88. Le partite sono deterministiche, quindi il test non può essere instabile; 120 non è una promessa per ogni seme e ogni giocatore.
+- Contro 26 giocatori scriptati (semi 701–742, 4.368 partite): 4.250 vinte, 0 perse, 118 senza vincitore (2,7%), fine più tarda al giorno 131, 0 ordini rifiutati su 263.263. Contro 6 che lo disturbano (reclute davanti alle città, diversioni con piccoli eserciti; 1.008 partite): 1.002 vinte, 6 senza vincitore.
+- Avversario contro avversario (semi 1–100, 200 partite distinte): **115 senza vincitore**, più della metà.
+- **Partenze alterate** (ogni scorta moltiplicata a caso fra 0 e 2, fino a 2 eserciti in più da 5–44 uomini con morale a caso; 8 giocatori scriptati, 960 partite): 588 vinte, **45 perse**, 327 senza vincitore. Fuori dalla partenza della Valle l'avversario può perdere.
+- Scorte moltiplicate contro il passivo: primo attacco al giorno 10 (×1), 12–13 (×3), 17 (×5, ×10 e ×50); fine fra il giorno 32 e il 39.
+- Ripensamenti: un esercito torna sui suoi passi entro 6 giorni in media da 0 a 9 volte a partita secondo il giocatore.
+- Circa 1,5 ms a turno in media.
+
+### Limiti dell'avversario
+
+- **Partite esaurite.** Nelle 118 partite senza vincitore contro i 26 giocatori, e nelle 115 fra due avversari, al giorno 200 all'avversario non resta un attacco possibile secondo le sue soglie e le sue stime: o nessun suo esercito ha più di 20 uomini, e non può lasciare una guarnigione (34 delle 118, tutte le 115), o gli eserciti sono esausti, o le mura reggono e i viveri nemici durano più dell'assedio. Un avversario che gioca meglio **prima** di arrivarci potrebbe vincerne qualcuna; per chiuderle tutte serve una regola del gioco (produzione, pareggio o resa di una fazione): **APERTO**.
+- **Mai provato contro una persona.** Dalla partenza della Valle non ha mai perso contro un giocatore scriptato, ma questo non dice nulla sulla difficoltà reale (#339).
+- Informazione completa, senza nebbia di guerra; reagisce agli assedi e agli arruolamenti dello stesso giorno.
+- Tarato su una sola mappa. Una sola colonna principale: niente attacchi concentrici né turni d'assedio.
+- Le probabilità usano il risolutore automatico: possono essere sbagliate per le battaglie combattute in CAMPAL (#338).
+
 ## Vittoria e sconfitta
 
 La vittoria si controlla a ogni cambio di proprietario: se una sola fazione possiede insediamenti, `outcome = {winnerFactionId, day}` ed evento `campaign-ended`. Il proprietario cambia **solo** con `transfer`, che in partita chiama soltanto `conquer` `occupy` (#336; `transferSettlement` è il seam dei test): conquista volontaria, né una battaglia vinta né un assalto vinto cambiano proprietario da soli. Gli eserciti dello sconfitto e gli assedi rimasti restano nello stato, inerti. `outcomeFor(s, factionId)` dà `'victory'` o `'defeat'` alla schermata finale di #339; la regressione end-to-end lo raggiunge giocando.
@@ -550,10 +661,10 @@ Da #336 non restano nomi riservati (`RESERVED_EVENT_TYPES` vuoto): i cinque nomi
 
 - **#335 (fatto su branch):** `resolveBattle({attacker, defender, terrain, seed}) → {winner, lossesByRegiment, finalMorale, retreat}` (i nomi italiani del PRD mappati 1:1), `advance(s, days, hooks)` e la fase battaglie dopo il movimento, come previsto. **Deviazione dal seam di #334:** il risolutore vive dentro `march/campaign-engine.js` e non in un nuovo file `march/campaign-battle.js`, perché il test d'igiene vieta qualunque `require` nel motore (che resta senza dipendenze), il bilanciamento resta in un unico `CONFIG` e il motore deve funzionare anche senza hook (risolutore automatico predefinito). Forma di `finalMorale` (assoluto, per `Force`) e semantica di `retreat` (lato che lascia la regione, destinazione scelta dal motore): decise in [Battaglie](#battaglie-p2-b-335). Seconda deviazione: in una regione senza insediamento l'etichetta di difensore di `contested` va alla fazione con indice minore in `s.factions`, e la battaglia è neutra (`neutral: true`: nessun bonus, etichette ininfluenti). Terza: il vitto serve gli eserciti in ordine di id, perché la fame non renda le battaglie dipendenti dall'ordine dell'array.
 - **#336 (fatto su branch, impilata su PR #345):** `VERSION 2` con `MIGRATIONS[1]` (`settlement.siege`, ordini `siege`), verbi `besiege`, `assault`, `withdraw`, `conquer`, fase assedi dopo le battaglie, come previsto. L'assalto passa da `resolveBattle` con la guarnigione come `Force` `{armyId: settlementId, morale: garrisonMorale, regiments}`; riusa `applyCasualties` e si occupa da sé della guarnigione. **Deviazioni dal seam di #334/#335:** il bonus delle mura si chiama `fortificationPct` (moltiplicatore 100…1000) invece di `defenseBonusPct`, e con `settlementId` è una chiave **validata** (non ignorata), così il confronto canonico di `applyBattle` la comprende; `retreat` è ignorato negli assalti; `halt` resta e lascia l'assedio come `march`, accanto al nuovo `withdraw`; `transferSettlement` riceve il rifiuto `besieged` oltre a `recruit` e `resupply`; il percorso esterno di un assalto richiede l'offerta in sospeso `siege.assaultSeed` e ne verifica il seme (per le campali resta il contratto di #335).
-- **#337:** `opponentTurn(s, factionId) → cmd[]` in un file separato, solo con le query e gli eventi restituiti da `advance`; applica gli ordini con `command` (i rifiuti sono innocui); ogni casualità passa da `random(s)`. Per l'assedio (#336) usa gli stessi comandi con `factionId`: `besiege`, `assault`, `withdraw`, `conquer`, e `march` per soccorrere o lasciare un assedio. Legge `settlement.siege`; `siegeFood` per prevedere il giorno di resa (`floor(food / siegeFood) + soglia − hungryDays`, finché la città è nutrita); `assaultInput` + `resolveBattle` su semi locali per stimare le probabilità senza toccare `s.rng`; `besiegers`; gli eventi `siege-started`, `settlement-surrendered`, `operation-withdrawn`. Non può fornire esiti: `battle-outcome` con `factionId` dà `not-owner`.
+- **#337 (fatto su branch, impilata su PR #361):** `opponentTurn(s, factionId) → cmd[]` in un file separato, `march/campaign-opponent.js`, solo con i comandi e le query pubbliche, ordini con `factionId`: vedi [Avversario scriptato](#avversario-scriptato-p2-d-337). **Deviazioni dal seam:** la frase «ogni casualità passa da `random(s)`» è **superata** (estrarre da `s.rng` muterebbe lo stato: le probabilità usano semi locali costanti); gli eventi non servono (lo stato basta, nessuna memoria); `withdraw` non è usato, perché `march` lascia già l'assedio; gli ordini non sono mai rifiutati se si applicano subito. Resta vero che non può fornire esiti: `battle-outcome` con `factionId` dà `not-owner`.
 - **#338:** l'adattatore CAMPAL è un `resolveBattle` alternativo: si passa come `hooks.resolveBattle` (percorso sincrono) o produce l'esito che la vista applica con `applyBattle` (percorso asincrono). `battleInput` fornisce `role` e `combatKind` (= `role`/`kind` dei GROUPS CAMPAL); livree con `ConquerCombatRules.configureFactions`; il morale di campagna (0…100) va mappato sul `brain` dei soldati e ritorno. Deve superare `Suite.run(campalResolve, {label:'campal', scope:'universal', seeds:[1,2,3]})`: in `scope:'universal'` valgono solo gli `expect` (casi soverchianti), non gli `expectAuto` (qualità, terreno, morale), perché oggi in CAMPAL leve, fanti e uomini d'arme condividono il profilo `infantry` e il campo è aperto. Meglio che l'adattatore ordini gli eserciti in modo canonico (proprietà P4). Gli ingressi degli assalti (#336) arrivano allo stesso `hooks.resolveBattle` con `settlementId` e `fortificationPct`: finché CAMPAL non modella le mura, l'adattatore restituisce `undefined` per loro (risolutore automatico). La suite condivisa è invariata.
-- **#339:** la vista legge lo stato (`x`, `y`, livree), invia `command`, filtra gli eventi, mostra l'esito con `outcomeFor`. Per le battaglie del giocatore usa il percorso asincrono (avanza un giorno alla volta, rinvia, poi `applyBattle`); `retreatDestination` serve all'anteprima della ritirata. Il ponte con l'insediamento sincronizza `settlement.stock` (stesse `STOCK_KEYS`) con un contratto esplicito; il motore non legge mai lo stato del Builder. Salvataggio separato provvisorio nella vista, chiave `conquer.campaign.v1`. Assedio (#336): INVASO = eserciti ostili nella regione e `siege` nullo; SOTTO ASSEDIO = stadio `blockade`; CADUTO = `surrendered` o `stormed`, con i pulsanti Occupa / Saccheggia e un pulsante Ritira (`withdraw`). Un assalto giocato dal giocatore: l'hook restituisce `null` (la fase assedi registra l'offerta in `siege.assaultSeed`), poi `battle-outcome` con `settlementId` e quel seme, prima di avanzare ancora: il giorno dopo l'assalto è riproposto con un seme nuovo. Il ponte non deve iniettare produzione nelle scorte di un insediamento assediato. I testi italiani stanno nella vista.
-- **#340:** `serialize(s)` entra nel payload di #304; se `restore` dà `null` il chiamante conserva il salvataggio. Una battaglia (o un assalto) pendente, cioè rinviato, è uno stato normale e salvabile; per una campale la vista deve conservare a parte l'ingresso con il seme se vuole riprenderla; per un assalto (#336) basta lo stato: l'ingresso è `{...assaultInput(s, settlementId), seed: siege.assaultSeed}`. Con #336 assedi e ordini `siege` sono JSON semplice dentro `serialize`; `restore` migra gli stati v1.
+- **#339:** la vista legge lo stato (`x`, `y`, livree), invia `command`, filtra gli eventi, mostra l'esito con `outcomeFor`. Per le battaglie del giocatore usa il percorso asincrono (avanza un giorno alla volta, rinvia, poi `applyBattle`); `retreatDestination` serve all'anteprima della ritirata. Il ponte con l'insediamento sincronizza `settlement.stock` (stesse `STOCK_KEYS`) con un contratto esplicito; il motore non legge mai lo stato del Builder. Salvataggio separato provvisorio nella vista, chiave `conquer.campaign.v1`. Assedio (#336): INVASO = eserciti ostili nella regione e `siege` nullo; SOTTO ASSEDIO = stadio `blockade`; CADUTO = `surrendered` o `stormed`, con i pulsanti Occupa / Saccheggia e un pulsante Ritira (`withdraw`). Un assalto giocato dal giocatore: l'hook restituisce `null` (la fase assedi registra l'offerta in `siege.assaultSeed`), poi `battle-outcome` con `settlementId` e quel seme, prima di avanzare ancora: il giorno dopo l'assalto è riproposto con un seme nuovo. Il ponte non deve iniettare produzione nelle scorte di un insediamento assediato. I testi italiani stanno nella vista. **Avversario (#337):** una volta al giorno, quando il giocatore chiude la giornata e in un solo passo con `advance`, secondo il [protocollo giornaliero](#protocollo-giornaliero-per-lospite); mai su un fotogramma, un'anteprima o un caricamento. Lo script va caricato dopo il motore. È qui che l'avversario va provato per la prima volta contro una persona.
+- **#340:** `serialize(s)` entra nel payload di #304; se `restore` dà `null` il chiamante conserva il salvataggio. Una battaglia (o un assalto) pendente, cioè rinviato, è uno stato normale e salvabile; per una campale la vista deve conservare a parte l'ingresso con il seme se vuole riprenderla; per un assalto (#336) basta lo stato: l'ingresso è `{...assaultInput(s, settlementId), seed: siege.assaultSeed}`. Con #336 assedi e ordini `siege` sono JSON semplice dentro `serialize`; `restore` migra gli stati v1. L'avversario (#337) non ha **niente da salvare**: nessuna memoria, e i suoi ordini sono applicati nello stesso passo di `advance`, quindi un salvataggio non cade mai fra i due.
 - **ConquerSiege locale (`src/settlement-siege.js`, invariato):** la resa di campagna legge `siege.hungryDays`. Un futuro comando riservato all'ospite (per esempio `siege-report`, v3) potrebbe portare `floor(starvationDays)` dell'assedio locale su `hungryDays` e aggiungere `thirstDays` con una sua soglia, e insieme una soglia di morale (vedi «Resa per morale rinviata»). Nell'assedio locale resta «No automatic surrender in P0».
 
 ## Test e comandi
@@ -563,6 +674,7 @@ node qa/campaign-regression.cjs          # motore di campagna (#334)
 node qa/campaign-battle-regression.cjs   # battaglie (#335) e suite condivisa
 node qa/campaign-siege-regression.cjs    # assedio di campagna (#336)
 node qa/campaign-e2e-regression.cjs      # partita completa fino alla vittoria senza UI (#336)
+node qa/campaign-opponent-regression.cjs # avversario scriptato e partite intere (#337)
 node qa/march-regression.cjs             # skeleton MARCH invariato
 node qa/ci-p1-regression.cjs             # inventario dei workflow e guardia anti-orfani
 node qa/context-guard-regression.cjs
@@ -578,6 +690,8 @@ node qa/context-guard-regression.cjs
 
 `qa/campaign-e2e-regression.cjs` (#336) gioca la partita descritta in [Esempio](#esempio-la-partita-completa-della-regressione-end-to-end) con ogni seme di `Suite.SEEDS` più 42: solo API pubblica, `factionId` su ogni ordine delle due fazioni, ogni comando atteso `ok` salvo i rifiuti voluti, eventi raccolti dai risultati di `advance`, `validate` vuoto a ogni passo, giorni fissati; ogni scontro decisivo ha un rapporto di forza prima della fortuna ≥ 1,6 secondo una formula di riferimento scritta nel test. Controlli in più: `restore` a metà del blocco di Vettalta e continuazione identica byte per byte; `s.armies` invertito dopo `newCampaign` con lo stesso stato canonico finale; **percorso esterno**: ogni battaglia e assalto rinviato dall'hook e poi applicato con `battle-outcome` dà gli stessi proprietari, eserciti, guarnigioni, RNG ed esito, e gli stessi eventi a meno di `seq` e `source`. L'equivalenza vale perché lo script non contiene un soccorso vinto dagli assedianti: **non-equivalenza nota**, una battaglia rinviata sospende l'assedio di quel giorno, mentre quella automatica lo lascia proseguire se gli assedianti vincono.
 
+`qa/campaign-opponent-regression.cjs` (#337, circa 5 s) contiene i suoi giocatori scriptati (passivo, sulla porta, chiuso dietro le mura, razziatore, maresciallo) e verifica in ogni prova che lo stato d'ingresso, congelato in profondità, non cambi, che ogni ordine sia accettato e che `s.rng` non si muova. Copre: igiene del sorgente, un solo `require`, caricamento in un `vm` senza `module` e API congelata (T0); stato nullo, fazione sconosciuta, partita finita (T1); **primo criterio d'accettazione, la difesa** (T2), per entrambe le fazioni, con una città assediata e con una solo invasa e senza più uomini da armare: marcia di soccorso, battaglia, assedio tolto, città conservata, e un controllo in cui la stessa città **cade** se nessuno la difende; nessun soccorso senza speranza e ritirata di chi non può reggere nel rifugio più vicino e sicuro (T3); soccorso e difensori contati insieme solo se combattono la stessa battaglia, e fermi tutti e due fino allo scontro (T3b); soccorso in marcia che continua contro i nemici che troverà e torna indietro davanti a un'oste che non batte (T3c); assedio richiamato da una città assediata e non da un'incursione, marcia interna richiamata da una città già invasa (T4), marcia di oggi non ancora nota (T4b), soccorso più vicino, città assediata prima di quella invasa, capitale prima delle altre, nessun soccorso in ritardo né a danno di un assedio quasi concluso (T4c) o di una resa per fame vicina (T4d); bersaglio più debole, che cambia quando cambiano le forze e le mura (T5), capitale prima di tutto e oste vicina nel conto (T5b), marcia senza più senso abbandonata e nessun attacco senza sbocco (T5c), solo la colonna principale attacca ed eserciti esausti che riposano senza trattenere gli altri (T5d), reclute davanti alla città combattute e non fuggite (T5e); assedio, assalto, occupazione, saccheggio solo se nessuno può lasciare una guarnigione (T6), resa per fame o assedio lasciato (T6b), assalto a probabilità medie solo quando non può aspettare (T6d), guarnigione dagli uomini che valgono meno (T6c); arruolamento quando può e non quando non può: oro, popolazione, cibo, nemico troppo forte nella regione (T7); mobilitazione che finisce anche con scorte moltiplicate per 50 (T7b); nemico inerme (T8); **secondo criterio, partite intere** (T9): 5 giocatori × 2 lati × 2 ordini di turno × 6 semi = 120 partite, tutte con un vincitore, l'avversario, entro 120 giorni; due avversari per 100 giorni, solo legalità (T10); `restore(serialize(s))` a metà partita con seguito identico (T11); stesso piano con `s.armies` invertito, un altro `s.rng` e il registro vuoto, su circa 700 stati, uno ogni nove di quelli giocati (T12) e su un caso mirato (T13). `OPP=<file>` prova un avversario modificato (controllo a mutazioni, non in CI).
+
 Tutte le regressioni girano in CI nel workflow `campaign-regression.yml` e nella suite completa `qa/*-regression.cjs`; `qa/campaign-v1-states.cjs` è coperto dal glob `qa/campaign-*.cjs` del workflow (guardia anti-orfani).
 
 ## Limiti noti
@@ -586,7 +700,8 @@ Tutte le regressioni girano in CI nel workflow `campaign-regression.yml` e nella
 - In una regione senza insediamento l'etichetta di difensore di `contested` va alla fazione con indice minore in `s.factions`: è solo una convenzione, perché la battaglia è neutra (nessun bonus, esito identico per fazione con le etichette scambiate). Su terreno con insediamento difende sempre il proprietario, anche se è appena arrivato: «chi teneva la regione all'inizio del giorno» non è nello stato.
 - Battaglie: ritirata istantanea, senza inseguimento né fuga prima della battaglia (si combatte lo stesso giorno del contatto); rifugio solo in regioni adiacenti con insediamento proprio; provviste e bagagli intatti nella ritirata; guarnigioni fuori dalle campali; numeri del risolutore non tarati.
 - `applyBattle`: nessun controllo d'autorità fra ospite e motore (un `factionId` è comunque rifiutato); per le campali seme degli esiti esterni dichiarato dal chiamante e non verificato, e la battaglia non deve essere stata proposta da un `advance` (un assalto di #336 invece deve esserlo, e il suo seme è verificato); gli esiti esterni vanno applicati prima di avanzare (per una campale un giorno passato senza cambiamenti delle forze non dà `stale-battle`; per un assalto, avanzare un giorno lo ripropone con un seme nuovo o lo risolve, e la vecchia offerta non è più applicabile).
-- Scorte statiche: nessuna produzione né rendita (arriveranno con il ponte #339 o una decisione successiva).
+- Scorte statiche: nessuna produzione né rendita (arriveranno con il ponte #339 o una decisione successiva). Per questo due fazioni sfinite possono restare senza vincitore: non c'è pareggio né resa di una fazione (**APERTO**, #337).
+- Avversario scriptato (#337): vede tutto, è tarato su una sola mappa e non è mai stato provato contro una persona; più della metà delle partite fra due avversari identici non ha un vincitore in 200 giorni. Vedi [Limiti dell'avversario](#limiti-dellavversario).
 - Arruolamento istantaneo. Le guarnigioni mangiano e combattono **solo** durante l'assedio (#336): nessun consumo fuori dal blocco, nessuna sortita, nessuna guarnigione nelle campali.
 - Assedio (#336): niente sete (nessun dato sull'acqua), nessuna resa per morale (rinviata con il collegamento all'assedio locale), niente razzia prima della breccia, niente danni a mura o città né riparazioni, niente foraggiamento degli assedianti, niente logoramento della guarnigione né morti civili, niente macellazione dei cavalli; il bottino arriva a destinazione senza convoglio; il blocco dei messaggeri (D-SIEGE-COMMS) non è simulato (resta solo lo stato SOTTO ASSEDIO); mura e soglia non tarate; una battaglia di soccorso rinviata sospende l'assedio di quel giorno.
 - `halt` fa perdere il progresso del tratto in corso.

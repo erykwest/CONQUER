@@ -1,4 +1,19 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-23 — CAMPAIGN-04 · Avversario scriptato (P2-d #337, PRD #333)
+
+Branch `feature/campaign-opponent`, **impilata su PR #361, NON MERGE**. Specifica: [docs/campaign.md](../campaign.md) («Avversario scriptato (P2-d, #337)»), proposta tecnica `D-CAMPAIGN-OPPONENT-261223`.
+
+- [x] Funzione pura `opponentTurn(s, factionId)` in `march/campaign-opponent.js`: recluta, difende, attacca il più debole, assedia, conquista; nessun ordine rifiutato, nessuna memoria, `s.rng` mai toccato.
+- [x] Difende un insediamento minacciato (primo criterio di #337): assediato o solo invaso, per entrambe le fazioni, con controllo che senza difesa cade.
+- [x] Partita interamente simulata con un vincitore entro 120 giorni (secondo criterio): 120 partite contro 5 giocatori scriptati nella regressione.
+- [x] Correzioni dopo la revisione della branch: soccorso che combatte insieme ai difensori, reclute davanti alla città che non fanno più scappare l'assediante, assedio non lasciato alla vigilia della resa, eserciti esausti, attesa limitata a 20 reggimenti.
+- [ ] Merge di PR #345 e PR #361, poi PR di questa branch.
+- [ ] **APERTO (product owner):** come finisce una partita quando le due parti sono sfinite: pareggio, resa di una fazione o produzione (vedi anche la produzione delle scorte in CAMPAIGN-01).
+- [ ] **APERTO (product owner):** ritmo di mobilitazione dell'avversario (un reggimento al giorno per insediamento in pace, attesa fino a 20 reggimenti) come prima difficoltà.
+- [ ] **APERTO (product owner):** l'avversario deve vedere tutto, o rispettare una nebbia di guerra?
+- [ ] Provare l'avversario contro una persona, con la vista di #339 e il protocollo giornaliero di docs/campaign.md.
+- [ ] Rimisurare vittorie e durata dopo ogni modifica ai numeri di battaglia, assedio o costi, e su una seconda mappa.
+
 ## 2026-12-22 — CAMPAIGN-03 · Assedio di campagna (P2-c #336, PRD #333)
 
 Branch `feature/campaign-siege`, **impilata su PR #345, NON MERGE**. Specifica: [docs/campaign.md](../campaign.md) («Assedio di campagna (P2-c, #336)»), proposta tecnica `D-CAMPAIGN-SIEGE-261222`.
@@ -103,7 +118,7 @@ Branch `feature/campaign-engine`, **MERGE PR #342 il 21/12/2026**. Specifica: [d
 - [x] `serialize`/`restore` versionati con continuazione identica; regressione e workflow CI `campaign-regression.yml`.
 - [x] #335 risoluzione automatica delle battaglie e applicazione degli esiti (su `feature/campaign-battles`, non in main: vedi CAMPAIGN-02).
 - [x] #336 assedio astratto, resa, assalto e annessione volontaria (su `feature/campaign-siege`, impilata su PR #345, non in main: vedi CAMPAIGN-03).
-- [ ] #337 avversario scriptato.
+- [x] #337 avversario scriptato (su `feature/campaign-opponent`, impilata su PR #361, non in main: vedi CAMPAIGN-04).
 - [ ] #338 adattatore CAMPAL.
 - [ ] #339 vista della campagna e ponte con l'insediamento.
 - [ ] #340 aggancio al salvataggio (bloccata da #304).

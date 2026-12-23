@@ -1,5 +1,24 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-CAMPAIGN-OPPONENT-261223 — Avversario scriptato minimo della campagna (23/12/2026)
+
+- **Già nel PRD #333 e nell'issue #337 (nessuna decisione nuova del product owner):** funzione pura `turnoAvversario(stato) → ordini`; recluta se può, difende gli insediamenti minacciati, attacca la regione nemica adiacente più debole, assedia; **non è WORLD-07**. Criteri d'accettazione: difende un insediamento minacciato; una partita interamente simulata finisce con un vincitore entro N giorni.
+- **PROPOSTA TECNICA #337, da confermare:**
+  - **File e nome:** `march/campaign-opponent.js`, separato dal motore, `ConquerCampaignOpponent = {opponentTurn(s, factionId), TUNING}`. Motore, scenari e stato invariati (`VERSION` resta 2).
+  - **Pianifica su una copia** dello stato con i comandi del motore e restituisce solo gli ordini accettati: nessun ordine rifiutato se applicati subito.
+  - **Niente `s.rng`:** estrarne muterebbe lo stato. Le probabilità usano `resolveBattle` su semi locali costanti. **SUPERA** la nota del seam di #334 «ogni casualità passa da `random(s)`».
+  - **Nessuna memoria:** bastano gli ordini di marcia e d'assedio già nello stato.
+  - **Bersaglio:** prima una capitale che può prendere d'assalto, poi l'insediamento nemico **raggiungibile** più debole (nessun altro insediamento o esercito nemico sul percorso), non solo quello adiacente: **deviazione dal testo** di PRD e issue, che dicono «la regione nemica adiacente più debole». Attacca solo la colonna principale.
+  - **Difesa:** gli eserciti fermi in terra propria vanno a ogni minaccia; una marcia fra insediamenti propri è richiamata solo da uno assediato o già invaso; da terra nemica, e da una marcia verso di essa, si torna solo per un insediamento assediato, non per una semplice incursione. Un assedio che sta per finire, per assalto o con il granaio nemico vuoto, non si lascia. Soccorso e difensori contano insieme solo se combattono la stessa battaglia.
+  - **Terra contesa:** davanti a un esercito nemico in terra nemica si resta e si combatte se si vince almeno 50 volte su 100; prima bastava un pugno di reclute per far andare via l'avversario, e la partita non finiva.
+  - **Attesa limitata:** una colonna con 20 reggimenti non aspetta più reclute (`musterRegiments`), così anche con molte scorte il primo attacco arriva entro il giorno 20.
+  - **Marce ordinate oggi** dal nemico (progresso 0): non note. Per il resto informazione completa.
+  - **Numeri** in `TUNING`, nel file dell'avversario e non in `CONFIG`: descrivono il suo comportamento, non le regole del gioco.
+  - **Protocollo dell'ospite (#339):** una volta al giorno, dopo gli ordini del giocatore; ordini applicati subito, poi `advance` di un giorno.
+  - **N = 120 giorni** nella regressione (partita più lunga misurata sui semi della suite: 88).
+- **APERTO:** come finisce una partita quando le due parti sono sfinite (pareggio, resa di una fazione o produzione); ritmo di mobilitazione (oggi un reggimento al giorno per insediamento in pace, attesa fino a 20 reggimenti) e livelli di difficoltà; nebbia di guerra per l'avversario; taratura su una seconda mappa.
+- **STATO:** codice su branch `feature/campaign-opponent`, impilata su PR #361, **NON MERGE** (23/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Avversario scriptato (P2-d, #337)».
+
 ## D-CAMPAIGN-SIEGE-261222 — Assedio di campagna: blocco, resa, assalto, conquista volontaria (22/12/2026)
 
 - **Già DECISO (march.md, D-MARCH-01, PRD #333; nessuna decisione nuova del product owner):** invasione (INVASO) distinta dall'assedio effettivo (SOTTO ASSEDIO); un assalto vinto non cambia mai il proprietario; la conquista è una scelta esplicita e successiva, **occupare o saccheggiare**; ritirata possibile in ogni fase, con effetti (danni, bottino) che restano; un insediamento assediato si arrende quando **fame/sete/morale superano una soglia** (user story 19 del PRD), con soglie di resa configurabili (le decisioni d'implementazione del PRD le fanno leggere `starvationDays`/`thirstDays`/morale quando l'assedio è giocato nell'insediamento); il criterio d'accettazione di #336 chiede la resa per fame/sete oltre una **soglia configurabile**. Gli altri criteri dell'issue #336 (esito dell'assalto via `risolviBattaglia`, assedio tolto da un soccorso, stato d'assedio che sopravvive a salva/carica, partita completa senza UI) sono requisiti da soddisfare, non scelte di questa proposta.
