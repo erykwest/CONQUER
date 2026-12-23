@@ -1,4 +1,17 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (`feature/light-troops`)
+
+
+Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balestra era 13), giavellotto 7 (era 5), pietre dagli spalti 1.
+
+Proiettili in volo: asta corta e scura con punta chiara, di lunghezza fissa per arma (freccia, quadrello, giavellotto), al posto della striscia chiara.
+Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta gittata, combattono anche in mischia) e arcieri a cavallo (veloci, tirano e non si fanno prendere). Per ora solo nemici IA; scenario LEGGERI nel Layout di prova. ROADMAP e DECISIONS invariati.
+
+
+### 2026-12-23 — QA-RIDER-LEGS · Test delle gambe dei cavalieri (`fix/rider-legs-test`, NON MERGE)
+
+- `qa/figure-hands-feet-regression.cjs`, rosso su `main` dalla #365, controlla le gambe di cavaliere, messaggero e viaggiatore sul disegno e non sul testo del sorgente. Nessun file di gioco cambiato.
+- In [CI](../CI.md) è scritto perché `settlement-qa` può mancare su una PR impilata. ROADMAP e DECISIONS invariate.
 
 ### 2026-12-23 — BOOT-SCRIPTS · Uno script che non arriva ferma il gioco (`fix/early-founding-charter`, NON MERGE)
 

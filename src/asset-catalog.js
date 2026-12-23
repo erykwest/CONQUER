@@ -44,14 +44,14 @@
   ];
   const SUBJECTS=[
     ['villager','Popolano','Popolazione','Civili'],
-    ['spearman','Fanteria / guardia','Truppe','Militari'],['pikeman','Picchiere (squadra)','Truppe','Militari'],['herald','Araldo del reggimento (stendardo)','Truppe','Militari'],['manAtArms',"Uomo d'arme (L3)",'Truppe','Militari'],['archer','Arciere','Truppe','Militari'],['crossbowman','Balestriere','Truppe','Militari'],
+    ['spearman','Fanteria / guardia','Truppe','Militari'],['pikeman','Picchiere (squadra)','Truppe','Militari'],['herald','Araldo del reggimento (stendardo)','Truppe','Militari'],['manAtArms',"Uomo d'arme (L3)",'Truppe','Militari'],['archer','Arciere','Truppe','Militari'],['crossbowman','Balestriere','Truppe','Militari'],['javelinman','Fante leggero (giavellotti)','Truppe','Militari'],
     ['knight','Cavaliere','Truppe','Militari'],['wagon','Carro animato 2D','Veicoli','Carri'],
     // FOOT-VIEWS: the same foot soldiers in the eight views (E SE S SW / W NW N NE).
-    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['herald','Araldo'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['crossbowman','Balestriere'],['knight','Cavaliere a piedi']]
+    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['herald','Araldo'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['crossbowman','Balestriere'],['javelinman','Fante leggero'],['knight','Cavaliere a piedi']]
       .map(([k,name])=>['foot8:'+k,name+' · 8 viste','Truppe','Militari · 8 viste']),
     // DYING-CARDS: a fallen foot soldier as his World3D card shows him while he fades out (fallen
     // over, no blood of his own: the gore pool is a ground decal), in the eight views.
-    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['crossbowman','Balestriere']]
+    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['crossbowman','Balestriere'],['javelinman','Fante leggero']]
       .map(([k,name])=>['fall8:'+k,name+' caduto · 8 viste','Truppe','Militari · caduti']),
     // CIVIL-VIEWS: civilians of the four classes, a child, an L4 lady and the levy in the eight views.
     ...[['peasant','Popolano L1'],['artisan','Artigiana L2'],['merchant','Mercante L3'],['elite','Nobile L4'],['lady','Dama L4'],['child','Bambino'],['levySpear','Leva (lancia)'],['levyBow','Leva (arco)']]
@@ -59,7 +59,7 @@
     ['wagon3d','Carro animato 3D','Veicoli','Carri'],
     // The in-game 2D horse (settlement-animals.js) and everything that rides or pulls with it.
     ['horse2d','Cavallo 2D (passo)','Fauna','Cavalli 2D'],['horse2dGraze','Cavallo 2D (pascola)','Fauna','Cavalli 2D'],
-    ['knight2d','Cavaliere a cavallo 2D','Truppe','Cavalli 2D'],['messenger2d','Messaggero a cavallo 2D','Truppe','Cavalli 2D'],
+    ['knight2d','Cavaliere a cavallo 2D','Truppe','Cavalli 2D'],['messenger2d','Messaggero a cavallo 2D','Truppe','Cavalli 2D'],['horseArcher2d','Arciere a cavallo 2D (cavalleria leggera)','Truppe','Cavalli 2D'],
     // The knight with his sword drawn in a standing melee (decision 21/12/2026): guard, wind-up, cut.
     ['knightSword2d','Cavaliere con la spada (mischia) 2D','Truppe','Cavalli 2D'],
     // The horse killed under its rider (decision 22/12/2026): it collapses nose first and rolls, the
@@ -598,6 +598,12 @@
         console.warn('Asset Lab transport could not render',vehicle,error);
         placeholder(canvas,'ANTEPRIMA DAL LAB');
       }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject==='horseArcher2d'&&M2?.draw&&A){
+      // walk and gallop, profile art (the messenger's light rider with a bow)
+      [['idle',0],['walk',.3],['run',.6]].forEach(([mode,t],i)=>M2.draw(g,w*(.2+.3*i),h*.9,Math.min(w/3,h)*.62,
+        {kind:'messenger',bow:true,mode,t,facing:1,coat:['bay','grey','black'][i]||'grey',livery:{main:'#171716',alt:'#2f5fb3'},paint:null}));
       return;
     }
     if((subject==='knight2d'||subject==='messenger2d')&&M2?.draw&&A){
