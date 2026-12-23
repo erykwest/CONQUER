@@ -52,18 +52,20 @@
   }
   const wound=u=>{let w=wounds.get(u);if(!w){w={arrows:0,cause:null,source:null};wounds.set(u,w)}return w};
 
+  // MATCH-REPLAY: the recorder's tap on every mark added (kind, the stored object). Null in a game.
+  let tap=null;
   // --- event intake (called by settlement-combat-rules.js) -------------------------
   function addStain(p,o={}){
     if(!enabled||!onLand(p))return null;
     const s={kind:o.kind||'splat',x:p.x,y:p.y,z:o.z||0,day:o.day??today(),showAt:o.showAt??realNow(),
       size:o.size||1,dx:o.dx||0,dy:o.dy||0,seed:o.seed||('st'+(++serial))};
-    stains.push(s);markVersion++;trim(s.day);return s;
+    stains.push(s);markVersion++;trim(s.day);if(tap)tap('stain',s);return s;
   }
   function addArrow(p,o={}){
     if(!enabled||!onLand(p))return null;
     const a={x:p.x,y:p.y,z:o.z||0,ux:o.ux??1,uy:o.uy??0,day:o.day??today(),showAt:o.showAt??realNow(),
       tilt:o.tilt??.62,seed:o.seed||('ar'+(++serial))};
-    arrows.push(a);markVersion++;trim(a.day);return a;
+    arrows.push(a);markVersion++;trim(a.day);if(tap)tap('arrow',a);return a;
   }
   function addCorpse(p,o={}){
     if(!enabled||!onLand(p))return null;
@@ -71,7 +73,7 @@
       figure:o.figure||'spearman',id:o.id||('corpse'+(++serial)),livery:o.livery||null,enemy:!!o.enemy,appearance:o.appearance||null,
       fx:o.fx??1,fy:o.fy??0,mut:o.mut||'none',arrows:o.arrows||[],seed:o.seed||('cp'+serial),
       pool:o.pool??1,poolAt:o.poolAt??(o.showAt??realNow())};
-    corpses.push(c);markVersion++;trim(c.day);return c;
+    corpses.push(c);markVersion++;trim(c.day);if(tap)tap('corpse',c);return c;
   }
   function hit(target,cause,source,delay=0){
     if(!enabled||!target||!Number.isFinite(target.x))return;
@@ -98,6 +100,8 @@
   // How each soldier type is drawn: same mapping as settlement-combat-render.js.
   function figureOf(u){
     if(u.profile==='crossbow')return'crossbowman';
+    if(u.profile==='javelin')return'javelinman';
+    if(u.profile==='horseArcher')return'horseArcher';
     if(u.troopRole&&window.ConquerCombatAppearance)return window.ConquerCombatAppearance.typeOf(u,'spearman');
     if(u.faction){
       return u.kind==='knight'||u.combatKind==='knight'?'knight':u.kind==='archer'||u.combatKind==='archer'?'archer'
@@ -742,7 +746,7 @@
   if(typeof document!=='undefined'&&document.addEventListener){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindToggle);else bindToggle();
   }
-  window.ConquerGore={hit,miss,died,draw,reset,addStain,addArrow,addCorpse,drawLabSample,decals3d,corpses3d,
+  window.ConquerGore={setTap:fn=>{tap=fn||null},hit,miss,died,draw,reset,addStain,addArrow,addCorpse,drawLabSample,decals3d,corpses3d,
     enabled:()=>enabled,setEnabled,
     count:()=>stains.length+arrows.length+corpses.length,
     snapshot:()=>({stains:stains.slice(),arrows:arrows.slice(),corpses:corpses.slice()}),

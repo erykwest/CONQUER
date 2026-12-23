@@ -1,5 +1,23 @@
 # Livello 5 — Diario delle variazioni del contesto
-### 2026-12-23 — CAMPAIGN-05 · Battaglia CAMPAL come risolutore P2-e (`feature/campaign-campal`, #338, NON MERGE, impilata su PR #366)
+### 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri (`fix/tower-top-openings`)
+
+- Le torri in pietra hanno feritoie e finestre anche all'ultimo piano, rimasto cieco da quando la griglia dei piani (#299) ne ha aggiunto uno. Vale per tutte le forme e per le L1. Ogni torre guadagna i posti da arciere di quel piano.
+- Una feritoia non si disegna più sopra la porta del camminamento, e i drappi del mastio non coprono più la finestra sotto. ROADMAP e DECISIONS invariate.
+
+### 2026-12-23 — CI-REDS · I due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
+
+- `qa/tile-worker-browser.mjs` mette in pausa dopo che `start()` ha avviato la battaglia da sola: prima, su un runner lento, la pausa veniva annullata e il test falliva a caso.
+- `qa/vehicle-cards-browser.mjs` legge la vista della carrozza nel suo campo della chiave (rosso su `main` dalla #365). Nessun file di gioco cambiato. ROADMAP e DECISIONS invariate.
+
+### 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (`feature/light-troops`)
+
+
+Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balestra era 13), giavellotto 7 (era 5), pietre dagli spalti 1.
+
+Proiettili in volo: asta corta e scura con punta chiara, di lunghezza fissa per arma (freccia, quadrello, giavellotto), al posto della striscia chiara.
+Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta gittata, combattono anche in mischia) e arcieri a cavallo (veloci, tirano e non si fanno prendere). Per ora solo nemici IA; scenario LEGGERI nel Layout di prova. ROADMAP e DECISIONS invariati.
+
+### 2026-12-23 — CAMPAIGN-05 · Battaglia CAMPAL come risolutore P2-e (`feature/campaign-campal`, #338, PR #370)
 
 - **Adattatore** (`march/campaign-campal.js`, D-CAMPAIGN-CAMPAL-261223, proposta tecnica): dagli eserciti di campagna costruisce la scena, combatte la battaglia a reggimenti del gioco senza pagina e restituisce lo stesso esito a 4 chiavi dell'automatico. Motore di campagna, suite condivisa e tutto `src/` invariati.
 - **Blocchi per ruolo:** in campo gli uomini si dividono per ruolo e non per reggimento, così un esercito logorato in tanti reggimenti minimi non ne ricava un vantaggio. Arcieri di leva distinti dagli arcieri (vita di partenza), come le leve dai fanti (armatura).
@@ -9,7 +27,7 @@
 - **Test e CI:** nuovi `qa/campaign-campal-regression.cjs` (con `--full` per i lotti manuali) e `qa/campaign-campal-kit.cjs`; uno step, cinque filtri e un limite di 15 minuti in `campaign-regression.yml`. Il test confronta uomo per uomo la battaglia senza pagina con il tick vero del gioco: se `settlement-combat.js` cambia, avvisa.
 - **Documenti:** `docs/campaign.md` (sezione «Battaglia CAMPAL», seam, limiti), `docs/CI.md`, `docs/combat-formation/API.md`, DECISIONS, STATUS, BACKLOG, ROADMAP e i profili dei domini Campaign, Combat e Formations.
 
-### 2026-12-23 — CAMPAIGN-04 · Avversario scriptato P2-d (`feature/campaign-opponent`, #337, NON MERGE, impilata su PR #361)
+### 2026-12-23 — CAMPAIGN-04 · Avversario scriptato P2-d (`feature/campaign-opponent`, #337, MERGE PR #366)
 
 - **Avversario** (`march/campaign-opponent.js`, D-CAMPAIGN-OPPONENT-261223, proposta tecnica): una funzione pura, `opponentTurn(s, factionId)`, dà gli ordini di un giorno. Recluta, soccorre gli insediamenti minacciati, attacca il più debole, assedia, assalta e conquista. Motore e stato invariati; non è l'IA dei signori di WORLD-07.
 - **Partite che finiscono:** contro 5 giocatori scriptati vince sempre entro 88 giorni sui semi della suite (limite del test: 120). Contro 26 giocatori, 118 partite su 4.368 restano senza vincitore; fra due avversari identici, più della metà. Per chiuderle tutte serve una regola del gioco (produzione, pareggio o resa): resta aperta.
@@ -17,9 +35,35 @@
 - **Test e CI:** nuova `qa/campaign-opponent-regression.cjs` e uno step in `campaign-regression.yml`.
 - **Documenti:** `docs/campaign.md` (sezione «Avversario scriptato», seam, limiti), `docs/CI.md`, DECISIONS, STATUS, BACKLOG, ROADMAP e il profilo del dominio Campaign.
 
-### 2026-12-22 — CAMPAIGN-03 · Assedio di campagna P2-c (`feature/campaign-siege`, #336, NON MERGE, impilata su PR #345)
+### 2026-12-22 — CAMPAIGN-03 · Assedio di campagna P2-c (`feature/campaign-siege`, #336, MERGE PR #361)
 
 Terzo pezzo del PRD #333: l'assedio astratto nel motore di campagna, fino alla vittoria. `march/campaign-engine.js` passa allo **stato v2**: `settlement.siege` (`blockade` → `surrendered` | `stormed`) e ordini `{type:'siege', settlementId}`, con `MIGRATIONS[1]` severa (rifiuta stati v1 che contengono già assedi, ordini non di marcia, l'override `surrenderHungerDays` o eventi v2) provata su 7 stati v1 autentici generati dal motore v1 prima delle modifiche (`qa/campaign-v1-states.cjs`). Nuovi comandi `besiege`, `assault`, `withdraw`, `conquer` (`occupy` | `sack`) nel dispatcher, query `besiegers`, `siegeFood`, `assaultInput`, fase **assedi** dopo le battaglie. Sotto blocco guarnigione e popolazione mangiano dal granaio (2 viveri per unità di popolazione più la razione dei soldati); senza cibo cresce la fame e cala il morale della guarnigione, e oltre `surrenderHungerDays` (5, configurabile 1…365) l'insediamento si arrende; granaio chiuso per tutti, `recruit`/`resupply`/`transferSettlement` rispondono `besieged`. L'assalto passa da `resolveBattle` con la guarnigione come difensore e le mura nella nuova chiave validata `fortificationPct` (città 200, capitale 300; assente = identità, campali invariate), insieme a `settlementId`; `retreat` è ignorato negli assalti; esiti esterni con `battle-outcome` e `settlementId`, accettati solo per l'assalto che la fase assedi ha proposto e l'hook ha rinviato (`siege.assaultSeed`, seme verificato). Assedio tolto quando non resta un assediante (ritirata, soccorso, fame, assalto: `operation-withdrawn`). Occupare stacca 20 uomini dall'esercito che comanda e chiama `transfer` (`fief-annexed`, poi `settlement-transferred`); saccheggiare prende il 50% delle scorte trasportabili (`raid-resolved`). Eventi emessi: i cinque nomi di march.md più `settlement-surrendered`; `RESERVED_EVENT_TYPES` vuoto. Sete rinviata (nessun dato sull'acqua) e resa per morale rinviata (nello stato astratto il morale della guarnigione deriva dai giorni di fame). Nuovi `qa/campaign-siege-regression.cjs` e `qa/campaign-e2e-regression.cjs` (la Valle giocata fino alla vittoria azzurra al giorno 60 senza UI, con ogni seme della suite, restore a metà assedio, eserciti invertiti e percorso esterno); due step nuovi in `campaign-regression.yml`. Cinque asserzioni adattate nei test esistenti (versione 2, `OVERRIDE_RANGE`, nomi riservati, stato corrotto «version 3», tipo di evento sconosciuto). Aggiornati `docs/campaign.md`, `docs/march.md`, `docs/CI.md`, DECISIONS (`D-CAMPAIGN-SIEGE-261222`, proposta tecnica, con note in D-CAMPAIGN-261215 e D-CAMPAIGN-BATTLE-261216), STATUS, BACKLOG (CAMPAIGN-03) e ROADMAP.
+
+### 2026-12-23 — QA-RIDER-LEGS · Test delle gambe dei cavalieri (`fix/rider-legs-test`, NON MERGE)
+
+- `qa/figure-hands-feet-regression.cjs`, rosso su `main` dalla #365, controlla le gambe di cavaliere, messaggero e viaggiatore sul disegno e non sul testo del sorgente. Nessun file di gioco cambiato.
+- In [CI](../CI.md) è scritto perché `settlement-qa` può mancare su una PR impilata. ROADMAP e DECISIONS invariate.
+
+### 2026-12-23 — CIVIL-ROUTES · Percorsi dei civili più leggeri (`perf/civil-routines`, PR #369, NON MERGE)
+
+- `sharedPeasantObstacleSnapshot`, memoria di `peasantSegmentClear` sull'istantanea, ricalcolo delle routine distribuito (`retirePeasantPaths`, `peasantRouteDeferred`, `peasantRouteSpent`); test `qa/civil-routes-regression.cjs`; scheda `engine/pathfinding` aggiornata.
+- ROADMAP e DECISIONS invariate: correzione di prestazioni con risultati identici (salvo il ritardo di qualche fotogramma nel ricalcolo dopo uno svuotamento).
+### 2026-12-23 — MATCH-REPLAY · Registrazione e replay della partita (`feature/match-replay`, PR 377, NON MERGE)
+
+- D-REPLAY-261223: si registra lo stato (campioni ogni 0,25 s di gioco, punti di ripresa ogni 5 s, eventi di animazione), non i comandi. Visore in una scheda propria con camera libera e punti di vista Tutto, Difensore e Attaccante. Archivio nel browser, esportazione in file. Profilo Engine/Simulazione e Persistenza aggiornati.
+### 2026-12-23 — BOOT-SCRIPTS · Uno script che non arriva ferma il gioco (`fix/early-founding-charter`, NON MERGE)
+
+- Il «villaggio fondato prima di `load` che non cresce» del 22/12 non dipendeva dal momento della fondazione. Era uno script non arrivato, `settlement-economy.js`, rifiutato dal server statico locale sotto carico. Senza l'economia la carta di fondazione non partiva e il pozzo restava in cantiere, senza errori in pagina.
+- `index.html` registra gli script propri che non arrivano e mostra un avviso bloccante con «Ricarica la pagina». Il bootstrap non avvia la partita e ignora la tastiera, `saveBlocked()` impedisce ogni salvataggio e il journal degli avvisi non viene riscritto: la partita salvata resta intatta.
+- Nuova `qa/script-load-guard-regression.cjs` nel workflow Runtime integrity. ROADMAP e DECISIONS invariate.
+
+
+### 2026-12-22 — FOUNDING-STALL · Il villaggio fondato cresce anche se isolato dai confini (`fix/founding-stall`, NON MERGE)
+
+- Su un altopiano chiuso dai pendii il pianificatore delle strade di confine riconosce subito i confini irraggiungibili invece di cercarli per centinaia di giorni; il villaggio riceve due strade maestre proprie e il giocatore l'avviso «Villaggio isolato dai confini».
+- In pianura un percorso già trovato non viene più rifatto da capo quando la mappa cambia durante la pianificazione: la prima casa arriva prima e la barra di stato non resta ferma su «connecting…».
+- Prova: `qa/founding-regression.cjs` e `qa/ui-alerts-regression.mjs` (falliscono su `main`, PASS sul branch).
+- ROADMAP e DECISIONS invariate.
 
 ### 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni (`feature/formation-bonuses`, PR 364)
 
@@ -130,7 +174,7 @@ Gli stendardi volano dal lato sottovento del vento della mappa, come le bandiere
 - **Pilota GPU della visibilità in WebGL2:** non è caricato dal gioco; la decisione su WebGPU («non ora», confermata il 16/12; si procede sui worker) è in D-GPU-COMPUTE-261215.
 - **Strumenti di misura:** in `qa/perf/`, fuori dalla CI.
 - **Documenti:** ROADMAP invariata; DECISIONS con due voci nuove (D-FOG-261215 e D-GPU-COMPUTE-261215, entrambe decise).
-### 2026-12-16 — CAMPAIGN-02 · Battaglie di campagna P2-b (`feature/campaign-battles`, #335, NON MERGE, impilata su PR #342)
+### 2026-12-16 — CAMPAIGN-02 · Battaglie di campagna P2-b (`feature/campaign-battles`, #335, MERGE PR #345)
 
 Secondo pezzo del PRD #333: quando due fazioni ostili si trovano nella stessa regione, la battaglia si combatte lo stesso giorno del contatto, in una nuova fase dopo il movimento. `march/campaign-engine.js` riceve l'interfaccia `resolveBattle(input) → {winner, lossesByRegiment, finalMorale, retreat}` con il contratto unico `validateBattleInput`/`validateBattleOutcome`, un risolutore automatico deterministico a interi (`CONFIG.battle`: forza per ruolo, terreno, morale, bonus del difensore, fortuna dal seme), l'applicazione di perdite e morale, la ritirata nella regione amica adiacente più economica (`retreatDestination`) o la distruzione, l'hook a tre stati `advance(s, days, hooks)` con rollback e `applyBattle` / comando `battle-outcome` per gli esiti calcolati fuori (CAMPAL #338, vista #339). Nuovi eventi `battle-resolved` e `army-retreated`, cause `battle` e `no-retreat` per `army-destroyed`, codici `invalid-hooks`, `no-battle`, `stale-battle`, `invalid-outcome`. Stato v1 invariato (nessuna migrazione). Regole di #334 cambiate: in una regione senza insediamento l'etichetta di difensore va alla fazione con indice minore, ma la battaglia è neutra (`neutral: true`, nessun bonus del difensore, esito per fazione indipendente dalle etichette); il vitto serve gli eserciti in ordine di id, così fame e granai condivisi non rendono le battaglie dipendenti dall'ordine dell'array. Dopo la revisione: terreno neutro senza vantaggio per la fazione elencata per prima (prima vinceva 153 battaglie su 200 a forze pari), cavalieri deboli anche per uomo in bosco, palude e montagna (`terrainPct` 35/30/35), `applyBattle` con confronto canonico delle forze e rifiuto `not-owner` per ogni `factionId`, seme degli esiti esterni documentato come dichiarato dal chiamante, `garrison-assault` reso decisivo (due osti e cavalieri) con un meta-test del rapporto 1,6 per le aspettative universali, nuovo scenario `mirror-open-ground`. Nuovi `qa/campaign-battle-suite.cjs` (suite condivisa) e `qa/campaign-battle-regression.cjs`; workflow `campaign-regression.yml` con filtro `qa/campaign-*.cjs` e un nuovo step. Test di #334 adattati in `qa/campaign-regression.cjs` (rinvio delle battaglie con `NO_BATTLE`): blocco del contatto di T7, due eserciti della stessa fazione, i quattro duelli, `eventLimit` di T8, checkpoint «contact» di T9; lo stato corrotto «tipo di evento riservato» usa `siege-started`. Aggiornati `docs/campaign.md`, `docs/march.md`, `docs/CI.md`, DECISIONS (`D-CAMPAIGN-BATTLE-261216`, proposta tecnica), STATUS e BACKLOG (CAMPAIGN-02). ROADMAP invariata.
 

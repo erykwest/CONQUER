@@ -286,6 +286,19 @@
     line(ctx,[150,64],[j.x+20,j.y+27],LEATHER_DARK,o.lw*1.3);
     limb(ctx,[[122,44],[138,62],[150,64]],o.kind==='traveller'?o.palette.coat:o.livery.main,9,o.lw);
     hand(ctx,150,64,o.lw);
+    if(o.bow){
+      // Horse archer (23/12/2026): the bow raised in the forward hand, string towards the rider,
+      // a quiver of arrows at the hip instead of the satchel.
+      ctx.save();ctx.lineCap='round';
+      ctx.strokeStyle=OUTLINE;ctx.lineWidth=o.lw*3.4;ctx.beginPath();ctx.moveTo(146,22);ctx.quadraticCurveTo(178,64,146,106);ctx.stroke();
+      ctx.strokeStyle=WOOD;ctx.lineWidth=o.lw*1.9;ctx.beginPath();ctx.moveTo(146,22);ctx.quadraticCurveTo(178,64,146,106);ctx.stroke();
+      line(ctx,[146,22],[146,106],'#e8e1cf',o.lw*.7,'butt');
+      ctx.restore();
+      hand(ctx,150,64,o.lw);
+      poly(ctx,[[98,66],[110,64],[114,94],[102,96]],LEATHER,OUTLINE,o.lw);                          // quiver
+      for(const x of [101,105,109])line(ctx,[x,66],[x-3,52],'#e8e1cf',o.lw*1.4);
+      return;
+    }
     poly(ctx,[[100,74],[112,74],[112,90],[100,90]],LEATHER,OUTLINE,o.lw);                           // satchel
   }
   // Unhorsed: drawn in ground space (not on the horse's body), the rider tips backwards over the
@@ -378,7 +391,7 @@
     const alpha=p.alpha??1;if(alpha<=0)return;
     const state={kind,palette,livery:opts.livery,paint:opts.paint,ready:p.ready||0,attack:p.attack||0,flash:p.flash||0,
       fall:p.fall||0,charge:opts.charge??opts.mode==='run',helmet:opts.helmet||null,shield:opts.shield||null,crest:opts.crest||null,seed:opts.seed||0,
-      weapon:opts.weapon==='sword'?'sword':'lance',thrown:opts.thrown||null};
+      weapon:opts.weapon==='sword'?'sword':'lance',thrown:opts.thrown||null,bow:!!opts.bow};
     ctx.save();ctx.globalAlpha*=alpha;
     let unhorsed=null,thrown=null;
     // opts.kill (0..1): the horse killed under its rider collapses nose first, then rolls on its
