@@ -172,7 +172,7 @@
   // foot soldiers with separate gear as three layered cards (gear behind, body, gear in front): same
   // picture (0 differing pixels in 40 Lab cases) but no fewer new tiles in the CAMPAL melee (each look
   // was already shared by ~12 levies, and a figure then needs 2-3 tiles), up to twice the cards. Withdrawn.
-  const SHIFT_ONLY=new Set(['manAtArms','levyArcher','archer','crossbowman','javelinman']);
+  const SHIFT_ONLY=new Set(['manAtArms','levyArcher','archer','crossbowman']);   // not the javelin man: his throw is a pose
   let fallenCards=true;   // benchmark switch (_setFallenCardsForTest): false paints the dying live, as before
   // The fall itself (until the fallen tile above takes over) is a card too: the soldier's resting tile
   // (attack and guard 0: pose() zeroes them at death, so the live fall paints exactly this body) rolled
@@ -597,7 +597,7 @@
       const base=w2s(p,z),scale=militaryScale();
       const bodyW=5.4*scale,bodyH=8.0*scale,headR=2.2*scale;
       const bodyY=base.y-bodyH*.16,top=bodyY-bodyH/2,headY=top-headR*.72;
-      const armed=type!=='archer'&&type!=='crossbowman'&&type!=='javelinman'&&type!=='levyArcher'&&type!=='unarmed';
+      const armed=type!=='archer'&&type!=='crossbowman'&&type!=='levyArcher'&&type!=='unarmed';
       const reach=poseReach(pose)*scale;
       ctx.save();
       ctx.globalAlpha*=pose.alpha;
@@ -629,6 +629,12 @@
       if(type==='herald'||(type==='levySpear'&&pose.appearance?.standardBearer)){/* standard instead of the spear: drawn by the combat overlay */}
       else if(type==='spearman'||type==='pikeman'||(type==='levySpear'&&!pose.appearance?.standardBearer))gear.push([-bodyW*.55,bodyW*.1,()=>drawSpear(base,scale,bodyW,bodyH,bodyY,headY,pose)]);
       else if(type==='axeman'&&typeof drawAxeAndRoundShield==='function')gear.push([0,bodyW*.1,()=>drawAxeAndRoundShield(base,scale,bodyW,bodyH,bodyY,top,pose)]);
+      else if(type==='javelinman'){
+        // three javelins on the back, the shield, and the one in hand that the throw (pose.attack) hurls
+        gear.push([0,-bodyW*.3,()=>drawJavelinBundle(base,scale,bodyW,bodyH,bodyY,top)]);
+        gear.push([bodyW*.62,bodyW*.12,()=>drawJavelinShield(base,scale,bodyW,bodyH,bodyY,pose)]);
+        gear.push([-bodyW*.5,bodyW*.12,()=>drawJavelinInHand(base,scale,bodyW,bodyH,bodyY,top,pose)]);
+      }
       else if(armed){
         gear.push([bodyW*.62,bodyW*.12,()=>drawSwordShield(base,scale,bodyW,bodyH,bodyY,id,livery,pose,t)]);
         gear.push([-bodyW*.42,bodyW*.1,()=>drawSword(base,scale,bodyW,bodyH,bodyY,top,id,phase,livery,pose)]);

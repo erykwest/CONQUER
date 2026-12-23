@@ -34,3 +34,17 @@ const j=looses('javelin',4,600),h=looses('horseArcher',8,600);
 assert.ok(j>160&&j<200,'javelin every ~3.3 s: '+j+' in 600 s');
 assert.ok(h>230&&h<290,'horse archer every ~2.3 s: '+h+' in 600 s');
 console.log('light-troops: PASS (javelins '+j+', horse arrows '+h+' in 600 s)');
+// Damage: a javelin that lands takes 2 hp, an arrow 1 (user, 23/12/2026).
+{
+  function hpLost(profile){
+    const Rx=rules(9),owner={id:'d-'+profile,kind:'archer',profile,x:0,y:0},target={id:'dt',kind:'infantry',x:3,y:0};
+    Rx.ensure(owner,profile);Rx.ensure(target,'infantry');let hits=0,lost=0;
+    const shooter={id:owner.id,owner,x:0,y:0,h:0,clock:0,terrainAt:()=>0,onLoose:(t,hit)=>{if(hit)hits++}};
+    for(let i=0;i<3000;i++){const before=target.stats.hp;Rx.update(.1,[owner],[target],[shooter],()=>true,()=>false);lost+=Math.max(0,before-target.stats.hp);target.stats.hp=target.stats.maxHp;target.defeated=false;target.routing=false}
+    return lost/Math.max(1,hits);
+  }
+  assert.equal(R.PROFILES.javelin.dmg,2);assert.equal(R.PROFILES.archer.dmg,1);
+  const j=hpLost('javelin'),a=hpLost('archer');
+  assert.equal(j,2,'a javelin hit takes 2 hp: '+j);assert.equal(a,1,'an arrow hit takes 1 hp: '+a);
+  console.log('light-troops: damage PASS (javelin 2, arrow 1 per hit)');
+}

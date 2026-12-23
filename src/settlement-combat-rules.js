@@ -33,8 +33,9 @@
     crossbow:Object.freeze({hp:7,combat:1,armor:1,aim:3,front:1,range:13,dmg:1,reload:14/3,armorPiercing:1,trajectory:'flat'}),
     // Light troops (Coffee Battles light_infantry / horse_archer, 23/12/2026; AI enemies only for now).
     // Javelin men: unarmoured skirmishers who also fight hand to hand (combat 2); a javelin flies 5 U,
-    // one every 10/3 s (Coffee Battles 5 s against the bow's 3). Kind 'archer' to throw.
-    javelin:Object.freeze({hp:7,combat:2,armor:0,aim:2,front:1,range:5,dmg:1,reload:10/3}),
+    // one every 10/3 s (Coffee Battles 5 s against the bow's 3) and takes 2 hp where an arrow takes 1
+    // (user, 23/12/2026); thrown: the man's arm hurls it (ConquerCombatAnim.strike). Kind 'archer' to throw.
+    javelin:Object.freeze({hp:7,combat:2,armor:0,aim:2,front:1,range:5,dmg:2,reload:10/3,thrown:true}),
     // Horse archers: light riders, no armour, weak in melee; bow at 10 U, one arrow every 7/3 s
     // (Coffee Battles 3.5 s). Kind 'archer' to shoot, movement class 'horseArcher' (cavalry speed).
     horseArcher:Object.freeze({hp:9,combat:1,armor:0,aim:2,front:1,range:10,dmg:1,reload:7/3})
@@ -474,10 +475,11 @@
       const cover=target.post?target.post.cover??SLIT_COVER:target.underRoof?ROOF_COVER:target.wall?MERLON_COVER:0;
       const hit=(target.post?postHit():shotHit(shooter,target))&&!(cover&&Math.random()<cover),shot=arrow(shooter,target,hit,profile.trajectory==='flat');
       shooter.onLoose?.(target,hit);
+      if(profile.thrown&&owner)window.ConquerCombatAnim?.strike(owner,target);   // the arm hurls the javelin
       if(hit&&target.post){target.post.hit?.();continue}
       if(hit&&mountedRider(target)&&Math.random()<ARROW_HORSE_P&&horseKilled(target,owner||shooter,'arrow'))continue;
       if(hit){
-        applyDamage(target,1,owner||shooter);
+        applyDamage(target,profile.dmg||1,owner||shooter);   // a javelin takes 2, an arrow or bolt 1
         window.ConquerCombatAnim?.hurt(target,shot.duration);
         window.ConquerGore?.hit(target,'arrow',owner||shooter,shot.duration);
         if(target.defeated)fallen(target,shot.duration,owner||shooter);

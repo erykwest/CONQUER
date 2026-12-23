@@ -1100,21 +1100,69 @@ function drawCrossbowHands(base,bodyW,bodyH,bodyY,scale){
 }
 // Javelin man (LIGHT-TROOPS, 23/12/2026): a small round shield on the left arm (screen left side
 // is the right hand: two javelins held upright, iron heads up), as the outlaw axeman's shield.
-function drawJavelins(base,scale,bodyW,bodyH,bodyY,top,pose=null){
+// Javelin man (LIGHT-TROOPS, 23/12/2026; «sulla schiena 3 e uno in mano»): three javelins slung
+// across the back (heads up over the shield shoulder, screen right), one in the right hand (screen left), a small
+// round shield on the left arm. pose.attack drives the throw (ConquerCombatAnim.strike on release):
+// wind-up (attack < 0) raises the hand above the shoulder and lays the javelin back, the swing
+// (attack > 0) brings the arm forward and past RELEASE the hand is empty.
+const JAVELIN_SHAFT='#8a6a43',JAVELIN_RELEASE=.55;
+function drawJavelin(bx,by,tx,ty,scale){
+  ctx.strokeStyle=JAVELIN_SHAFT;ctx.lineWidth=Math.max(.7,.75*scale);
+  ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(tx,ty);ctx.stroke();
+  const l=Math.hypot(tx-bx,ty-by)||1,ux=(tx-bx)/l,uy=(ty-by)/l;
+  ctx.fillStyle='#a9adb0';ctx.strokeStyle='#3d4144';ctx.lineWidth=Math.max(.4,.4*scale);
+  ctx.beginPath();ctx.moveTo(tx+ux*2.2*scale,ty+uy*2.2*scale);ctx.lineTo(tx-uy*.7*scale,ty+ux*.7*scale);ctx.lineTo(tx+uy*.7*scale,ty-ux*.7*scale);ctx.closePath();ctx.fill();ctx.stroke();
+}
+// The three on the back: drawn behind the body, only the shafts' ends and the heads show.
+function drawJavelinBundle(base,scale,bodyW,bodyH,bodyY,top){
+  ctx.save();ctx.lineCap='round';
+  for(const k of [-1,0,1]){
+    const bx=base.x-bodyW*(.35+k*.06),by=bodyY+bodyH*.4,tx=base.x+bodyW*(.72+k*.12),ty=top-2.6*scale-k*.4*scale;
+    drawJavelin(bx,by,tx,ty,scale);
+  }
+  // the sling strap across the chest
+  ctx.strokeStyle='#5a4128';ctx.lineWidth=Math.max(.5,.55*scale);
+  ctx.beginPath();ctx.moveTo(base.x+bodyW*.45,top+bodyH*.08);ctx.lineTo(base.x-bodyW*.45,bodyY+bodyH*.32);ctx.stroke();
+  ctx.restore();
+}
+function drawJavelinShield(base,scale,bodyW,bodyH,bodyY,pose=null){
   const ready=pose?.ready||0,dirX=pose?.dirX??1;
   drawQuarteredShield(base.x+bodyW*.62+dirX*ready*1.2*scale,bodyY+bodyH*.1,2.6*scale,2.6*scale,{main:'#7a6446',alt:'#9b8460'},'#3b2a1a',scale,false,'round');
-  const hx=base.x-bodyW*.5,hy=bodyY+bodyH*.18;
+}
+function drawJavelinInHand(base,scale,bodyW,bodyH,bodyY,top,pose=null){
+  const a=pose?.attack||0,side=(pose?.dirX??1)>=0?1:-1;
+  const rest={x:base.x-bodyW*.5,y:bodyY+bodyH*.18},high={x:base.x-bodyW*.62,y:top-1.2*scale};
   ctx.save();ctx.lineCap='round';
-  for(const [dx,lean] of [[-.5,-.10],[.6,.04]]){
-    const bx=hx+dx*scale,by=hy+2.2*scale,tx=bx+lean*9*scale,ty=top-1.6*scale;
-    ctx.strokeStyle='#8a6a43';ctx.lineWidth=Math.max(.7,.75*scale);
-    ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(tx,ty);ctx.stroke();
-    const ux=(tx-bx)/Math.hypot(tx-bx,ty-by),uy=(ty-by)/Math.hypot(tx-bx,ty-by);
-    ctx.fillStyle='#a9adb0';ctx.strokeStyle='#3d4144';ctx.lineWidth=Math.max(.4,.4*scale);
-    ctx.beginPath();ctx.moveTo(tx+ux*2.2*scale,ty+uy*2.2*scale);ctx.lineTo(tx-uy*.7*scale,ty+ux*.7*scale);ctx.lineTo(tx+uy*.7*scale,ty-ux*.7*scale);ctx.closePath();ctx.fill();ctx.stroke();
+  if(a<0){
+    // wind-up: the hand rises over the shoulder, the javelin lies back, head forward and up
+    const k=Math.min(1,-a*1.6),hx=rest.x+(high.x-rest.x)*k,hy=rest.y+(high.y-rest.y)*k;
+    const ang=-Math.PI/2+(side*(Math.PI/2-.35))*k;   // upright at rest, nearly level drawn back
+    const back=5.2*scale*k;
+    const bx=hx-Math.cos(ang)*back,by=hy-Math.sin(ang)*back,len=9*scale;
+    drawJavelin(bx,by,bx+Math.cos(ang)*len,by+Math.sin(ang)*len,scale);
+    drawFigureHand(hx,hy,scale);
+  }else if(a>0&&a<JAVELIN_RELEASE){
+    // the swing: the arm comes forward over the shoulder, the javelin still in the hand
+    const k=a/JAVELIN_RELEASE,hx=high.x+side*bodyW*.9*k,hy=high.y+bodyH*.12*k;
+    const ang=-Math.PI/2+side*(Math.PI/2-.35);
+    const bx=hx-Math.cos(ang)*5.2*scale,by=hy-Math.sin(ang)*5.2*scale;
+    drawJavelin(bx,by,bx+Math.cos(ang)*9*scale,by+Math.sin(ang)*9*scale,scale);
+    drawFigureHand(hx,hy,scale);
+  }else if(a>=JAVELIN_RELEASE){
+    // released: the empty hand follows through forward and down
+    const k=Math.min(1,(a-JAVELIN_RELEASE)/(1-JAVELIN_RELEASE));
+    drawFigureHand(high.x+side*bodyW*(.9+.2*k),high.y+bodyH*(.12+.4*k),scale);
+  }else{
+    // at rest: upright in the hand at the waist
+    drawJavelin(rest.x+.2*scale,rest.y+2.2*scale,rest.x-.7*scale,top-1.6*scale,scale);
+    drawFigureHand(rest.x,rest.y,scale);
   }
   ctx.restore();
-  drawFigureHand(hx,hy,scale);
+}
+// Still figure (and the Lab): bundle, shield and the javelin at rest.
+function drawJavelins(base,scale,bodyW,bodyH,bodyY,top,pose=null){
+  drawJavelinShield(base,scale,bodyW,bodyH,bodyY,pose);
+  drawJavelinInHand(base,scale,bodyW,bodyH,bodyY,top,pose);
 }
 // The spear hand closes on the shaft at the waist: a point of the shaft drawn from (x,gy) up
 // to (x+scale, tipY) (the shaft leans out from the right hand), at height y in the shaft's own
@@ -1177,7 +1225,9 @@ function drawSoldierFigureUnmasked(p,z,type,id,phase=0,liveryOverride=null,posed
       ctx.lineTo(bx+Math.cos(Math.PI*.55)*r,by+Math.sin(Math.PI*.55)*r);ctx.stroke();
     });
   }else if(type==='javelinman'){
-    add(0,bodyW*.12,()=>drawJavelins(base,scale,bodyW,bodyH,bodyY,top,null));
+    add(0,-bodyW*.3,()=>drawJavelinBundle(base,scale,bodyW,bodyH,bodyY,top));   // on the back
+    add(bodyW*.62,bodyW*.12,()=>drawJavelinShield(base,scale,bodyW,bodyH,bodyY,null));
+    add(-bodyW*.5,bodyW*.12,()=>drawJavelinInHand(base,scale,bodyW,bodyH,bodyY,top,null));
   }else if(type==='crossbowman'){
     add(bodyW*.3,bodyW*.18,()=>drawCrossbow(base,bodyW,bodyH,bodyY,scale));
   }else if(type==='axeman'){
