@@ -1106,3 +1106,5 @@ Aggiungere un ID, classe, data di registrazione, **motivazione**, alternative sc
 - Esclusi: sottotorri (nessuna porta a terra), torri di porta (porta verso il retro della porta), torri su banchina, torri a D sedute su un muro, ingressi sopraelevati del mastio. In piano nessun vincolo.
 - Il pavimento di una torre su pendio è la quota più alta sotto il **corpo** della torre; contrafforti e scarpa scendono fino al terreno e non lo alzano.
 - Mura e sezioni costruite possono avere un basamento (scarpa 10° o contrafforti) **solo sul lato esterno**; per ora è estetico e non cambia l'ingombro.
+
+CINEMATICS: rendering solo su richiesta per evitare costi a ogni commit e dipendenza dal PC. FFmpeg in CI, Blender locale invariato; preview ridotta dopo cattura per preservare timeline.
