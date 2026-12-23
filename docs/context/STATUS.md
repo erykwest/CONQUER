@@ -1,5 +1,5 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-23 — CAMPAIGN-05: battaglia CAMPAL come risolutore P2-e (`feature/campaign-campal`, #338, NON MERGE, impilata su PR #366)
+### 2026-12-23 — CAMPAIGN-05: battaglia CAMPAL come risolutore P2-e (`feature/campaign-campal`, #338, PR #370, NON MERGE, impilata su PR #366)
 
 - **CODICE (su branch, non in main; base `4ffb451b`):** nuovi `march/campaign-campal.js` (`ConquerCampaignCampal = {TUNING, buildScene, startBattle, headlessHost, resolver}`), `qa/campaign-campal-kit.cjs` (caricatore Node, non è un test) e `qa/campaign-campal-regression.cjs`; uno step, cinque filtri `paths` e `timeout-minutes: 15` in `.github/workflows/campaign-regression.yml`. Invariati motore di campagna, stato (`VERSION` 2), suite condivisa, tutto `src/` (scenari DEV compresi) e `index.html`. Specifica: [docs/campaign.md](../campaign.md), «Battaglia CAMPAL (P2-e, #338)»; proposta tecnica `D-CAMPAIGN-CAMPAL-261223`.
 - **Cosa fa (PROPOSTA TECNICA da confermare):** `campalResolve(input)` combatte la battaglia a reggimenti del gioco senza pagina e dà l'esito a 4 chiavi di #335. Si passa come `hooks.resolveBattle` o si applica con `applyBattle`. Lascia all'automatico gli assalti, gli ingressi non validi e più di 160 reggimenti.
@@ -12,8 +12,8 @@
   - **Correzioni dopo la revisione:** blocchi per ruolo invece che per reggimento (un esercito a pezzi batteva il doppio dei suoi uomini), campione con lo stesso fattore sui due lati, arcieri di leva più deboli degli arcieri, passi per #339 provati sulla sessione vera.
   - **Controllo a mutazioni locale (non in CI):** 36 mutanti scelti a mano prima della revisione, tutti uccisi, e 25 sul codice finale: 24 uccisi (due solo dopo un test in più). Quello che resta inverte l'ordine degli eserciti dentro un ruolo: un altro ordine fisso, ugualmente valido.
   - **Con le branch vicine:** la regressione passa anche sui sorgenti di `feature/light-troops` (`d35c52f9`) e `feature/campal-artillery` (`b6c2686a`), esportati a parte.
-  - **CI della PR da verificare.**
-- **Non verificato:** Node 22 (quello della CI) e il tempo reale in CI (stima 45–75 s; qui 42 s limitato a 4 processori logici, 48 s a 2); la battaglia nella pagina e in un Worker (#339); esito identico fra versioni diverse di Node o browser.
+  - **CI della PR #370 (`dfc332f2`, Node 22):** 9 controlli verdi su 9; lo step dell'adattatore dura 33 s. La suite completa `settlement-qa` gira solo verso `main`, quindi non ancora.
+- **Non verificato:** la battaglia nella pagina e in un Worker (#339); esito identico fra versioni diverse di Node o browser.
 
 ### 2026-12-23 — CAMPAIGN-04: avversario scriptato P2-d (`feature/campaign-opponent`, #337, NON MERGE, impilata su PR #361)
 

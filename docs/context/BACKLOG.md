@@ -8,7 +8,7 @@ Branch `feature/campaign-campal`, **impilata su PR #366, NON MERGE**. Specifica:
 - [x] Superstiti e morale tornano sulla mappa, con l'hook e con rinvio + `applyBattle`; lo sconfitto ha uomini da ritirare.
 - [x] Un esercito ridotto a tanti reggimenti minimi non ci guadagna: in campo gli uomini si dividono in blocchi per ruolo.
 - [x] Ospite senza pagina identico al tick del gioco, controllato uomo per uomo (`qa/campaign-campal-regression.cjs`).
-- [ ] Merge di PR #345, #361 e #366, poi PR di questa branch.
+- [ ] Merge di PR #345, #361 e #366, poi della PR #370 di questa branch.
 - [ ] **APERTO (product owner):** forza della cavalleria e degli arcieri in CAMPAL, terreno, pareggio al calare della notte, vantaggio di chi tiene la regione (vedi `D-CAMPAIGN-CAMPAL-261223`).
 - [ ] **COMBAT:** l'effetto di una carica non dipende da quanti cavalieri caricano: né il panico delle leve (`BREAK.PANIC_*`) né il morale tolto dall'urto (`CHARGE.HIT`, `CAV_SHOCK` in `formation-core.js`). Un cavaliere solo batte 80 leve, 20 uomini d'arme e quasi sempre 30 fanti; 2 o 3 cavalieri possono perdere contro uno solo.
 - [ ] **COMBAT:** 45 arcieri battono 45 fanti 20 volte su 20 in campo aperto; 60 fanti contro 40 arcieri sono alla pari.

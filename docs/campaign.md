@@ -23,7 +23,7 @@ Fuori da #334, con i seam già pronti (vedi [Seam](#seam-per-335340)):
 | #335 | **Fatto su `feature/campaign-battles` (PR #345, non in main):** risoluzione automatica delle battaglie (`resolveBattle`) e applicazione degli esiti: perdite, morale, ritirata |
 | #336 | **Fatto su `feature/campaign-siege` (PR #361, impilata su PR #345, non in main):** assedio astratto, resa per fame, assalto, soccorso, conquista volontaria (occupa o saccheggia). Il saccheggio emette `raid-resolved`; la **razzia prima della breccia** (MARCH V0 `raiding`) è rinviata |
 | #337 | **Fatto su `feature/campaign-opponent` (PR #366, impilata su PR #361, non in main):** avversario scriptato minimo, funzione pura `opponentTurn(s, factionId)` in `march/campaign-opponent.js` |
-| #338 | **Fatto su `feature/campaign-campal` (impilata su PR #366, non in main):** adattatore CAMPAL, la battaglia a reggimenti reale senza pagina, in `march/campaign-campal.js` |
+| #338 | **Fatto su `feature/campaign-campal` (PR #370, impilata su PR #366, non in main):** adattatore CAMPAL, la battaglia a reggimenti reale senza pagina, in `march/campaign-campal.js` |
 | #339 | Vista della campagna (evoluzione di `march/ui.js`) e ponte con l'insediamento |
 | #340 | Aggancio al salvataggio dell'insediamento (bloccata da #304) |
 
@@ -527,7 +527,7 @@ Misurato il 23/12/2026 su un portatile a 10 core (12 processori logici) con Node
 - **Su terreno neutro l'ovest è avvantaggiato:** con un'oste per lato vince 109 volte su 150 (semi 1…150). La causa non è stata isolata: scambiando l'ordine dei due lati nelle regole di combattimento le vittorie sono 96 su 150, una differenza che può essere caso. La parità del seme mette a ovest ora una fazione ora l'altra: la fazione con il `factionId` minore vince 82 volte su 150. Il vantaggio è pareggiato in media, non tolto da ogni battaglia.
 - Il passo conta poco: in 28 battaglie decise il vincitore è lo stesso a 0,1 e a 1/60 di secondo. Le battaglie in equilibrio possono invece finire in modo diverso.
 - L'esito è identico a ogni ripetizione sulla stessa macchina; **non è verificato** fra versioni diverse di Node o browser, perché il motore di formazione usa seni, coseni e radici in virgola mobile. Conta per un server autorevole (WORLD-08).
-- Provato in Node 26 su Windows. Mai provato in Node 22 (quello della CI), nella pagina o in un Worker (#339).
+- Provato in Node 26 su Windows e, nella CI della PR #370, in Node 22 su Linux: passano le stesse prove. Mai provato nella pagina o in un Worker (#339).
 
 ## Assedio di campagna (P2-c, #336)
 
