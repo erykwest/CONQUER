@@ -1,4 +1,9 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri (`fix/tower-top-openings`)
+
+- Le torri in pietra hanno feritoie e finestre anche all'ultimo piano, rimasto cieco da quando la griglia dei piani (#299) ne ha aggiunto uno. Vale per tutte le forme e per le L1. Ogni torre guadagna i posti da arciere di quel piano.
+- Una feritoia non si disegna più sopra la porta del camminamento, e i drappi del mastio non coprono più la finestra sotto. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-23 — CI-REDS · I due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
 
 - `qa/tile-worker-browser.mjs` mette in pausa dopo che `start()` ha avviato la battaglia da sola: prima, su un runner lento, la pausa veniva annullata e il test falliva a caso.
