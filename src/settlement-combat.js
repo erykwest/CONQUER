@@ -11,6 +11,12 @@
   const selectedIds=new Set();
   let transitionFrame=0,recallStartedAt=0,alertState='clear';
   const residentMotion=new Map(),residentLastPosition=new Map();
+  // A resident with no way to his hall or armory waits before trying again: without it every frame
+  // re-ran the whole search for every such resident (a frozen page with 165 people, ASSEDIO 22/12/2026).
+  // Kept per household and mode: the family walks from the same door, so one failed search answers
+  // for all of them; the household's chosen hall or armory is reused by the next member (one family,
+  // one shelter), so the whole search runs once per house instead of once per person.
+  const residentRouteFailedAt=new Map(),householdDestination=new Map(),ROUTE_RETRY_MS=10000,ROUTE_RETRY_MAX_MS=60000,HOUSEHOLD_DEST_MS=15000;
   let transitLastFrame=0,alarmRing=null;
   let combat=null;
   // MATCH-REPLAY (src/match-replay.js): the replay viewer's point of view ({side:0 defender | 1 attacker,
@@ -216,6 +222,16 @@
       if(routeAllowed(route)&&peasantSegmentClear(start,route[1],house.id)&&
          peasantSegmentClear(route.at(-2),target,house.id))return route;
     }
+    // Walls and closed gates between the two (the combat area map, cached on the circuit): no walk
+    // exists, and the grid A* would spend up to a second proving it. Evacuees outside a castle
+    // shut by the siege froze the page retrying this (ASSEDIO 22/12/2026).
+    if(!sameAreaLoose(start,target))return[start];
+    // Into (or out of) a castle sector: by checkpoints, the gates between the sectors.
+    const chained=checkpointRoute(start,target,house);
+    if(chained){
+      if(chained.length>1){if(civilianRouteCache.size>600)civilianRouteCache.clear();civilianRouteCache.set(key,chained)}
+      return chained;
+    }
     // Both the existing road graph and the fallback grid A* must honor White:
     // a mathematically short route outside authorized territory is invalid.
     const road=roadNetworkPath(start,target,house.id);
@@ -226,6 +242,85 @@
       return route;
     }
     return[start]; // Unreachable: do not teleport or cross forbidden ground.
+  }
+  // ---------- civilian checkpoints (ASSEDIO 23/12/2026, proposal of the PO) ----------
+  // A walk from a house into a castle sector is cut at the gates between the sectors: house → outer
+  // mouth of the first gate (the household's own leg, usually by road) → straight through the gate →
+  // mouth of the next gate → … → the room's door. The legs between gates and from the last gate to a
+  // door are the same for every household: each is searched once and shared (a failure too), until
+  // the circuit changes. Before, every household ran its own long grid search house → hall (up to
+  // 1-2 s each when it failed), and the evacuation stalled the game for minutes.
+  const checkpointLegs=new Map();let checkpointSig=null;
+  const CHECKPOINT_ID='checkpoint',CHECKPOINT_OUT=.8;
+  const roundKey=p=>Math.round(p.x*2)+','+Math.round(p.y*2);
+  function walkLeg(a,b,id){
+    if(dist(a,b)<.07)return[a,b];
+    if(peasantSegmentClear(a,b,id)&&routeAllowed([a,b]))return[a,b];
+    // A search may stop at the grid cell next to the checkpoint: close the last step to it exactly.
+    const reach=path=>{
+      if(!(path?.length>1)||!routeAllowed(path))return null;
+      const end=path.at(-1),gap=dist(end,b);
+      if(gap<=.08)return path;
+      return gap<=.6&&peasantSegmentClear(end,b,id)?[...path,b]:null;
+    };
+    const road=reach(roadNetworkPath(a,b,id));
+    if(road)return road;
+    return reach(findPeasantPath(a,b,id,12,p=>areaState(p).allowed));
+  }
+  function sharedLeg(a,b,key,id=CHECKPOINT_ID){
+    areaMap();
+    if(areaCache.sig!==checkpointSig){checkpointLegs.clear();checkpointSig=areaCache.sig}
+    if(checkpointLegs.has(key))return checkpointLegs.get(key);
+    const leg=walkLeg(a,b,id);
+    if(checkpointLegs.size>800)checkpointLegs.clear();
+    checkpointLegs.set(key,leg);
+    return leg;
+  }
+  // The gate's two mouths, each with the point a step out in front of it and the sector there.
+  function gateSides(gate,d){
+    const info=gatePassageInfo(gate);if(!info)return null;
+    return[info.sideA,info.sideB].map(m=>{
+      const dx=m.x-info.center.x,dy=m.y-info.center.y,L=Math.hypot(dx,dy)||1;
+      const out={x:m.x+dx/L*CHECKPOINT_OUT,y:m.y+dy/L*CHECKPOINT_OUT};
+      return{mouth:{x:m.x,y:m.y},out,sector:d.sectorAt(out)||null};
+    });
+  }
+  // null: not a walk between castle sectors (the ordinary search decides); [start]: no walk (a gate
+  // on the way is shut, or a leg has no way); otherwise the chained route.
+  function checkpointRoute(start,target,house){
+    const d=circleData();if(!d)return null;
+    const to=d.sectorAt(target)||null,from=d.sectorAt(start)||null;
+    if(!to||from===to)return null;                     // only towards a sector (a door outside: as before)
+    const prev=new Map([[from,null]]),queue=[from];
+    while(queue.length){
+      const here=queue.shift();if(here===to)break;
+      for(const p of d.portals){
+        const next=p.from===here?p.to:p.to===here?p.from:undefined;
+        if(next===undefined||prev.has(next))continue;
+        const gate=gateById(p.id);if(!gate||!gateOpen(gate))continue;
+        prev.set(next,{gate,from:here});queue.push(next);
+      }
+    }
+    if(!prev.has(to))return[start];
+    const hops=[];for(let at=to;prev.get(at);at=prev.get(at).from)hops.unshift(prev.get(at));
+    const path=[start];let cursor=start,last=null;
+    for(const hop of hops){
+      const sides=gateSides(hop.gate,d);if(!sides)return null;
+      let entry=sides.find(sd=>sd.sector===hop.from)||null;
+      if(!entry)entry=sides.slice().sort((a,b)=>dist(a.out,cursor)-dist(b.out,cursor))[0];
+      const exit=sides.find(sd=>sd!==entry);
+      const leg=last?sharedLeg(cursor,entry.out,'g:'+last+'>'+hop.gate.id+':'+roundKey(entry.out))
+        :sharedLeg(cursor,entry.out,'h:'+house.id+':'+roundKey(cursor)+'>'+hop.gate.id,house.id);
+      // The household's own leg found no way to the first gate within its search box (fences in a
+      // dense village): the ordinary search, whose box spans the whole walk, decides instead.
+      if(!leg)return last?[start]:null;
+      path.push(...leg.slice(1),entry.mouth,exit.mouth,exit.out);
+      cursor=exit.out;last=hop.gate.id;
+    }
+    const tail=sharedLeg(cursor,target,'t:'+last+'>'+roundKey(target));
+    if(!tail)return[start];
+    path.push(...tail.slice(1));
+    return path;
   }
   function recallDestination(house,resident,origin){
     const zones=closestSafe(origin);
@@ -267,10 +362,18 @@
   }
   function buildingDestination(house,resident,origin,buildings){
     let best=null;
+    const memoKey=house.id+'|'+buildings.map(b=>b.id).join(','),memo=householdDestination.get(memoKey),now=performance.now();
+    if(memo&&now-memo.at<HOUSEHOLD_DEST_MS&&buildings.some(b=>b.id===memo.structureId)){
+      const path=findCivilianRoute(origin,memo.target,house);
+      if(path&&path.length>=2&&dist(path.at(-1),memo.target)<=.08)return{target:memo.target,path,length:pathLength(path),structureId:memo.structureId};
+    }
     for(const building of buildings.slice().sort((a,b)=>{
       const centerA=structureCenter(a),centerB=structureCenter(b);
       return dist(origin,centerA)-dist(origin,centerB);
     })){
+      // Nearest first: a building whose door cannot be closer than the best walk found is skipped
+      // (a walk is never shorter than the straight line; 3 U covers the widest footprint).
+      if(best&&dist(origin,structureCenter(building))-3>best.length)break;
       const entries=castleAccessCandidates(building,origin,resident);
       for(const target of entries){
         if(pointBlockedForPeasant(target,house.id)||!areaState(target).allowed)continue;
@@ -281,6 +384,7 @@
           best={target,path,length,structureId:building.id};
       }
     }
+    if(best){if(householdDestination.size>400)householdDestination.clear();householdDestination.set(memoKey,{target:best.target,structureId:best.structureId,at:now})}
     return best;
   }
   // Red alarm: the nearest Common Hall that still has room (the Mastio's or any other: towers, built
@@ -384,6 +488,36 @@
     return !!(motion?.mode==='recruit'&&motion.structureId&&now>=motion.startedAt+motion.duration
       &&(window.ConquerSiege?.armories?.()||[]).some(a=>a.id===motion.structureId));
   }
+  // MUSTER (DEV scenario ASSEDIO, 21/12/2026): the recruits who have reached an armory take its
+  // arms and join the garrison as levy units (L1 spear, L2 bow), placed at the armory door. The
+  // regular alarm only gathers them at the armory: only a caller that wants the muster (the siege
+  // scenario) calls this. Enlisted residents (combat.enlisted) are no longer drawn as villagers.
+  let enlistedCache=null,enlistedSource=null;
+  function enlistedIds(){
+    const list=combat?.enlisted;
+    if(list!==enlistedSource||enlistedCache?.size!==(list?.length||0)){enlistedSource=list;enlistedCache=new Set(list||[])}
+    return enlistedCache;
+  }
+  function musterRecruits(houses=State.structures.filter(s=>s.type==='house')){
+    if(!combat||typeof houseResidents!=='function')return[];
+    const enlisted=combat.enlisted||(combat.enlisted=[]),known=enlistedIds(),out=[];
+    for(const house of houses)for(const resident of houseResidents(house)){
+      if(known.has(resident.id)||!recruitedResident(resident.id))continue;
+      const role=combatRole(house,resident);
+      if(role!=='levySpear'&&role!=='levyArcher')continue;
+      const motion=residentMotion.get(resident.id),at=motion?.target||motion?.path?.at(-1);
+      if(!at)continue;
+      const kind=role==='levySpear'?'infantry':'archer',lookId=role+'-'+resident.id;
+      const u={id:'levy-'+resident.id,kind,combatKind:kind,troopRole:role,lookId,residentId:resident.id,homeId:house.id,
+        x:at.x,y:at.y,target:null};
+      const look=window.ConquerCombatAppearance?.levyLook?.(role,lookId);
+      if(look){u.wardrobeColors=look.colors;u.wardrobeOutfit=look.outfit}
+      window.ConquerCombatRules?.ensure?.(u,kind);
+      combat.units.push(u);enlisted.push(resident.id);out.push(u);
+    }
+    if(out.length){visibilityDirty=true;changed()}
+    return out;
+  }
   function motionPosition(motion,now){
     if(!motion.path||motion.path.length<2)return motion.start;
     // Up the Mastio's outer stair after the walk (settlement-keep-entrance.js): z rises.
@@ -428,7 +562,7 @@
       transitionFrame=requestAnimationFrame(animateCivilianPaths);
   }
   function clearCivilianMotions(){
-    residentMotion.clear();residentLastPosition.clear();civilianRouteCache.clear();
+    residentMotion.clear();residentLastPosition.clear();residentRouteFailedAt.clear();householdDestination.clear();civilianRouteCache.clear();checkpointLegs.clear();
     if(transitionFrame)cancelAnimationFrame(transitionFrame);
     transitionFrame=0;
   }
@@ -453,6 +587,7 @@
   }
   function civilPositionLive(p,house,resident){
     if(!activeWell())return p;
+    if(enlistedIds().has(resident.id))return null;   // under arms: drawn as his levy unit
     const desired=civilianLegalPosition(p,house);
     const id=resident.id,now=performance.now(),alarm=heardAlarm(house,now);
     // Age takes precedence over sex: boys are children, never conscripted. Only L1/L2 men are the
@@ -472,6 +607,9 @@
       const home=typeof houseDoorInfo==='function'?houseDoorInfo(house)?.outside:null;
       const origin=prior?motionPosition(prior,now):residentLastPosition.get(id)||desired||home;
       if(!origin)return desired;
+      // A household that keeps failing waits longer each time (10, 20, 40, then 60 s).
+      const failed=residentRouteFailedAt.get(house.id+'|'+mode);
+      if(failed&&now-failed.at<Math.min(ROUTE_RETRY_MAX_MS,ROUTE_RETRY_MS*2**(failed.n-1)))return desired;
       let result=null;
       if(mode==='green'){
         const target=recallDestination(house,resident,origin);
@@ -483,10 +621,11 @@
         result={target,path:findCivilianRoute(origin,target,house)};
       }
       if(!result?.target||!result.path?.length){
-        residentMotion.delete(id);
+        residentMotion.delete(id);residentRouteFailedAt.set(house.id+'|'+mode,{at:now,n:Math.min(8,(failed?.n||0)+1)});
         // No available/accessible hall or armory: do not teleport.
         return desired;
       }
+      if(failed)residentRouteFailedAt.delete(house.id+'|'+mode);
       const length=pathLength(result.path);
       const walkMs=result.path.length<2?0:Math.max(450,length*550*(window.ConquerCrossings?.routeMultiplier(result.path)||1));
       // Recalled into a Mastio with a raised entrance: the walk ends at the stair foot, then up.
@@ -776,6 +915,8 @@
       peasantSegmentClear({x:a.x+ox,y:a.y+oy},{x:b.x+ox,y:b.y+oy},id,parts));
   }
   function infantryRoute(start,goal,id,kind='knight'){
+    // Walls or a closed gate between them: no route (each failed grid search costs up to a second).
+    if(apartByCircuit(start,goal))return null;
     const parts=typeof peasantObstacleSnapshot==='function'?peasantObstacleSnapshot():null;
     if(safeMilitarySegment(start,goal,id,kind,parts))return [start,goal];
     const roads=roadNetworkPath(start,goal,id);
@@ -1423,6 +1564,9 @@
     const blocker=blockingFoot(u,x,y);
     if(!blocker){u.x=x;u.y=y;indexFoot(u);return true}
     if((blocker.faction||'realm')!==(u.faction||'realm'))return false;
+    // Men falling back press through a gate together (a crowd, not a file): one falling back does
+    // not stop for a friend (nor for one already arrived and standing past the gate). A file of 77 men passed the inner gate at 0.4 a second (ASSEDIO 22/12/2026).
+    if(u.retreatTo){u.x=x;u.y=y;indexFoot(u);return true}
     const dx=x-u.x,dy=y-u.y;
     const cross=dx*(blocker.y-u.y)-dy*(blocker.x-u.x);
     const side=cross===0?(u.id<blocker.id?1:-1):Math.sign(cross);
@@ -1685,8 +1829,22 @@
     // Beyond the four posts the others wait in a loose rank behind the ram.
     const k=i-ramPosts(storm).length,a=storm.heading+Math.PI/2;
     const spot=crew[i].post||{x:storm.foot.x+Math.cos(a)*((k%3)-1)*.55,y:storm.foot.y+Math.sin(a)*((k%3)-1)*.55};
-    if(Math.hypot(spot.x-e.x,spot.y-e.y)>.25&&!e.legs?.length)e.legs=[groundLeg(e,spot,e)];
+    const far=Math.hypot(spot.x-e.x,spot.y-e.y);
+    if(far<=.25||e.legs?.length)return;
+    // Close by, straight to the post (the posts stand in the wall's clearance band, where the grid
+    // router never reaches). Farther off: one search per frame budget, and a failed search waits
+    // RAM_RETRY_MS: a crew of ten re-planning a failed route every think froze the page (ASSEDIO 22/12/2026).
+    if(far<2.5){e.legs=[{kind:'ground',points:[{x:e.x,y:e.y,z:0},{x:spot.x,y:spot.y,z:0}]}];return}
+    if(seekBudget<=0){e.nextThink=0;return}
+    seekBudget--;
+    // On the wrong side of the shut gate (inside, after a breach elsewhere): not crew any more.
+    if(storm.foot&&apartByCircuit(e,storm.foot)){e.assault=null;e.legs=null;return}
+    // Route to the ram's foot (open ground in front of the gate), then step in to the post.
+    const foot=storm.foot||spot,leg=groundLeg(e,foot,e),last=leg.points.at(-1);
+    if(leg.points.length>=2&&last&&Math.hypot(last.x-foot.x,last.y-foot.y)<.6){leg.points.push({x:spot.x,y:spot.y,z:0});e.legs=[leg]}
+    else e.nextThink=performance.now()+RAM_RETRY_MS;
   }
+  const RAM_RETRY_MS=4000;
   // Swing the rams that are manned; a blow lands at 72% of each swing.
   function ramStep(dt){
     for(const e of combat.enemy){e.underRoof=false;e.atRam=false}
@@ -1999,6 +2157,13 @@
     return -1;
   }
   const sameArea=(a,b)=>{const ca=areaOf(a);return ca>=0&&ca===areaOf(b)};
+  // Different only when both points have a known, different area (unknown: let the search decide).
+  // Both points on open ground (their own cell, no search around) and in different areas.
+  function apartByCircuit(a,b){
+    const comp=areaMap(),at=p=>{const x=Math.floor(p.x/AREA_RES),y=Math.floor(p.y/AREA_RES);return x<0||y<0||x>=AREA_N||y>=AREA_N?-1:comp[y*AREA_N+x]};
+    const ca=at(a),cb=at(b);return ca>=0&&cb>=0&&ca!==cb;
+  }
+  const sameAreaLoose=(a,b)=>{const ca=areaOf(a),cb=areaOf(b);return ca<0||cb<0||ca===cb};
   // At most a few route searches per tick across all the men who seek.
   let seekBudget=0;
   // Same area but no grid route: the way runs through a gate passage, too narrow for the grid
@@ -2213,8 +2378,8 @@
     if(Math.hypot(wait.x-e.x,wait.y-e.y)<1.2||seekBudget<=0)return;
     seekBudget--;const leg=groundLeg(e,wait,e);if(leg.points.length>=2){e.legs=[leg];e.campaignLegs=false}
   }
-  // Defenders: fall back to the next sector inwards when theirs falls or is overrun (two
-  // hostiles for each defender); open the inner gate to pass and close it behind the last one.
+  // Defenders: fall back to the next sector inwards when theirs falls or is overrun (as many
+  // hostiles as defenders, or a few once it is broken open); open the inner gate to pass and close it behind the last one.
   // A man falling back does not stop to fight.
   function defenceSector(d,u){
     if(!unitWall(u))return d.sectorAt(u);
@@ -2228,14 +2393,29 @@
     }
     return sectors.filter(Boolean).sort((a,b)=>a.depth-b.depth)[0]?.id||null;
   }
+  const RETREAT_RATIO=1,RETREAT_MIN_FOES=3,RETREAT_CLEAR_U=3.5;
+  function clearGateMouth(u,gate){
+    const info=gatePassageInfo(gate,u),dx=u.x-gate.x,dy=u.y-gate.y,L=Math.hypot(dx,dy)||1;
+    for(const k of [3,2.2,1.5]){
+      const side=(([...String(u.id)].reduce((a,c)=>a+c.charCodeAt(0),0)%5)-2)*.5*(info?1:0);
+      const to={x:u.x+dx/L*k+(info?.vx||0)*side,y:u.y+dy/L*k+(info?.vy||0)*side};
+      if(typeof pointBlockedForPeasant==='function'&&pointBlockedForPeasant(to,u.id))continue;
+      if(!safeMilitarySegment(u,to,u.id,u.kind||'infantry'))continue;
+      u.legs=[{kind:'ground',points:[{x:u.x,y:u.y,z:0},{x:to.x,y:to.y,z:0}]}];return true;
+    }
+    return false;
+  }
   function fallbackThink(u,now,d){
     if(u.retreatTo){
       if(u.legs?.length)return true;
       const here=defenceSector(d,u);
       if(!unitWall(u)&&here===u.retreatTo){
         const gate=gateById(u.retreatGate),old=u.retreatFrom;u.retreatTo=u.retreatGate=u.retreatFrom=null;
+        // Arrived in the gate's mouth (his last leg found no way on): a few steps further in, out
+        // of the way of the men still coming (t8: 18 men stuck behind those standing at the sill).
+        if(gate&&Math.hypot(u.x-gate.x,u.y-gate.y)<RETREAT_CLEAR_U)clearGateMouth(u,gate);
         // The last one through shuts the gate (unless it is broken in).
-        const behind=combat.units.some(o=>livingUnit(o)&&o!==u&&(o.retreatGate===gate?.id||defenceSector(d,o)===old));
+        const behind=combat.units.some(o=>livingUnit(o)&&o!==u&&!o.routing&&o.retreatGate===gate?.id);   // only men actually falling back (a straggler left on the outer wall kept it open for ever)
         if(gate&&!behind&&!window.ConquerSiege?.gateBreached?.(gate)){window.ConquerSiege?.setGateClosed?.(gate.id,true);window.ConquerCircle?.invalidate?.('gate closed behind the retreat')}
         return false;
       }
@@ -2249,7 +2429,9 @@
       if(now<(u.retreatRetryAt||0))return true;
       if(gate&&seekBudget>0){
         seekBudget--;
-        const goal=sectorById(d,u.retreatTo)?.anchors?.[2]||null;
+        // Each to one of the refuge's anchors (from his id): the crowd spreads out past the gate.
+        const anchors=sectorById(d,u.retreatTo)?.anchors||[];
+        const goal=anchors.length?anchors[[...String(u.id)].reduce((a,ch)=>a+ch.charCodeAt(0),0)%anchors.length]:null;
         if(unitWall(u)){
           // Reach the ground on this side before crossing the refuge gate.
           const info=gatePassageInfo(gate,u),down=planLegs(u,{ground:info.near},{down:'stairs'});
@@ -2268,18 +2450,53 @@
     if(now<(u.holdUntil||0))return false;                               // a failed fall back: hold for a while
     const here=defenceSector(d,u);if(!here)return false;
     const sector=sectorById(d,here);if(!sector||sector.mastio&&!sector.adjacentIds?.length)return false;
-    const hostiles=combat.enemy.filter(e=>livingUnit(e)&&!e.neutral&&d.sectorAt(e)===here).length;
-    const friends=combat.units.filter(o=>livingUnit(o)&&!o.routing&&d.sectorAt(o)===here).length;
-    if(!FALLEN.has(sector.state)&&!(hostiles>=3&&hostiles>=friends*2))return false;
+    // The whole sector counts: men on its walls and on its ground, the enemy's too (the circle's
+    // control tally). Fall back at parity, or at RETREAT_MIN_FOES inside once the sector is open to
+    // the outside (a gate broken in, a breach): at two to one the garrison fought on in the outer
+    // bailey until it was wiped out (ASSEDIO 22/12/2026).
+    const c=sector.control;
+    const hostiles=c?c.groundEnemies+c.wallEnemies:combat.enemy.filter(e=>livingUnit(e)&&!e.neutral&&d.sectorAt(e)===here).length;
+    const friends=c?c.groundDefenders+c.wallDefenders:combat.units.filter(o=>livingUnit(o)&&!o.routing&&d.sectorAt(o)===here).length;
+    const open=!!sector.breached||d.portals.some(p=>(p.from===here||p.to===here)&&
+      (sectorById(d,p.from===here?p.to:p.from)?.depth||0)<sector.depth&&window.ConquerSiege?.gateBreached?.(gateById(p.id)));
+    if(!FALLEN.has(sector.state)&&!(hostiles>=RETREAT_MIN_FOES&&(hostiles>=friends*RETREAT_RATIO||open)))return false;
     // Deeper sector next door: through an open gate, or one the defenders open themselves.
     const inner=d.portals.filter(p=>p.from===here||p.to===here).map(p=>({p,next:p.from===here?p.to:p.from}))
       .map(o=>({...o,sector:sectorById(d,o.next)})).filter(o=>o.sector&&o.sector.depth>sector.depth&&!FALLEN.has(o.sector.state))
       .sort((a,b)=>b.sector.depth-a.sector.depth)[0];
     if(!inner)return false;                                             // last stand
     const gate=gateById(inner.p.id);if(!gate)return false;
-    if(window.ConquerSiege?.gateClosed?.(gate)){window.ConquerSiege?.setGateClosed?.(gate.id,false);window.ConquerCircle?.invalidate?.('gate opened for the retreat')}
+    if(window.ConquerSiege?.gateClosed?.(gate)){
+      // Never open it with the enemy at the door: the men still outside make their last stand.
+      if(hostileAtGate(gate))return false;
+      window.ConquerSiege?.setGateClosed?.(gate.id,false);window.ConquerCircle?.invalidate?.('gate opened for the retreat')}
+    (combat.retreatGates||(combat.retreatGates=new Set())).add(gate.id);
     u.retreatTo=inner.next;u.retreatGate=gate.id;u.retreatFrom=here;u.autoFoe=null;u.target=null;u.path=null;
     return true;
+  }
+  // A hostile at the gate's mouth (or in its passage), on either side.
+  function hostileAtGate(gate){
+    const info=typeof gatePassageInfo==='function'?gatePassageInfo(gate):null;if(!info)return false;
+    return combat.enemy.some(e=>livingUnit(e)&&!e.neutral&&!unitWall(e)&&
+      (Math.hypot(e.x-info.sideA.x,e.y-info.sideA.y)<RETREAT_DOOR_U||Math.hypot(e.x-info.sideB.x,e.y-info.sideB.y)<RETREAT_DOOR_U||Math.hypot(e.x-info.center.x,e.y-info.center.y)<RETREAT_DOOR_U));
+  }
+  // The gates opened for a fall back are watched every tick: shut once nobody is still falling
+  // back through them, or as soon as the enemy reaches the door with no friend about to pass
+  // (the stragglers then hold where they are). ASSEDIO 22/12/2026: the inner gate stayed open.
+  const RETREAT_DOOR_U=2.5,RETREAT_PASS_U=6;
+  function retreatGateWatch(){
+    const set=combat.retreatGates;if(!set?.size)return;
+    const S=window.ConquerSiege;
+    for(const id of [...set]){
+      const gate=gateById(id);
+      if(!gate||S?.gateClosed?.(gate)||S?.gateBreached?.(gate)){set.delete(id);continue}
+      const coming=combat.units.filter(o=>livingUnit(o)&&!o.routing&&o.retreatGate===id);
+      const passing=coming.some(o=>Math.hypot(o.x-gate.x,o.y-gate.y)<RETREAT_PASS_U);
+      if(coming.length&&(passing||!hostileAtGate(gate)))continue;
+      S?.setGateClosed?.(id,true);set.delete(id);
+      for(const o of coming){o.retreatTo=o.retreatGate=o.retreatFrom=null;o.legs=null;o.holdUntil=performance.now()+20000}
+      window.ConquerCircle?.invalidate?.('gate closed behind the retreat');
+    }
   }
   function tick(dt){
     if(!combat||!activeWell()||!Number.isFinite(dt)||dt<=0)return;
@@ -2290,9 +2507,12 @@
     window.ConquerOutlaws?.tick(dt);
     // The threat generator decides, once a game day, what appears next.
     window.ConquerThreats?.tick(dt);
+    // A DEV scenario director (src/dev-siege-scenario.js) runs its phases on game time.
+    window.ConquerSiegeScenario?.tick?.(dt);
     window.ConquerCamp?.synchronize();
     const thinkAt=performance.now();seekBudget=window.__conquerSeekOff?0:3;   // QA switch: compare with no seeking
     if(combat.enemy.length&&!window.__conquerSeekOff){const foes=hostileFoes();if(foes.length)for(const u of combat.units)defenderThink(u,thinkAt,foes)}
+    if(combat.enemy.length)retreatGateWatch();
     window.ConquerSoldiers?.frame(dt);
     updatePatrols(performance.now());
     let moved=prepareFootMovement(dt);
@@ -2343,7 +2563,7 @@
       if(!livingUnit(e)||e.routing)continue;
       if(e.assault)assaultThink(e,nowMs);
       else if(e.torch)torchThink(e,nowMs);
-      else if(!e.digging&&e.kind!=='wolf'&&!e.neutral){const d=circleData();if(d)campaignThink(e,nowMs,d);else raidThink(e,nowMs)}
+      else if(!e.digging&&!e.scripted&&e.kind!=='wolf'&&!e.neutral){const d=circleData();if(d)campaignThink(e,nowMs,d);else raidThink(e,nowMs)}
       if(e.legs?.length&&stepLegs(e,dt,e.kind==='knight'||e.combatKind==='knight'?1.5:.8))moved=true;
     }
     ramStep(dt);
@@ -2675,7 +2895,9 @@
       return{N,STEP,heights,forests,deep,sightU:FOREST_SIGHT_U,sight:combatForestSight(),
         observers:sources.map(s=>({x:s.x,y:s.y,h:s.h,r:s.r,forest:forestAt(s)})),cpuVisible:visible.slice(),cpuMs:window.__conquerPerf?.combatFogMs};
     },get unitStore(){return unitStore},_spottedForTest:spotted,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
-    dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,inKeep:()=>combat?.inKeep||[],
+    dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,
+    // DEV/QA: the shared civilian checkpoint legs (keys of the failed ones).
+    checkpointStats:()=>({legs:checkpointLegs.size,failed:[...checkpointLegs].filter(([,v])=>!v).map(([k])=>k)}),inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],
     recruitKnight,assignCirclePatrol,addPatrol,removePatrol,withdrawPatrols,townRoundPoints,knightRecruitment:()=>{
       const cap=window.ConquerSiege?.capacity?.()||{},current=(combat?.units||[]).filter(u=>u.kind==='knight'&&!u.defeated).length;
@@ -2698,7 +2920,7 @@
     // A ground walk for AI that never uses walls (outlaws): same router as the assault AI.
     groundLegs:(u,goal)=>[groundLeg({x:u.x,y:u.y},goal,u)],
     recallCampUnit,clearCampSelection:clearCombatSelection,changedCamp:changed,
-    alarmMode,setAlarmMode,recruitedResident,leviedResident,combatRole,COMBAT_ROLE_BY_LEVEL,refreshLevy,heardAlarm,alarmRing:()=>alarmRing,
+    alarmMode,setAlarmMode,recruitedResident,musterRecruits,leviedResident,combatRole,COMBAT_ROLE_BY_LEVEL,refreshLevy,heardAlarm,alarmRing:()=>alarmRing,
     // Read-only summary for UI shells (UI v2 Difendi): no side effects.
     uiState:()=>{
       const allies=combat?.units.filter(u=>!u.defeated)||[],hostiles=combat?.enemy.filter(e=>!e.defeated&&!e.neutral)||[];
