@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "42775dba55dbe2f4883abecd56faba3e594063a196a9af4fbe7e1ba270ca5783",
+  "sourceDigest": "1c3cbe10018d2ec4b8e988d4e9b7929746f563eeb6c05573d79f57783968bd7b",
   "catalog": {
     "schemaVersion": 1,
     "categories": [
@@ -5811,7 +5811,7 @@
             "armor": 1,
             "aim": 3,
             "front": 1,
-            "range": 13,
+            "range": 10,
             "dmg": 1,
             "reload": 4.666666666666667,
             "armorPiercing": 1,
@@ -5958,9 +5958,10 @@
             "armor": 0,
             "aim": 2,
             "front": 1,
-            "range": 5,
-            "dmg": 1,
-            "reload": 3.3333333333333335
+            "range": 7,
+            "dmg": 2,
+            "reload": 3.3333333333333335,
+            "thrown": true
           }
         },
         "relations": [],
