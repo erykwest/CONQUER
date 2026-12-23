@@ -30,9 +30,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test campaign engine (P2-a/P2-b, #334-#335)
+      - name: Test campaign engine (P2-a/b/c, #334-#336)
         run: node qa/campaign-regression.cjs
       - name: Test battle resolution (P2-b, #335)
         run: node qa/campaign-battle-regression.cjs
+      - name: Test campaign sieges (P2-c, #336)
+        run: node qa/campaign-siege-regression.cjs
+      - name: End-to-end campaign game (P2-c, #336)
+        run: node qa/campaign-e2e-regression.cjs
       - name: MARCH skeleton unchanged
         run: node qa/march-regression.cjs

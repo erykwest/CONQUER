@@ -332,7 +332,7 @@ function generateNewMap(){
     name:null,wellId:null,founded:false,growthVersion:3,accessRoadVersion:0,
     growthStep:0,nextGrowthDay:null,roadPlan:null,baseRoadAngle:null
   };
-  peasantPathCache.clear();
+  peasantPathCache.clear();peasantPathStale.clear();
   peasantPathSignature='';
   fieldWorkAssignmentCache={key:null,map:new Map()};
 
