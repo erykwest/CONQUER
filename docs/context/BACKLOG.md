@@ -1,6 +1,6 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
 
-## 2026-12-23 — CIVIL-ROUTES · Percorsi dei civili
+## 2026-12-23 — CIVIL-ROUTES · Percorsi dei civili (PR #369)
 
 - [x] Istantanea degli ostacoli condivisa da ricerche a griglia e percorsi stradali dei civili.
 - [x] Memoria dei controlli dei tratti stradali sull'istantanea (equivalenza: 468 percorsi e 20.000 tratti, 0 differenze).

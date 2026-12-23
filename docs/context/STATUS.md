@@ -1,6 +1,6 @@
 # Livello 2 — Stato tecnico e prove
 
-### 2026-12-23 — CIVIL-ROUTES: percorsi dei civili più leggeri e ricalcolo distribuito (`perf/civil-routines`, NON MERGE)
+### 2026-12-23 — CIVIL-ROUTES: percorsi dei civili più leggeri e ricalcolo distribuito (`perf/civil-routines`, PR #369, NON MERGE)
 
 - **Problema** (emerso dall'ASSEDIO, `feature/new-siege-test`): ogni `invalidateNavigation(true)` (porta aperta o chiusa, crollo, breccia, cantiere finito) svuotava tutta la cache dei percorsi civili e i ~145 abitanti ricalcolavano le routine negli stessi disegni; ogni percorso costava ~15–40 ms perché `roadNetworkPath` controllava i suoi tratti senza istantanea degli ostacoli (schema MOVE-LAG-261116) e ogni ricerca a griglia ricostruiva l'istantanea di tutte le case. Fotogrammi da 1–3 s dopo ogni svuotamento, anche in partita normale (2 svuotamenti in 15 s nel villaggio TEST).
 - **Fatto (`settlement-population-navigation.js`, `settlement-population-routines.js`):**
