@@ -879,7 +879,9 @@
   // `parts` is a peasantObstacleSnapshot(): without it every sample scans all
   // structures and rebuilds each house footprint, which made a single move
   // order freeze the game for seconds on a built-up map (MOVE-LAG-261116).
-  function cliffClearForFootprint(p,kind,parts=null){
+  const militaryNav=fn=>typeof withMilitaryNav==='function'?withMilitaryNav(fn):fn();   // soldiers climb rubble
+  function cliffClearForFootprint(p,kind,parts=null){return militaryNav(()=>cliffClearForFootprintRaw(p,kind,parts))}
+  function cliffClearForFootprintRaw(p,kind,parts){
     return militaryOffsets(kind).every(([ox,oy])=>{
       const q={x:p.x+ox,y:p.y+oy};
       return !pointBlockedForPeasant(q,undefined,parts)&&(!terrainSegmentCrossesCliff(q,q)||!!window.ConquerCrossings?.segmentCanCrossCliff(q,q));
@@ -888,11 +890,13 @@
   // perf.sameSegmentOnce (FORMATION-MOVE): a single soldier's footprint is the one offset [0,0], the
   // segment already tested; testing it again gave the same answer at half the cost (about half of the
   // ~4000 peasantSegmentClear calls a second in a 1960-man CAMPAL melee).
-  function safeMilitarySegment(a,b,id,kind,parts=null){
+  function safeMilitarySegment(a,b,id,kind,parts=null){return militaryNav(()=>safeMilitarySegmentRaw(a,b,id,kind,parts))}
+  function safeMilitarySegmentRaw(a,b,id,kind,parts){
     return peasantSegmentClear(a,b,id,parts)&&militaryOffsets(kind).every(([ox,oy])=>(perf.sameSegmentOnce&&!ox&&!oy)||
       peasantSegmentClear({x:a.x+ox,y:a.y+oy},{x:b.x+ox,y:b.y+oy},id,parts));
   }
-  function infantryRoute(start,goal,id,kind='knight'){
+  function infantryRoute(start,goal,id,kind='knight'){return militaryNav(()=>infantryRouteRaw(start,goal,id,kind))}
+  function infantryRouteRaw(start,goal,id,kind){
     // Walls or a closed gate between them: no route (each failed grid search costs up to a second).
     if(apartByCircuit(start,goal))return null;
     const parts=typeof peasantObstacleSnapshot==='function'?peasantObstacleSnapshot():null;
@@ -940,7 +944,7 @@
     const key=(x,y)=>x+','+y,pos=(x,y)=>({x:x*step,y:y*step}),blocked=new Map();
     const unavailable=(x,y)=>{
       const k=key(x,y);if(blocked.has(k))return blocked.get(k);
-      const q=pos(x,y),value=x<minX||x>maxX||y<minY||y>maxY||!areaState(q).allowed||pointBlockedForPeasant(q,id);
+      const q=pos(x,y),value=x<minX||x>maxX||y<minY||y>maxY||!areaState(q).allowed||(typeof withMilitaryNav==='function'?withMilitaryNav(()=>pointBlockedForPeasant(q,id)):pointBlockedForPeasant(q,id));
       blocked.set(k,value);return value;
     };
     function nearestFree(p){
@@ -1659,13 +1663,15 @@
         if(leg.kind==='ground'&&!moveFoot(u,next.x,next.y))break;
         u.x=next.x;u.y=next.y;leg.i++;continue;
       }
-      const step=Math.min(d,budget);
+      // Over rubble a man on foot climbs at half pace (ConquerSiege.rubbleFactor).
+      const slow=leg.kind==='ground'?Math.max(.25,window.ConquerSiege?.rubbleFactor?.(u)??1):1;
+      const step=Math.min(d,budget*slow);
       const x=u.x+(next.x-u.x)*step/d,y=u.y+(next.y-u.y)*step/d;
       if(leg.kind==='ground'){
         const oldX=u.x,oldY=u.y;
         if(!moveFoot(u,x,y)){moved=moved||u.x!==oldX||u.y!==oldY;break}
       }else{u.x=x;u.y=y}
-      budget-=step;moved=true;
+      budget-=step/slow;moved=true;
       if(leg.kind==='wall'){
         u.z=next.z;const loc=WW().locate(u,.8);if(loc)u.wall={wallId:loc.wallId,t:loc.t};
       }else{u.z=0;u.wall=null}
@@ -2279,7 +2285,7 @@
         if(!reaches(toFront,front)){
           // Last resort: a single-file route (a man walking, not the formation's footprint),
           // e.g. a patrol pressed against a wall.
-          const single=typeof findPeasantPath==='function'?findPeasantPath(u,front,u.id,14):null;
+          const single=typeof findPeasantPath==='function'?militaryNav(()=>findPeasantPath(u,front,u.id,14)):null;
           if(!single||single.length<2)return null;
           toFront={kind:'ground',points:[{x:u.x,y:u.y,z:0},...single.slice(1).map(p=>({x:p.x,y:p.y,z:0}))]};
           if(!reaches(toFront,front))toFront.points.push({...front,z:0});
