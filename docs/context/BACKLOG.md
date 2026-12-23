@@ -2730,6 +2730,8 @@ Fonti precise: [ECONOMY](sources/ECONOMY-2026-10-12.md), [VISUAL/AUDIO](sources/
 ## Nota voice — meteo con effetti reali su cantieri e lavoratori
 
 > Requisito progettuale da sviluppare, **non implementazione confermata**.
+>
+> **Ambito deciso il 23/12/2026 (D-WEATHER-FX-261223):** sì a cantieri, movimento/logistica e combattimento/abitanti (priorità a quest'ultimo); no a previsioni ed economia stagionale.
 
 - **Meteo simulato:** condizioni meteorologiche variabili (sereno, pioggia, pioggia intensa, neve, gelo, vento forte) con durata e stagionalità, collegate al calendario già presente.
 - **Impatto prioritario sui cantieri:** il maltempo deve **rallentare l'avanzamento effettivo** delle costruzioni e prolungare i tempi di completamento, senza limitarsi a effetti grafici. Intensità e tipo di fenomeno determinano penalità differenti; eventi estremi possono sospendere temporaneamente specifici lavori all'aperto.

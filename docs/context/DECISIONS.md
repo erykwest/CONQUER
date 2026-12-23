@@ -1,5 +1,16 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-WEATHER-FX-261223 — Meteo con effetti di gioco: cantieri, movimento, combattimento e abitanti (23/12/2026)
+
+- **DECISO dal product owner (23/12/2026):** sulle cinque proposte di effetti reali del meteo: «1 si, 2 no, 3 si assolutamente, 4 no, 5 si soprattutto».
+  - **SÌ — Cantieri e lavoro all'aperto:** moltiplicatori meteo × tipo di lavoro (muratura, scavi, tetti/quota); i lavori al coperto non vengono toccati; il pannello del cantiere mostra causa e peso del rallentamento e la data di fine ricalcolata (nota vocale del backlog).
+  - **SÌ, assolutamente — Movimento e logistica:** fango sulle strade sterrate con la pioggia (le lastricate resistono), neve che rallenta di più i carri pesanti, barche in porto con temporale/vento forte, piccioni fermi con nebbia/temporale. Sono i modificatori di tratta lasciati aperti in D-CARGO-261221.
+  - **SÌ, soprattutto — Combattimento e abitanti:** la nebbia riduce visibilità e gittata e permette agguati, la pioggia riduce il tiro e il fuoco, il vento spinge gli incendi (S-17); freddo senza legna porta malattie e calo d'umore, feste rimandate con la pioggia, meno visitatori/arrivi in inverno.
+  - **NO:** previsioni del meteo nel calendario; effetti sull'economia stagionale (raccolti, siccità, pesca, mulini, consumo di legna).
+- **VINCOLO:** penalità moderate, nessun blocco totale oltre un giorno; il clima non deve rendere impossibile la progressione.
+- **NON DECISO:** tutti i valori; l'intensità del meteo (pioggia intensa, gelo); ordine di implementazione.
+- **CODICE:** nessuno.
+
 ## D-FORM-TRAITS-261222 — Vantaggi delle formazioni, tiro dalle prime due file, cavalieri più vicini (22/12/2026)
 
 - **DECISO dal product owner (22/12/2026):** «stringiamo un po le distanze tra i cavalieri inoltre darei dei vantaggi veri alle formazioni»: «quella a cuneo per la cavalleria per massimizzare l'impatto e lo scompaginamento della carica», «quella in linea per permettere di tirare a più arceri (inserendo il limite che sparano solo le prime 2 file)», «quella standard neutra ma riduce il logoramento del morale», «quella in colonna da un piccolo vantaggio al movimento». Alla proposta con i punti deboli: «proviamo».
