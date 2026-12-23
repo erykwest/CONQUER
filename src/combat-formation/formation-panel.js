@@ -15,10 +15,10 @@
     ['elusive','Elusiva: ripiegano se la mischia si avvicina',svg('<path d="M19 12H6M11 7l-5 5 5 5"/>')]
   ];
   const FORMS=[
-    ['line','Linea',svg(dots([[3,12],[7.5,12],[12,12],[16.5,12],[21,12]]))],
-    ['block','Blocco',svg(dots([[6,7],[12,7],[18,7],[6,12],[12,12],[18,12],[6,17],[12,17],[18,17]]))],
-    ['column','Colonna',svg(dots([[9,4],[15,4],[9,9.3],[15,9.3],[9,14.6],[15,14.6],[9,20],[15,20]]))],
-    ['wedge','Cuneo',svg(dots([[12,5],[8.5,10],[15.5,10],[5,15],[12,15],[19,15],[3,20],[21,20]]))],
+    ['line','Linea: tirano tutti gli arcieri (solo le prime due file tirano); si sfonda facilmente',svg(dots([[3,12],[7.5,12],[12,12],[16.5,12],[21,12]]))],
+    ['block','Blocco: il morale si logora meno',svg(dots([[6,7],[12,7],[18,7],[6,12],[12,12],[18,12],[6,17],[12,17],[18,17]]))],
+    ['column','Colonna: marcia più veloce; debole sui fianchi',svg(dots([[9,4],[15,4],[9,9.3],[15,9.3],[9,14.6],[15,14.6],[9,20],[15,20]]))],
+    ['wedge','Cuneo (cavalleria): carica più violenta e più profonda; debole sui fianchi',svg(dots([[12,5],[8.5,10],[15.5,10],[5,15],[12,15],[19,15],[3,20],[21,20]]))],
     ['square','Quadrato',svg(dots([[5,5],[12,5],[19,5],[5,12],[19,12],[5,19],[12,19],[19,19]]))],
     ['loose','Sciolta',svg(dots([[4,6],[13,4],[20,9],[8,12],[16,15],[5,19],[12,20],[20,20]]))]
   ];

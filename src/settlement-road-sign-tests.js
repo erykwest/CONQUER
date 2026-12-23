@@ -213,7 +213,7 @@
     for(let i=count-1;i>=0;i--){
       const distBehind=Math.max(0,(j.distance||0)-i*1.95);
       const p=pointAlong(j.path,distBehind),scr=w2s(p,.15);
-      const art=j.vehicle==='cart'?'cart':'wagon';
+      const art=['cart','porter','mule'].includes(j.vehicle)?'cart':'wagon';
       const good=j.good==='stone'?'stone':j.good==='wood'?'logs':
         j.good==='food'?'sack':j.good==='metal'?'crate':j.good==='equipment'?'crate':'barrel';
       const cargo=j.good?[good,good,good]:['crate'];

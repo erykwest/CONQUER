@@ -11,6 +11,36 @@
 
 Terzo pezzo del PRD #333: l'assedio astratto nel motore di campagna, fino alla vittoria. `march/campaign-engine.js` passa allo **stato v2**: `settlement.siege` (`blockade` → `surrendered` | `stormed`) e ordini `{type:'siege', settlementId}`, con `MIGRATIONS[1]` severa (rifiuta stati v1 che contengono già assedi, ordini non di marcia, l'override `surrenderHungerDays` o eventi v2) provata su 7 stati v1 autentici generati dal motore v1 prima delle modifiche (`qa/campaign-v1-states.cjs`). Nuovi comandi `besiege`, `assault`, `withdraw`, `conquer` (`occupy` | `sack`) nel dispatcher, query `besiegers`, `siegeFood`, `assaultInput`, fase **assedi** dopo le battaglie. Sotto blocco guarnigione e popolazione mangiano dal granaio (2 viveri per unità di popolazione più la razione dei soldati); senza cibo cresce la fame e cala il morale della guarnigione, e oltre `surrenderHungerDays` (5, configurabile 1…365) l'insediamento si arrende; granaio chiuso per tutti, `recruit`/`resupply`/`transferSettlement` rispondono `besieged`. L'assalto passa da `resolveBattle` con la guarnigione come difensore e le mura nella nuova chiave validata `fortificationPct` (città 200, capitale 300; assente = identità, campali invariate), insieme a `settlementId`; `retreat` è ignorato negli assalti; esiti esterni con `battle-outcome` e `settlementId`, accettati solo per l'assalto che la fase assedi ha proposto e l'hook ha rinviato (`siege.assaultSeed`, seme verificato). Assedio tolto quando non resta un assediante (ritirata, soccorso, fame, assalto: `operation-withdrawn`). Occupare stacca 20 uomini dall'esercito che comanda e chiama `transfer` (`fief-annexed`, poi `settlement-transferred`); saccheggiare prende il 50% delle scorte trasportabili (`raid-resolved`). Eventi emessi: i cinque nomi di march.md più `settlement-surrendered`; `RESERVED_EVENT_TYPES` vuoto. Sete rinviata (nessun dato sull'acqua) e resa per morale rinviata (nello stato astratto il morale della guarnigione deriva dai giorni di fame). Nuovi `qa/campaign-siege-regression.cjs` e `qa/campaign-e2e-regression.cjs` (la Valle giocata fino alla vittoria azzurra al giorno 60 senza UI, con ogni seme della suite, restore a metà assedio, eserciti invertiti e percorso esterno); due step nuovi in `campaign-regression.yml`. Cinque asserzioni adattate nei test esistenti (versione 2, `OVERRIDE_RANGE`, nomi riservati, stato corrotto «version 3», tipo di evento sconosciuto). Aggiornati `docs/campaign.md`, `docs/march.md`, `docs/CI.md`, DECISIONS (`D-CAMPAIGN-SIEGE-261222`, proposta tecnica, con note in D-CAMPAIGN-261215 e D-CAMPAIGN-BATTLE-261216), STATUS, BACKLOG (CAMPAIGN-03) e ROADMAP.
 
+### 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni (`feature/formation-bonuses`, PR 364)
+
+- D-FORM-TRAITS-261222: cuneo per l'urto, linea per il tiro, blocco per il morale, colonna per la marcia; tirano solo le prime due file; cavalieri più vicini.
+
+### 2026-12-22 — FATIGUE · Fatica per reggimento (`feature/regiment-fatigue`, MERGE PR #363)
+
+- **Fatica** (D-FATIGUE-261222): ogni reggimento ha un'energia che cala marciando, caricando e combattendo e risale da fermo. A 0 si ferma, non mette a segno colpi e in mischia perde morale. Le regole sono quelle di Coffee Battles, con un ritmo 3 volte più veloce.
+- **Gradini:** a metà energia il reggimento è stanco (più lento, carica e spinge meno, recupera meno morale); a un quarto è sfinito (ancora più lento, non carica più, −1 al combattimento). La cavalleria sfinita riprende fiato prima di ricaricare.
+### 2026-12-22 — CARGO-ART · I mezzi della scala disegnati (`feature/transport-art`, NON MERGE)
+
+Disegnati in 2D i mezzi di D-CARGO-261221 che si vedevano come sostituti: portatore con gerla o sacco (8 viste del popolano), mulo con bisacce e mulattiere (1–2 muli), carro merci a due buoi sotto il giogo, carro telato delle famiglie L2, viaggiatore L3 a cavallo. Nuove specie 2D `mule` e `ox`; `DRAWN_AS` vuoto. Carro a buoi, carro telato e fila di muli restano di profilo finché non si rifanno le viste dal Blender. DECISIONS: aggiornato l'«APERTO» di D-CARGO-261221. ROADMAP invariata.
+
+### 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi (`feature/cavalry-unhorse`, PR 362, NON MERGE)
+
+- **Carica come nella storia** (D-CAV-UNHORSE-261222): le leve fuggono prima dell'urto; contro le picche la cavalleria colpisce, torna indietro, si riordina e ricarica; i cavalieri rimasti invischiati tra i fanti vengono colpiti nelle fessure e tirati giù di sella, poi combattono a piedi mentre il cavallo scappa.
+- **Cavallo ucciso:** frecce e picche possono uccidere il cavallo; crolla in avanti, sanguinando, e sbalza il cavaliere oltre la testa, che atterra di testa e striscia.
+- **Carica contro carica di cavalleria:** chi è scosso cede prima; il più forte travolge il più debole con cavalli a terra; alla pari si attraversano; lente si incastrano in una mischia vorticosa. Nuovo layout di prova «GIOSTRE».
+
+### 2026-12-21 — VISIT · Visitatori e turismo degli eventi (`feature/migration`, NON MERGE)
+
+Nuova decisione D-VISIT-261221: mercanti, pellegrini, ospiti nobili, viaggiatori di passaggio e turisti delle feste entrano col mezzo del loro ceto, restano e ripartono; pagano pedaggio, locanda, offerte e spese. Profili di dominio Popolazione, Commercio, Economia e Crimine arricchiti con i contratti verificati nel codice. ROADMAP invariata.
+
+### 2026-12-21 — MIGR · Immigrazione, emigrazione e traslochi (`feature/migration`, NON MERGE)
+
+Nuova decisione D-MIGR-261221: le famiglie arrivano, partono e traslocano col mezzo del loro ceto; le case possono restare vuote; le case L1 crescono solo per chi arriva; l'upgrade di una casa fa traslocare la famiglia e arrivare una famiglia del ceto nuovo. Visitatori e turismo degli eventi restano la fase 2. ROADMAP invariata.
+
+### 2026-12-21 — CARGO · Peso, ingombro e scala dei mezzi di trasporto (`feature/transport-weight-volume`, NON MERGE)
+
+Nuova decisione D-CARGO-261221: ogni merce ha peso e ingombro, ogni mezzo un limite per ciascuno, e il mezzo si sceglie dalla scala (a spalla, mulo, carretto, carro a buoi; nave piccola, nave grande). Convogli del Mastio e carrettieri la usano; i viaggiatori hanno il mezzo del loro ceto come dato. Supera in parte D-WORLD-SPEED-261115 (carro a buoi 0,8×). ROADMAP invariata.
+
 ### 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria (`feature/cavalry-breakthrough`, MERGE PR #355 il 21/12)
 
 - **Sfondamento** (D-CAV-BREAK-261221): la cavalleria entra nel fronte o lo attraversa, butta a terra e calpesta gli uomini, scompagina il reggimento. I picchieri con scudo la fermano di fronte. Due cavallerie si attraversano colpendosi di lancia; poi l'IA le fa girare e ricaricare. In mischia ferma i cavalieri usano la spada. Nuovo scenario DEV «CARICHE».

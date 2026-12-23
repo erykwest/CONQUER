@@ -48,7 +48,7 @@ test('commerce boots empty without L4+ resident inflation or phantom transaction
   assert.deepEqual(asObject(c),{l3Shops:0,l3AdvancedShops:0,l3AdvancedHands:0,l3Goods:0,l3GoodsValue:0,l3Revenue:0,l3Services:2,l3OperatedServices:0,
     l4PrimarySites:1,l4PlusPlanned:0,l4PlusPresent:0,
     l4PlusDeclaredGold:0,l4PlusHeldGold:0,l4PlusWagons:0,
-    innBeds:0,innOccupied:0});
+    innBeds:4,innOccupied:0}),'D-VISIT-261221: a completed inn sleeps 4 before its beds are set';
   assert.equal(h.c.state().version,4);
   assert.deepEqual(asObject(before.population),asObject(after.population));
   assert.equal(after.castleGold,before.castleGold);
@@ -140,11 +140,16 @@ test('capacity is based on single cargo type, not on coin amount',()=>{
   assert.equal(h.c.WAGON_CAPACITY,100);
   assert.equal(h.c.caravanQuote([{good:'stone',qty:10}],0).wagons,1);
   assert.equal(h.c.caravanQuote([{good:'stone',qty:11}],0).wagons,2);
+  // D-CARGO-261221: weight AND bulk. 100 luxury weigh 100 but take 150 of bulk: two wagons.
   const clothAnalog=h.c.caravanQuote([{good:'luxury',qty:100}],900);
-  assert.equal(clothAnalog.wagons,1);
+  assert.equal(clothAnalog.wagons,2);
   assert.equal(clothAnalog.loadPoints,100);
-  assert.equal(clothAnalog.freePoints,0);
-  assert.equal(clothAnalog.goldPerDay,.2);
+  assert.equal(clothAnalog.loadVolume,150);
+  assert.equal(clothAnalog.limitedBy,'volume');
+  assert.equal(clothAnalog.freePoints,100);
+  assert.equal(clothAnalog.freeVolume,50);
+  assert.equal(clothAnalog.goldPerDay,.4);
+  assert.equal(h.c.caravanQuote([{good:'stone',qty:10}],0).limitedBy,'weight','stone fills the axles first');
   assert.equal(h.c.caravanQuote([{good:'stone',qty:5}],500).freePoints,50);
   assert.equal(h.c.caravanQuote([{good:'stone',qty:5}],0).freePoints,50,
     'even 500 gold cannot fill empty stone capacity');

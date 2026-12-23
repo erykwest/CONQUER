@@ -34,6 +34,53 @@ Branch `feature/campaign-siege`, **impilata su PR #345, NON MERGE**. Specifica: 
 - [ ] Blocco dei messaggeri sotto assedio (D-SIEGE-COMMS), oggi solo come stato SOTTO ASSEDIO.
 - [ ] Verifica del seme degli esiti esterni delle campali in `applyBattle` (WORLD-08); per gli assalti è fatta nella v2 (`siege.assaultSeed`).
 
+## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
+
+- [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).
+- [ ] Bilanciare in partita `ConquerFormation.FORM`.
+- [ ] Decidere se dare un vantaggio a quadrato (cavalleria da ogni lato) e sciolta (meno frecce).
+
+## 2026-12-22 — FATIGUE · Fatica per reggimento
+
+- [x] Energia per reggimento da Coffee Battles: movimento, carica, mischia, riposo; a 0 niente movimento, niente colpi, morale che cala (D-FATIGUE-261222).
+- [x] Ritmo ×3 (`FATIGUE.PACE`) confermato dal product owner («Keep ×3»).
+- [ ] Mostrare energia e morale del reggimento nel pannello di combattimento.
+- [x] Gradini a 50% (stanco) e 25% (sfinito), e la cavalleria sfinita che riprende fiato prima di ricaricare.
+## 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi
+
+- [x] Panico delle leve e dei reggimenti scossi prima dell'urto (D-CAV-UNHORSE-261222).
+- [x] Contro le picche: urto, ritorno al trotto, riordino, nuova carica.
+- [x] Cavalieri invischiati (−1, armatura ridotta) e disarcionati; combattimento a piedi; cavallo che scappa.
+- [x] Cavallo ucciso da frecce e picche, con sangue; cavaliere sbalzato in avanti.
+- [x] Carica contro carica di cavalleria: cede prima, travolgimento, alla pari, mischia vorticosa; layout GIOSTRE.
+- [x] Prestazioni della mischia vorticosa misurate: 41–42 FPS contro 56 FPS senza mischia, p95 50 ms.
+- [ ] Ridurre i picchi (333–517 ms) delle pose nuove quando i cavalieri girano nella mischia vorticosa.
+- [ ] Viste fuori profilo del cavallo che crolla (oggi solo il profilo 2D).
+- [ ] Cattura per riscatto dei cavalieri a terra (economia, prigionieri).
+- [ ] Bilanciare probabilità di disarcionamento e di panico in partita.
+
+## 2026-12-21 — MIGR · Immigrazione, emigrazione, traslochi e visitatori
+
+- [x] Case vuote; arrivi condizionati per ceto col mezzo del ceto; crescita L1 solo per chi arriva (D-MIGR-261221).
+- [x] Upgrade della casa = trasloco della famiglia + arrivo di una famiglia del ceto nuovo; famiglie senza casa.
+- [x] Partenze L2/L3 per malcontento, bottega senza clienti, pericolo; senza casa che emigrano.
+- [x] **Visitatori (fase 2, D-VISIT-261221):** mercanti il sabato (merci con la scala dei mezzi, pedaggio, locanda, acquisti nelle botteghe), pellegrini a piedi alla chiesa (Ospizio, offerte), ospiti nobili in carrozza al castello (camere nobiliari), viaggiatori di passaggio (una notte in locanda), **turismo degli eventi** (giostre, sagre, feste: gruppi in giornata di ogni ceto).
+- [ ] Oste L3 come gestore della locanda e suo reddito; ospiti nobili come aggancio della diplomazia; i visitatori dentro le scene degli eventi al posto delle comparse.
+- [ ] Criminalità come pericolo, quando CRIME girerà nel gioco; ruoli degli istruiti (SCOL-01 fasi 2–3) come «lavoro» per gli L3.
+- [ ] Dire nell'ispettore della casa perché è vuota e chi sta arrivando.
+- [ ] Bilanciare in partita soglie, settimane e passo.
+
+## 2026-12-21 — CARGO · Peso, ingombro e scala dei mezzi di trasporto
+
+- [x] Peso e ingombro per merce e per mezzo; il limite più stretto decide quanti mezzi (D-CARGO-261221).
+- [x] Scala dei mezzi: a spalla, mulo/i, carretto, carro a buoi; nave piccola e grande. Usata da convogli del Mastio e carrettieri.
+- [x] Mezzi dei viaggiatori per ceto come dati (`travelMeanFor`).
+- [x] Disegni 2D di portatore con gerla/sacco, mulo con bisacce e mulattiere, coppia di buoi al giogo, carro telato, viaggiatore L3 a cavallo; registrati nel Lab e nella baseline dell'audit (`feature/transport-art`).
+- [ ] Viste fuori profilo dal Blender (`tools/blender/wagon_views.py`, `build_mounted_views.py`) per carro a buoi, carro telato, fila di muli e viaggiatore L3: oggi restano di profilo, e il carro merci ha perso le viste che aveva con i cavalli.
+- [ ] Usare `speed` dei mezzi nelle ETA dei convogli quando si fisseranno le velocità assolute (D-WORLD-SPEED-261115).
+- [x] Traffico reale di visitatori, immigrati ed emigranti con il mezzo del loro ceto (D-MIGR-261221, D-VISIT-261221, PR #358); il cavaliere L3 è la figura `traveller`.
+- [ ] Bilanciare in partita i numeri di peso, ingombro e costi giornalieri.
+
 ## 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria
 
 - [x] Sfondamento con uomini a terra, calpestamento e fronte scompaginato (D-CAV-BREAK-261221).

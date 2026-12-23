@@ -17,7 +17,8 @@
 //   rear charge breaks a regiment, so the cavalry goes round.
 // - cavalry does not stay in a standing melee (decision 21/12/2026, D-CAV-BREAK-261221): it rides
 //   through what it breaks (ConquerFormation.BREAK), breaks off a melee after CAV_STATIC_S, rides a
-//   loop round the enemy and charges again (cavalryCycle); a pike front it takes from the flank.
+//   loop round the enemy and charges again (cavalryCycle); thrown back by a pike front it trots
+//   back to its own lines, regroups and charges again (decision 22/12/2026).
 (function(root){
   const CFG=Object.freeze({
     THINK_S:.5,
@@ -45,7 +46,20 @@
     // CAV_RUNUP_U off its nearest side (a pike front: its flanks and rear only; cavalry: straight
     // back) and charges again;
     // after riding through it does the same at once.
-    CAV_STATIC_S:3,CAV_RUNUP_U:4,CAV_SEG_U:2,CAV_TURN:.6,CAV_LOOP_MAX:14,
+    CAV_STATIC_S:1.5,CAV_RUNUP_U:4,CAV_SEG_U:2,CAV_TURN:.6,CAV_LOOP_MAX:14,
+    // against a pike front (decision 22/12/2026, «il nemico resiste: impatto, ritirata e nuova
+    // carica»): CAV_CLASH_S after the braced impact the riders break off, trot CAV_RETIRE_U back
+    // towards their own lines, regroup for CAV_REGROUP_S (fresh lances) and charge again. A regiment
+    // that has lost knights from the saddle breaks off a standing melee sooner.
+    CAV_CLASH_S:.8,CAV_RETIRE_U:10,CAV_REGROUP_S:3,
+    // a swirling melee of two cavalries (BREAK.SWIRL_*): the side with less heart breaks off after
+    // CAV_SWIRL_S, the other holds on CAV_SWIRL_HOLD times longer
+    CAV_SWIRL_S:4,CAV_SWIRL_HOLD:1.6,
+    // the formation fits the moment (decision 22/12/2026 «vantaggi veri alle formazioni»), only for the
+    // armies the AI commands and never over the player's own choice: cavalry in wedge against a
+    // target within WEDGE_U (not a pike front), archers in line, foot in column on a march of
+    // COLUMN_MARCH_U or more with no enemy within COLUMN_FAR_U (back to block within COLUMN_NEAR_U)
+    WEDGE_U:18,WEDGE_OFF_U:23,COLUMN_MARCH_U:10,COLUMN_FAR_U:16,COLUMN_NEAR_U:12,
     LOG:40
   });
   const STANCES=Object.freeze(['hold','defensive','aggressive','elusive']);
@@ -123,6 +137,7 @@
     function markAim(a,t){a.lastAim={x:t.x,y:t.y};a.lastAimT=time}
     function charge(r,a,t){
       if(r.charging===t.id)return;
+      formUp(r,a,t);   // ordered to charge from afar: it forms on the move
       const res=engine.orderCharge(r.id,t.id);
       if(res&&res.ok!==false){a.phase='charge';a.targetId=t.id;say('CARICA su '+t.id,r.id)}
     }
@@ -209,13 +224,59 @@
       else{a.phase=null;a.rideId=null}
     }
     // true: the cycle decided this turn (breaking in, riding the loop, standing melee)
+    // Thrown back by pikes: trot back towards its own lines (away from the enemy, leaning to the
+    // centre of its own army), then regroup.
+    function retire(r,a,t){
+      const ex=cx(r)-cx(t),ey=cy(r)-cy(t),ed=Math.hypot(ex,ey)||1;
+      let ox=0,oy=0,n=0;for(const o of engine.regiments)if(o!==r&&o.side===r.side&&usable(o)&&!o.routed){ox+=cx(o);oy+=cy(o);n++}
+      let dx=ex/ed,dy=ey/ed;
+      if(n){const fx=ox/n-cx(r),fy=oy/n-cy(r),fd=Math.hypot(fx,fy);if(fd>1){dx+=.7*fx/fd;dy+=.7*fy/fd}}
+      const dd=Math.hypot(dx,dy)||1;dx/=dd;dy/=dd;
+      const L=CFG.CAV_RETIRE_U,pts=[{x:cx(r)+dx*L*.3,y:cy(r)+dy*L*.3},{x:cx(r)+dx*L,y:cy(r)+dy*L}];
+      a.repulsedAt=null;a.phase='retire';a.rideId=t.id;a.staticT=0;a.lastAim=null;
+      const res=engine.orderDisengage(r.id,pts,{run:false});
+      if(res&&res.ok)say('respinta dalle picche di '+t.id+': torna a riordinarsi',r.id);
+      else{a.phase=null;charge(r,a,t)}
+    }
+    // fatigue (ConquerFormation.FATIGUE): spent cavalry does not ride in again; it gets its breath
+    // back, standing off, until it is fresh (above TIRED) again
+    const FAT=()=>(W.ConquerFormation||root.ConquerFormation)?.FATIGUE;
+    function recharge(r,a,t){
+      const F=FAT();
+      if(F&&r.energy<=F.SPENT*F.MAX){a.phase='breath';a.rideId=t.id;say('cavalli sfiniti: riprende fiato',r.id);return}
+      charge(r,a,t);
+    }
     function cavalryCycle(r,a){
       if(a.stance==='elusive'||a.stance==='hold'&&a.lockId==null||a.chargeOverride===false)return false;
+      if(a.phase==='breath'){
+        const F=FAT();if(r.engagedCount||!F||r.energy>F.TIRED*F.MAX){a.phase=null}else return true;
+        const t=a.rideId!=null?engine.get(a.rideId):null;a.rideId=null;
+        if(t&&usable(t)&&!t.routed&&t.side!==r.side){say('cavalli riposati: ricarica '+t.id,r.id);charge(r,a,t);return true}
+        return false;
+      }
       if(r.breaking){a.phase='break';a.staticT=0;return true}
+      if(a.phase==='retire'){
+        if(r.phaseCount)return true;
+        const t=a.rideId!=null?engine.get(a.rideId):null;
+        a.phase='regroup';a.regroupUntil=time+CFG.CAV_REGROUP_S;
+        if(t&&usable(t))face(r,t);
+        return true;
+      }
+      if(a.phase==='regroup'){
+        if(time<a.regroupUntil)return true;
+        const t=a.rideId!=null?engine.get(a.rideId):null;a.phase=null;a.rideId=null;
+        if(t&&usable(t)&&!t.routed&&t.side!==r.side){say('lance nuove: ricarica '+t.id,r.id);recharge(r,a,t);return true}
+        return false;
+      }
+      if(a.repulsedAt!=null){
+        const t=engine.get(a.repulsedBy);
+        if(!t||!usable(t)||t.routed){a.repulsedAt=null}
+        else{if(time-a.repulsedAt>=CFG.CAV_CLASH_S)retire(r,a,t);else a.phase='clash';return true}
+      }
       if(a.phase==='ride'){
         if(r.phaseCount)return true;
         const t=a.rideId!=null?engine.get(a.rideId):null;a.phase=null;a.rideId=null;
-        if(t&&usable(t)&&!t.routed&&t.side!==r.side){charge(r,a,t);return true}
+        if(t&&usable(t)&&!t.routed&&t.side!==r.side){recharge(r,a,t);return true}
         return false;
       }
       // rode through and out (the charge is over without a standing melee): round for the next one
@@ -226,8 +287,14 @@
       }
       if(r.engagedCount&&!r.retreating&&!r.phaseCount){
         a.staticT=(a.staticT||0)+CFG.THINK_S;
-        const t=meleeFoe(r);
-        if(a.staticT>=CFG.CAV_STATIC_S&&t&&effMorale(r)>CFG.WAVERING&&effMorale(t)>CFG.WAVERING){ride(r,a,t,true);return true}
+        // fighting men outside any regiment (knights fallen from the saddle): ride round the target it
+        // was given, else the nearest enemy regiment
+        let t=meleeFoe(r);
+        if(!t){const f=target(r,a);t=f&&!f.reg.routed?f.reg:null}
+        // the more knights it has lost from the saddle, the sooner it gets out; in a swirling melee
+        // the weaker heart gets out first
+        const limit=r.swirlT>0&&t?CFG.CAV_SWIRL_S*(effMorale(r)>=effMorale(t)?CFG.CAV_SWIRL_HOLD:1):CFG.CAV_STATIC_S*Math.max(.3,1-2*(r.unhorsed||0)/Math.max(1,r.men0));
+        if(a.staticT>=limit&&t&&effMorale(r)>CFG.WAVERING&&effMorale(t)>CFG.WAVERING){ride(r,a,t,true);return true}
         a.phase='melee';return true;
       }
       a.staticT=0;return false;
@@ -257,12 +324,36 @@
       a.phase='pursuit';
     }
 
+    // ---- formation (CFG.WEDGE_*, COLUMN_*) ------------------------------------------------------
+    const FORM_NAME={wedge:'a cuneo',line:'in linea',column:'in colonna',block:'in blocco'};
+    function formUp(r,a,charged=null){
+      if(a.formPinned||!a.autoForm&&!doctrine[r.side])return;
+      if(r.engagedCount||r.charging||r.breaking||r.retreating||r.disengaging||r.disorderT>0)return;
+      let want='block';
+      if(r.unitClass==='archer')want='line';
+      else{
+        const f=charged?{reg:charged,d:0}:target(r,a),t=f&&!f.reg.routed?f.reg:null;
+        if(r.unitClass==='cavalry'){
+          if(t&&f.d<(r.type==='wedge'?CFG.WEDGE_OFF_U:CFG.WEDGE_U)&&!(t.brace>=.5))want='wedge';
+        }else if(r.phaseCount&&r.pathLen){
+          const near=nearest(r,enemies(r),o=>!o.routed),end=r.path[r.pathLen-1],left=Math.hypot(end.x-r.ax,end.y-r.ay);
+          if(r.type==='column'?left>2&&(!near||near.d>CFG.COLUMN_NEAR_U):left>CFG.COLUMN_MARCH_U&&(!near||near.d>CFG.COLUMN_FAR_U))want='column';
+        }
+      }
+      if(r.type===want||r.type==='square'||r.type==='loose')return;
+      if(r.type==='block')a.blockFrontage=r.requestedFrontage;   // back in block it takes the same front
+      if(engine.setFormation(r.id,want,want==='block'&&a.blockFrontage?{frontage:Math.min(a.blockFrontage,r.alive)}:{}))say('si dispone '+FORM_NAME[want],r.id);
+    }
+
     // ---- one regiment's decision ----------------------------------------------------------------
     function think(r,a){
       if(r.routed||!usable(r))return;
       // a player's move order runs to its end before the stance takes over again
       if(a.manual){if(r.phaseCount)return;a.manual=false;a.phase='hold'}
+      formUp(r,a);
       if(a.pursuit){const t=engine.get(a.pursuit.id);if(t&&usable(t)){pursue(r,a,t);return}a.pursuit=null}
+      // out of breath (ConquerFormation.FATIGUE): it cannot move, it stands and recovers
+      if(!(r.energy>0)&&!r.engagedCount){if(a.phase!=='rest')say('esausto, riprende fiato',r.id);a.phase='rest';return}
       if(r.unitClass==='cavalry'&&cavalryCycle(r,a))return;
       if(r.engagedCount&&!r.retreating){a.phase='melee';return}
       // a commander's post (reserve line, fallback, withdraw): march there, then the stance acts
@@ -358,6 +449,8 @@
       // rout / rally read from the regiment flag, not engine.events: a rout started between
       // two ticks (engine.rout from a command) would be lost when the next tick clears events
       for(const r of engine.regiments){const a=rec(r);if(r.routed!==a.wasRouted){a.wasRouted=r.routed;if(r.routed)onRout(r);else onRally(r)}}
+      // a charge thrown back by pikes (this tick's engine events): the cavalry cycle retires it
+      for(const ev of engine.events)if(ev.type==='impact'&&ev.braced){const r=engine.get(ev.id);if(r){const a=rec(r);a.repulsedAt=time;a.repulsedBy=ev.target;a.nextThink=Math.min(a.nextThink,time+CFG.CAV_CLASH_S)}}
       if(time>=armyT){armyT=time+CFG.ARMY_S;army()}
       for(const r of engine.regiments){
         const a=rec(r);
@@ -412,6 +505,10 @@
         }
         return n;
       },
+      // the player chose this formation: the AI leaves it alone
+      pinForm(list){for(const id of ids(list))rec(engine.get(id)).formPinned=true},
+      // regiments outside a commanded army whose formation the AI may choose (DEV scenarios)
+      autoForm(list,on=true){for(const id of ids(list))rec(engine.get(id)).autoForm=!!on},
       doctrine:()=>({...doctrine}),
       info(id){
         const r=engine.get(id);if(!r)return null;const a=rec(r);

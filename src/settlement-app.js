@@ -51,8 +51,11 @@ function changeHouseDensity(target,level){
   if(!urbanLotFor(candidate,houses,primaryRoadList())){
     status('Level change would exceed the lot or violate terrain zoning');return;
   }
+  const tierBefore=window.ConquerSocialClasses?.tierOfHouse?.(target)??houseLevel(target);
   target.houseLevel=level;
   if(!target.auto)target.urbanRedeveloped=level>=3;
+  // D-MIGR-261221: classes are fixed identities: the family moves out, a family of the new class comes.
+  window.ConquerMigration?.onHouseLevelChanged?.(target,tierBefore,window.ConquerSocialClasses?.tierOfHouse?.(target)??level);
   invalidateUrbanGeometry();
   const count=urbanDenseBuildingCount(target);
   // Only clear obsolete access spurs when there is a real street-facing

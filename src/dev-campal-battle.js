@@ -34,17 +34,37 @@
     D:Object.freeze([
       {label:'fanti',role:'infantry',kind:'infantry',blocks:1,size:20,cols:5,depth:4,centers:[-5]},
       {label:'fanti_leva',role:'levySpear',kind:'infantry',blocks:1,size:20,cols:5,depth:4,centers:[5]},
+      {label:'armigeri',role:'manAtArms',kind:'infantry',blocks:1,size:20,cols:5,depth:4,centers:[-15]},
       {label:'cavalieri',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:6,centers:[15]}
     ].map(g=>Object.freeze(g))),
     A:Object.freeze([
-      {label:'cavalieri',role:'knight',kind:'knight',blocks:3,size:10,cols:5,depth:16,centers:[-5,5,15]}
+      {label:'cavalieri',role:'knight',kind:'knight',blocks:4,size:10,cols:5,depth:16,centers:[-5,5,15,-15]}
+    ].map(g=>Object.freeze(g)))
+  });
+  // DEV scenario «Giostre» (22/12/2026, cavalry against cavalry): three duels of cavalry charging
+  // each other. Even (10 against 10 at full speed: through each other), ride-down (10 against 3:
+  // the stronger rides the weaker down) and stall (10 against 10 starting 3 U apart: too slow to ride
+  // through, a swirling melee), and panic (the realm's cavalry already shaken, morale 0.3: it turns
+  // away before the hostile charge reaches it).
+  const JOUST_GROUPS=Object.freeze({
+    D:Object.freeze([
+      {label:'pari',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[-12]},
+      {label:'pochi',role:'knight',kind:'knight',blocks:1,size:3,cols:3,depth:10,centers:[0]},
+      {label:'vicini',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:1.5,centers:[12]},
+      {label:'scossi',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[24]}
+    ].map(g=>Object.freeze(g))),
+    A:Object.freeze([
+      {label:'pari',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[-12]},
+      {label:'pochi',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[0]},
+      {label:'vicini',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:1.5,centers:[12]},
+      {label:'scossi',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[24]}
     ].map(g=>Object.freeze(g)))
   });
   const CX=100,CY=100;
   function team(prefix,faction,sign,groups=GROUPS){
     const result=[];
     for(const group of groups)for(let block=0;block<group.blocks;block++)for(let i=0;i<group.size;i++){
-      const knight=group.kind==='knight',sx=knight?1.1:.38,sy=knight?1.6:.4;
+      const knight=group.kind==='knight',sx=knight?.9:.38,sy=knight?1.3:.4;
       const lookId=group.role+'-'+block+'-'+i;
       const u={id:prefix+group.label+'-'+block+'-'+i,faction,kind:group.kind,combatKind:group.kind,troopRole:group.role,lookId,
         benchmarkGroup:group.label,benchmarkBlock:block,x:CX+sign*(group.depth+Math.floor(i/group.cols)*sy),
@@ -82,7 +102,7 @@
     for(const [side,prefix,sign] of [[sides[0],'D-',-1],[sides[1],'A-',1]])for(const group of groupsOf(sign))for(let block=0;block<group.blocks;block++){
       const members=side.filter(u=>u.benchmarkGroup===group.label&&u.benchmarkBlock===block),id=prefix+group.label+'-'+block;
       const result=ConquerFormationGame.formRegiment(members.map(u=>u.id),{id,formation:'block',frontage:group.cols,heading:sign<0?0:Math.PI,
-        anchor:{x:CX+sign*group.depth,y:CY+group.centers[block]},spacing:{x:group.kind==='knight'?1.1:.38,y:group.kind==='knight'?1.6:.4},
+        anchor:{x:CX+sign*group.depth,y:CY+group.centers[block]},spacing:{x:group.kind==='knight'?.9:.38,y:group.kind==='knight'?1.3:.4},
         radius:group.kind==='knight'?.42:.15,reach:group.kind==='knight'?.6:.32,standardBearerId:members[Math.floor((group.cols-1)/2)].id});
       if(!result.ok||result.size!==group.size)throw Error('Regiment construction '+id+JSON.stringify(result));
       regiments.push({id,role:group.role,side:sign<0?'D':'A',members:members.map(u=>u.id),size:members.length,standardBearerId:members.find(u=>u.standardBearer)?.id});
@@ -143,24 +163,33 @@
   // regiment are locked on their target with the charge on (the AI's cavalry cycle does the rest).
   function chargeOrders(regiments){
     const ai=ConquerFormationGame.ai();if(!ai)throw Error('Battle AI not loaded');
-    const pair={'A-cavalieri-0':'D-fanti-0','A-cavalieri-1':'D-fanti_leva-0','A-cavalieri-2':'D-cavalieri-0','D-cavalieri-0':'A-cavalieri-2'};
+    const pair={'A-cavalieri-0':'D-fanti-0','A-cavalieri-1':'D-fanti_leva-0','A-cavalieri-2':'D-cavalieri-0','A-cavalieri-3':'D-armigeri-0','D-cavalieri-0':'A-cavalieri-2'};
     const out=[];
+    // steady men-at-arms take the wedge; the AI picks it for the hostile riders, not against the pikes
+    ai.autoForm(regiments.filter(r=>r.side==='A').map(r=>r.id));
     for(const r of regiments){
       if(pair[r.id]){if(!ai.attack([r.id],pair[r.id],{charge:true}))throw Error('Invalid regiment orders '+r.id);out.push({id:r.id,mode:'charge',target:pair[r.id]});continue}
       ai.setStance([r.id],'hold');out.push({id:r.id,mode:'hold'});
     }
     return out;
   }
+  // «Giostre»: each cavalry regiment locked on its mirror with the charge on.
+  function joustOrders(regiments){
+    const ai=ConquerFormationGame.ai();if(!ai)throw Error('Battle AI not loaded');
+    const shaken=ConquerFormationGame.engine().get('D-scossi-0');if(shaken)shaken.morale=.3;
+    return regiments.map(r=>{const t=(r.side==='D'?'A-':'D-')+r.id.slice(2);if(!ai.attack([r.id],t,{charge:true}))throw Error('Invalid regiment orders '+r.id);return{id:r.id,mode:'charge',target:t}});
+  }
   function start(o={}){
-    const crossbow=o.scenario==='crossbow',charges=o.scenario==='charges';
-    const roster=build(crossbow?{groups:CROSSBOW_GROUPS}:charges?{groups:CHARGE_GROUPS}:{});
-    const opening=o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):charges?()=>chargeOrders(roster.regiments):()=>orders(roster.regiments);
+    const crossbow=o.scenario==='crossbow',charges=o.scenario==='charges',jousts=o.scenario==='jousts';
+    const roster=build(crossbow?{groups:CROSSBOW_GROUPS}:charges?{groups:CHARGE_GROUPS}:jousts?{groups:JOUST_GROUPS}:{});
+    const opening=o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):charges?()=>chargeOrders(roster.regiments):jousts?()=>joustOrders(roster.regiments):()=>orders(roster.regiments);
     if(typeof status==='function')status('Campal battle · preparazione del campo…');
     const go=()=>{
       opening();
       const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
       if(crossbow){if(typeof status==='function')status('Balestre · balestrieri e arcieri del regno contro armigeri e cavalieri');return}
       if(charges){if(typeof status==='function')status('Cariche · cavalleria nemica contro picchieri, leve e cavalleria del regno');return}
+      if(jousts){if(typeof status==='function')status('Giostre · cavalleria contro cavalleria: alla pari, travolgimento, mischia vorticosa, cede prima');return}
       if(typeof status==='function')status('Campal battle · 245 contro 245, 28 reggimenti'+(o.ai?' · IA contro IA (attacco nemico, difesa del regno)':''));
     };
     if(typeof requestAnimationFrame!=='function'){go();return roster}
@@ -174,5 +203,5 @@
     return roster;
   }
   window.ConquerCampalBattle={GROUPS,build,orders,aiOrders,start,startAI:()=>start({ai:true}),startCrossbow:()=>start({scenario:'crossbow'}),
-    startCharges:()=>start({scenario:'charges'}),CROSSBOW_GROUPS,CHARGE_GROUPS};
+    startCharges:()=>start({scenario:'charges'}),startJousts:()=>start({scenario:'jousts'}),CROSSBOW_GROUPS,CHARGE_GROUPS,JOUST_GROUPS};
 })();

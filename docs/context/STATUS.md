@@ -22,6 +22,85 @@
 - **Revisione (22/12/2026, stesso working tree non committato):** 8 rilievi verificati e corretti. Il percorso esterno accettava un assalto ordinato e applicato lo stesso giorno, ripetibile più volte (5 assalti esterni nel giorno 3 riprodotti): ora `applyBattle` applica solo l'offerta rinviata registrata nel nuovo campo v2 `siege.assaultSeed` (`no-battle` senza, `stale-battle` con un altro seme), e il seme degli assalti esterni è verificato. Nuovi test per la guardia del percorso esterno, due rami di `validate` (assediante in un'altra regione, assedio del proprietario), il saccheggio di un esercito oltre la capacità, gli arrotondamenti di razione e bottino; i 6 mutanti dei revisori e 7 nuovi sul campo `assaultSeed` sono uccisi. Documentati la resa per morale rinviata e i limiti senza etichetta «v1»; tolto lo stato di branch da `docs/context/domains/world/campaign/AGENTS.md`. Le 4 regressioni di campagna, `march-regression`, `context-guard-regression`, `ci-p1-regression` PASS, `git diff --check` pulito.
 - **Non verificato:** nessuna UI né prova nel browser (vista #339); avversario scriptato (#337) scritto dopo, su un'altra branch: vedi CAMPAIGN-04; adattatore CAMPAL non scritto (#338, per gli assalti restituirà `undefined`); bilanciamento di mura, soglia e consumo civile non tarato; nessun salvataggio integrato (#340).
 
+### 2026-12-22 — FORM-TRAITS: vantaggi delle formazioni e tiro dalle prime due file (`feature/formation-bonuses`, PR 364)
+
+- **Cosa cambia** (D-FORM-TRAITS-261222): blocco, linea, colonna e cuneo hanno un effetto proprio; tirano solo le prime due file; cavalieri più vicini; l'IA sceglie la formazione per i suoi eserciti; descrizioni nel pannello; armigeri aggiunti allo scenario CARICHE.
+- **Prove:** `qa/combat-formation-traits-regression.cjs` (11) e una prova del tiro nel gioco vero (`combat-formation-game`). Su 12 cariche contro 40 fanti il cuneo butta a terra 174 uomini, il blocco 137.
+- **Browser, senza errori:** CARICHE (il cuneo travolge gli armigeri, i picchieri fermano la cavalleria) e CAMPAL·IA, 90 s, una partita per versione: 9 rotte invece di 16 su main; vivi 138 e 171 invece di 169 e 195. Una sola partita: indicativo.
+- **Non verificato:** bilanciamento in partita. Unito alla fatica per reggimento (#363): la velocità è fatica × formazione, il calo di morale somma le due regole.
+
+### 2026-12-22 — FATIGUE: fatica per reggimento da Coffee Battles (`feature/regiment-fatigue`, MERGE PR #363)
+
+- **Cosa cambia** (D-FATIGUE-261222): un'energia per reggimento che cala marciando, caricando e combattendo, e risale da fermi. A 0 il reggimento non si muove, non mette a segno colpi e in mischia perde morale. Ritmo ×3 rispetto a Coffee Battles.
+- **Prove:**
+  - `qa/combat-formation-fatigue-regression.cjs` (5): consumo in marcia e recupero, cavalleria in marcia e in carica, consumo in mischia e morale da esausti, arresto e rifiuto degli ordini, nessun cambio in rotta, regole (nessun colpo da esausti). Le altre suite delle formazioni passano.
+  - **CAMPAL·IA, 180 s a 3×:**
+    - con il ritmo di Coffee Battles l'energia minima resta 106 per i fanti, 117 per gli arcieri e 135 per la cavalleria: nessun effetto;
+    - con il ritmo ×3 i fanti in mischia arrivano a 0, gli arcieri a 21 e la cavalleria a 113. La media dei fanti scende a circa 60 a 30–60 s. Le rotte passano da 17 a 24 e la prima arriva a 8,5 s;
+    - ci sono 47 arresti per sfinimento in marcia: un reggimento esausto si ferma, riprende un po' di fiato e riparte, come in Coffee Battles.
+  - **CARICHE, 60 s a 2×:** la cavalleria arriva a 0 dopo le cariche ripetute.
+- **Gradini a 50% e 25%** (stanco / sfinito, vedi D-FATIGUE-261222): 2 test in più (velocità da stanco e da sfinito, carica da sfinito che entra camminando senza impatto, cavalleria sfinita che riprende fiato) e il −1 da sfinito nelle regole. CAMPAL·IA, 180 s a 3×: prima rotta a 8,9 s, 17 rotte, 35 arresti per sfinimento, superstiti 176 / 144 (senza gradini 165 / 120: le linee stanche si fanno meno male). CARICHE, 60 s a 2×: la cavalleria arriva a 0, poi riprende fiato.
+- **Non verificato:** bilanciamento in partita; il pannello non mostra ancora l'energia.
+### 2026-12-22 — CARGO-ART: i mezzi della scala disegnati (`feature/transport-art`, sopra `feature/transport-weight-volume`, NON MERGE)
+
+- **Cosa cambia** (D-CARGO-261221, nel 2D approvato come vuole D-HAULAGE-261106: niente bestie né figure 3D):
+  - **Portatore** (`vehicle:'porter'`): il carrettiere L1 con la **gerla** in spalla (sopra si vedono legna, pietre, una cassetta o un barilotto, secondo la merce; vuota al ritorno) o, per il cibo, un **sacco** su una spalla. Si gira con la strada nelle **8 viste** del popolano (CIVIL-VIEWS): il carico sta dietro, di lato o sopra la schiena.
+  - **Mulo** (nuova specie `mule` da `horse`: più piccolo, orecchie lunghe, muso chiaro, criniera corta) con **basto e bisacce** a righe, cavezza; **uno o due muli in fila** legati e un **mulattiere** a piedi in testa (`vehicles` 1–2 = una sola figura).
+  - **Bue** (nuova specie `ox` da `cow`: corpo più lungo con giogaia, corna a lira, testa avanti): il **carro merci** è tirato da **due buoi sotto il giogo** (trave sui colli, archetti, timone fino al giogo).
+  - **Carro telato** (`coveredWagon`): il carro a buoi con il **telone sui cerchi** (estremità svasate, bocca scura davanti), guidato dal capofamiglia L2; nessun carico a vista.
+  - **Viaggiatore L3 a cavallo** (`ConquerMounted2D` kind `traveller`, dal messaggero): sella con bisaccia su un sottosella semplice, mantello arrotolato, cioppa lunga con bordo, cappello di feltro; niente livrea, niente armi. Solo figura: il traffico dei viaggiatori non c'è ancora.
+  - `ConquerVehicles.KINDS` ha ora `porter`, `mule`, `coveredWagon`; `DRAWN_AS` è vuoto; `paintVehicle` dipinge ogni mezzo uguale per carta WebGL, pittore 2D e Asset Lab. Carrettieri e convogli del Mastio mostrano il mezzo vero.
+- **Viste fuori profilo:** solo carretto e carrozza hanno le viste dal Blender. **Carro a buoi, carro telato e fila di muli restano di profilo** su ogni direzione (il carro merci **perde** le 6 viste, che erano con i cavalli: `KINDS.wagon.views=null`); il viaggiatore resta di profilo come le altre figure senza viste. Il portatore gira già nelle 8 viste del popolano.
+- **Andature invariate:** porter e mule hanno il passo del carretto, il carro telato quello del carro (come quando erano disegnati così); nessun effetto sui tempi dei carrettieri.
+- **Asset Lab:** nuove voci «Portatore con gerla o sacco 2D», «Mulattiere con due muli e bisacce 2D», «Carro a buoi 2D», «Carro telato (famiglie L2) 2D» (Veicoli · Mezzi di trasporto), «Viaggiatore L3 a cavallo 2D» (Popolazione · Viaggiatori), «Mulo 2D» e «Bue 2D» (Fauna); il Lab carica `settlement-vehicles.js`.
+- **Test:** nuovo `qa/vehicles-transport-art-regression.cjs` (8 prove, nella CI *Economy flows*); aggiornati `cargo-scale` (niente più sostituti) e `vehicles` (buoi). Passano anche `haulage`, `road-sign-convoy`, `wagons`, `wagons3d`, `animals`, `animal-views`, `asset-catalog`, `messenger-card`, `urban-livestock`, `l1-carter-market`, `labor-jobs`, `commerce-skeleton`, `convoys-skeleton`, `sea-convoys`, `slopeways`.
+- **Audit del Lab:** le 13 voci toccate (`--ids=…`) e per intero le categorie Fauna (34 render), Veicoli (40), Popolazione (116) e la famiglia Cavalli 2D (6): 0 errori, 0 avvisi, **0 cambiati** (carro, carro con tiro, messaggero, cavaliere e animali invariati). Le 7 voci nuove, riviste nei fogli provini, sono aggiunte a mano a `qa/asset-audit-baseline.json` (la baseline intera è del 24/11 e non è stata rigenerata). **Non eseguito in locale l'audit completo** (le modifiche ai pittori del motore lo richiedono; un quarto da solo supera i 10 minuti): lo fa la CI in 4 job.
+- **Verificato nel browser:** Lab e pagina di gioco (`?assetlab=1&world3d=1`): carte WebGL e pittore 2D di portatore, fila di muli, carro a buoi e carro telato, senza errori in console. **Non verificato:** una partita vera con carrettieri e convogli in movimento.
+
+### 2026-12-22 — CAV-UNHORSE: panico, respinta dalle picche, cavalieri invischiati e disarcionati (`feature/cavalry-unhorse`, PR 362, NON MERGE)
+
+- **Cosa cambia** (D-CAV-UNHORSE-261222): le leve e i reggimenti scossi fuggono prima che la carica di cavalleria arrivi; contro le picche la cavalleria colpisce, torna al trotto verso le proprie linee, si riordina e ricarica; un cavaliere fermo tra due o più fanti combatte peggio, è colpito nelle fessure dell'armatura e può essere tirato giù di sella. Anche un colpo di lancia tra cavallerie può disarcionare. Il disarcionato si rialza e combatte a piedi; il suo cavallo scappa.
+- **Prove:**
+  - `qa/combat-formation-breakthrough-regression.cjs` (18): panico, separazione dal reggimento, ritorno e riordino contro le picche, colpo di lancia che disarciona, cavaliere invischiato; `qa/combat-formation-game-regression.cjs` (12): cavaliere a piedi nel gioco vero, anche nel salvataggio;
+  - Codex: nuova voce «Cavaliere a piedi» (186 pagine);
+  - CARICHE nel browser, 60 s a 2×: leve in rotta per panico prima dell'urto, 7 disarcionati, fino a 8 cavalieri a piedi in campo, picche che respingono le cariche con ritorno e ricarica ogni 15 s circa; nessun errore nella pagina. Screenshot del cavallo senza cavaliere e del cavaliere a piedi.
+- **Cavallo ucciso** (stesso giorno): freccia (10% dei colpi su un cavaliere montato) o picche (20% per cavaliere a contatto nell'urto respinto). Il cavallo crolla con la freccia o la picca spezzata nel petto e il sangue (anche a terra: schizzi, scia, pozza); il cavaliere vola in avanti, atterra di testa e striscia, poi combatte a piedi. Test: `combat-formation-breakthrough` (20). Lab `knightHorseKill2d` (audit: 1 voce nuova, nessuna cambiata). Visto in CARICHE: un cavallo ucciso sulle picche, con la pozza di sangue.
+- **Carica contro carica di cavalleria** (stesso giorno): quattro esiti dal confronto di forza all'urto, cioè cede prima, travolgimento con scontri cavallo contro cavallo, alla pari, mischia vorticosa con i cavalieri che girano attorno agli avversari. Test: `combat-formation-breakthrough` (26). Correzione: urto anche al contatto delle regole e protezione contro le cariche che si attraversano a basso frame rate (verificato con tick fino a 0,25 s). Nel browser, layout GIOSTRE a 2×: alla pari, travolgimento (i 3 del regno fermati e in rotta) e mischia vorticosa (sgancio del più debole dopo circa 4 s), screenshot di travolgimento e mischia. GIOSTRE ora ha anche la quarta coppia (cavalleria del regno scossa, morale 0,3, che fugge prima dell'urto). Prestazioni misurate in GIOSTRE a 1×, due prove: 50–54 FPS prima, 41–42 FPS durante la mischia vorticosa (p95 50 ms, picchi isolati di 333–517 ms quando i cavalieri che girano prendono pose nuove), 56 FPS dopo. L'1 FPS dello screenshot precedente era un artefatto della pausa.
+- **Non verificato:** bilanciamento in partita.
+
+### 2026-12-21 — VISIT: mercanti, pellegrini, ospiti nobili, viaggiatori e turismo degli eventi (`feature/migration`, NON MERGE)
+
+- **Cosa cambia** (decisione D-VISIT-261221): cinque tipi di visitatori entrano dal confine col mezzo del loro ceto (o del loro carico, per i mercanti), restano e ripartono. Pedaggio all'arrivo per mercanti e viaggiatori, letti della locanda (4 + 6 per annesso «Guest lodging»), acquisti dei mercanti nelle botteghe con monete forestiere, offerte dei pellegrini alla Chiesa, ospiti nobili nutriti dal castello (+ lealtà L4), spesa dei turisti alle bancarelle nei giorni di festa.
+- **Pannello Economia:** visitatori della settimana per tipo, presenti in paese e in viaggio, entrate da pedaggi, locanda, offerte e feste.
+- **Test:** nuovo `qa/visitors-regression.cjs` (12 prove); `commerce-skeleton` aggiornato (una locanda finita ha 4 letti); tutte le suite che caricano commercio, chiesa, economia, crescita e rendering passano.
+- **Prova nel browser (21–22/12):** villaggio nuovo con mercato, locanda e chiesa: un mercante a dorso di mulo (ancora disegnato come carretto) con un carico di lusso arriva venerdì, dorme in locanda (2 notti, 2 oro), riparte; un pellegrino lascia 0,5 oro; un viaggiatore L2 col carro telato in arrivo. Pedaggio 0: nessuna aliquota fissata. Nessun errore in console.
+- **Nota QA:** `qa/founding-regression.cjs` fallisce a volte anche su `main` `3aa8c738` (fette di pianificazione), indipendente da questo lavoro; `qa/mass-battle-performance.cjs` richiede `playwright`.
+
+### 2026-12-21 — MIGR: immigrazione, emigrazione e traslochi per ceto (`feature/migration`, NON MERGE)
+
+- **Cosa cambia** (decisione D-MIGR-261221):
+  - **Case vuote:** una casa senza la sua famiglia non ha abitanti né lavoratori finché una famiglia del suo ceto non arriva.
+  - **Arrivi:** dal confine più vicino, sulle strade, col mezzo del ceto (L1 a piedi in tre, L2 carro coperto, L3 a cavallo, L4 carrozza). Le case L1 crescono solo se il villaggio è accogliente (felicità L1 ≥ 45 e cibo ≥ 95%) o per famiglie senza casa.
+  - **Upgrade del signore:** la famiglia trasloca in una casa vuota del suo ceto o resta senza casa; a lavori finiti arriva una famiglia del ceto nuovo.
+  - **Partenze L2/L3:** 3 sabati di malcontento, 3 settimane di bottega senza vendite, 2 settimane con banditi, predoni o battaglia; i senza casa dopo 4 settimane.
+  - **Pannello Economia:** famiglie in arrivo, traslochi, in partenza, case vuote e senza casa per ceto, arrivi e partenze del mese, motivo per cui non arriva nessuno.
+- **Test:** nuovo `qa/migration-regression.cjs` (15 prove); le suite che caricano crescita, economia, ceti e rendering.
+- **Prova nel browser (21/12):** villaggio nuovo: le famiglie L1 arrivano a piedi dal confine; dopo l'upgrade di una casa da L1 a L2 la famiglia L1 rimasta senza casa trasloca in una casa vuota e una famiglia L2 arriva col carro coperto (ancora disegnato come carro); nessun errore in console.
+- **Non verificato in partita:** partenze L2/L3 ed emigrazione dei senza casa (solo test). Il cavaliere L3 usa la figura del viaggiatore (`ConquerMounted2D` kind `traveller`, PR #365).
+
+### 2026-12-21 — CARGO: peso, ingombro e scala dei mezzi di trasporto (`feature/transport-weight-volume`, NON MERGE)
+
+- **Cosa cambia** (decisione D-CARGO-261221):
+  - **Peso e ingombro:** ogni merce ha un peso e un ingombro per unità (`ConquerCommerce.CARGO_LOAD`, anche per i beni L3); ogni mezzo ha un limite per ciascuno. I mezzi necessari sono quelli chiesti dal limite più stretto.
+  - **Scala dei mezzi:** via terra a spalla → mulo (1–2) → carretto → carro a buoi; via mare nave piccola → nave grande. `chooseVehicle` prende il più piccolo che porta tutto.
+  - **Convogli del Mastio:** il pannello offre «Via terra» / «Via mare»; il mezzo lo sceglie il carico e la riga del convoglio mostra mezzi e limite decisivo («2 × Carro a buoi (limite: ingombro)»).
+  - **Carrettieri:** mezzo dalla scala; un carico più grande di un carro a buoi va un carro alla volta, il resto resta in coda. Il libro contabile non cambia.
+  - **Viaggiatori per ceto:** `travelMeanFor` (L1 piedi, L2 carro coperto, L3 cavallo, L4 carrozza); solo dati, il traffico non esiste ancora.
+- **Cambi di bilancio voluti:** 100 di lusso servono 2 carri (ingombro 150); il carro a buoi porta 12,5 legni e 40 di cibo. Convogli piccoli via terra vanno a spalla o a mulo.
+- **Disegno:** portatore e mulo non hanno ancora una figura e si vedono come carretto (una sola figura anche per due muli); il carro a buoi ha ancora i cavalli; il carro telato si vedrebbe come carro. *Risolto su `feature/transport-art` (voce CARGO-ART sopra).*
+- **Test:** nuovo `qa/cargo-scale-regression.cjs` (12 prove); aggiornate le attese di `commerce-skeleton`, `convoys-skeleton` e `sea-convoys`; passano i 20 script QA che caricano commercio, convogli, carrettieri e veicoli.
+- **Non verificato:** la partita nel browser (pannello del Mastio e carrettieri in movimento).
+
 ### 2026-12-21 — CAV-BREAK: sfondamento della cavalleria, calpestamento, picchieri, cariche successive (`feature/cavalry-breakthrough`, MERGE PR #355 il 21/12)
 
 - **Cosa cambia** (decisione D-CAV-BREAK-261221, che supera per la cavalleria l'arresto di colpo e l'annullamento delle cariche frontali di D-CHARGE-261218):

@@ -2568,6 +2568,8 @@ function spawnHouse(step){
     // Housing may reclaim an existing field (and its local access spur).
     urbanReclaimFieldsForHouse(h);
     State.structures.push(h);invalidateUrbanGeometry();ensureSettlementRoadAccess(h);
+    // D-MIGR-261221: the house is raised for a family that sets out now from the border.
+    window.ConquerMigration?.onHouseSpawned?.(h);
     window.__conquerAnalytics?.event('HOUSE_SPAWN_RESULT',{
       step,nearbyRoads:nearby.length,totalRoads:roads.length,candidates:candidates.length,
       outOfZone,blocked,invalidLot,houseId:h.id
@@ -2694,7 +2696,12 @@ function processVillageGrowth(){
       else if(rnd<.38)kind='road';
       else kind='house';
     }
+    // D-MIGR-261221: an L1 house grows only for a family that comes (food and L1 happiness)
+    // or for a homeless one; otherwise the pulse goes to roads and fields.
+    const houseAllowed=window.ConquerMigration?.l1Growth?.().allow!==false;
+    if(kind==='house'&&!houseAllowed)kind=roads===0||planningBorderRoads?null:'road';
     const attempt=spawnKind=>{
+      if(!spawnKind||spawnKind==='house'&&!houseAllowed)return false;
       const t0=performance.now();
       const ok=spawnKind==='road'?spawnRoad(step):spawnKind==='field'?spawnField(step):spawnHouse(step);
       window.__conquerAnalytics?.measure('SPAWN_'+spawnKind.toUpperCase(),performance.now()-t0,{

@@ -38,7 +38,7 @@ test('one morale per regiment: its wounds and dead drain it, the men keep their 
   a.members.slice(0,5).forEach(m=>{m.stats.hp-=4});                     // 20 hp of wounds
   a.members.slice(5,7).forEach(m=>{m.stats.hp=0;m.defeated=true});      // 2 dead (16 hp)
   run(e,.3);
-  const want=1-M.HP_DRAIN*36/160-M.DEATH_DRAIN*2/20;
+  const want=1-(M.HP_DRAIN*36/160+M.DEATH_DRAIN*2/20)*F.FORM.block.WEAR;   // in block
   near(e.state('a').morale,want,.02,'regiment morale');
   assert.ok(a.members.every(m=>m.stats.brain===150&&!m.routing),'no personal morale is read or written');
 });
