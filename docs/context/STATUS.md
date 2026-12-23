@@ -1,4 +1,10 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-23 — WEATHER-FX, secondo blocco: fango e neve rallentano (`feature/weather-mud`, PR 376, impilata sulla 375)
+
+- **CODICE (su branch):** `weatherGroundFactor(heavy)` in `settlement-weather.js`, letto dalla velocità dei mezzi (`settlement-vehicles.js`), dai giorni di viaggio via terra (`settlement-convoys.js`, meteo del giorno di partenza) e dalla marcia dei reggimenti (`formation-core.js`; la carica non rallenta). `weatherGroundLabel()` è pronto ma nessun pannello lo mostra ancora.
+- **Prove:** `qa/weather-combat-regression.cjs` esteso PASS. Non visto un convoglio muoversi dal vivo sotto la pioggia.
+- **CI della PR, corretta il 23/12:** i rossi di `integrity` e `camp-smoke` venivano dalla #375 e arrivano già corretti da lì; aggiunte le voci di contesto mancanti.
+
 ### 2026-12-23 — WEATHER-FX, primo blocco: il meteo conta in battaglia (`feature/weather-combat`, PR 375)
 
 - **CODICE (su branch):** `settlement-weather.js` espone `weatherCombat()` (vista, gittata e mira per tipo di meteo), `weatherGroundWet()` e `weatherFireWind()`. Li leggono `combatVisionFactor` (`settlement-combat.js`), i tiri di `settlement-combat-rules.js` e la propagazione di `settlement-fire.js`. Valori provvisori, decisione D-WEATHER-FX-261223.

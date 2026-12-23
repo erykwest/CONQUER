@@ -1,4 +1,12 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-23 — WEATHER-FX · Meteo con effetti di gioco (D-WEATHER-FX-261223)
+
+- [x] Battaglia: vista, gittata, mira, fuoco (PR 375, su branch).
+- [x] Fango e neve su mezzi, convogli via terra e truppe in marcia (PR 376, su branch).
+- [ ] Mostrare al giocatore perché i carri rallentano (`weatherGroundLabel()` non è ancora usato).
+- [ ] Barche in porto con temporale o vento forte; piccioni fermi con nebbia o temporale.
+- [ ] Cantieri e lavoro all'aperto; abitanti (freddo senza legna, feste rimandate, meno arrivi in inverno).
+
 ## 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (P3, solo nemici IA)
 
 - [x] Profili, classe di movimento a cavallo, comportamento da schermagliatori, figure, scenario LEGGERI.

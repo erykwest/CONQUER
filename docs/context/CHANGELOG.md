@@ -1,4 +1,9 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-23 — WEATHER-FX · Fango e neve rallentano mezzi e truppe (`feature/weather-mud`, PR 376)
+
+- Pioggia, temporale e neve rallentano carri, carrozze, muli e portatori, i convogli via terra (meteo del giorno di partenza) e la marcia dei reggimenti; la carica e le navi no. Valori provvisori, mai sotto 0,6.
+- DECISIONS: D-WEATHER-FX-261223 precisata (tutte le strade sterrate). ROADMAP invariata.
+
 ### 2026-12-23 — WEATHER-FX · Il meteo conta in battaglia (`feature/weather-combat`, PR 375)
 
 - Nebbia, pioggia, temporale e neve accorciano la vista; vento, pioggia, temporale e neve accorciano il tiro degli archi; il temporale peggiora la mira. Il bagnato frena il fuoco, il vento lo spinge. Valori provvisori.

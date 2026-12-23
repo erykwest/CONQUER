@@ -10,7 +10,7 @@
 - **DECISO (23/12/2026), fango:** per ora **tutte le strade sono sterrate** (niente lastricato); fango e neve rallentano **carri e convogli** e **truppe in marcia**, non abitanti a piedi né migranti/visitatori. Pioggia ×0,8, temporale ×0,7, neve ×0,85 (portatori, muli, fanteria) e ×0,65 (carri, carrozze, cavalleria). Il convoglio prende il meteo del giorno di partenza; la carica non rallenta.
 - **VINCOLO:** penalità moderate, nessun blocco totale oltre un giorno; il clima non deve rendere impossibile la progressione.
 - **NON DECISO:** tutti i valori; l'intensità del meteo (pioggia intensa, gelo); ordine di implementazione.
-- **CODICE:** nessuno.
+- **CODICE:** su branch: battaglia (PR 375), fango e neve (PR 376). Cantieri e abitanti: nessuno.
 
 ## D-CAMPAIGN-SIEGE-261222 — Assedio di campagna: blocco, resa, assalto, conquista volontaria (22/12/2026)
 
