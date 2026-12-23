@@ -4,6 +4,39 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>CONQUER — Settlement Builder</title>
+<script>
+// Script-load guard (BOOT-SCRIPTS-261223). A page script that does not arrive (dropped or refused
+// connection) never runs, and the classic scripts after it still run without its globals: without the
+// economy module a founded village never got its charter and its well stayed a building site; without
+// the world module placing a well threw. Own scripts that fail are listed here, a blocking alert asks
+// for a reload, and the bootstrap, keyboard shortcuts, saves and alert journal stay off (saveBlocked()).
+(() => {
+  const failed = window.__CONQUER_SCRIPT_LOAD_FAILURES__ = [];
+  const show = () => {
+    let box = document.getElementById('scriptLoadError');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'scriptLoadError'; box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(14,10,6,.88);color:#efd1a6;font:16px/1.5 system-ui,sans-serif';
+      const panel = document.createElement('div'); panel.style.cssText = 'max-width:520px;margin:20px;padding:26px 30px;border:1px solid #8a6a3e;background:#221a10';
+      const title = document.createElement('h2'); title.textContent = 'Caricamento incompleto'; title.style.cssText = 'margin:0 0 10px;font-size:22px';
+      const text = document.createElement('p'); text.id = 'scriptLoadErrorText'; text.style.cssText = 'margin:0 0 18px';
+      const reload = document.createElement('button'); reload.type = 'button'; reload.textContent = 'Ricarica la pagina';
+      reload.style.cssText = 'font:inherit;padding:8px 18px;cursor:pointer'; reload.onclick = () => location.reload();
+      panel.append(title, text, reload); box.append(panel); document.body.append(box);
+    }
+    const game = document.getElementById('wrap'); if (game) game.inert = true;
+    document.getElementById('scriptLoadErrorText').textContent = (failed.length === 1 ? 'Un file del gioco non è arrivato' : failed.length + ' file del gioco non sono arrivati') +
+      ' (' + failed.join(', ') + '). La partita non parte e non salva nulla, quella salvata resta intatta: ricarica la pagina.';
+  };
+  window.addEventListener('error', e => {
+    const el = e.target, src = el && el.tagName === 'SCRIPT' && el.getAttribute('src');
+    if (!src || !src.startsWith('./src/')) return;   // runtime errors, images, styles and third-party modules are not boot files
+    const name = src.slice(2).split('?')[0];
+    if (!failed.includes(name)) failed.push(name);
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
+  }, true);
+})();
+</script>
 <script src="./src/regional-biome-rules.js?v=hills-real-zone-1-flow-30-1-water-network-2"></script>
 <script src="./src/regional-demo.js?v=no-demo-overlay-1-water-network-1"></script>
 <script>
@@ -492,13 +525,13 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 <script src="./src/settlement-structure-commands.js?v=keep-entrance-3-wc1-hoard1-floors1-bell1-longhouse1-mare-sites2-upgrades1-milres1-lhroof1-barg1-wallpatrol2-insp1-upg2-lean1"></script>
 <script src="./src/settlement-cutaway-floors.js?v=floors1"></script>
 <script src="./src/settlement-app-input.js?v=small-gate-1-wc1-longhouse1-mare-sites2-fisco1-wall-road-gate-1-mfix1-roadgate1-moatroad1-motioninput1-onedraw1"></script>
-<script src="./src/settlement-app-persistence.js?v=keep-entrance-1-wc1-longhouse1-mare-stonecolor1-sites2-fig3d-26111-fig3d-2611111-lhroof1-fisco1-a261113-combatai1-hardening261119-devlayout-xb1-break1-clash1-lt1"></script>
+<script src="./src/settlement-app-persistence.js?v=keep-entrance-1-wc1-longhouse1-mare-stonecolor1-sites2-fig3d-26111-fig3d-2611111-lhroof1-fisco1-a261113-combatai1-hardening261119-devlayout-xb1-break1-clash1-lt1-boot1"></script>
 <script src="./src/settlement-app-calendar-ui.js?v=economy-labour-1-autumn1-stonecolor1-upgrades1-a261113-mfix1-gore1-devmonth1-hardening261119-slim1-perf30-devlayout-devgrp1-onedraw1-civroutes1"></script>
 <script src="./src/settlement-app-simulation.js?v=economy-convoys-1-wc1-circle3-sites2-milres1-fig3d-261111-perf30-onedraw1"></script>
 <script src="./src/settlement-circle.js?v=circle-2"></script>
 <script src="./src/settlement-lod.js?v=lod-3-motion-frame1-mag4-xb1-lt1"></script>
 <script src="./src/settlement-minimap.js?v=hill-quantities-2-marsh-1-knights2d-1-coast-holes-1-perf30"></script>
-<script src="./src/settlement-app-bootstrap.js?v=refactor-2"></script>
+<script src="./src/settlement-app-bootstrap.js?v=refactor-2-boot1"></script>
 <script src="./src/settlement-music-dev.js?v=music-1"></script>
 <script src="./src/settlement-sound-dev.js?v=sound-2"></script>
 <script src="./src/settlement-wallwalk.js?v=keep-entrance-3"></script>
@@ -541,6 +574,6 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 <script src="./src/settlement-codex.js?v=codex-1-barg1"></script>
 <script src="./src/dev-fps-counter.js?v=fps2"></script>
 <script src="./src/codex-host.js?v=wiki-1-profile-codex-1-flash1"></script>
-<script type="module" src="./src/ui/shell.js?v=ui2-insp-2-wallpatrol2-a261113-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-4-upg2-fieldworks1-wallmoat1-l2shop1"></script>
+<script type="module" src="./src/ui/shell.js?v=ui2-insp-2-wallpatrol2-a261113-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-4-upg2-fieldworks1-wallmoat1-l2shop1-boot1"></script>
 </body>
 </html>
