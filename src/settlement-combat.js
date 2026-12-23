@@ -2025,8 +2025,11 @@
       return;
     }
     if(e.legs?.length)return;
-    const below=best(combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)),u=>Math.hypot(u.x-e.x,u.y-e.y));
+    // Down into the castle: the nearest defender inside its sectors, else the keep. A man of the realm
+    // outside the walls (the squad at the well) is not chased back out through the gate: once the
+    // gate passages could be walked (ASSEDIO, 23/12/2026) the climbers went back out after him.
     const campaign=circleData(),keep=campaign&&keepOf(campaign);
+    const below=best(combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&(!campaign?.sectorAt||!!campaign.sectorAt(u))),u=>Math.hypot(u.x-e.x,u.y-e.y));
     const goal=below||keep?.anchors?.[2]||keep?.centroid;
     if(goal&&seekBudget>0){seekBudget--;const legs=planLegs(e,{ground:{x:goal.x,y:goal.y}},{down:'stairs'});if(legs){e.legs=legs;e.cameDown=true}}
   }
