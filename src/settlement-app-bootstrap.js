@@ -17,5 +17,8 @@ window.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&k==='s'){e.preventDefault();saveCloud()}
 });
 window.addEventListener('polygon-clipping-ready',()=>{invalidateSceneCache(['ground','castleBody']);draw()});
-window.addEventListener('resize',resize);loadLocal();window.ConquerEconomy?.bind();if(ensureStaticLandscape())saveLocal();ensureBorderEntrySelection();renderUI();resize();fit();initSupabase();
+window.addEventListener('resize',resize);
+// A page script that did not arrive (index.html script-load guard) leaves the runtime half-built: load,
+// repair and save nothing, so the stored game stays intact until the reload the alert asks for.
+if(!window.__CONQUER_SCRIPT_LOAD_FAILURES__?.length){loadLocal();window.ConquerEconomy?.bind();if(ensureStaticLandscape())saveLocal();ensureBorderEntrySelection();renderUI();resize();fit();initSupabase();}
 

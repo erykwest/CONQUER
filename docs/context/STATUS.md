@@ -1,5 +1,31 @@
 # Livello 2 — Stato tecnico e prove
 
+### 2026-12-23 — BOOT-SCRIPTS: uno script che non arriva ferma il gioco invece di romperlo in silenzio (`fix/early-founding-charter`, NON MERGE)
+
+- **Causa** del villaggio che «fondato prima di `load`» non cresce mai (segnalazione del 22/12, seme 1292718625, pozzo a 128,128): non era il momento della fondazione. Uno script classico di `index.html` non era arrivato e gli script successivi giravano senza i suoi globali.
+  - Senza `settlement-economy.js` la carta di fondazione (`window.ConquerEconomy?.foundingCharter?.`, `settlement-app-input.js`) non fa nulla: il pozzo si paga con le risorse provvisorie e resta in cantiere, `processVillageGrowth` esce su `underConstruction(well)`, il giorno resta «Lun» (`settlement-app-calendar-ui.js`, `weekday(...)??0`). Nessun errore in pagina.
+  - Senza `settlement-world.js` piazzare il pozzo lancia `pointInPolygon is not defined` (`buildableTerrainElevationForStructure`, `settlement-castle.js`), mentre `terrainElevation` esiste già.
+- **Prove (headless, main a1213b72, `python -m http.server`):**
+  - `settlement-economy.js` bloccato, fondazione dopo `load`: oro 10000→9950, legno 9990, pozzo in cantiere, «4/4 border main roads connected · 103 segments», 0 errori. È la stessa firma del log del 22/12, che però non registrava le richieste fallite: lì la perdita dello script è dedotta.
+  - Tutti gli script presenti e fondazione davvero prima di `load` (`load` trattenuto, `readyState` interactive): carta applicata, pozzo completato a 0,22 giorni. Il momento non conta.
+  - `http.server` ascolta con una coda di 5. Con 18 richieste contemporanee 78 su 570 sono rifiutate; con tre browser in parallelo ogni caricamento perde da 4 a 8 script.
+- **Cosa cambia:**
+  - Una guardia inline in testa a `index.html`, prima del primo script, registra gli script propri `./src/` che non arrivano in `window.__CONQUER_SCRIPT_LOAD_FAILURES__`. Mostra un avviso bloccante «Caricamento incompleto» con «Ricarica la pagina» e rende inerte `#wrap`.
+  - `settlement-app-bootstrap.js` in quel caso non carica, non ripara e non salva.
+  - `saveBlocked()` resta vero anche con una mappa nuova, e il salvataggio manuale dice di ricaricare.
+- **Prove dopo:**
+  - `qa/script-load-guard-regression.cjs` (nuova, nel workflow Runtime integrity) fallisce su main in ciascuna delle tre parti (guardia, bootstrap, salvataggi) e passa sul branch.
+  - PASS: save-safety, regional-demo, refactor-app-population, refactor-module-boundaries, builder-placement, calendar-speed, mastio-selection-zoom, settlement-routing-spawn, urban-density, camp, asset-catalog, upgrades-dev, social-classes, commerce-skeleton, stonecolor, storage-yard, multi-wells, autumn-foliage, construction-priority, context-guard; `tests/runtime-integrity` e `hardening` 16/16.
+  - Browser con `settlement-economy.js` bloccato: avviso a tutta pagina, nessuna chiave `conquer.settlement.0.0` scritta, `saveLocal()` false.
+  - Browser con uno script del `<head>` bloccato: avviso a DOMContentLoaded; «Ricarica» porta a un avvio normale.
+  - Browser senza blocchi: nessun avviso, salvataggio scritto, fondazione prima di `load` con carta applicata.
+- **Non coperto:**
+  - `camp/index.html` usa lo stesso bootstrap ma non ha la guardia, quindi si comporta come prima.
+  - Gli errori di esecuzione di uno script (non di download) restano fuori dalla guardia.
+  - `preview-local.sh` e `.bat` usano lo stesso `http.server`.
+  - Le prove headless del 22/12 fatte in parallelo sullo stesso server, senza registrare le richieste fallite, vanno ripetute da sole prima di fidarsi dei risultati.
+
+
 ### 2026-12-22 — FORM-TRAITS: vantaggi delle formazioni e tiro dalle prime due file (`feature/formation-bonuses`, PR 364)
 
 - **Cosa cambia** (D-FORM-TRAITS-261222): blocco, linea, colonna e cuneo hanno un effetto proprio; tirano solo le prime due file; cavalieri più vicini; l'IA sceglie la formazione per i suoi eserciti; descrizioni nel pannello; armigeri aggiunti allo scenario CARICHE.
