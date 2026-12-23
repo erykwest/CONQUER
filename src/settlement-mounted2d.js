@@ -1,12 +1,16 @@
 'use strict';
 // CONQUER mounted figures, flat 2D: the approved 2D horse (settlement-animals.js)
 // with gear and a rider drawn in the foot soldiers' flat style (parted livery,
-// dark outline, steel caps). Two kinds:
+// dark outline, steel caps). Three kinds:
 //   knight    - quartered caparison with a gold hem, crinet, steel chanfron and plume,
 //               war saddle; rider in mail and surcoat, great helm, kite shield with the
 //               realm arms, lance with a pennon;
 //   messenger - riding saddle on a livery blanket, saddlebag; rider dressed like a
-//               foot soldier (parted tunic, kettle hat), reins in hand.
+//               foot soldier (parted tunic, kettle hat), reins in hand;
+//   traveller - the L3 civilian on horseback (D-CARGO-261221: travellers by class): the
+//               messenger's riding saddle and saddlebag on a plain cloth, a rolled cloak
+//               behind the cantle; rider in a merchant's long coat and a felt hat, no
+//               livery and no weapons (opts.colors [coat, trim] or the L3 palette).
 // Everything is drawn in the horse's art space (256 box, art facing right, y down)
 // through drawAnimal's onBody hook, so it follows the gait. The realm arms are
 // painted un-mirrored whatever the facing.
@@ -14,6 +18,7 @@
   const SKIN='#d99a83',HAND='#e8a58f',STEEL='#9aa3aa',STEEL_DARK='#5d656c',MAIL='#7d858b',LEATHER='#6b4a2e',LEATHER_DARK='#45301f',
     GOLD='#d2ad4b',WOOD='#8a6a40',CLOTH='#5c4a36',HAT='#70777c',OUTLINE='rgba(25,24,22,.88)';
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
   function poly(ctx,pts,fill,stroke,lw){
     ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
     if(fill){ctx.fillStyle=fill;ctx.fill()}
@@ -76,6 +81,18 @@
     poly(ctx,[[96,86],[150,84],[154,124],[94,128]],livery.main,OUTLINE,lw);
     ctx.save();ctx.beginPath();ctx.rect(124,80,40,50);ctx.clip();poly(ctx,[[96,86],[150,84],[154,124],[94,128]],livery.alt,null,lw);ctx.restore();
     line(ctx,[94,126],[154,122],GOLD,lw*2.4,'butt');
+  }
+  // Traveller: a plain saddle cloth with a darker border, and his cloak rolled behind the cantle.
+  const TRAVELLER=Object.freeze({coat:'#56708f',trim:'#b5a160',hat:'#4a3426',hose:'#5c4a36',cloth:'#5d5442',roll:'#8a7a5c'});
+  function travelCloth(ctx,o){
+    poly(ctx,[[94,86],[152,84],[156,126],[92,130]],o.palette.cloth,OUTLINE,o.lw);
+    line(ctx,[92,126],[156,122],LEATHER_DARK,o.lw*2,'butt');
+  }
+  function bedroll(ctx,o){
+    poly(ctx,[[84,70],[104,70],[104,84],[84,84]],o.palette.roll,OUTLINE,o.lw);
+    ctx.fillStyle=o.palette.roll;ctx.strokeStyle=OUTLINE;ctx.lineWidth=o.lw;
+    ctx.beginPath();ctx.ellipse(84,77,4,7,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    line(ctx,[94,69],[94,85],LEATHER_DARK,o.lw*1.6,'butt');
   }
   function saddle(ctx,o,war){
     const {lw}=o;
@@ -164,14 +181,24 @@
     ctx.beginPath();ctx.arc(x,y,4.5,0,Math.PI*2);ctx.fill();ctx.stroke();
   }
   function torso(ctx,o){
+    if(o.kind==='traveller')return travellerCoat(ctx,o);
     const {lw,livery}=o,pts=[[103,90],[143,90],[137,34],[109,34]];
     poly(ctx,pts,livery.main,null,lw);
     ctx.save();ctx.beginPath();ctx.rect(123,30,30,62);ctx.clip();poly(ctx,pts,livery.alt,null,lw);ctx.restore();
     poly(ctx,pts,null,OUTLINE,lw);
     line(ctx,[108,80],[139,80],LEATHER_DARK,lw*2.2,'butt');                                        // belt
   }
+  // The traveller's long coat (cioppa): one colour, a trimmed collar, the skirt over the thigh.
+  function travellerCoat(ctx,o){
+    const {lw}=o,P=o.palette;
+    poly(ctx,[[103,90],[143,90],[137,34],[109,34]],P.coat,OUTLINE,lw);
+    line(ctx,[110,38],[136,38],P.trim,lw*2.4,'butt');
+    line(ctx,[108,80],[139,80],LEATHER_DARK,lw*2.2,'butt');
+    poly(ctx,[[104,82],[140,84],[152,110],[116,110]],P.coat,OUTLINE,lw);
+    line(ctx,[118,108],[150,108],P.trim,lw*1.6,'butt');
+  }
   function legs(ctx,o){
-    const c=o.kind==='knight'?MAIL:CLOTH;
+    const c=o.kind==='knight'?MAIL:o.kind==='traveller'?o.palette.hose:CLOTH;
     limb(ctx,[[120,84],[142,116],[134,152]],c,13,o.lw);
     poly(ctx,[[128,150],[150,150],[150,158],[128,158]],o.kind==='knight'?STEEL_DARK:LEATHER_DARK,OUTLINE,o.lw);
     line(ctx,[138,118],[140,148],LEATHER_DARK,o.lw*1.4);                                           // stirrup leather
@@ -203,6 +230,12 @@
           poly(ctx,[[110,19],[112,10],[123,5],[134,10],[136,19]],STEEL,OUTLINE,lw);                  // cervelliera
         }
       }
+    }else if(o.kind==='traveller'){
+      ctx.fillStyle=SKIN;ctx.beginPath();ctx.arc(123,20,12,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=OUTLINE;ctx.lineWidth=lw;ctx.stroke();
+      // Felt hat: a soft crown and a wide brim turned up at the back.
+      poly(ctx,[[112,14],[113,2],[122,-3],[132,1],[134,14]],o.palette.hat,OUTLINE,lw);
+      poly(ctx,[[104,12],[106,17],[142,17],[146,13],[138,10],[110,10]],o.palette.hat,OUTLINE,lw);
     }else if(o.kind==='knight'){
       poly(ctx,[[112,34],[134,34],[136,10],[130,4],[116,4],[110,10]],STEEL,OUTLINE,lw);           // great helm
       line(ctx,[122,18],[136,18],'#16181a',lw*1.6,'butt');                                         // visor slit
@@ -251,7 +284,7 @@
     const sp=o.sp,j={x:(sp.joint.a.x+sp.joint.b.x)/2+o.pose.headX,y:(sp.joint.a.y+sp.joint.b.y)/2+o.pose.headY};
     // To the bit at the corner of the mouth (head at rest: about 20,27 past the throat joint).
     line(ctx,[150,64],[j.x+20,j.y+27],LEATHER_DARK,o.lw*1.3);
-    limb(ctx,[[122,44],[138,62],[150,64]],o.livery.main,9,o.lw);
+    limb(ctx,[[122,44],[138,62],[150,64]],o.kind==='traveller'?o.palette.coat:o.livery.main,9,o.lw);
     hand(ctx,150,64,o.lw);
     poly(ctx,[[100,74],[112,74],[112,90],[100,90]],LEATHER,OUTLINE,o.lw);                           // satchel
   }
@@ -278,6 +311,51 @@
     body(ctx,{...o,ready:0},false);
     ctx.restore();
   }
+  // Thrown forward over the horse's head when it is killed under him (decision 22/12/2026): the
+  // rider flies head first, lands on his head and shoulders ahead of the horse and slides on.
+  // o.thrown = {f (0..1), land (art units ahead of the seat where he comes to rest)}.
+  function thrownRider(ctx,o){
+    const f=clamp(o.thrown.f,0,1),land=o.thrown.land??220,ground=o.sp.center.y-6;
+    const fly=Math.min(1,f/.6),slide=f<.6?0:ease((f-.6)/.4);
+    // he lands head first and comes to rest with his head on the ground, legs up behind: the seat's
+    // height follows the body's turn so the helm (68 above the seat, 14 round) just meets the ground
+    const rot=2.05*fly-.3*slide,yLand=ground-14+68*Math.cos(rot);
+    const x=SEAT[0]+land*(.8*fly+.2*slide),y=SEAT[1]-70*Math.sin(Math.PI*Math.min(1,fly*1.15))+(yLand-SEAT[1])*fly*fly;
+    // the lance flies ahead and lies on the ground
+    const L=lanceGeometry({...o,attack:0}),lf=fly;
+    ctx.save();ctx.translate(L.grip[0]+lf*(land*.9),L.grip[1]+(ground-4-L.grip[1])*lf*lf);ctx.rotate(Math.atan2(L.dir[1],L.dir[0])*(1-lf));
+    limb(ctx,[[-60,0],[300,0]],WOOD,6,o.lw*.8);poly(ctx,[[322,0],[300,5],[300,-5]],STEEL,OUTLINE,o.lw*.7);ctx.restore();
+    ctx.save();ctx.translate(x,Math.min(y,yLand));ctx.rotate(rot);ctx.translate(-SEAT[0],-SEAT[1]);
+    body(ctx,{...o,ready:0},false);
+    ctx.restore();
+  }
+  // Wounds of a horse killed under its rider (gore, the player's VIOLENZA option): blood running
+  // down its chest and neck, growing as it falls; the arrow or the broken pike that killed it.
+  const BLOOD='#5c0609',BLOOD_DARK='#2e0304',BLOOD_WET='#a3171c';
+  function horseWounds(ctx,o,k,cause){
+    const lw=o.lw;
+    if(cause==='arrow'){   // an arrow in the chest, fletching out
+      line(ctx,[214,118],[178,92],OUTLINE,lw*2.6);line(ctx,[214,118],[178,92],WOOD,lw*1.3);
+      poly(ctx,[[178,92],[170,82],[174,92],[166,90]],'#e8e1cf',OUTLINE,lw*.6);
+    }else if(cause==='pike'){   // a broken pike shaft in the chest
+      line(ctx,[210,124],[254,104],OUTLINE,lw*4.2);line(ctx,[210,124],[254,104],WOOD,lw*2.4);
+      poly(ctx,[[254,104],[262,96],[258,106],[266,104]],WOOD,OUTLINE,lw*.6);
+    }
+    if(!(window.ConquerGore?.enabled?.()??true))return;
+    const g=Math.min(1,.25+k*1.1);
+    ctx.save();ctx.globalAlpha*=.92;
+    // a wound on the chest and one on the neck, each running down
+    for(const [x,y,len,w] of [[208,122,46,11],[196,96,30,8],[214,134,40,7]]){
+      ctx.fillStyle=BLOOD;ctx.beginPath();ctx.ellipse(x,y,w*g,w*.8*g,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=BLOOD;ctx.lineCap='round';ctx.lineWidth=w*.55*g;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-2,y+len*g);ctx.stroke();
+      ctx.fillStyle=BLOOD_DARK;ctx.beginPath();ctx.arc(x,y,w*.35*g,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=BLOOD_WET;ctx.beginPath();ctx.arc(x-w*.3*g,y-w*.3*g,w*.18*g,0,Math.PI*2);ctx.fill();
+    }
+    // down the forelegs, below the caparison's hem
+    ctx.strokeStyle=BLOOD;ctx.lineCap='round';
+    for(const [x,y0,len,w] of [[194,192,44,5],[181,196,34,4],[189,200,26,3]]){ctx.lineWidth=w*g;ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x+1,y0+len*g);ctx.stroke()}
+    ctx.restore();
+  }
   function body(ctx,o,withLance=true){
     if(o.kind==='knight')cloak(ctx,o);
     if(withLance&&o.kind==='knight'){if(o.weapon==='sword')sword(ctx,o);else lance(ctx,o)}
@@ -295,22 +373,45 @@
   // opts: kind, facing (1 right / -1 left), mode ('idle'|'walk'|'run'), from, blend,
   // t, seed, coat, pose (ConquerCombatAnim fields), livery {main,alt}, paint, weapon ('lance' | 'sword').
   function draw(ctx,x,y,size,opts={}){
-    const p=opts.pose||{},kind=opts.kind==='messenger'?'messenger':'knight';
+    const p=opts.pose||{},kind=opts.kind==='messenger'||opts.kind==='traveller'?opts.kind:'knight';
+    const palette=kind==='traveller'?{...TRAVELLER,...(opts.colors?{coat:opts.colors[0],trim:opts.colors[1]||TRAVELLER.trim}:{})}:null;
     const alpha=p.alpha??1;if(alpha<=0)return;
-    const state={kind,livery:opts.livery,paint:opts.paint,ready:p.ready||0,attack:p.attack||0,flash:p.flash||0,
+    const state={kind,palette,livery:opts.livery,paint:opts.paint,ready:p.ready||0,attack:p.attack||0,flash:p.flash||0,
       fall:p.fall||0,charge:opts.charge??opts.mode==='run',helmet:opts.helmet||null,shield:opts.shield||null,crest:opts.crest||null,seed:opts.seed||0,
-      weapon:opts.weapon==='sword'?'sword':'lance'};
+      weapon:opts.weapon==='sword'?'sword':'lance',thrown:opts.thrown||null};
     ctx.save();ctx.globalAlpha*=alpha;
-    let unhorsed=null;
-    window.ConquerAnimals.drawAnimal('horse',ctx,x,y,size,{t:opts.t||0,seed:opts.seed||0,coat:opts.coat,
+    let unhorsed=null,thrown=null;
+    // opts.kill (0..1): the horse killed under its rider collapses nose first, then rolls on its
+    // side (the horse's own rig, poseAdd); opts.riderless: no rider in the saddle.
+    const kill=opts.kill!=null?clamp(opts.kill,0,1):null,face=opts.facing>=0?1:-1;
+    let poseAdd=null;
+    if(kill!==null){
+      // nose first about the hind feet, the knees folding; then the whole body sinks onto its folded
+      // legs and its head lies on the ground (what would go under the ground is clipped)
+      const a=ease(Math.min(1,kill/.4)),b=ease(Math.max(0,(kill-.4)/.6)),art=size*1.9/256;
+      poseAdd={bodyPivot:{x:92,y:246},bodyRot:.32*a-.24*b,legs:[.9*b,.8*b,-.7*a-.5*b,-.6*a-.5*b],bend:[1.8*b,1.9*b,-2.2*a,-2.3*a],
+        headRot:.7*a+.35*b,headY:30*a+40*b,headX:8*a+10*b,tail:.4*b};
+      ctx.save();ctx.beginPath();ctx.rect(x-size*4,y-size*4,size*8,size*4+size*.012);ctx.clip();
+      ctx.translate(0,62*b*art);
+    }
+    window.ConquerAnimals.drawAnimal('horse',ctx,x,y,size,{t:opts.t||0,seed:opts.seed||0,coat:opts.coat,poseAdd,
       facing:opts.facing,mode:opts.mode==='idle'?'idle':opts.mode||'idle',from:opts.from==='idle'?'idle':opts.from,blend:opts.blend,
       onBody:(c,info)=>{
         const o={...state,...info};
-        if(kind==='knight')caparison(c,o);else blanket(c,o);
+        if(kind==='knight')caparison(c,o);else if(kind==='traveller')travelCloth(c,o);else blanket(c,o);
         saddle(c,o,kind==='knight');
+        if(kind==='traveller')bedroll(c,o);
         if(kind==='knight')crinet(c,o);else bridle(c,o);
-        if(o.fall>0)unhorsed=o;else rider(c,o);
+        if(kill!==null)horseWounds(c,o,kill,opts.killedBy);
+        if(opts.riderless)return;
+        if(o.thrown)thrown=o;else if(o.fall>0)unhorsed=o;else rider(c,o);
       }});
+    if(kill!==null)ctx.restore();
+    if(thrown){
+      const sp=thrown.sp,s=size*(sp.scale||1)/256;
+      ctx.translate(x,y);ctx.scale(thrown.flip*s,s);ctx.translate(-sp.center.x,-sp.center.y);
+      thrownRider(ctx,thrown);
+    }
     if(unhorsed){
       // Same art space as drawAnimal, without the gait's bob and tilt: the ground stays put.
       const sp=unhorsed.sp,s=size*(sp.scale||1)/256;
@@ -364,7 +465,8 @@
     const i=set.poses.indexOf(name);return i<0?0:i;
   }
   function artView(g,x,y,size,o,view,phase){
-    const set=window.ConquerMountedViews?.[o.kind==='knight'?'knight':'messenger'],V=set?.views?.[view];
+    // Only the kinds built in Blender have off-profile views (the traveller keeps the profile).
+    const set=o.kind==='traveller'?null:window.ConquerMountedViews?.[o.kind==='knight'?'knight':'messenger'],V=set?.views?.[view];
     const sp=window.ConquerAnimals?.SPECIES?.horse;if(!V||!sp)return false;
     const fi=frameIndex(set,o,phase),frame=V.frames[fi]||V.frames[0];
     const coat=sp.coatColors?.[o.coat]||sp.colors,L=o.livery||{main:'#b53636',alt:'#eac15b'};
@@ -395,14 +497,14 @@
     const moving=o.mode==='walk',seed=o.seed||0;
     const c=moving?performance.now()/1000*WALK_HZ+seed/(Math.PI*2):0;
     const phase=moving?Math.floor((c-Math.floor(c))*CARD_PHASES):null;
-    const key=['mounted',o.kind||'knight',o.coat||'',o.livery?JSON.stringify(o.livery):'',view,phase===null?'idle':phase].join('|');
+    const key=['mounted',o.kind||'knight',o.coat||'',o.livery?JSON.stringify(o.livery):'',view,phase===null?'idle':phase,o.colors?o.colors.join(','):''].join('|');
     const paint=g=>{
       const s=w2s({x:0,y:0},0),size=Math.max(1.5,State.view.scale*CARD_SIZE);
       // Profile (E/W): the approved hand-drawn art itself, with its gait at this stride phase. The other
       // six views come from the same art built in 3D (artView); without them, the nearest profile.
       if(view!=='E'&&view!=='W'&&artView(g,s.x,s.y,size,o,view,phase))return;
       const t=phase===null?0:(phase+.5)/CARD_PHASES/WALK_HZ;
-      draw(g,s.x,s.y,size,{kind:o.kind,coat:o.coat,livery:o.livery,mode:moving?'walk':'idle',from:moving?'walk':'idle',
+      draw(g,s.x,s.y,size,{kind:o.kind,coat:o.coat,livery:o.livery,colors:o.colors,mode:moving?'walk':'idle',from:moving?'walk':'idle',
         blend:1,t,seed:0,facing:view==='E'||view==='NE'||view==='SE'?1:-1});
     };
     // The horse and rider are a box collider (oriented, half-width = the body's radius), not a capsule.

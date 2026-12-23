@@ -1,4 +1,35 @@
 # Livello 5 — Diario delle variazioni del contesto
+
+### 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni (`feature/formation-bonuses`, PR 364)
+
+- D-FORM-TRAITS-261222: cuneo per l'urto, linea per il tiro, blocco per il morale, colonna per la marcia; tirano solo le prime due file; cavalieri più vicini.
+
+### 2026-12-22 — FATIGUE · Fatica per reggimento (`feature/regiment-fatigue`, MERGE PR #363)
+
+- **Fatica** (D-FATIGUE-261222): ogni reggimento ha un'energia che cala marciando, caricando e combattendo e risale da fermo. A 0 si ferma, non mette a segno colpi e in mischia perde morale. Le regole sono quelle di Coffee Battles, con un ritmo 3 volte più veloce.
+- **Gradini:** a metà energia il reggimento è stanco (più lento, carica e spinge meno, recupera meno morale); a un quarto è sfinito (ancora più lento, non carica più, −1 al combattimento). La cavalleria sfinita riprende fiato prima di ricaricare.
+### 2026-12-22 — CARGO-ART · I mezzi della scala disegnati (`feature/transport-art`, NON MERGE)
+
+Disegnati in 2D i mezzi di D-CARGO-261221 che si vedevano come sostituti: portatore con gerla o sacco (8 viste del popolano), mulo con bisacce e mulattiere (1–2 muli), carro merci a due buoi sotto il giogo, carro telato delle famiglie L2, viaggiatore L3 a cavallo. Nuove specie 2D `mule` e `ox`; `DRAWN_AS` vuoto. Carro a buoi, carro telato e fila di muli restano di profilo finché non si rifanno le viste dal Blender. DECISIONS: aggiornato l'«APERTO» di D-CARGO-261221. ROADMAP invariata.
+
+### 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi (`feature/cavalry-unhorse`, PR 362, NON MERGE)
+
+- **Carica come nella storia** (D-CAV-UNHORSE-261222): le leve fuggono prima dell'urto; contro le picche la cavalleria colpisce, torna indietro, si riordina e ricarica; i cavalieri rimasti invischiati tra i fanti vengono colpiti nelle fessure e tirati giù di sella, poi combattono a piedi mentre il cavallo scappa.
+- **Cavallo ucciso:** frecce e picche possono uccidere il cavallo; crolla in avanti, sanguinando, e sbalza il cavaliere oltre la testa, che atterra di testa e striscia.
+- **Carica contro carica di cavalleria:** chi è scosso cede prima; il più forte travolge il più debole con cavalli a terra; alla pari si attraversano; lente si incastrano in una mischia vorticosa. Nuovo layout di prova «GIOSTRE».
+
+### 2026-12-21 — VISIT · Visitatori e turismo degli eventi (`feature/migration`, NON MERGE)
+
+Nuova decisione D-VISIT-261221: mercanti, pellegrini, ospiti nobili, viaggiatori di passaggio e turisti delle feste entrano col mezzo del loro ceto, restano e ripartono; pagano pedaggio, locanda, offerte e spese. Profili di dominio Popolazione, Commercio, Economia e Crimine arricchiti con i contratti verificati nel codice. ROADMAP invariata.
+
+### 2026-12-21 — MIGR · Immigrazione, emigrazione e traslochi (`feature/migration`, NON MERGE)
+
+Nuova decisione D-MIGR-261221: le famiglie arrivano, partono e traslocano col mezzo del loro ceto; le case possono restare vuote; le case L1 crescono solo per chi arriva; l'upgrade di una casa fa traslocare la famiglia e arrivare una famiglia del ceto nuovo. Visitatori e turismo degli eventi restano la fase 2. ROADMAP invariata.
+
+### 2026-12-21 — CARGO · Peso, ingombro e scala dei mezzi di trasporto (`feature/transport-weight-volume`, NON MERGE)
+
+Nuova decisione D-CARGO-261221: ogni merce ha peso e ingombro, ogni mezzo un limite per ciascuno, e il mezzo si sceglie dalla scala (a spalla, mulo, carretto, carro a buoi; nave piccola, nave grande). Convogli del Mastio e carrettieri la usano; i viaggiatori hanno il mezzo del loro ceto come dato. Supera in parte D-WORLD-SPEED-261115 (carro a buoi 0,8×). ROADMAP invariata.
+
 ### 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria (`feature/cavalry-breakthrough`, MERGE PR #355 il 21/12)
 
 - **Sfondamento** (D-CAV-BREAK-261221): la cavalleria entra nel fronte o lo attraversa, butta a terra e calpesta gli uomini, scompagina il reggimento. I picchieri con scudo la fermano di fronte. Due cavallerie si attraversano colpendosi di lancia; poi l'IA le fa girare e ricaricare. In mischia ferma i cavalieri usano la spada. Nuovo scenario DEV «CARICHE».
