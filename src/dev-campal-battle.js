@@ -34,10 +34,11 @@
     D:Object.freeze([
       {label:'fanti',role:'infantry',kind:'infantry',blocks:1,size:20,cols:5,depth:4,centers:[-5]},
       {label:'fanti_leva',role:'levySpear',kind:'infantry',blocks:1,size:20,cols:5,depth:4,centers:[5]},
+      {label:'armigeri',role:'manAtArms',kind:'infantry',blocks:1,size:20,cols:5,depth:4,centers:[-15]},
       {label:'cavalieri',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:6,centers:[15]}
     ].map(g=>Object.freeze(g))),
     A:Object.freeze([
-      {label:'cavalieri',role:'knight',kind:'knight',blocks:3,size:10,cols:5,depth:16,centers:[-5,5,15]}
+      {label:'cavalieri',role:'knight',kind:'knight',blocks:4,size:10,cols:5,depth:16,centers:[-5,5,15,-15]}
     ].map(g=>Object.freeze(g)))
   });
   // DEV scenario «Giostre» (22/12/2026, cavalry against cavalry): three duels of cavalry charging
@@ -90,7 +91,7 @@
   function team(prefix,faction,sign,groups=GROUPS){
     const result=[];
     for(const group of groups)for(let block=0;block<group.blocks;block++)for(let i=0;i<group.size;i++){
-      const knight=group.kind==='knight',sx=knight?1.1:.38,sy=knight?1.6:.4;
+      const knight=group.kind==='knight',sx=knight?.9:.38,sy=knight?1.3:.4;
       const lookId=group.role+'-'+block+'-'+i;
       const u={id:prefix+group.label+'-'+block+'-'+i,faction,kind:group.kind,combatKind:group.kind,troopRole:group.role,lookId,
         benchmarkGroup:group.label,benchmarkBlock:block,x:CX+sign*(group.depth+Math.floor(i/group.cols)*sy),
@@ -129,7 +130,7 @@
     for(const [side,prefix,sign] of [[sides[0],'D-',-1],[sides[1],'A-',1]])for(const group of groupsOf(sign))for(let block=0;block<group.blocks;block++){
       const members=side.filter(u=>u.benchmarkGroup===group.label&&u.benchmarkBlock===block),id=prefix+group.label+'-'+block;
       const result=ConquerFormationGame.formRegiment(members.map(u=>u.id),{id,formation:'block',frontage:group.cols,heading:sign<0?0:Math.PI,
-        anchor:{x:CX+sign*group.depth,y:CY+group.centers[block]},spacing:{x:group.kind==='knight'?1.1:.38,y:group.kind==='knight'?1.6:.4},
+        anchor:{x:CX+sign*group.depth,y:CY+group.centers[block]},spacing:{x:group.kind==='knight'?.9:.38,y:group.kind==='knight'?1.3:.4},
         radius:group.kind==='knight'?.42:.15,reach:group.kind==='knight'?.6:.32,standardBearerId:members[Math.floor((group.cols-1)/2)].id});
       if(!result.ok||result.size!==group.size)throw Error('Regiment construction '+id+JSON.stringify(result));
       regiments.push({id,role:group.role,side:sign<0?'D':'A',members:members.map(u=>u.id),size:members.length,standardBearerId:members.find(u=>u.standardBearer)?.id});
@@ -190,8 +191,10 @@
   // regiment are locked on their target with the charge on (the AI's cavalry cycle does the rest).
   function chargeOrders(regiments){
     const ai=ConquerFormationGame.ai();if(!ai)throw Error('Battle AI not loaded');
-    const pair={'A-cavalieri-0':'D-fanti-0','A-cavalieri-1':'D-fanti_leva-0','A-cavalieri-2':'D-cavalieri-0','D-cavalieri-0':'A-cavalieri-2'};
+    const pair={'A-cavalieri-0':'D-fanti-0','A-cavalieri-1':'D-fanti_leva-0','A-cavalieri-2':'D-cavalieri-0','A-cavalieri-3':'D-armigeri-0','D-cavalieri-0':'A-cavalieri-2'};
     const out=[];
+    // steady men-at-arms take the wedge; the AI picks it for the hostile riders, not against the pikes
+    ai.autoForm(regiments.filter(r=>r.side==='A').map(r=>r.id));
     for(const r of regiments){
       if(pair[r.id]){if(!ai.attack([r.id],pair[r.id],{charge:true}))throw Error('Invalid regiment orders '+r.id);out.push({id:r.id,mode:'charge',target:pair[r.id]});continue}
       ai.setStance([r.id],'hold');out.push({id:r.id,mode:'hold'});

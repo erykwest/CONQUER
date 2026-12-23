@@ -1,4 +1,34 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-22 — ASSEDIO · Scenario DEV d'assedio completo
+
+- [x] Scenario `ASSEDIO` nel menu DEV: castello a doppia cerchia (interna = 1/4 dell'area), 300 invasori dal confine est, marcia, campo, trabucchi, ariete, torri d'assedio, scale; 60 difensori più la leva.
+- [x] Allarme rosso con popolazione nelle sale comuni della cerchia interna; uomini L1/L2 arruolati all'armeria (`ConquerCombat.musterRecruits`, solo su richiesta dello scenario: la leva in partita normale resta da decidere con il PO).
+- [x] Porte attraversabili dalla ricerca a griglia dei civili; evacuazione senza ricerche ripetute a ogni fotogramma.
+- [x] Checkpoint di percorso per i civili (proposta utente 22/12, fatti il 23/12): verso un settore del castello il percorso si spezza alle porte tra i settori (`checkpointRoute`): tratto della famiglia fino alla prima porta, attraversamento dritto, tratti porta → porta e ultima porta → stanza condivisi da tutti e calcolati una volta per assetto delle mura. Evacuazione ASSEDIO 15→30 s: da 9–12,6 a ~5 s reali per s di gioco, leva invariata (53–54).
+- [ ] Tratto casa → prima porta ancora a griglia per molte case di Portoreale: la strada che scende dalla casa in (100,72) è tagliata da un ostacolo in (99,0; 75,3) (probabile recinzione su strada nel layout TEST) e la rete stradale non lo aggira; 5 case cadono sulla ricerca diretta. Ripulire il layout o far aggirare l'ostacolo alla rete stradale.
+- [ ] Routine dei civili non evacuati calcolate nel disegno (`drawPeasants` → `socialDestination`/`nearestVenue` → `roadNetworkPath`): ~47% della CPU tra 68 e 110 s nell'ASSEDIO, causa dei fotogrammi da 1–4 s; serve una cache per abitante o il calcolo fuori dal disegno.
+- [ ] Attaccanti bloccati sulle macerie di una breccia (impronta su ostacolo): renderle attraversabili come terreno difficile.
+- [x] Ripiegamento sulla cerchia interna (22–23/12): soglia in parità su tutto il settore, porta interna sorvegliata e sbarrata dietro chi ripiega, passaggio a folla e soglia liberata; t9: 31 dei 32 superstiti dentro, porta sbarrata, cerchia interna tenuta a 420 s.
+- [x] Schieramento (PO 22/12): tiratori prima nelle torri (piattaforma → bertesche → feritoie), poi sulle mura; fanti sulle mura, nessuna riserva nel cortile.
+- [ ] Ripiegamento più rapido: ~160 s dall'ordine alla porta sbarrata; valutare l'ordine anticipato (al primo nemico sul cammino di ronda) e un percorso di ripiegamento precalcolato per settore (si lega ai checkpoint).
+- [ ] Crolli di FPS nell'ASSEDIO (1–3 FPS, fotogrammi fino a 1,5 s) in evacuazione e nella mischia del cortile: profilare con `ASSEDIO_EVERY=15` (FPS e secondi reali per secondo di gioco sono nel flipbook).
+- [ ] Ariete contro una porta aperta: con la porta interna aperta per il ripiegamento l'ariete la batte lo stesso; gli assalitori dovrebbero entrare (o l'ariete aspettare la chiusura).
+- [ ] Macchine d'assedio costruite al campo e spinte fino alle mura (oggi ariete, torri e scale compaiono già al muro).
+- [x] Doppio colpo del trabucco (23/12): ogni tiro colpiva due volte, 3,5 punti vita dal trabucco più 42 dalla pietra incendiaria (`ConquerFire.volley` a forza 6), cioè 13 volte il previsto; una torre di livello 3 (489 punti vita) perdeva il piano alto in 4 colpi e cadeva in ~16. Ora la pietra del trabucco incendia soltanto (`opts.force:0`).
+- [x] Cadenza e peso del trabucco (scelta PO 23/12: un tiro ogni 20 s, pietra più pesante): `RELOAD_S=20` separato dall'animazione (lancio di 6 s, poi ricarica a braccio fermo), `FORCE` da 0,5 a 1,5 (10,5 punti vita su pietra: piano alto di una torre di livello 3 dopo ~16 tiri); nello scenario il bombardamento dura 160 s (`BOMBARD_S`), il runner prova 540 s. Prima: oggi un tiro a ogni ciclo d'animazione (6 s di gioco), 3,5 punti vita a colpo; dopo la correzione una torre di livello 3 perde il piano alto dopo ~47 colpi. Decidere ricarica separata dall'animazione e peso del colpo, poi la durata del bombardamento nello scenario.
+
+## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
+
+- [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).
+- [ ] Bilanciare in partita `ConquerFormation.FORM`.
+- [ ] Decidere se dare un vantaggio a quadrato (cavalleria da ogni lato) e sciolta (meno frecce).
+
+## 2026-12-22 — FATIGUE · Fatica per reggimento
+
+- [x] Energia per reggimento da Coffee Battles: movimento, carica, mischia, riposo; a 0 niente movimento, niente colpi, morale che cala (D-FATIGUE-261222).
+- [x] Ritmo ×3 (`FATIGUE.PACE`) confermato dal product owner («Keep ×3»).
+- [ ] Mostrare energia e morale del reggimento nel pannello di combattimento.
+- [x] Gradini a 50% (stanco) e 25% (sfinito), e la cavalleria sfinita che riprende fiato prima di ricaricare.
 ## 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi
 
 - [x] Panico delle leve e dei reggimenti scossi prima dell'urto (D-CAV-UNHORSE-261222).
@@ -11,6 +41,28 @@
 - [ ] Viste fuori profilo del cavallo che crolla (oggi solo il profilo 2D).
 - [ ] Cattura per riscatto dei cavalieri a terra (economia, prigionieri).
 - [ ] Bilanciare probabilità di disarcionamento e di panico in partita.
+
+## 2026-12-21 — MIGR · Immigrazione, emigrazione, traslochi e visitatori
+
+- [x] Case vuote; arrivi condizionati per ceto col mezzo del ceto; crescita L1 solo per chi arriva (D-MIGR-261221).
+- [x] Upgrade della casa = trasloco della famiglia + arrivo di una famiglia del ceto nuovo; famiglie senza casa.
+- [x] Partenze L2/L3 per malcontento, bottega senza clienti, pericolo; senza casa che emigrano.
+- [x] **Visitatori (fase 2, D-VISIT-261221):** mercanti il sabato (merci con la scala dei mezzi, pedaggio, locanda, acquisti nelle botteghe), pellegrini a piedi alla chiesa (Ospizio, offerte), ospiti nobili in carrozza al castello (camere nobiliari), viaggiatori di passaggio (una notte in locanda), **turismo degli eventi** (giostre, sagre, feste: gruppi in giornata di ogni ceto).
+- [ ] Oste L3 come gestore della locanda e suo reddito; ospiti nobili come aggancio della diplomazia; i visitatori dentro le scene degli eventi al posto delle comparse.
+- [ ] Criminalità come pericolo, quando CRIME girerà nel gioco; ruoli degli istruiti (SCOL-01 fasi 2–3) come «lavoro» per gli L3.
+- [ ] Dire nell'ispettore della casa perché è vuota e chi sta arrivando.
+- [ ] Bilanciare in partita soglie, settimane e passo.
+
+## 2026-12-21 — CARGO · Peso, ingombro e scala dei mezzi di trasporto
+
+- [x] Peso e ingombro per merce e per mezzo; il limite più stretto decide quanti mezzi (D-CARGO-261221).
+- [x] Scala dei mezzi: a spalla, mulo/i, carretto, carro a buoi; nave piccola e grande. Usata da convogli del Mastio e carrettieri.
+- [x] Mezzi dei viaggiatori per ceto come dati (`travelMeanFor`).
+- [x] Disegni 2D di portatore con gerla/sacco, mulo con bisacce e mulattiere, coppia di buoi al giogo, carro telato, viaggiatore L3 a cavallo; registrati nel Lab e nella baseline dell'audit (`feature/transport-art`).
+- [ ] Viste fuori profilo dal Blender (`tools/blender/wagon_views.py`, `build_mounted_views.py`) per carro a buoi, carro telato, fila di muli e viaggiatore L3: oggi restano di profilo, e il carro merci ha perso le viste che aveva con i cavalli.
+- [ ] Usare `speed` dei mezzi nelle ETA dei convogli quando si fisseranno le velocità assolute (D-WORLD-SPEED-261115).
+- [x] Traffico reale di visitatori, immigrati ed emigranti con il mezzo del loro ceto (D-MIGR-261221, D-VISIT-261221, PR #358); il cavaliere L3 è la figura `traveller`.
+- [ ] Bilanciare in partita i numeri di peso, ingombro e costi giornalieri.
 
 ## 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria
 

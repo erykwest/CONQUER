@@ -221,7 +221,7 @@ async function loadLayout(name){
 }
 // Scenario layouts are built by code instead of a saved file: CAMPAL (src/dev-campal-battle.js)
 // needs its regiments formed and their opening orders, which a save does not carry.
-const SCENARIO_LAYOUTS={CAMPAL:()=>window.ConquerCampalBattle?.start(),CAMPAL_AI:()=>window.ConquerCampalBattle?.startAI(),BALESTRE:()=>window.ConquerCampalBattle?.startCrossbow(),CARICHE:()=>window.ConquerCampalBattle?.startCharges(),GIOSTRE:()=>window.ConquerCampalBattle?.startJousts(),ARTIGLIERIA:()=>window.ConquerCampalBattle?.startArtillery()};
+const SCENARIO_LAYOUTS={CAMPAL:()=>window.ConquerCampalBattle?.start(),CAMPAL_AI:()=>window.ConquerCampalBattle?.startAI(),BALESTRE:()=>window.ConquerCampalBattle?.startCrossbow(),CARICHE:()=>window.ConquerCampalBattle?.startCharges(),GIOSTRE:()=>window.ConquerCampalBattle?.startJousts(),ASSEDIO:()=>window.ConquerSiegeScenario?.load(),ARTIGLIERIA:()=>window.ConquerCampalBattle?.startArtillery()};
 document.getElementById('devLayoutLoad')?.addEventListener('click',()=>{
   const name=document.getElementById('devLayoutName')?.value||'TEST';
   if(SCENARIO_LAYOUTS[name]){

@@ -11,17 +11,54 @@
 - **In assedio** («adesso rivediamo il comportamento in assedio»): le torri d'angolo tirano anche d'infilata lungo le proprie mura e davanti alla porta (arco ±135°), mai dentro il castello; mangani e baliste del regno colpiscono il trabucco nemico e ne uccidono i serventi, finché si ferma; i serventi del trabucco d'assedio lavorano con le stesse animazioni di caricamento.
 - **Serventi nel mondo 3D** («occhio all'occlusion dei serventi ... usa i capsuloidi come tutto il resto»): disegnati come le altre figure, con la profondità del capsuloide: la macchina, i merli o un muro davanti li coprono.
 
+
+### 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni (`feature/formation-bonuses`, PR 364)
+
+- D-FORM-TRAITS-261222: cuneo per l'urto, linea per il tiro, blocco per il morale, colonna per la marcia; tirano solo le prime due file; cavalieri più vicini.
+
+### 2026-12-22 — FATIGUE · Fatica per reggimento (`feature/regiment-fatigue`, MERGE PR #363)
+
+- **Fatica** (D-FATIGUE-261222): ogni reggimento ha un'energia che cala marciando, caricando e combattendo e risale da fermo. A 0 si ferma, non mette a segno colpi e in mischia perde morale. Le regole sono quelle di Coffee Battles, con un ritmo 3 volte più veloce.
+- **Gradini:** a metà energia il reggimento è stanco (più lento, carica e spinge meno, recupera meno morale); a un quarto è sfinito (ancora più lento, non carica più, −1 al combattimento). La cavalleria sfinita riprende fiato prima di ricaricare.
+### 2026-12-22 — CARGO-ART · I mezzi della scala disegnati (`feature/transport-art`, NON MERGE)
+
+Disegnati in 2D i mezzi di D-CARGO-261221 che si vedevano come sostituti: portatore con gerla o sacco (8 viste del popolano), mulo con bisacce e mulattiere (1–2 muli), carro merci a due buoi sotto il giogo, carro telato delle famiglie L2, viaggiatore L3 a cavallo. Nuove specie 2D `mule` e `ox`; `DRAWN_AS` vuoto. Carro a buoi, carro telato e fila di muli restano di profilo finché non si rifanno le viste dal Blender. DECISIONS: aggiornato l'«APERTO» di D-CARGO-261221. ROADMAP invariata.
+
 ### 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi (`feature/cavalry-unhorse`, PR 362, NON MERGE)
 
 - **Carica come nella storia** (D-CAV-UNHORSE-261222): le leve fuggono prima dell'urto; contro le picche la cavalleria colpisce, torna indietro, si riordina e ricarica; i cavalieri rimasti invischiati tra i fanti vengono colpiti nelle fessure e tirati giù di sella, poi combattono a piedi mentre il cavallo scappa.
 - **Cavallo ucciso:** frecce e picche possono uccidere il cavallo; crolla in avanti, sanguinando, e sbalza il cavaliere oltre la testa, che atterra di testa e striscia.
 - **Carica contro carica di cavalleria:** chi è scosso cede prima; il più forte travolge il più debole con cavalli a terra; alla pari si attraversano; lente si incastrano in una mischia vorticosa. Nuovo layout di prova «GIOSTRE».
 
+### 2026-12-21 — VISIT · Visitatori e turismo degli eventi (`feature/migration`, NON MERGE)
+
+Nuova decisione D-VISIT-261221: mercanti, pellegrini, ospiti nobili, viaggiatori di passaggio e turisti delle feste entrano col mezzo del loro ceto, restano e ripartono; pagano pedaggio, locanda, offerte e spese. Profili di dominio Popolazione, Commercio, Economia e Crimine arricchiti con i contratti verificati nel codice. ROADMAP invariata.
+
+### 2026-12-21 — MIGR · Immigrazione, emigrazione e traslochi (`feature/migration`, NON MERGE)
+
+Nuova decisione D-MIGR-261221: le famiglie arrivano, partono e traslocano col mezzo del loro ceto; le case possono restare vuote; le case L1 crescono solo per chi arriva; l'upgrade di una casa fa traslocare la famiglia e arrivare una famiglia del ceto nuovo. Visitatori e turismo degli eventi restano la fase 2. ROADMAP invariata.
+
+### 2026-12-21 — CARGO · Peso, ingombro e scala dei mezzi di trasporto (`feature/transport-weight-volume`, NON MERGE)
+
+Nuova decisione D-CARGO-261221: ogni merce ha peso e ingombro, ogni mezzo un limite per ciascuno, e il mezzo si sceglie dalla scala (a spalla, mulo, carretto, carro a buoi; nave piccola, nave grande). Convogli del Mastio e carrettieri la usano; i viaggiatori hanno il mezzo del loro ceto come dato. Supera in parte D-WORLD-SPEED-261115 (carro a buoi 0,8×). ROADMAP invariata.
+
 ### 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria (`feature/cavalry-breakthrough`, MERGE PR #355 il 21/12)
 
 - **Sfondamento** (D-CAV-BREAK-261221): la cavalleria entra nel fronte o lo attraversa, butta a terra e calpesta gli uomini, scompagina il reggimento. I picchieri con scudo la fermano di fronte. Due cavallerie si attraversano colpendosi di lancia; poi l'IA le fa girare e ricaricare. In mischia ferma i cavalieri usano la spada. Nuovo scenario DEV «CARICHE».
 
 ### 2026-12-21 — FORMATION-MOVE · Controlli di segmento più leggeri in mischia e per i fanti (`perf/formation-movement`, MERGE PR #354 il 21/12)
+
+### 2026-12-22 — ASSEDIO · Scenario DEV d'assedio completo (`feature/new-siege-test`, NON MERGE)
+
+- Nuovo scenario `ASSEDIO` (`src/dev-siege-scenario.js`, test `qa/siege-assedio-scenario.cjs`): doppia cerchia su Portoreale, 300 contro 60 più la leva, regista delle fasi su tempo di gioco.
+- Motore: `ConquerCombat.musterRecruits` (leva armata all'armeria, `combat.enlisted`), flag `scripted` per gli attaccanti, aggancio `ConquerSiegeScenario.tick`; evacuazione civile con potatura, destinazione per famiglia e attesa dopo un fallimento; passaggio delle porte esteso oltre la fascia d'ingombro in `pointBlockedForPeasant`.
+- Ripiegamento (23/12): `fallbackThink` in parità sull'intero settore (o con il settore aperto), `retreatGateWatch` chiude la porta del rifugio, chi ripiega attraversa i compagni e libera la soglia; `ramThink` con bilancio e attesa; `infantryRoute`/`findCivilianRoute` scartano i punti separati da mura o porte chiuse; attesa crescente (10→60 s) per le case senza percorso.
+- Checkpoint civili (23/12): `checkpointRoute` spezza i percorsi verso i settori del castello alle porte, con tratti condivisi in `checkpointLegs` (svuotati quando cambia l'assetto delle mura); `ConquerCombat.checkpointStats()` per DEV/QA.
+- Trabucco (23/12): `ConquerFire.volley(..., {force})`; il trabucco passa `force:0`, quindi un solo colpo per tiro (prima 3,5 + 42 punti vita). Scelta PO: un tiro ogni 20 s (`ConquerTrebuchets.RELOAD_S`) con `FORCE` 1,5; scenario con bombardamento di 160 s.
+- Scenario: tiratori nelle torri, fanti sulle mura, nebbia spenta; runner con due inquadrature ogni 15 s, FPS, secondi reali per secondo di gioco, diagnosi del ripiegamento e `<prova>-flipbook.html`.
+- ROADMAP e DECISIONS invariate (scenario di prova; la leva automatica in partita resta una decisione PO aperta; la soglia di ripiegamento è un parametro del motore, non una decisione di prodotto).
+
+### 2026-12-21 — FORMATION-MOVE · Controlli di segmento più leggeri in mischia e per i fanti (`perf/formation-movement`, NON MERGE)
 
 - Il controllo «stesso livello» della mischia usa l'istantanea `peasantObstacleSnapshot`, come rotte e formazioni: stesse risposte, da 593 a 30 µs per controllo sulla mappa del castello (TEST). In CAMPAL nessun guadagno misurabile. Interruttore `ConquerCombat.perf.meleeSnapshot`; sonda `qa/perf/formation-move-probe.cjs`.
 - `safeMilitarySegment` non ricontrolla più lo stesso segmento per l'impronta [0,0] di un soldato singolo: −20–25 ms/s a 1960 uomini in CAMPAL, stessa risposta. Interruttore `ConquerCombat.perf.sameSegmentOnce`.

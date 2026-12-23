@@ -41,7 +41,7 @@ engine.removeRegiment(id); engine.get(id); engine.owns(unit);
 
 `members` are the Combat Engine's own unit objects. The engine writes `x`, `y`, `facing`, `regimentId` and, for a man a horse knocks down, `knockT`/`knockDur`. It reads `defeated`, `stats.hp`, `stats.brain`, `routing`, `engaged` and `formationHold`.
 
-Formations: `line`, `block`, `column`, `wedge`, `square`, `loose`. `ConquerFormation.PRESETS` holds war-host style presets.
+Formations: `line`, `block`, `column`, `wedge`, `square`, `loose`. Their traits (decision D-FORM-TRAITS-261222) are in `ConquerFormation.FORM`, read with `regiment.trait(name)` (1 without one). `FORM.FIRE_RANKS`: `ConquerFormationGame.tick` marks the archers behind the first two ranks with `unit.rearRank`, and `mobileArchers` skips them. The battle AI picks formations for the armies it commands (`ConquerBattleAI.CFG.WEDGE_*`, `COLUMN_*`); `ai.pinForm(ids)` stops it (set by the player's `ConquerFormationGame.setFormation`), `ai.autoForm(ids)` opts a regiment in. `ConquerFormation.PRESETS` holds war-host style presets.
 
 ### Orders (simulation API)
 
@@ -87,6 +87,8 @@ Cavalry breakthrough (decision D-CAV-BREAK-261221, `ConquerFormation.BREAK`; sup
 - `engine.detach(member)`: a living man leaves his regiment (`member.detached`, no `regimentId`), the regiment loses `BREAK.UNHORSE_MORALE`, event `{type:'unhorse', id, unit}`; `state().unhorsed` counts them. `orderDisengage(id, points, {run:false})` rides off at a walk (the trot back from pikes).
 - `ConquerFormationGame.unhorse(unit, by)` (called by the rules): detach, `unit.dismounted=true`, `profile:'knightFoot'`, `knockT` 2.5 s, `ConquerCombatAnim.unhorse` (fall art, riderless horse); the adapter then moves him on foot (`owns(unit)` true, `dismounted()` lists them). It sets `unit.entangled` on knights standing among ≥ 2 enemy men on foot; the rules give them −1 and 2 points less armour against men on foot, and may unhorse them.
 - `ConquerFormationGame` sets `unit.mountedWeapon='sword'` on the knights of a cavalry regiment standing in a melee (else `null`, the lance); the renderer draws the sword in the profile art.
+
+Fatigue (decision D-FATIGUE-261222, `ConquerFormation.FATIGUE`): `r.energy` 0..150 per regiment, drained by moving and fighting, recovered at rest (Coffee Battles Resources, ×`PACE`). At 0 `orderMove`/`orderRide` (so charges, retreats, rides) return `{ok:false, reason:'exhausted'}`, a moving regiment halts with event `{type:'exhausted', id}`, and in combat it loses morale. `engine.state(id).energy`; `ConquerFormationGame.energyOf(unit)` → the regiment's energy (rules: combat 0 at 0), `null` outside regiments. Steps: `state().fatigue` is `fresh`/`tired` (≤ 50%)/`spent` (≤ 25%)/`exhausted`; tired and spent are slower (`topSpeed`, march), push less and recover morale at half pace; a spent regiment's `orderCharge` walks in with no impact (`r.walkCharge`) and the rules give its men −1.
 
 States: `idle`, `turning`, `wheeling`, `marching`, `dressing`, `reforming`, `charging`, `engaged`, `retreating`, `disengaging`, `routing`, `rallying`, `halting`.
 

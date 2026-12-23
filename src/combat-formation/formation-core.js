@@ -33,7 +33,7 @@
   const CLASSES=Object.freeze({
     infantry:Object.freeze({walk:.8,run:1.15,charge:2,chargeAccel:2.4,accel:1.6,radius:.22,sx:.6,sy:.7,turn:2.2}),
     archer:Object.freeze({walk:.8,run:1.15,charge:2,chargeAccel:2.4,accel:1.6,radius:.22,sx:.75,sy:.8,turn:2.2}),
-    cavalry:Object.freeze({walk:1.5,run:2.2,charge:4.4,chargeAccel:2.2,accel:1.1,radius:.42,sx:1.05,sy:1.6,turn:1.2})
+    cavalry:Object.freeze({walk:1.5,run:2.2,charge:4.4,chargeAccel:2.2,accel:1.1,radius:.42,sx:.9,sy:1.3,turn:1.2})
   });
   // Charge impact (Coffee Battles applyChargeImpact, decision 18/12/2026 «sì, porta la carica di
   // coffee battles con lo shock»; supersedes the 09/12 "no morale shock"). When a charging regiment
@@ -88,6 +88,24 @@
     cavalryFlank:Object.freeze({type:'wedge',depth:6,spacing:1.15})
   });
   const TYPES=Object.freeze(['line','block','column','wedge','square','loose']);
+  // What each formation is good and bad for (decision 22/12/2026 «darei dei vantaggi veri alle
+  // formazioni»). Provisional values.
+  // - block, the neutral one: the wear of its morale (wounds, dead, losing the push) and the shock of
+  //   a charge on its FRONT count WEAR; a flank or rear charge breaks it as before.
+  // - line: two ranks, so every archer shoots (FIRE_RANKS) and more men reach the enemy. Its weakness
+  //   is its shape: ridden through, less push from the ranks behind, slow to turn.
+  // - column: marches PACE faster (not charging); a contact or a charge on its flank counts FLANK.
+  // - wedge, cavalry only: the charge hits HIT harder, rides FRONT_U deeper into a front, throws down
+  //   KNOCK more men and disorders DISORDER longer; it opens the way for the ranks behind, so what
+  //   slows a charge down (the impact, every man met) slows it only DRAG as much. Its own flanks count FLANK, and stopped by pikes
+  //   (they stop a wedge too) its morale pays STOP.
+  // FIRE_RANKS: only the men of the first ranks of a regiment shoot (formation-game.js).
+  const FORM=Object.freeze({
+    block:Object.freeze({WEAR:.75}),line:Object.freeze({}),
+    column:Object.freeze({PACE:1.15,FLANK:1.25}),
+    wedge:Object.freeze({HIT:1.25,FRONT_U:1.4,KNOCK:1.25,DISORDER:1.4,DRAG:.4,FLANK:1.25,STOP:1.25}),
+    FIRE_RANKS:2
+  });
   // One morale per regiment (product decision 16/12/2026, "deve essere per reggimento"): a single
   // value 0..1 per regiment, owned here. Its men keep no morale of their own and never rout alone:
   // settlement-combat-rules.js reads this value for them (ConquerFormationGame.moraleOf). Drained
@@ -104,6 +122,30 @@
     ROUT:.12,          // at or below: the whole regiment routs
     RALLY:.4           // morale after a rally
   });
+  // Fatigue (Coffee Battles Resources, decision 22/12/2026 «su coffebattles è un po più strutturata e
+  // inficia movimento efficacia in combat e morale»): one energy per regiment, 0..MAX. V is the
+  // regiment's health on the Coffee Battles scale (HP x share of its hp left). Moving drains V/MOVE_DIV
+  // x M per second (M: 1 marching, the run over the walk running, CHARGE_MULT charging; x MOVE_FACTOR /
+  // CHARGE_FACTOR, cavalry 0.5 / 0.25); fighting drains FRONT_U x the share of its front in contact per
+  // second (x3 in its charge window); standing still out of combat it recovers V/REST_DIV per second.
+  // Routing it neither tires nor recovers. At 0 it cannot move (it halts and refuses movement orders),
+  // fights at 0 (rules, ConquerFormationGame.energyOf) and, in combat, loses EXHAUSTED_MORALE of its
+  // morale per second (Coffee Battles: -1 B a second of 150). PACE speeds every drain and recovery up:
+  // a CONQUER battle is decided about three times faster than a Coffee Battles one (CAMPAL·IA, 22/12:
+  // at PACE 1 no regiment ever fell below 70%; PACE 3 confirmed by the product owner). Provisional constants.
+  const FATIGUE=Object.freeze({MAX:150,HP:Object.freeze({infantry:100,archer:100,cavalry:30}),MOVE_DIV:180,REST_DIV:15,
+    CHARGE_MULT:Object.freeze({infantry:3,archer:3,cavalry:6}),MOVE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.5}),
+    CHARGE_FACTOR:Object.freeze({infantry:1,archer:1,cavalry:.25}),FRONT_U:Object.freeze({infantry:3,archer:3,cavalry:2}),
+    CHARGE_RATE:3,EXHAUSTED_MORALE:1/150,PACE:3,
+    // steps before 0 (decision 22/12/2026 «mettiamo degli step? a 50% e 25%»): tired at or below
+    // TIRED of MAX, spent at or below SPENT. Tired: speed x TIRED_SPEED, charge speed x TIRED_CHARGE,
+    // push x WEARY_PUSH, half the morale recovery. Spent: speed x SPENT_SPEED, no charge (it walks into
+    // contact, no impact), push x WEARY_PUSH, -1 combat (rules), and in combat SPENT_MORALE of the
+    // exhausted morale loss.
+    TIRED:.5,SPENT:.25,TIRED_SPEED:.85,TIRED_CHARGE:.8,SPENT_SPEED:.7,WEARY_PUSH:.8,WEARY_RECOVER:.5,SPENT_MORALE:.5});
+  // 0 fresh, 1 tired, 2 spent, 3 exhausted
+  const fatigueLevel=r=>{const e=r.energy/FATIGUE.MAX;return e<=0?3:e<=FATIGUE.SPENT?2:e<=FATIGUE.TIRED?1:0};
+  const fatigueSpeed=r=>{const l=fatigueLevel(r);return l===1?FATIGUE.TIRED_SPEED:l>=2?FATIGUE.SPENT_SPEED:1};
   // Push of the line: two regiments in contact shove along the line joining their centres; the
   // stronger advances, the weaker gives ground facing the enemy, each pair at its own pace (the
   // line bends). Pressure: half the strength balance (men in contact x quality x mass x morale x
@@ -273,6 +315,7 @@
     this.path=[];this.pathLen=0;this.pathIndex=1;this.trailLen=0;this.goalH=null;this.runOrder=false;
     this.state='idle';this.routed=false;this.routT=0;this.fleeDir=null;
     // regiment morale and push bookkeeping (MORALE, PUSH)
+    this.energy=FATIGUE.MAX;this.hpShare=1;
     this.morale=1;this.men0=this.alive;this.livingCount=this.alive;this.hpLast=null;this.aliveLast=this.alive;this.mAcc=0;
     this.lossEMA=0;this.quality=1;this.pushBal=0;this.pushSpeed=0;this.pdx=0;this.pdy=0;this.flankShare=0;
     this.cnt=new Map();this.contactN=0;this.flankN=0;
@@ -286,7 +329,16 @@
   const RP=Regiment.prototype;
   RP.living=function(m){return!!m&&!m.defeated&&!(m.stats&&m.stats.hp<=0)&&!m.detached};
   // the fastest a man of this regiment may move now: the charge speed while charging
-  RP.topSpeed=function(){return(this.charging||this.breaking)&&!this.routed&&!this.retreating?Math.max(this.run,this.chargeSpeed):this.run};
+  // (fatigue: a tired regiment is slower and charges slower; a spent one does not charge at all)
+  RP.topSpeed=function(){
+    if(this.routed)return this.run;
+    const k=fatigueSpeed(this)*this.pace();
+    if((this.charging||this.breaking)&&!this.retreating&&!this.walkCharge)return Math.max(this.run*fatigueSpeed(this),this.chargeSpeed*(fatigueLevel(this)===1?FATIGUE.TIRED_CHARGE:1));
+    return this.run*k;
+  };
+  // a formation's trait (FORM), 1 without one; the wedge is a cavalry formation
+  RP.trait=function(k){return this.type==='wedge'&&this.unitClass!=='cavalry'?1:FORM[this.type]?.[k]??1};
+  RP.pace=function(){return this.trait('PACE')};
   // heading trig cached per heading value (slotWorld runs several times per soldier per tick)
   RP.trig=function(){if(this._th!==this.h){this._th=this.h;this._c=Math.cos(this.h);this._s=Math.sin(this.h)}};
   RP.slotWorld=function(k,out){
@@ -485,8 +537,9 @@
     // o.mode: 'rotate' (default turn on the centre), 'wheel' (pivot flank), 'backstep'.
     function orderMove(id,target,o={}){
       const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
+      if(!(r.energy>0))return{ok:false,reason:'exhausted'};   // FATIGUE: no energy, no movement
       r.unreachable=false;r.clearPhases();r.pathLen=0;r.waitT=0;r.noProgressT=0;r.runOrder=!!o.run;r.charging=null;r.retreating=false;r.speedCap=Infinity;
-      r.breaking=false;r.breakT=0;r.disengaging=false;
+      r.breaking=false;r.breakT=0;r.disengaging=false;r.walkCharge=false;
       const goalH=Number.isFinite(o.heading)?o.heading:null;
       if(Number.isFinite(o.frontage)&&o.frontage>0&&(o.frontage|0)!==r.requestedFrontage){
         r.centre(tmp);r.requestedFrontage=o.frontage|0;r.squeeze=0;
@@ -599,6 +652,7 @@
     // the last point. Turns first like orderMove (about-face past 135 degrees).
     function orderRide(id,points,o={}){
       const r=get(id);if(!r||r.routed||!r.alive||!points||!points.length)return{ok:false,reason:'no-regiment'};
+      if(!(r.energy>0))return{ok:false,reason:'exhausted'};
       const p=[{x:r.ax,y:r.ay}],clear=Math.max(r.radius,r.sx*.5);
       for(const q of points){
         const a=p[p.length-1];if(len2(q.x-a.x,q.y-a.y)<.05)continue;
@@ -702,7 +756,7 @@
         // a charge runs at the charge speed and does not slow down for its end: it hits at speed
         const charging=(!!r.charging||r.breaking)&&!r.retreating,acc=charging?Math.max(r.accel,r.chargeAccel):r.accel;
         // riding into / through the enemy: never faster than the speed the breakthrough has left
-        const vTop=Math.min(r.speedCap,(charging?r.topSpeed():r.runOrder?r.run:r.walk),r.breaking?r.breakV:Infinity)*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
+        const vTop=Math.min(r.speedCap,(charging&&!r.walkCharge?r.topSpeed():(r.runOrder?r.run:r.walk)*fatigueSpeed(r)*r.pace()),r.breaking?r.breakV:Infinity)*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
         let vWant=Math.max(0,Math.min(vTop-Math.abs(r.omega)*halfW,charging?Infinity:Math.sqrt(2*acc*rem)));
         if(!r.retreating&&Math.abs(turn)>Math.PI/3)vWant=Math.min(vWant,.15*r.walk);   // sharp corner: pivot nearly at a halt
         r.v+=clamp(vWant-r.v,-acc*dt,acc*dt);if(r.v<0)r.v=0;
@@ -804,8 +858,10 @@
     function orderCharge(id,target,o={}){
       const r=get(id);if(!r||r.routed||!r.alive)return{ok:false,reason:'no-regiment'};
       const tp=targetPoint(target);if(!tp)return{ok:false,reason:'no-target'};
-      const res=orderMove(id,chargeAim(r,tp),{run:true,mode:o.mode});
-      r.charging=target;r.chargeAimAt=tickCount;
+      // spent (FATIGUE.SPENT): no charge left in it: it walks into contact, without an impact
+      const spent=fatigueLevel(r)>=2;
+      const res=orderMove(id,chargeAim(r,tp),{run:!spent,mode:o.mode});
+      r.charging=target;r.chargeAimAt=tickCount;r.walkCharge=spent;
       r.impactOn.clear();r.inContact=false;   // a new charge order hits again
       if(res.ok)r.state='charging';
       return res;
@@ -831,6 +887,7 @@
     // braced pike front stops it; two cavalry charges meeting head-on each take half the shock and
     // ride through each other (two infantry charges meeting head-on: no impact, as before).
     function chargeImpact(r){
+      if(r.walkCharge)return;   // a spent regiment walked in: no impact (FATIGUE)
       const cav=r.unitClass==='cavalry';
       for(let i=0;i<r.members.length;i++){
         const f=r.foe[i],m=r.members[i];
@@ -849,7 +906,7 @@
         if(headOn&&!clash){api.events.push({type:'impact',id:r.id,target:d.id,side,loss:0,countered:true,tick:tickCount});return}
         if(cav&&side==='front'&&braceOf(d)>=.5){
           // the pikes stop the charge dead: the shock falls on the riders, the window is the pikes'
-          const counter=CHARGE.HIT*CHARGE.CAV_SHOCK*BREAK.BRACE_COUNTER;
+          const counter=CHARGE.HIT*CHARGE.CAV_SHOCK*BREAK.BRACE_COUNTER*r.trait('STOP');
           r.morale=clamp(r.morale-counter,0,1);r.suppressT=CHARGE.WINDOW_S;
           d.chargeT=CHARGE.WINDOW_S;d.chargeHit.add(r);
           r.breaking=false;r.breakT=0;
@@ -866,14 +923,15 @@
           api.events.push({type:'impact',id:r.id,target:d.id,side,loss:0,cls:r.unitClass,clash:true,outcome,tick:tickCount});
           return;
         }
-        const loss=CHARGE.HIT*CHARGE.SIDE[side]*(cav?CHARGE.CAV_SHOCK:1)*(outcome==='even'?.5:outcome==='stall'?.25:1);
+        const loss=CHARGE.HIT*CHARGE.SIDE[side]*(cav?CHARGE.CAV_SHOCK:1)*(outcome==='even'?.5:outcome==='stall'?.25:1)
+          *r.trait('HIT')*(side==='front'?d.trait('WEAR'):side==='flank'?d.trait('FLANK'):1);
         d.morale=clamp(d.morale-loss,0,1);d.suppressT=CHARGE.WINDOW_S;
         r.chargeT=CHARGE.WINDOW_S;r.chargeHit.add(d);
         if(outcome==='stall'){
           // both too slow to ride through: they lock and swirl
           r.breaking=false;r.breakT=0;r.clearPhases();r.pathLen=0;r.v=0;settleAnchor(r);r.vx.fill(0);r.vy.fill(0);
           r.swirlT=d.swirlT=BREAK.SWIRL_S;r.state='engaged';r.charging=null;   // the charge is spent
-        }else if(cav){d.disorderT=Math.max(d.disorderT,BREAK.DISORDER_S[side]);startBreak(r,d,side,clash)}
+        }else if(cav){d.disorderT=Math.max(d.disorderT,BREAK.DISORDER_S[side]*r.trait('DISORDER'));startBreak(r,d,side,clash)}
         if(outcome==='win')collide(r,d);
         api.events.push({type:'impact',id:r.id,target:d.id,side,loss,cls:r.unitClass,clash,outcome:outcome||undefined,tick:tickCount});
         if(d.morale<=MORALE.ROUT)startRout(d,'morale');   // a broken regiment flees at once (the keep may veto)
@@ -890,7 +948,8 @@
         const t=(d.ax-ds*l-dc*b-r.ax)*fx+(d.ay+dc*l-ds*b-r.ay)*fy;if(t>far)far=t;
       }
       const through=far+r.slots.depth+BREAK.THROUGH_U;
-      let P=side==='front'&&!clash?(d.unitClass==='cavalry'?BREAK.FRONT_U*.5:BREAK.FRONT_U):through;
+      const deep=BREAK.FRONT_U+(r.type==='wedge'&&r.unitClass==='cavalry'?FORM.wedge.FRONT_U:0);
+      let P=side==='front'&&!clash?(d.unitClass==='cavalry'?deep*.5:deep):through;
       if(P>=far)P=through;
       if(r.breaking&&r.pathLen){const e=r.path[r.pathLen-1],left=(e.x-r.ax)*fx+(e.y-r.ay)*fy;if(left>P)P=left}
       let L=0;
@@ -898,7 +957,8 @@
       if(L<.3)return false;   // nowhere to ride: it stops on contact as before
       setPath(r,[{x:r.ax,y:r.ay},{x:r.ax+fx*L,y:r.ay+fy*L}]);
       r.clearPhases();r.pushPhase(PHASE_MARCH,0,0,0,1);
-      r.breakV=r.breaking?r.breakV*BREAK.SLOW[side]:Math.max(r.v,r.walk)*BREAK.SLOW[side];
+      const keep=1-(1-BREAK.SLOW[side])*r.trait('DRAG');
+      r.breakV=(r.breaking?r.breakV:Math.max(r.v,r.walk))*keep;
       if(!r.breaking)r.breakT=BREAK.TIME_S;
       r.breakV=Math.max(BREAK.MIN_V,r.breakV);r.v=Math.min(r.v,r.breakV);
       r.breaking=true;r.breakSide=side;r.breakThrough=P>=through-1e-9;r.state='charging';
@@ -1049,7 +1109,7 @@
         r.chargeAimAt=tickCount;
         const aim=chargeAim(r,tp);
         if(!r.phaseCount||!r.pathLen||len2(aim.x-r.path[r.pathLen-1].x,aim.y-r.path[r.pathLen-1].y)>1){
-          const keep=r.charging;orderMove(r.id,aim,{run:true});r.charging=keep;r.state='charging';
+          const keep=r.charging,walk=r.walkCharge;orderMove(r.id,aim,{run:!walk});r.charging=keep;r.walkCharge=walk;r.state='charging';
         }
       }
     }
@@ -1097,7 +1157,7 @@
     const pushable=r=>r.alive>0&&!r.routed&&!r.retreating&&!r.phaseCount&&r.engagedCount>0;
     function strength(r,n){
       const support=1+PUSH.SUPPORT*Math.min(3,Math.max(0,(r.slots.ranks||1)-1));
-      return n*r.quality*(r.unitClass==='cavalry'?PUSH.CAV_MASS:1)*(.5+.5*r.morale)*support*(1-.5*r.flankShare)*(r.disorderT>0?1-BREAK.DISORDER_PUSH:1);
+      return n*r.quality*(r.unitClass==='cavalry'?PUSH.CAV_MASS:1)*(.5+.5*r.morale)*support*(1-.5*r.flankShare)*(r.disorderT>0?1-BREAK.DISORDER_PUSH:1)*(fatigueLevel(r)>=1?FATIGUE.WEARY_PUSH:1);
     }
     // Pairs in contact and their smoothed balance (bal > 0: the lower-serial regiment `a` wins).
     function updatePressure(dtStep){
@@ -1332,7 +1392,7 @@
         if(s>.3){ux=r.vx[i]/s;uy=r.vy[i]/s}else{if(r._th!==r.h)r.trig();ux=r._c;uy=r._s;s=r.v}
         const px=-uy,py=ux,rx=X[q]+PX[q],ry=Y[q]+PY[q];
         // breaking off (orderDisengage) the horses only shove their way out: nobody goes down
-        const pKnock=r.breaking?BREAK.KNOCK[r.breakSide||'front']*clamp(s/Math.max(1e-6,r.chargeSpeed),0,1):0;
+        const pKnock=r.breaking?BREAK.KNOCK[r.breakSide||'front']*r.trait('KNOCK')*clamp(s/Math.max(1e-6,r.chargeSpeed),0,1):0;
         const cx=Math.floor(rx*inv),cy=Math.floor(ry*inv);
         for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
           const c=hash.key(cx+ox,cy+oy);
@@ -1362,11 +1422,11 @@
               fm.knockT=fm.knockDur=BREAK.DOWN_S[0]+rng()*(BREAK.DOWN_S[1]-BREAK.DOWN_S[0]);
               o.downBy[k]=rider;o.trampleN[k]=1;o.downAny=true;FLAG[j]|=F_DOWN;
               const t=BREAK.THROW_U;PX[j]+=(ux*.6+px*sgn*.8)*t;PY[j]+=(uy*.6+py*sgn*.8)*t;
-              r.breakV*=BREAK.KNOCK_SLOW;
+              r.breakV*=1-(1-BREAK.KNOCK_SLOW)*r.trait('DRAG');
               api.events.push({type:'knock',unit:fm,by:rider,id:r.id,target:o.id,tick:tickCount});
             }else{
               const push=reach-Math.abs(lat)+.04;PX[j]+=px*sgn*push;PY[j]+=py*sgn*push;
-              if(fresh&&r.breaking)r.breakV*=BREAK.SHOVE_SLOW;
+              if(fresh&&r.breaking)r.breakV*=1-(1-BREAK.SHOVE_SLOW)*r.trait('DRAG');
             }
           }
         }
@@ -1392,6 +1452,7 @@
         if(st){hp+=Math.max(0,st.hp||0);if(Number.isFinite(st.combat)){q+=st.combat+(st.armor||0);qn++}}
       }
       r.livingCount=c;r.quality=qn?q/qn/3:1;   // infantry (combat 2 + armour 1) = 1
+      r.hpShare=pool>0?hp/pool:c?1:0;
       if(r.hpLast==null){r.hpLast=hp;r.aliveLast=c}
       const lostHp=Math.max(0,r.hpLast-hp),dead=Math.max(0,r.aliveLast-c);
       r.hpLast=hp;r.aliveLast=c;
@@ -1401,9 +1462,32 @@
       if(pool>0)d+=MORALE.HP_DRAIN*lostHp/pool;
       if(r.men0>0)d+=MORALE.DEATH_DRAIN*dead/r.men0;
       if(r.pushBal<0)d+=MORALE.PUSH_DRAIN*-r.pushBal*dt;
-      d+=MORALE.FLANK_DRAIN*r.flankShare*dt;
+      d*=r.trait('WEAR');
+      d+=MORALE.FLANK_DRAIN*r.flankShare*r.trait('FLANK')*dt;
+      const fl=fatigueLevel(r);
+      if(fl>=2&&r.engagedCount)d+=FATIGUE.EXHAUSTED_MORALE*FATIGUE.PACE*(fl===3?1:FATIGUE.SPENT_MORALE)*dt;   // spent / exhausted in combat
       r.morale=clamp(r.morale-d,0,1);
-      if(!d&&!r.engagedCount){const cap=moraleCap(r);if(r.morale<cap)r.morale=Math.min(cap,r.morale+MORALE.RECOVER*dt)}
+      if(!d&&!r.engagedCount){const cap=moraleCap(r);if(r.morale<cap)r.morale=Math.min(cap,r.morale+MORALE.RECOVER*(fl>=1?FATIGUE.WEARY_RECOVER:1)*dt)}
+    }
+    // FATIGUE (Coffee Battles Resources.update), every 5 ticks with the morale.
+    function stepEnergy(r,dt){
+      if(r.routed||!(dt>0))return;
+      const cls=r.unitClass,V=FATIGUE.HP[cls]*clamp(r.hpShare,0,1);dt*=FATIGUE.PACE;
+      if(r.engagedCount){
+        const share=Math.min(1,r.engagedCount/Math.max(1,r.slots.frontage));
+        r.energy=Math.max(0,r.energy-FATIGUE.FRONT_U[cls]*share*(r.chargeT>0&&r.chargeHit.size?FATIGUE.CHARGE_RATE:1)*dt);
+        return;
+      }
+      const moving=r.v>.05||Math.abs(r.omega)>.02;
+      if(moving){
+        const M=(r.charging&&!r.walkCharge)||r.breaking?FATIGUE.CHARGE_MULT[cls]*FATIGUE.CHARGE_FACTOR[cls]:(r.runOrder?r.run/r.walk:1)*FATIGUE.MOVE_FACTOR[cls];
+        r.energy=Math.max(0,r.energy-V/FATIGUE.MOVE_DIV*M*dt);
+        if(!(r.energy>0)){
+          // out of breath: it stops where it is
+          r.energy=0;r.clearPhases();r.pathLen=0;r.v=0;r.omega=0;r.charging=null;r.breaking=false;r.breakT=0;r.disengaging=false;r.retreating=false;
+          r.state='halting';api.events.push({type:'exhausted',id:r.id,tick:tickCount});
+        }
+      }else r.energy=Math.min(FATIGUE.MAX,r.energy+V/FATIGUE.REST_DIV*dt);
     }
     // An outside blow to a regiment's morale (the battle AI: an allied regiment routing nearby).
     function shakeMorale(id,amount){
@@ -1421,7 +1505,7 @@
       if((tickCount+r.serialOffset)%5!==0)return;
       let engaged=0;for(let i=0;i<r.members.length;i++){const m=r.members[i];if(r.living(m)&&m.engaged)engaged++}
       r.engagedCount=engaged;
-      stepMorale(r,r.mAcc);r.mAcc=0;
+      stepMorale(r,r.mAcc);stepEnergy(r,r.mAcc);r.mAcc=0;
       // the regiment routs as one when its morale breaks (its men never rout alone)
       if(!r.routed&&r.livingCount>0&&r.morale<=MORALE.ROUT){startRout(r,'morale');return}
       if(r.routed){
@@ -1581,14 +1665,14 @@
       owns:u=>!!u&&u.regimentId!=null&&byId.has(u.regimentId),
       state:id=>{const r=get(id);return r?{id:r.id,state:r.state,x:r.ax,y:r.ay,heading:r.h,frontage:r.slots.frontage,ranks:r.slots.ranks,
         width:r.slots.width,depth:r.slots.depth,alive:r.alive,type:r.type,squeeze:r.squeeze,unreachable:r.unreachable,routed:r.routed,
-        morale:r.morale,pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,suppressed:r.suppressT>0,chargeWindow:r.chargeT,
+        morale:r.morale,energy:r.energy,fatigue:['fresh','tired','spent','exhausted'][fatigueLevel(r)],pressure:r.pushBal,push:r.pushSpeed,flank:r.flankShare,suppressed:r.suppressT>0,chargeWindow:r.chargeT,
         breaking:r.breaking,disorder:r.disorderT,brace:r.brace,disengaging:r.disengaging,levy:r.levy,unhorsed:r.unhorsed,swirl:r.swirlT,down:r.members.reduce((c,m)=>c+(m.knockT>0&&r.living(m)?1:0),0),lag:r.lag,speed:r.v,engaged:r.engagedCount,losses:r.losses||0,frontageChanges:r.frontageChanges,
         deadlockBreaks:r.deadlockBreaks,phases:r.phaseCount}:null}
     };
     return api;
   }
 
-  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,MORALE,PUSH,CHARGE,BREAK,HUNGARIAN_MAX,version:1};
+  const ConquerFormation={createEngine,buildSlots,slotTable,defaultFrontage,hungarian,makeRng,angDiff,CLASSES,PRESETS,TYPES,FORM,MORALE,PUSH,CHARGE,BREAK,FATIGUE,HUNGARIAN_MAX,version:1};
   if(typeof module!=='undefined'&&module.exports)module.exports=ConquerFormation;
   if(root){root.ConquerFormation=ConquerFormation;if(root.window&&root.window!==root)root.window.ConquerFormation=ConquerFormation}
 })(typeof globalThis!=='undefined'?globalThis:this);

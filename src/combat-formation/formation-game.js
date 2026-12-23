@@ -95,14 +95,14 @@
     const brace=o.brace??(units.every(u=>(W.ConquerCombatAppearance?.typeOf?.(u,null)??(u.troopRole==='infantry'?'pikeman':null))==='pikeman')?1:0);
     // levies (troop roles levySpear / levyArcher) break before a cavalry charge reaches them (BREAK.PANIC_*)
     const levy=o.levy??units.every(u=>u.troopRole==='levySpear'||u.troopRole==='levyArcher');
-    const r=E.addRegiment({...o,id:o.id||('reg-'+(serial++)),members:units,unitClass:[...kinds][0],formation:o.formation||'block',frontage:o.frontage||0,heading:h,side:units[0].faction||'realm',brace,levy});
+    const r=E.addRegiment({...o,id:o.id||('reg-'+(serial++)),members:units,unitClass:[...kinds][0],formation:o.formation||(units[0].kind==='archer'?'line':'block'),frontage:o.frontage||0,heading:h,side:units[0].faction||'realm',brace,levy});
     r.standardBearerId=o.standardBearerId||units[0].id;
     for(const u of units)u.standardBearer=u.id===r.standardBearerId;
     return{ok:true,id:r.id,size:units.length};
   }
   // A man leaving a regiment (disband, regiment dropped, session reset) loses its transient flags.
   // (A knight already pulled from the saddle is no longer the regiment's: left as he is.)
-  function release(r){for(const m of r.members){if(m.detached)continue;m.formationHold=false;m.standardBearer=false;m.formationMoving=false;m.fleeing=false;m.knockT=0;m.knockDur=0;m.mountedWeapon=null;m.entangled=false}}
+  function release(r){for(const m of r.members){if(m.detached)continue;m.formationHold=false;m.standardBearer=false;m.formationMoving=false;m.fleeing=false;m.knockT=0;m.knockDur=0;m.mountedWeapon=null;m.entangled=false;m.rearRank=false}}
   function disband(id){
     const E=engine;if(!E)return false;
     const r=E.get(id);if(!r)return false;
@@ -132,6 +132,9 @@
   // rules: a man of a suppressed regiment fights at -1 and inflicts no losses; a man of the
   // charging regiment gets extra one-sided contests against the men of the regiment he hit.
   function suppressedOf(u){const r=regimentOf(u);return!!r&&r.suppressT>0}
+  // The regiment's energy (ConquerFormation.FATIGUE, 0..150) for a regiment member, null otherwise:
+  // at 0 the rules make him fight at 0 (decision 22/12/2026).
+  function energyOf(u){const r=regimentOf(u);return r?r.energy:null}
   // A knight of a cavalry regiment riding into the enemy or in the second after its impact strikes
   // with the lance: his blows go through armour (decision 21/12/2026, CHARGE_PIERCE in the rules)
   function lancingOf(u){const r=regimentOf(u);return!!r&&r.unitClass==='cavalry'&&(r.breaking||r.chargeT>0)}
@@ -171,6 +174,7 @@
     // stances, targets, charges and regiment morale read this tick's rout/rally events
     if(ai)ai.tick(dt);
     if(commander)commander.tick(dt);
+    const fireRanks=Core()?.FORM?.FIRE_RANKS??2;
     for(const r of E.regiments){
       let bearer=r.members.find(m=>m.id===r.standardBearerId&&!m.defeated&&!m.detached&&!(m.stats&&m.stats.hp<=0));
       if(!bearer)bearer=r.members.find(m=>!m.defeated&&!m.detached&&!(m.stats&&m.stats.hp<=0));
@@ -184,6 +188,8 @@
         const m=r.members[i];m.standardBearer=m===bearer;
         // a routed regiment's men are fleeing: the rules let pursuers strike them (no return blows)
         m.fleeing=r.routed&&!m.defeated;
+        // archers: only the first ranks shoot (ConquerFormation.FORM.FIRE_RANKS, decision 22/12/2026)
+        m.rearRank=r.unitClass==='archer'&&!r.routed&&r.slotOf[i]>=0&&r.slots.rank[r.slotOf[i]]>=fireRanks;
         m.formationMoving=!m.defeated&&!m.engaged&&(Math.abs(r.vx[i])+Math.abs(r.vy[i])>.02);
       }
     }
@@ -273,12 +279,13 @@
   // Ids of the regiments the given units belong to (members outside regiments are skipped).
   function regimentIdsOf(units){if(!engine)return[];const s=new Set();for(const u of units)if(engine.owns(u))s.add(u.regimentId);return[...s]}
   const api={
-    world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,chargingAgainst,lancingOf,unhorse,dismounted:()=>[...foot],tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
+    world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,energyOf,chargingAgainst,lancingOf,unhorse,dismounted:()=>[...foot],tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
     knockDown,adoptCrew,releaseCrew,shakeMorale:(id,a)=>engine?.shakeMorale(id,a)??null,
     engine:()=>engine,ai:()=>ai,commander:()=>commander,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
     move:(id,p,o)=>engine?.orderMove(id,p,o),face:(id,h,m)=>engine?.orderFace(id,h,m),wheel:(id,a,s)=>engine?.orderWheel(id,a,s),
     charge:(id,t)=>engine?.orderCharge(id,t),retreat:(id,p)=>engine?.orderRetreat(id,p),stop:id=>engine?.orderStop(id),
-    setFormation:(id,t,o)=>engine?.setFormation(id,t,o),setFrontage:(id,f)=>engine?.setFrontage(id,f),
+    // the player's choice: the battle AI keeps its hands off this regiment's formation
+    setFormation:(id,t,o)=>{const ok=engine?.setFormation(id,t,o);if(ok)ai?.pinForm(id);return ok},setFrontage:(id,f)=>engine?.setFrontage(id,f),
     drag:(id,a,b,o)=>engine?.orderDrag(id,a,b,o),deploy:(ids,pts,o)=>engine?.deployAlongLine(ids,pts,o),
     group:(ids,p,o)=>engine?.orderGroup(ids,p,o),
     // slot + footprint preview for the input layer (data only; drawing is the renderer's job)

@@ -2737,7 +2737,7 @@
       const o=w2sRaw(s.p,0),t=w2sRaw({x:s.p.x+ax,y:s.p.y+ay},0);
       const a=Math.atan2(t.y-o.y,t.x-o.x),q=((Math.round(a/(Math.PI*2/TOP_DIRS))%TOP_DIRS)+TOP_DIRS)%TOP_DIRS;
       // The capsule is the barrel only: neck, head and tail make the whole horse ~1.6x as long.
-      const len=2*half*1.6,size=len*1.12,info=s.top,rim=topRim(info.livery,s.id),helmet=info.kind!=='messenger';
+      const len=2*half*1.6,size=len*1.12,info=s.top,rim=topRim(info.livery,s.id),helmet=info.kind!=='messenger'&&info.kind!=='traveller';
       const coatSet=window.ConquerAnimals?.SPECIES?.horse,coat=coatSet?.coatColors?.[info.coat]||coatSet?.colors;
       return{key:'top|horse|'+(info.kind||'knight')+'|'+(info.coat||'')+'|'+rim+'|'+q+'|'+topHelmetKind(),size,
         paint:(g,x,y)=>paintTopHorse(g,x+SOLDIER_TILE/2,y+SOLDIER_TILE/2,SOLDIER_TILE/1.12,q*Math.PI*2/TOP_DIRS,coat,rim,helmet)};
