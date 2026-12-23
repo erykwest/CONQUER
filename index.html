@@ -6,10 +6,10 @@
 <title>CONQUER — Settlement Builder</title>
 <script>
 // Script-load guard (BOOT-SCRIPTS-261223). A page script that does not arrive (dropped or refused
-// connection) never runs, and the classic scripts after it still run without its globals: without
-// settlement-economy.js a founded village never got its charter and its well stayed a building site;
-// without settlement-world.js placing a well threw. Own ./src/ scripts that fail are listed here, a
-// blocking alert asks for a reload, and boot and saves stay off (settlement-app-bootstrap.js, saveBlocked()).
+// connection) never runs, and the classic scripts after it still run without its globals: without the
+// economy module a founded village never got its charter and its well stayed a building site; without
+// the world module placing a well threw. Own scripts that fail are listed here, a blocking alert asks
+// for a reload, and the bootstrap, keyboard shortcuts, saves and alert journal stay off (saveBlocked()).
 (() => {
   const failed = window.__CONQUER_SCRIPT_LOAD_FAILURES__ = [];
   const show = () => {
@@ -574,6 +574,6 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 <script src="./src/settlement-codex.js?v=codex-1-barg1"></script>
 <script src="./src/dev-fps-counter.js?v=fps2"></script>
 <script src="./src/codex-host.js?v=wiki-1-profile-codex-1-flash1"></script>
-<script type="module" src="./src/ui/shell.js?v=ui2-insp-2-wallpatrol2-a261113-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-4-upg2-fieldworks1-wallmoat1-l2shop1"></script>
+<script type="module" src="./src/ui/shell.js?v=ui2-insp-2-wallpatrol2-a261113-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-4-upg2-fieldworks1-wallmoat1-l2shop1-boot1"></script>
 </body>
 </html>

@@ -74,16 +74,24 @@ assert.equal(p.reloads(),1,'the button reloads the page');
 // 2. Bootstrap: a half-built runtime loads, repairs and saves nothing.
 const boot=read('src/settlement-app-bootstrap.js');
 function runBoot(list){
-  const calls=[];
+  const calls=[],handlers={};
   const ctx={State:{},document:{getElementById:()=>({classList:{contains:()=>false}})},
-    window:{addEventListener(){},__CONQUER_SCRIPT_LOAD_FAILURES__:list,ConquerEconomy:{bind:()=>calls.push('ConquerEconomy.bind')}}};
-  for(const name of ['loadLocal','saveLocal','ensureStaticLandscape','ensureBorderEntrySelection','renderUI','resize','fit','initSupabase'])
+    window:{addEventListener(type,fn){handlers[type]=fn},__CONQUER_SCRIPT_LOAD_FAILURES__:list,ConquerEconomy:{bind:()=>calls.push('ConquerEconomy.bind')}}};
+  for(const name of ['loadLocal','saveLocal','ensureStaticLandscape','ensureBorderEntrySelection','renderUI','resize','fit','initSupabase','togglePause'])
     ctx[name]=()=>{calls.push(name);return name==='ensureStaticLandscape'};
   vm.runInNewContext(boot,ctx);
-  return calls;
+  const booted=calls.splice(0);
+  // Space toggles the pause on a complete page; on a half-built one it must not unpause the game, nor
+  // swallow the key that activates the focused reload button.
+  let prevented=false;
+  handlers.keydown({key:' ',code:'Space',target:{tagName:'BODY'},preventDefault(){prevented=true}});
+  return {booted,space:{calls,prevented}};
 }
-assert.deepEqual(runBoot([]),['loadLocal','ConquerEconomy.bind','ensureStaticLandscape','saveLocal','ensureBorderEntrySelection','renderUI','resize','fit','initSupabase'],'a complete page boots as before');
-assert.deepEqual(runBoot(['src/settlement-economy.js']),[],'a page with a missing script does not boot');
+const complete=runBoot([]),broken=runBoot(['src/settlement-economy.js']);
+assert.deepEqual(complete.booted,['loadLocal','ConquerEconomy.bind','ensureStaticLandscape','saveLocal','ensureBorderEntrySelection','renderUI','resize','fit','initSupabase'],'a complete page boots as before');
+assert.deepEqual(complete.space,{calls:['togglePause'],prevented:true},'Space pauses a complete page');
+assert.deepEqual(broken.booted,[],'a page with a missing script does not boot');
+assert.deepEqual(broken.space,{calls:[],prevented:false},'no keyboard shortcuts on a half-built page');
 
 // 3. Saves: blocked while a script is missing, even after a new map; the stored game is byte-identical.
 const persist=read('src/settlement-app-persistence.js');
@@ -109,6 +117,20 @@ assert.equal(store.get('k'),good,'the stored game is untouched');
 assert.deepEqual([...store.keys()],['k'],'no corrupt-save copy is made: the save is fine');
 sctx.window.__CONQUER_SCRIPT_LOAD_FAILURES__=[];
 assert.equal(vm.runInContext('saveLocal()',sctx),true,'a complete page saves as before');
+
+// 4. The alert journal (per seed, src/ui/shell.js) is not written over by a half-built page either.
+const shell=read('src/ui/shell.js');
+const journalSrc=shell.match(/const JOURNAL_KEY = [^\n]*\n/)[0]+shell.match(/const saveJournal = [^\n]*\n/)[0];
+const journal=JSON.stringify([{id:'old',title:'Cantieri riforniti'}]);
+const jstore=new Map([['conquer.journal.7',journal]]);
+const jctx=vm.createContext({__CONQUER_SCRIPT_LOAD_FAILURES__:['src/settlement-economy.js'],journalSeed:'7',
+  alertCenter:{exportJournal:()=>[{id:'spurious',title:'Rischio carenza alimentare'}]},
+  localStorage:{setItem:(k,v)=>jstore.set(k,String(v))}});
+vm.runInContext(journalSrc+'saveJournal()',jctx);
+assert.equal(jstore.get('conquer.journal.7'),journal,'the stored journal is untouched');
+jctx.__CONQUER_SCRIPT_LOAD_FAILURES__=[];
+vm.runInContext('saveJournal()',jctx);
+assert.notEqual(jstore.get('conquer.journal.7'),journal,'a complete page keeps its journal as before');
 
 console.log('script-load guard regression PASS');
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -1,6 +1,7 @@
 'use strict';
 // Keyboard shortcuts and application bootstrap. Extracted verbatim from settlement-app.js.
 window.addEventListener('keydown',e=>{
+  if(window.__CONQUER_SCRIPT_LOAD_FAILURES__?.length)return;   // half-built page (index.html guard): no shortcuts, Space must not unpause it
   const tag=e.target?.tagName?.toLowerCase(),typing=tag==='input'||tag==='select'||tag==='textarea'||e.target?.isContentEditable;
   if(typing)return;
   const k=e.key.toLowerCase();

@@ -20,6 +20,8 @@ on:
       - 'qa/save-safety-regression.cjs'
       - 'qa/script-load-guard-regression.cjs'
       - 'src/settlement-app-bootstrap.js'
+      - 'index.html'
+      - 'src/ui/shell.js'
       - 'qa/construction-priority-regression.cjs'
       - '.github/workflows/runtime-integrity.yml'
   workflow_dispatch:
