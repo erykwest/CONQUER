@@ -473,7 +473,7 @@
       // Cover against arrows: a slit stops 90% of the hits, merlons on a wall walk 70%.
       // A covered ram's shed covers its crew at their posts (90%).
       const cover=target.post?target.post.cover??SLIT_COVER:target.underRoof?ROOF_COVER:target.wall?MERLON_COVER:0;
-      const hit=(target.post?postHit():shotHit(shooter,target))&&!(cover&&Math.random()<cover),shot=arrow(shooter,target,hit,profile.trajectory==='flat');
+      const hit=(target.post?postHit():shotHit(shooter,target))&&!(cover&&Math.random()<cover),shot=arrow(shooter,target,hit,profile.trajectory==='flat');shot.kind=profile.thrown?'javelin':profile.trajectory==='flat'?'bolt':'arrow';
       shooter.onLoose?.(target,hit);
       if(profile.thrown&&owner)window.ConquerCombatAnim?.strike(owner,target);   // the arm hurls the javelin
       if(hit&&target.post){target.post.hit?.();continue}

@@ -3,6 +3,8 @@
 
 
 Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balestra era 13), giavellotto 7 (era 5), pietre dagli spalti 1.
+
+Proiettili in volo: asta corta e scura con punta chiara, di lunghezza fissa per arma (freccia, quadrello, giavellotto), al posto della striscia chiara.
 Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta gittata, combattono anche in mischia) e arcieri a cavallo (veloci, tirano e non si fanno prendere). Per ora solo nemici IA; scenario LEGGERI nel Layout di prova. ROADMAP e DECISIONS invariati.
 
 

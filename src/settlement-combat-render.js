@@ -6,22 +6,31 @@
     if(!effects)return;
     const {shots,stones,meleeFlashes,elapsed}=effects;
     g.save();
-    // Every arrow in flight has one style: one path and one stroke for all of them (each was its own
-    // stroke, a raster op in Chrome's GPU process: ~40 a frame late in the CAMPAL melee, 12/2026).
-    if(shots.length){g.strokeStyle='#d7c6a1';g.lineWidth=2;g.beginPath()}
-    for(const p of shots){
-      const t=Math.min(1,(elapsed-p.start)/p.duration);
-      // An arrow arcs; a crossbow bolt (flat) flies in a straight line.
-      const lift=p.flat?0:Math.min(3,Math.hypot(p.to.x-p.from.x,p.to.y-p.from.y)*.20);
-      const rise=Math.sin(Math.PI*t)*lift;
-      const x=p.from.x+(p.to.x-p.from.x)*t,y=p.from.y+(p.to.y-p.from.y)*t;
-      const z=p.from.z+(p.to.z-p.from.z)*t+rise;
-      const pos=project({x,y},z);
-      const end=project({x:p.from.x+(p.to.x-p.from.x)*Math.min(1,t+.045),y:p.from.y+(p.to.y-p.from.y)*Math.min(1,t+.045)},
-        p.from.z+(p.to.z-p.from.z)*Math.min(1,t+.045)+Math.sin(Math.PI*Math.min(1,t+.045))*lift);
-      g.moveTo(pos.x,pos.y);g.lineTo(end.x,end.y);
+    // Missiles in flight: a short dark shaft of fixed length (world U) with a pale tip, not a streak
+    // that grows with the distance. Batched per style: one path and one stroke per kind (a stroke is a
+    // raster op in Chrome's GPU process: ~40 a frame late in the CAMPAL melee, 12/2026).
+    if(shots.length){
+      const STYLE={arrow:{len:.55,w:1.2,c:'#4a3b2a'},bolt:{len:.35,w:1.6,c:'#3a3128'},javelin:{len:1.1,w:1.8,c:'#5b4631'}};
+      const at=(p,lift,t)=>project({x:p.from.x+(p.to.x-p.from.x)*t,y:p.from.y+(p.to.y-p.from.y)*t},
+        p.from.z+(p.to.z-p.from.z)*t+Math.sin(Math.PI*t)*lift);
+      const tips=[];
+      for(const kind in STYLE){
+        const st=STYLE[kind];let any=false;
+        for(const p of shots){
+          if((p.kind||'arrow')!==kind)continue;
+          const t=Math.min(1,(elapsed-p.start)/p.duration),dist=Math.max(.01,Math.hypot(p.to.x-p.from.x,p.to.y-p.from.y));
+          // An arrow or a javelin arcs; a crossbow bolt (flat) flies in a straight line.
+          const lift=p.flat?0:Math.min(3,dist*.20),tail=Math.max(0,t-st.len/dist);
+          const head=at(p,lift,t),back=at(p,lift,tail);
+          if(!any){g.strokeStyle=st.c;g.lineWidth=st.w;g.lineCap='round';g.beginPath();any=true}
+          g.moveTo(back.x,back.y);g.lineTo(head.x,head.y);tips.push(head);
+        }
+        if(any)g.stroke();
+      }
+      g.fillStyle='#b9b2a6';g.beginPath();
+      for(const h of tips){g.moveTo(h.x+1,h.y);g.arc(h.x,h.y,1,0,Math.PI*2)}
+      g.fill();g.lineCap='butt';
     }
-    if(shots.length)g.stroke();
     for(const s of stones){
       // Falls with gravity from the gallery; a puff where it lands.
       const t=Math.min(1,(elapsed-s.start)/s.duration),k=t*t;
