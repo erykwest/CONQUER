@@ -10,3 +10,5 @@
 **Evidence:** Tool-specific checks and regressions, with generated diff reviewed against intended inputs.
 
 - Regia cinematografica: [tools/cinematics/README.md](../../../../../tools/cinematics/README.md). Cattura solo su fixture e browser isolato; usa la simulazione e i preview reali, senza modificare salvataggi o confondere coreografia con gameplay. Verificare sample e video prima di pubblicare.
+
+Per CINEMATICS consultare tools/cinematics/README.md. Non confondere controlli tecnici con approvazione visiva e sonora.
