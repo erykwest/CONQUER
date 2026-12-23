@@ -1,5 +1,12 @@
 # Livello 2 — Stato tecnico e prove
 
+### 2026-12-23 — QA-RIDER-LEGS: di nuovo verde il test delle gambe dei cavalieri (`fix/rider-legs-test`, NON MERGE)
+
+- **Problema:** su `main` falliva `qa/figure-hands-feet-regression.cjs`, e con lui `settlement-qa` su ogni PR di codice verso `main`. Il test cercava una riga esatta di `src/settlement-mounted2d.js`, che CARGO-ART (#365) ha cambiato per aggiungere il viaggiatore a cavallo. Il disegno è giusto: le gambe ci sono.
+- **Cosa cambia:** solo il test. Ora disegna cavaliere, messaggero e viaggiatore e li confronta con lo stesso cavallo senza cavaliere: una gamba colorata dalla sella allo stivale e uno stivale. Nessun file di gioco toccato.
+- **Prove:** il test passa; su copie guaste del sorgente fallisce in 6 casi su 6 (gambe tolte a tutti o al solo viaggiatore, colore mancante, stivale tolto, gamba tronca, gamba del colore del contorno) e passa su una riscrittura equivalente della riga.
+- **Perché non è stato fermato:** sulla #365, e poi sulla #358, `settlement-qa` non è partito. Vedi «PR impilate» in [CI](../CI.md).
+
 ### 2026-12-22 — FORM-TRAITS: vantaggi delle formazioni e tiro dalle prime due file (`feature/formation-bonuses`, PR 364)
 
 - **Cosa cambia** (D-FORM-TRAITS-261222): blocco, linea, colonna e cuneo hanno un effetto proprio; tirano solo le prime due file; cavalieri più vicini; l'IA sceglie la formazione per i suoi eserciti; descrizioni nel pannello; armigeri aggiunti allo scenario CARICHE.
