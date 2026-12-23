@@ -2,7 +2,8 @@
 // Explicit troop identity shared by the tactical renderer and persistent corpses.
 // Uses the existing approved wardrobe painters; it does not change combat profiles.
 (function(){
-  const TYPES={levySpear:'levySpear',infantry:'pikeman',levyArcher:'levyArcher',archer:'archer',crossbowman:'crossbowman',manAtArms:'manAtArms',knight:'knight'};
+  // artilleryCrew: the serving men of a field engine (settlement-field-artillery.js) are unarmed.
+  const TYPES={levySpear:'levySpear',infantry:'pikeman',levyArcher:'levyArcher',archer:'archer',crossbowman:'crossbowman',manAtArms:'manAtArms',knight:'knight',artilleryCrew:'unarmed'};
   // A crossbowman (profile 'crossbow', settlement-combat-rules.js) without a troop role is drawn as one.
   function typeOf(u,fallback){return TYPES[u?.troopRole]||(u?.profile==='crossbow'?'crossbowman':u?.profile==='javelin'?'javelinman':u?.profile==='horseArcher'?'horseArcher':fallback)}
   // Levies wear one of three plain tunics (brown, beige, grey): three looks per levy role instead

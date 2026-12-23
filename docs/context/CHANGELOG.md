@@ -1,4 +1,30 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-23 — SIEGE-STALL · Blocco all'inizio dell'assalto e inseguimento fuori dal castello (`feature/campal-artillery`, PR #380)
+
+- Gli assalitori di una scala, torre o ariete condividono la strada, cercata a fette nel tempo di gioco: l'inizio dell'assalto dell'ASSEDIO non ferma più la pagina (da 72 s reali a 0,25 s nel tick peggiore). Chi non ha una strada aspetta invece di comparire ai piedi della scala.
+- Chi scende dal muro insegue solo difensori dentro il castello. `combat-sectors` torna tutta verde, con 3 casi nuovi.
+- Memoria dei segmenti liberi separata per soldati e civili (macerie dei crolli), con prova in `rubble-crossing`.
+- BACKLOG: aggiunti i difetti aperti della verifica delle macchine d'assedio (tiratore fantasma sulla porta, fossato, mantelletto). Profilo di dominio `military/siege` aggiornato. ROADMAP e DECISIONS invariate.
+
+### 2026-12-23 — FIELD-ARTILLERY · Assedio: muri H1, torri armate, prima le macchine d'assedio (`feature/campal-artillery`, NON MERGE)
+
+- Lo scenario ASSEDIO (unito da `feature/new-siege-test`) ha le cortine esterne tutte basse (H1), così le scale arrivano ovunque, e torri esterne medie con mangani e baliste.
+- In difesa mangani e baliste tirano per prime alle macchine d'assedio nemiche: trabucchi, torri d'assalto, arieti, scale. Massi e dardi rompono il legname (l'ariete regge quattro massi, la scala uno); rotta, la macchina è persa come se fosse bruciata.
+- Gittata massima e ricarica del trabucco lette dai valori delle altre sessioni, senza cambiarli.
+- Il trabucco tira più lontano di una balista su una torre di livello 3 (oggi 30,9 U contro 26,9): bombarda le mura da dove le torri non rispondono. Nello scenario ASSEDIO i trabucchi stanno fuori dalla portata delle baliste e logorano le torri (la torre est perde il piano alto).
+
+### 2026-12-22 — FIELD-ARTILLERY · Mangani, trabucchi e baliste in campale (`feature/campal-artillery`, NON MERGE)
+
+- **Artiglieria campale** (D-FIELD-ART-261222): mangani, trabucchi e baliste per entrambi gli schieramenti in battaglia campale, con i modelli Blender delle macchine d'assedio. Puntano il reggimento nemico più vicino che il loro schieramento vede, tengono il tiro se il colpo cadrebbe sui propri, e si fermano senza serventi.
+- **Massi:** chi è sotto il masso resta schiacciato (cadavere «crushed»); attorno, feriti e uomini buttati a terra e sbalzati lontano dal punto, poi si rialzano. Cratere, nuvola di polvere e zolle.
+- **Dardi di balista:** volano dritti e trapassano gli uomini in fila, perdendo forza: di solito trapassano il primo (morto) e si fermano nel secondo, che va a terra.
+- **Proiettili incendiari:** palla di pece per mangano e trabucco, dardo incendiario per la balista; fuoco a terra che brucia chi ci sta dentro e toglie morale.
+- **Serventi:** due all'argano che girano la manovella, il caricatore che porta il masso (o il dardo) dalla pila e lo mette nella cucchiaia, nella fionda o nella scanalatura, lo sgancio al tiro. Sono unità vere: frecce e mischia li uccidono. Anche nell'Asset Lab.
+- Nuovo layout di prova «ARTIGLIERIA»: il regno tiene una linea di picche con arcieri, mangani ai lati, trabucco dietro e baliste sulle ali; i nemici attendono 8 s sotto il tiro, poi avanzano. Test `qa/field-artillery-regression.cjs`.
+- **Mangani e baliste sulle torri** (stesso giorno, «verifichiamo adesso il comportamento di mangani e baliste posizionate sulle torri»): prima erano solo modelli fermi sul ponte e non tiravano mai. Ora tirano agli assalitori: l'altezza della torre allunga la gittata, girano solo verso l'esterno, ai piedi del muro c'è una zona morta, i due serventi sul ponte vedono da lassù anche se la torre non ha vedette. Il dardo dalla torre passa sopra i difensori vicini e scende sul bersaglio.
+- **In assedio** («adesso rivediamo il comportamento in assedio»): le torri d'angolo tirano anche d'infilata lungo le proprie mura e davanti alla porta (arco ±135°), mai dentro il castello; mangani e baliste del regno colpiscono il trabucco nemico e ne uccidono i serventi, finché si ferma; i serventi del trabucco d'assedio lavorano con le stesse animazioni di caricamento.
+- **Serventi nel mondo 3D** («occhio all'occlusion dei serventi ... usa i capsuloidi come tutto il resto»): disegnati come le altre figure, con la profondità del capsuloide: la macchina, i merli o un muro davanti li coprono.
+
 ### 2026-12-23 — FRAMED-TOP-STOREY · Graticcio delle torri W3 a un solo piano (`fix/framed-top-one-storey`)
 
 - Scelta del product owner sul confronto per immagini («La proposta»): il piano alto in legno copre solo l'ultimo piano; sotto torna la pietra con le sue aperture e le porte sul camminamento. ROADMAP e DECISIONS invariate.
@@ -119,6 +145,20 @@ Nuova decisione D-CARGO-261221: ogni merce ha peso e ingombro, ogni mezzo un lim
 - **Sfondamento** (D-CAV-BREAK-261221): la cavalleria entra nel fronte o lo attraversa, butta a terra e calpesta gli uomini, scompagina il reggimento. I picchieri con scudo la fermano di fronte. Due cavallerie si attraversano colpendosi di lancia; poi l'IA le fa girare e ricaricare. In mischia ferma i cavalieri usano la spada. Nuovo scenario DEV «CARICHE».
 
 ### 2026-12-21 — FORMATION-MOVE · Controlli di segmento più leggeri in mischia e per i fanti (`perf/formation-movement`, MERGE PR #354 il 21/12)
+
+### 2026-12-22 — ASSEDIO · Scenario DEV d'assedio completo (`feature/new-siege-test`, NON MERGE)
+
+- Nuovo scenario `ASSEDIO` (`src/dev-siege-scenario.js`, test `qa/siege-assedio-scenario.cjs`): doppia cerchia su Portoreale, 300 contro 60 più la leva, regista delle fasi su tempo di gioco.
+- Motore: `ConquerCombat.musterRecruits` (leva armata all'armeria, `combat.enlisted`), flag `scripted` per gli attaccanti, aggancio `ConquerSiegeScenario.tick`; evacuazione civile con potatura, destinazione per famiglia e attesa dopo un fallimento; passaggio delle porte esteso oltre la fascia d'ingombro in `pointBlockedForPeasant`.
+- Ripiegamento (23/12): `fallbackThink` in parità sull'intero settore (o con il settore aperto), `retreatGateWatch` chiude la porta del rifugio, chi ripiega attraversa i compagni e libera la soglia; `ramThink` con bilancio e attesa; `infantryRoute`/`findCivilianRoute` scartano i punti separati da mura o porte chiuse; attesa crescente (10→60 s) per le case senza percorso.
+- Checkpoint civili (23/12): `checkpointRoute` spezza i percorsi verso i settori del castello alle porte, con tratti condivisi in `checkpointLegs` (svuotati quando cambia l'assetto delle mura); `ConquerCombat.checkpointStats()` per DEV/QA.
+- Trabucco (23/12): `ConquerFire.volley(..., {force})`; il trabucco passa `force:0`, quindi un solo colpo per tiro (prima 3,5 + 42 punti vita). Scelta PO: un tiro ogni 20 s (`ConquerTrebuchets.RELOAD_S`) con `FORCE` 1,5; scenario con bombardamento di 160 s.
+- Ripiegamento più rapido (23/12, prove t12–t13): chi ripiega ha finito appena passata la porta del rifugio (fuori dal passaggio e a 3,5 U dalla soglia) anche se cammina ancora verso il punto di raccolta (`retreatArrived`, `retreatInside` per attraversare i compagni fino in fondo); passo svelto 1,15 invece di 0,8; ultimatum (PO 23/12): un nemico entro `RETREAT_DOOR_U=3,5` dalla porta la chiude subito, entra solo chi è già sotto l'arco, e la porta resta sigillata (`combat.sealedGates`). Dall'ordine alla porta sbarrata: 131 s (t11) → 70 s (t13).
+- Macerie (23/12): `withMilitaryNav` (navigazione) fa ignorare ai controlli militari il nucleo alto dei cumuli dei crolli (`rubbleBlocks`), non il fuoco; `safeMilitarySegment`, `cliffClearForFootprint`, `infantryRoute`, la griglia delle pattuglie e la via di riserva in fila ci girano dentro. `stepLegs` dimezza il passo sulle macerie (`rubbleFactor`). Prima chi restava sotto una torre crollata, o davanti a una breccia mescolata alle macerie di una torre, si fermava («Cliff or obstruction blocks unit footprint»). Nuova `qa/rubble-crossing-regression.cjs` (browser, nel workflow `converge-regression`); `refactor-app-population` conosce i due nuovi agganci.
+- Scenario: tiratori nelle torri, fanti sulle mura, nebbia spenta; runner con due inquadrature ogni 15 s, FPS, secondi reali per secondo di gioco, diagnosi del ripiegamento e `<prova>-flipbook.html`.
+- ROADMAP e DECISIONS invariate (scenario di prova; la leva automatica in partita resta una decisione PO aperta; la soglia di ripiegamento è un parametro del motore, non una decisione di prodotto).
+
+### 2026-12-21 — FORMATION-MOVE · Controlli di segmento più leggeri in mischia e per i fanti (`perf/formation-movement`, NON MERGE)
 
 - Il controllo «stesso livello» della mischia usa l'istantanea `peasantObstacleSnapshot`, come rotte e formazioni: stesse risposte, da 593 a 30 µs per controllo sulla mappa del castello (TEST). In CAMPAL nessun guadagno misurabile. Interruttore `ConquerCombat.perf.meleeSnapshot`; sonda `qa/perf/formation-move-probe.cjs`.
 - `safeMilitarySegment` non ricontrolla più lo stesso segmento per l'impronta [0,0] di un soldato singolo: −20–25 ms/s a 1960 uomini in CAMPAL, stessa risposta. Interruttore `ConquerCombat.perf.sameSegmentOnce`.

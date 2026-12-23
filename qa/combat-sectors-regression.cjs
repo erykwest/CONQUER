@@ -59,6 +59,35 @@ for(const kind of ['ladder','tower'])test('after a '+kind+' assault the attacker
   tick(450);
   assert.ok(!E('climber').wall&&inR(E('climber'),92,108),'descended and continued to the keep');
 });
+// SIEGE-STALL: the ASSEDIO assault froze the page for over a minute, one whole grid search per man.
+// Count the searches and the slices each tick takes; the crowd starts south of the ring, out of sight of the ladder.
+run('var qaSearches=0,qaSlices=0,qaDeadEnd=null;const qaWork=findPeasantPathWork;findPeasantPathWork=function*(a,b,...r){qaSearches++;if(qaDeadEnd&&Math.hypot(b.x-qaDeadEnd.x,b.y-qaDeadEnd.y)<2){for(let i=0;i<300;i++){qaSlices++;yield}return null}const w=qaWork(a,b,...r);for(;;){const n=w.next();if(n.done)return n.value;qaSlices++;yield}}');
+const ladder=(id,x)=>({id,kind:'ladder',wallId:'on1',t:(x-81)/18,foot:{x,y:79.2},origin:{x,y:79},heading:Math.PI/2,level:2});
+const crowd=(n,storm,x0)=>Array.from({length:n},(_,i)=>({...A(storm+'-'+i,'infantry',x0+(i%8)*.8,124+Math.floor(i/8)*.8),assault:storm}));
+test('forty men sent to a ladder share the way instead of searching one each',()=>{
+  reset([],crowd(40,'L',97),['go','gi']);sandbox.qaStorms=[ladder('L',88)];
+  run('State.combat.storms=qaStorms;qaSearches=0;qaDeadEnd=null');
+  let worst=0;const up=new Set();
+  for(let i=0;i<1500&&up.size<40;i++){run('qaSlices=0');tick(1);worst=Math.max(worst,run('qaSlices'));for(const e of run('State.combat.enemy'))if(e.wall||e.climbing)up.add(e.id)}
+  assert.equal(up.size,40,'every man reaches the ladder');
+  assert.ok(run('qaSearches')<=4,'few searches for the whole crowd: '+run('qaSearches'));
+  assert.ok(worst<=60,'a tick never runs a whole search: '+worst+' slices');
+});
+test('a ladder nobody can reach does not hold up the other one',()=>{
+  reset([],[...crowd(8,'X',97),...crowd(8,'L',104)],['go','gi']);sandbox.qaStorms=[ladder('X',95),ladder('L',84)];
+  run('State.combat.storms=qaStorms;qaSearches=0;qaDeadEnd={x:95,y:79}');
+  const up=new Set();
+  for(let i=0;i<1200&&up.size<8;i++){tick(1);for(const e of run('State.combat.enemy'))if(e.assault==='L'&&(e.wall||e.climbing))up.add(e.id)}
+  assert.equal(up.size,8,'the men of the good ladder climb');
+  for(const e of run('State.combat.enemy').filter(e=>e.assault==='X'))assert.ok(e.y>120&&!e.climbing&&!e.wall,'no way: he waits, he does not appear at the foot ('+e.x.toFixed(1)+','+e.y.toFixed(1)+')');
+  run('qaDeadEnd=null');
+});
+test('a man on the wall ignores a squad out in the village, gate open',()=>{
+  reset([{id:'far',kind:'squad',combatKind:'infantry',x:140,y:70}],[{...A('climber','infantry',98,80),wall:{wallId:'on1',t:17/18},z:2,assault:'w'}]);
+  run("State.combat.storms=[{id:'w',kind:'ladder',wallId:'on1',t:17/18}];State.structures.find(s=>s.id==='on1').bSnap='go';window.ConquerWallWalk.invalidate()");
+  let out=0;for(let i=0;i<450;i++){tick(1);const e=E('climber');if(!e.wall&&!e.climbing&&!inR(e,79,121))out++}
+  assert.equal(out,0,'never outside the castle');
+});
 test('a breach joins the lost outer sector to the approach of the inner gate',()=>{
   reset([],[A('breacher','infantry',100,85)]);
   sandbox.qaBreach=true;
