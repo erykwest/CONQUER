@@ -1,4 +1,11 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri
+
+- [x] Feritoie e finestre su ogni piano sopra il pianterreno, L1 comprese; posti degli arcieri allineati.
+- [x] Una feritoia lascia il posto alla porta del camminamento; una sezione costruita copre le feritoie fino alla sua altezza reale.
+- [ ] Piano alto a graticcio delle torri W3: con la griglia dei piani copre due piani (circa 2,6 U) e non solo l'ultimo. `towerTimberFloorZ` usa ancora `livello-1`. Decidere se riportarlo a un piano.
+- [ ] Rigenerare la baseline dell'audit del Lab dopo aver rivisto i fogli della CI.
+
 ## 2026-12-23 — CI-REDS · Rossi condivisi di `Main fixes`
 
 - [x] `tile-worker`: la pausa arriva dopo l'avvio automatico della battaglia; il test controlla che l'orologio resti fermo.

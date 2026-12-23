@@ -31,9 +31,10 @@ const ctx=vm.createContext({window:{},Math,Number,Object,Array,JSON,Infinity,
   interiorFacadeEdgeIndex:()=>3,
   rectDims:s=>({w:s.size,h:s.size}),
   deeSideSlit:()=>null,
+  towerWindowGivesWayToDoor:()=>false,
   winterSnowColor:c=>c,WINTER_SNOW_A:'#fff',WINTER_SNOW_B:'#eee',
 });
-vm.runInContext([pick(src('settlement-world.js'),'pointInPolygon'),'const TOWER_OPENING_EYE_Z=.44;',
+vm.runInContext([pick(src('settlement-world.js'),'pointInPolygon'),'const TOWER_OPENING_EYE_Z=.44,TOWER_SLIT_HALF_H=.30;',
   ...['towerFloorZ','towerOpeningZ','towerFaceDirections','towerFaceBlocked','towerFaceOnDivider','towerSlitFace'].map(n=>pick(arch,n))].join('\n'),ctx);
 vm.runInContext(src('assets/garderobe-models.js'),ctx);
 vm.runInContext(src('settlement-room-exterior.js'),ctx);

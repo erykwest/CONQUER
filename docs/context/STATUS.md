@@ -1,4 +1,13 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-23 — TOWER-TOP-OPENINGS: feritoie e finestre anche all'ultimo piano delle torri (`fix/tower-top-openings`)
+
+- **Causa:** con WALL-GRID-261124 (#299) una torre in pietra di livello L ha L+1 piani (`towerStoreyCount`), ma `towerWindowRows` contava ancora i livelli: l'ultimo piano restava cieco su ogni torre e le L1 non avevano aperture.
+- **CODICE:** `settlement-architecture.js`: una riga di aperture per ogni piano sopra il pianterreno, che resta cieco. Il piano alto a graticcio conserva la sua riga unica di finestre in legno.
+- **Feritoie e porte:** una feritoia lascia il posto alla porta del camminamento che si apre sulla stessa faccia e sullo stesso piano (prima, sulle L3 fra mura H2, era disegnata sopra la porta). `towerFaceBlocked` confronta le altezze reali e non i livelli: una sezione costruita L2 (2,80) copre anche la feritoia del terzo piano.
+- **Mastio:** `settlement-world3d.js`: il drappo che ha una finestra sotto si riduce in proporzione e non la copre più.
+- **Effetto di gioco:** `archerSlots` segue le feritoie disegnate, quindi ogni torre in pietra guadagna i posti dell'ultimo piano (fino a 3 su una torre isolata). Gli arcieri assegnati non cambiano da soli.
+- **Prove:** nuova `qa/tower-openings-regression.cjs` (in `tower-variants-regression.yml`), fallisce su `main` e passa sul branch; aggiornate `cutaway-furniture` e `room-exterior-latrine`. Render del motore confrontati prima e dopo su 18 casi e 4 rotazioni. Audit del Lab su 4 torri (38 render): 0 errori, 0 avvisi. Audit completo da CI; baseline non rigenerata.
+
 ### 2026-12-23 — CI-REDS: i due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
 
 - **`tile-worker`, instabile (2 fallimenti su 13 run fra il 22 e il 23/12, #360 e #377):** `ConquerCampalBattle.start()` aspetta che la scena si calmi (6 frame calmi, o oltre 4 s) e poi preme da sola «×1». `qa/tile-worker-browser.mjs` metteva in pausa e aspettava 300 ms: su un runner lento il «×1» arrivava dopo, la battaglia avanzava fra una foto e l'altra e il test diceva «the scene is not still». Non era un errore del worker.
