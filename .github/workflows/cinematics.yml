@@ -1,4 +1,10 @@
 name: CINEMATICS
+
+# Manual render only; queue by selected ref and never cancel a running render.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 on:
   workflow_dispatch:
     inputs:
@@ -17,25 +23,35 @@ jobs:
     env:
       MODE: ${{ inputs.mode }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Prepare
+      - name: Validate selected source branch
+        shell: bash
         run: |
           mkdir deliver
+          if [[ ! -f tools/cinematics/render.cjs || ! -f tools/cinematics/regression.cjs ]]; then
+            echo "::error::Select a branch containing tools/cinematics (e.g. feature/cinematics-teaser) in Run workflow."
+            exit 1
+          fi
           node tools/cinematics/regression.cjs
-          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.55.1
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+      - uses: ./.github/actions/playwright-setup
+      - name: Prepare FFmpeg
+        shell: bash
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null || ! command -v jq >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg jq
+          fi
+          ffmpeg -version
+          ffprobe -version
       - name: Capture and verify
         shell: bash
         run: |
           set -eo pipefail
-          export NODE_PATH="$RUNNER_TEMP/pw/node_modules"
           exec > >(tee deliver/report.log) 2>&1
           echo "$GITHUB_SHA $MODE"
           if [[ "$MODE" == storyboard ]]; then
@@ -59,7 +75,7 @@ jobs:
             (.streams[0] | .codec_name=="h264" and .width==$w and .height==$h and (.nb_frames|tonumber)==24*$f and (.duration|tonumber)==24) and
             (.streams[1] | .codec_name=="aac" and .channels==2 and ((.duration|tonumber)-24|fabs)<0.1)' deliver/probe.json
           ffmpeg -xerror -i "$movie" -af volumedetect -f null -
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: CINEMATICS-${{ inputs.mode }}-${{ github.run_id }}
