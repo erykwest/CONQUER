@@ -5,13 +5,22 @@
 // on the plain JSON state it receives; the only randomness is the seeded generator stored in s.rng.
 // P2-b (issue #335): automatic battle resolution (resolveBattle) and the battles phase that applies losses, morale and
 // retreat; externally computed outcomes (CAMPAL #338, played by the view #339) go through the same code path.
-// Out of scope here, with seams kept open: sieges/annexation (#336), scripted opponent (#337), CAMPAL adapter (#338),
-// view and settlement bridge (#339), save integration (#340). See docs/campaign.md.
+// P2-c (issue #336): abstract campaign siege (state v2): blockade with explicit garrison and civil food, surrender by
+// hunger, assault through resolveBattle with the garrison as defender, lifting (withdrawal, relief, starvation, assault)
+// and the voluntary conquest of a fallen settlement (occupy = annex through transfer(), or sack). MIGRATIONS[1] v1 -> v2.
+// Out of scope here, with seams kept open: scripted opponent (#337), CAMPAL adapter (#338), view and settlement bridge
+// (#339), save integration (#340), the local siege of ConquerSiege (src/settlement-siege.js). See docs/campaign.md.
 (function(root){
   // ------------------------------------------------------------------ 1. constants
-  const SCHEMA='conquer.campaign', VERSION=1, DESCRIPTOR_FORMAT='conquer.campaign.descriptor';
+  const SCHEMA='conquer.campaign', VERSION=2, DESCRIPTOR_FORMAT='conquer.campaign.descriptor';
   // Resource ids of the settlement economy (population = men available for recruitment).
   const STOCK_KEYS=Object.freeze(['population','food','wood','gold','equipment','horses']);
+  // What a sack takes (#336): every stock key but population, in STOCK_KEYS order.
+  const LOOT_KEYS=Object.freeze(['food','wood','gold','equipment','horses']);
+  // Stages of settlement.siege (#336): the blockade (SOTTO ASSEDIO), then the two fallen stages that allow conquer.
+  const SIEGE_STAGES=Object.freeze(['blockade','surrendered','stormed']);
+  // Upper bound of the fortificationPct key of a battle input (#336 assaults).
+  const MAX_FORTIFICATION_PCT=1000;
   // The single balance object. Every value is PROVISIONAL (see docs/campaign.md).
   const CONFIG=deepFreeze({
     // role id = troopRole (settlement-combat-appearance TYPES); combatKind = settlement-combat-rules PROFILES key;
@@ -35,6 +44,7 @@
     restMoraleGain:5,          // fed day in a region whose settlement is own faction (replaces fedMoraleGain)
     maxAdvanceDays:100,
     eventLimit:200,
+    surrenderHungerDays:5,     // a blockaded settlement surrenders when its hungry days reach this threshold (#336)
     // Automatic battle resolution (#335): an abstract integer formula, not a simulation (docs/campaign.md, «Battaglie»).
     // A table like roles and terrain: never overridden per campaign, so resolveBattle stays a pure function of its input.
     battle:{
@@ -53,30 +63,48 @@
       luckPct:15,         // each side's luck is drawn between 100-15 and 100+15 percent
       winnerLossPct:15,loserLossMinPct:30,loserLossMaxPct:70, // side loss rates (percent of men, before exposure)
       winMoraleGain:10,lossMoraleBase:15,moralePerLossPct:50  // morale after the battle
+    },
+    // Abstract campaign siege (#336): a table like battle, never overridden per campaign (surrenderHungerDays is).
+    // The garrison morale at the start of a siege is startMorale; each hungry day costs it hungerMoraleLoss.
+    siege:{
+      civilFoodHundredths:200,                 // daily food of each stock.population unit (a household) under blockade
+      assaultPrepDays:2,                       // an assault may be ordered from day startedDay + assaultPrepDays
+      fortificationPct:{town:200,capital:300}, // garrison strength multiplier of an assault, by settlement.capital
+      occupyGarrisonMen:20,                    // men detached from the commanding army into the garrison of an occupation
+      sackPct:50                               // share of every LOOT_KEYS stock taken by a sack
     }
   });
   // Scalar keys a campaign may override (stored in s.config), with their inclusive integer range. The tables above are
   // never overridden per campaign. The bounds keep every accepted campaign inside safe-integer arithmetic.
   const OVERRIDE_RANGE=deepFreeze({startMorale:[0,100],minMoraleToMarch:[0,100],provisionDays:[1,365],hungerMoraleLoss:[0,100],
-    hungerLossPerMille:[0,1000],fedMoraleGain:[0,100],restMoraleGain:[0,100],maxAdvanceDays:[1,1000],eventLimit:[1,10000]});
+    hungerLossPerMille:[0,1000],fedMoraleGain:[0,100],restMoraleGain:[0,100],maxAdvanceDays:[1,1000],eventLimit:[1,10000],
+    surrenderHungerDays:[1,365]});
   const OVERRIDABLE=Object.freeze(Object.keys(OVERRIDE_RANGE));
   // Closed list of stable rejection codes returned as {ok:false, reason}.
   const REASONS=Object.freeze(['game-over','unknown-command','unknown-settlement','unknown-army','unknown-region',
     'unknown-faction','not-owner','invalid-role','insufficient-population','insufficient-food','insufficient-wood',
     'insufficient-gold','insufficient-equipment','insufficient-horses','exhausted','same-region','no-path','no-order',
-    'no-own-settlement','nothing-to-load','invalid-days','same-owner','invalid-hooks','no-battle','stale-battle','invalid-outcome']);
+    'no-own-settlement','nothing-to-load','invalid-days','same-owner','invalid-hooks','no-battle','stale-battle','invalid-outcome',
+    'besieged','no-target','contested','already-besieging','not-besieging','siege-not-ready','assault-pending',
+    'already-fallen','not-fallen','invalid-mode','insufficient-men']);
+  // Event types introduced by state v2 (#336); the first five names come from docs/march.md.
+  const V2_EVENT_TYPES=Object.freeze(['siege-started','settlement-surrendered','assault-resolved','operation-withdrawn',
+    'fief-annexed','raid-resolved']);
   const EVENT_TYPES=Object.freeze(['campaign-started','regiment-recruited','march-ordered','army-halted',
     'army-resupplied','movement-arrived','region-invaded','encounter','army-starving','army-exhausted',
-    'army-destroyed','settlement-transferred','campaign-ended','battle-resolved','army-retreated']);
-  // Reserved for #336 operations (names from docs/march.md), never emitted yet.
-  const RESERVED_EVENT_TYPES=Object.freeze(['raid-resolved','siege-started','assault-resolved','operation-withdrawn','fief-annexed']);
-  // MIGRATIONS[n](state of version n) -> state of version n+1. Empty in v1.
-  const MIGRATIONS=Object.freeze({});
+    'army-destroyed','settlement-transferred','campaign-ended','battle-resolved','army-retreated',...V2_EVENT_TYPES]);
+  // Every name reserved by #334 is emitted since #336; the constant stays (empty) for API stability.
+  const RESERVED_EVENT_TYPES=Object.freeze([]);
+  // MIGRATIONS[n](state of version n) -> state of version n+1.
+  const MIGRATIONS=Object.freeze({1:migrateV1toV2});
   const ID_RE=/^[a-zA-Z0-9_-]{1,48}$/, COLOR_RE=/^#[0-9a-fA-F]{6}$/, MAX_LEAGUES=99;
   // Magnitude caps (descriptor and state): with them food needs and provision capacities stay safe integers.
   const MAX_MEN=10000, MAX_STOCK=1000000000;
   const STATE_KEYS=['schema','version','scenarioId','playerFactionId','day','rng','nextId','nextEventSeq','config',
     'factions','regions','roads','settlements','armies','events','outcome'];
+  const SETTLEMENT_KEYS=Object.freeze(['id','name','regionId','factionId','capital','stock','garrison','siege']);
+  const SIEGE_KEYS=Object.freeze(['factionId','startedDay','stage','hungryDays','garrisonMorale','assaultOrdered','assaultSeed']);
+  const CONQUER_MODES=Object.freeze(['occupy','sack']);
 
   // ------------------------------------------------------------------ 2. helpers
   function deepFreeze(o){
@@ -203,11 +231,11 @@
     return Math.ceil(sum/100);
   }
   const provisionCapacity=(s,a)=>dailyFood(s,a)*cfg(s).provisionDays;
-  // Days to destination under the movement rule (progress carries over legs): 0 without an order.
+  // Days to destination under the movement rule (progress carries over legs): 0 without a march order (siege included).
   function eta(s,armyId){
     const a=army(s,armyId);
     if(!a)return null;
-    if(!a.order)return 0;
+    if(!a.order||a.order.type!=='march')return 0;
     let total=0,from=a.regionId;
     for(const step of a.order.path){const c=legCost(s,from,step);if(c===null)return null;total+=c;from=step;}
     return Math.ceil((total-a.order.progress)/armySpeedPoints(s,a));
@@ -243,6 +271,38 @@
     if(!settlementIn(s,regionId))input.neutral=true;
     input.attacker=side(k.attacker);input.defender=side(k.defender);
     return input;
+  }
+  // ---- #336 siege queries. INVASO (a hostile army in the region of a settlement whose siege is null) is derived, never
+  // stored; SOTTO ASSEDIO = siege.stage 'blockade'; fallen = 'surrendered' or 'stormed' (conquer allowed).
+  const isContested=(s,regionId)=>{const here=armiesIn(s,regionId);return here.some(a=>a.factionId!==here[0].factionId);};
+  const garrisonMen=st=>st.garrison.reduce((sum,r)=>sum+r.men,0);
+  // The armies besieging a settlement: those whose order is a siege of it, in s.armies order (ids).
+  const besiegers=(s,settlementId)=>s.armies.filter(a=>a.order!==null&&a.order.type==='siege'&&a.order.settlementId===settlementId).map(a=>a.id);
+  // Daily food of a settlement under blockade: its garrison (role food) plus a household per stock.population unit.
+  function siegeNeed(st){
+    let sum=st.stock.population*CONFIG.siege.civilFoodHundredths;
+    for(const r of st.garrison)sum+=r.men*CONFIG.roles[r.role].foodPerManHundredths;
+    return Math.ceil(sum/100);
+  }
+  function siegeFood(s,settlementId){
+    const st=settlement(s,settlementId);
+    return st?siegeNeed(st):null;
+  }
+  const fortificationOf=st=>CONFIG.siege.fortificationPct[st.capital?'capital':'town'];
+  // Assault input without the seed (the sieges phase adds seed = randomSeed(s)), or null: the battle contract of #335
+  // plus the top-level keys settlementId and fortificationPct (no neutral key: defenderPct of the terrain applies on top
+  // of the walls). Attacker = the besiegers in s.armies order; defender = the garrison as one Force whose armyId is the
+  // settlement id, with the siege's garrison morale. null unless the stage is blockade, the garrison is not empty, there
+  // is a besieger and the region is not contested. Deep copy.
+  function assaultInput(s,settlementId){
+    const st=settlement(s,settlementId);
+    if(!st||!st.siege||st.siege.stage!=='blockade'||!st.garrison.length)return null;
+    const ids=besiegers(s,st.id);
+    if(!ids.length||isContested(s,st.regionId))return null;
+    const regs=list=>list.map(r=>({id:r.id,role:r.role,combatKind:CONFIG.roles[r.role].combatKind,men:r.men}));
+    return {regionId:st.regionId,terrain:region(s,st.regionId).terrain,settlementId:st.id,fortificationPct:fortificationOf(st),
+      attacker:{factionId:st.siege.factionId,armies:ids.map(id=>{const a=army(s,id);return {armyId:a.id,morale:a.morale,regiments:regs(a.regiments)};})},
+      defender:{factionId:st.factionId,armies:[{armyId:st.id,morale:st.siege.garrisonMorale,regiments:regs(st.garrison)}]}};
   }
   function outcomeFor(s,factionId){
     if(!s.outcome||!faction(s,factionId))return null;
@@ -369,7 +429,7 @@
         const stock={};
         for(const k of STOCK_KEYS)stock[k]=st.stock&&has(st.stock,k)?st.stock[k]:0;
         return {id:st.id,name:isName(st.name)?st.name:st.id,regionId:st.regionId,factionId:st.factionId,capital:st.capital===true,
-          stock,garrison:(st.garrison||[]).map(g=>({id:null,role:g.role,men:g.men}))};
+          stock,garrison:(st.garrison||[]).map(g=>({id:null,role:g.role,men:g.men})),siege:null};
       }),
       armies:(desc.armies||[]).map(a=>({id:a.id,name:isName(a.name)?a.name:a.id,factionId:a.factionId,regionId:a.regionId,
         regiments:a.regiments.map(g=>({id:null,role:g.role,men:g.men})),provisions:0,
@@ -393,6 +453,7 @@
     const st=settlement(s,o.settlementId);
     if(!st)return fail('unknown-settlement');
     if(notOwner(o,st.factionId))return fail('not-owner');
+    if(st.siege!==null)return fail('besieged');
     if(!isRole(o.role))return fail('invalid-role');
     const role=CONFIG.roles[o.role];
     for(const k of STOCK_KEYS)if(has(role.cost,k)&&st.stock[k]<role.cost[k])return fail('insufficient-'+k);
@@ -421,14 +482,16 @@
     if(o.to===a.regionId)return fail('same-region');
     const route=pathfind(s,a.regionId,o.to);
     if(!route)return fail('no-path');
-    // Re-ordering along the same first leg keeps the progress already made on it.
-    const progress=a.order&&a.order.path[0]===route.path[0]?a.order.progress:0;
+    // Re-ordering along the same first leg keeps the progress already made on it (a siege order has no path: progress 0).
+    const progress=a.order&&a.order.type==='march'&&a.order.path[0]===route.path[0]?a.order.progress:0;
+    const besieging=a.order!==null&&a.order.type==='siege';
     a.order={type:'march',path:route.path.slice(),progress};
     const days=eta(s,a.id);
     emit(s,null,'march-ordered',{armyId:a.id,path:route.path.slice(),eta:days});
+    if(besieging)liftAbandoned(s,null,'withdraw'); // a besieger that marches away leaves its siege (#336)
     return {ok:true,path:route.path.slice(),eta:days};
   }
-  // #336 extends this verb (or adds withdraw) to lift a siege.
+  // Clears any order; a besieger that halts leaves its siege (#336), which is lifted if it was the last besieger.
   function halt(s,cmd){
     const o=isPlain(cmd)?cmd:{};
     if(s.outcome)return fail('game-over');
@@ -436,8 +499,10 @@
     if(!a)return fail('unknown-army');
     if(notOwner(o,a.factionId))return fail('not-owner');
     if(!a.order)return fail('no-order');
+    const besieging=a.order.type==='siege';
     a.order=null; // progress on the current leg is lost; the army stays in its accounted region
     emit(s,null,'army-halted',{armyId:a.id,factionId:a.factionId,regionId:a.regionId});
+    if(besieging)liftAbandoned(s,null,'withdraw');
     return {ok:true};
   }
   function resupply(s,cmd){
@@ -448,11 +513,132 @@
     if(notOwner(o,a.factionId))return fail('not-owner');
     const st=settlementIn(s,a.regionId);
     if(!st||st.factionId!==a.factionId)return fail('no-own-settlement');
+    if(st.siege!==null)return fail('besieged'); // a besieged granary is closed, at every stage (#336)
     const loaded=Math.min(provisionCapacity(s,a)-a.provisions,st.stock.food);
     if(loaded<=0)return fail('nothing-to-load');
     a.provisions+=loaded;st.stock.food-=loaded;
     emit(s,null,'army-resupplied',{armyId:a.id,settlementId:st.id,loaded});
     return {ok:true,loaded};
+  }
+  // ---- #336 siege commands (the verbs of the scripted opponent #337 too). Shared guards, in order: game-over,
+  // unknown-army, not-owner; then each verb's own. A rejection leaves the state untouched.
+  function ownArmy(s,cmd){
+    const o=isPlain(cmd)?cmd:{};
+    if(s.outcome)return {err:fail('game-over')};
+    const a=army(s,o.armyId);
+    if(!a)return {err:fail('unknown-army')};
+    if(notOwner(o,a.factionId))return {err:fail('not-owner')};
+    return {o,a};
+  }
+  // The settlement an army besieges, or null (not-besieging).
+  const besieged=(s,a)=>a.order!==null&&a.order.type==='siege'?settlement(s,a.order.settlementId):null;
+  // besiege: INVASO -> SOTTO ASSEDIO. The army's order becomes a siege of the settlement of its region (a march order is
+  // replaced, its progress lost). The first besieger opens settlement.siege; a later one joins it at any stage.
+  function besiege(s,cmd){
+    const {err,a}=ownArmy(s,cmd);
+    if(err)return err;
+    const st=settlementIn(s,a.regionId);
+    if(!st||st.factionId===a.factionId)return fail('no-target');
+    if(isContested(s,a.regionId))return fail('contested');
+    if(a.order!==null&&a.order.type==='siege')return fail('already-besieging');
+    // With 2 factions a hostile siege of st is always one of a's faction (validate checks every siege order).
+    const joined=st.siege!==null;
+    a.order={type:'siege',settlementId:st.id};
+    if(!joined)st.siege={factionId:a.factionId,startedDay:s.day,stage:'blockade',hungryDays:0,garrisonMorale:cfg(s).startMorale,
+      assaultOrdered:false,assaultSeed:null};
+    emit(s,null,'siege-started',{settlementId:st.id,regionId:st.regionId,factionId:a.factionId,ownerFactionId:st.factionId,armyId:a.id,joined});
+    return {ok:true,settlementId:st.id,joined};
+  }
+  // assault: ordered now, resolved in the sieges phase of the next day by every besieger, at most one per day; after a
+  // repulse it may be ordered again at once. No event until it is resolved. The external path (applyBattle) can only
+  // apply an assault that a sieges phase has offered and postponed (siege.assaultSeed), so it keeps both rules.
+  function assault(s,cmd){
+    const {err,a}=ownArmy(s,cmd);
+    if(err)return err;
+    const st=besieged(s,a);
+    if(!st)return fail('not-besieging');
+    const g=st.siege;
+    if(g.stage!=='blockade')return fail('already-fallen');
+    if(isContested(s,st.regionId))return fail('contested');
+    if(s.day<g.startedDay+CONFIG.siege.assaultPrepDays)return fail('siege-not-ready');
+    if(g.assaultOrdered)return fail('assault-pending');
+    g.assaultOrdered=true;
+    return {ok:true,resolvesOnDay:s.day+1};
+  }
+  // withdraw: the army leaves its siege at any stage (on a fallen settlement it means «do not annex»); the siege is
+  // lifted when it was the last besieger. Its effects (food eaten, losses, morale) stay.
+  function withdraw(s,cmd){
+    const {err,a}=ownArmy(s,cmd);
+    if(err)return err;
+    const st=besieged(s,a);
+    if(!st)return fail('not-besieging');
+    a.order=null;
+    liftAbandoned(s,null,'withdraw');
+    return {ok:true,lifted:st.siege===null};
+  }
+  // conquer: the voluntary choice after a surrender or a successful assault (march.md). 'occupy' annexes the settlement
+  // through transfer() with a garrison detached from the commanding army; 'sack' takes loot and leaves the owner.
+  function conquer(s,cmd){
+    const {err,o,a}=ownArmy(s,cmd);
+    if(err)return err;
+    const st=besieged(s,a);
+    if(!st)return fail('not-besieging');
+    if(!CONQUER_MODES.includes(o.mode))return fail('invalid-mode');
+    if(st.siege.stage==='blockade')return fail('not-fallen');
+    if(isContested(s,st.regionId))return fail('contested');
+    const S=CONFIG.siege,out=[];
+    if(o.mode==='occupy'){
+      if(armyMen(a)<=S.occupyGarrisonMen)return fail('insufficient-men'); // the commanding army always survives
+      // Exactly occupyGarrisonMen men, regiments in the army's order: a regiment taken whole keeps its id; the detached
+      // part of a split regiment gets a fresh id and the rest keeps the original one.
+      const garrison=[],kept=[];let need=S.occupyGarrisonMen,splitId=null;
+      for(const r of a.regiments){
+        if(need>0&&r.men<=need){garrison.push(r);need-=r.men;continue;}
+        if(need>0){splitId=freshId(s,'reg');garrison.push({id:splitId,role:r.role,men:need});r.men-=need;need=0;}
+        kept.push(r);
+      }
+      const from=st.factionId,disbandedMen=garrisonMen(st);
+      a.regiments=kept;
+      st.garrison=garrison; // the old garrison is disbanded; the stock stays as the siege left it
+      for(const b of s.armies)if(b.order!==null&&b.order.type==='siege'&&b.order.settlementId===st.id)b.order=null;
+      st.siege=null;
+      emit(s,out,'fief-annexed',{settlementId:st.id,regionId:st.regionId,armyId:a.id,from,to:a.factionId,
+        garrisonMen:S.occupyGarrisonMen,disbandedMen});
+      transfer(s,st.id,a.factionId,'annex',out);
+      return {ok:true,mode:'occupy',events:jsonCopy(out)};
+    }
+    // sack: sackPct of every LOOT_KEYS stock (never population). Food fills the commanding army's provisions first, up
+    // to its capacity; the rest reaches at once the nearest settlement of the faction that is not besieged (minimum
+    // pathfind cost, ties to the lower s.regions index), each key capped at MAX_STOCK; without one it is lost.
+    const loot={};
+    for(const k of LOOT_KEYS)loot[k]=Math.floor(st.stock[k]*S.sackPct/100);
+    const provisionsLoaded=Math.max(0,Math.min(provisionCapacity(s,a)-a.provisions,loot.food));
+    let dest=null,bestCost=0,bestIndex=0;
+    for(const x of s.settlements){
+      if(x.factionId!==a.factionId||x.siege!==null)continue;
+      const route=pathfind(s,st.regionId,x.regionId),index=s.regions.findIndex(r=>r.id===x.regionId);
+      if(route&&(dest===null||route.cost<bestCost||(route.cost===bestCost&&index<bestIndex))){dest=x;bestCost=route.cost;bestIndex=index;}
+    }
+    for(const k of LOOT_KEYS)st.stock[k]-=loot[k];
+    a.provisions+=provisionsLoaded;
+    if(dest)for(const k of LOOT_KEYS)dest.stock[k]=Math.min(MAX_STOCK,dest.stock[k]+loot[k]-(k==='food'?provisionsLoaded:0));
+    for(const b of s.armies)if(b.order!==null&&b.order.type==='siege'&&b.order.settlementId===st.id)b.order=null;
+    st.siege=null; // owner and garrison unchanged; the same armies may besiege it again
+    emit(s,out,'raid-resolved',{settlementId:st.id,regionId:st.regionId,armyId:a.id,factionId:a.factionId,ownerFactionId:st.factionId,
+      loot,provisionsLoaded,toSettlementId:dest?dest.id:null});
+    return {ok:true,mode:'sack',events:jsonCopy(out)};
+  }
+  // Lifts every siege left without besiegers (settlements in s.settlements order): operation-withdrawn, siege = null.
+  // Its effects persist (food eaten, losses, morale, a fallen garrison stays the owner's). cause: 'withdraw' (withdraw,
+  // march, halt), 'relief' (after a field battle), 'starvation' (besiegers destroyed by hunger), 'assault'.
+  function liftAbandoned(s,out,cause){
+    for(const st of s.settlements){
+      const g=st.siege;
+      if(g===null||besiegers(s,st.id).length)continue;
+      emit(s,out,'operation-withdrawn',{settlementId:st.id,regionId:st.regionId,factionId:g.factionId,ownerFactionId:st.factionId,
+        stage:g.stage,startedDay:g.startedDay,cause});
+      st.siege=null;
+    }
   }
   // JSON order dispatcher (scripted opponent #337, replays, server).
   function command(s,cmd){
@@ -461,11 +647,16 @@
       case 'march':return march(s,cmd);
       case 'halt':return halt(s,cmd);
       case 'resupply':return resupply(s,cmd);
+      case 'besiege':return besiege(s,cmd);
+      case 'assault':return assault(s,cmd);
+      case 'withdraw':return withdraw(s,cmd);
+      case 'conquer':return conquer(s,cmd);
       case 'battle-outcome':return applyBattle(s,cmd);
       default:return fail('unknown-command');
     }
   }
-  // hooks (optional, plain object): {resolveBattle(input)} where input = battleInput + seed (a copy). The hook returns
+  // hooks (optional, plain object): {resolveBattle(input)} where input = battleInput + seed (a copy), or assaultInput +
+  // seed for an assault of the sieges phase (#336: input.settlementId is present). The hook returns
   // undefined (built-in automatic resolver), null (battle postponed: no mutation, the region stays contested and is
   // fought again on the next tick) or an outcome, validated with validateBattleOutcome. An invalid outcome rolls the
   // whole advance back ({ok:false, reason:'invalid-outcome'}); a throwing hook rolls it back and rethrows. Hooks are
@@ -507,18 +698,19 @@
     supply(s,out,c);
     move(s,out,c);
     if(!battles(s,out,call))return false;
-    // #336 sieges(s,out): blockade, surrender, assault (garrison as defender via resolveBattle and applyCasualties);
-    // ownership still changes only through transfer().
-    return true;
+    // #336: blockade, surrender, assault (garrison as defender via resolveBattle); ownership still changes only through
+    // transfer(), called by the voluntary conquer command.
+    return sieges(s,out,call,c);
   }
-  // Own granary first (region whose settlement is the army's faction), then provisions; hunger costs morale and men.
-  // Armies are served in id order (code units, not locale), not in s.armies order: who eats first from a shared granary
-  // and which regiment takes which hunger draw never depend on the order of the array (#335: battles follow).
+  // Own granary first (region whose settlement is the army's faction and is not besieged), then provisions; hunger costs
+  // morale and men. Armies are served in id order (code units, not locale), not in s.armies order: who eats first from a
+  // shared granary and which regiment takes which hunger draw never depend on the order of the array (#335: battles
+  // follow). A besieged granary feeds no army at any stage, the owner's included (#336).
   function supply(s,out,c){
     const destroyed=[];
     const served=s.armies.slice().sort((p,q)=>p.id<q.id?-1:p.id>q.id?1:0);
     for(const a of served){
-      const st=settlementIn(s,a.regionId),home=!!st&&st.factionId===a.factionId;
+      const st=settlementIn(s,a.regionId),home=!!st&&st.factionId===a.factionId&&st.siege===null;
       let left=dailyFood(s,a);
       if(home){const t=Math.min(left,st.stock.food);st.stock.food-=t;left-=t;}
       const p=Math.min(left,a.provisions);a.provisions-=p;left-=p;
@@ -544,7 +736,10 @@
         emit(s,out,'army-destroyed',{armyId:a.id,factionId:a.factionId,regionId:a.regionId,cause:'hunger'});
       }
     }
-    if(destroyed.length)s.armies=s.armies.filter(a=>!destroyed.includes(a.id));
+    if(destroyed.length){
+      s.armies=s.armies.filter(a=>!destroyed.includes(a.id));
+      liftAbandoned(s,out,'starvation'); // a siege whose besiegers all died of hunger is lifted
+    }
   }
   // Two passes, so the outcome never depends on the order of s.armies. Pass 1 adds each marching army's daily points
   // and counts the legs it completes today; an army that completes none is a holder: it stays in regionId for the whole
@@ -554,7 +749,8 @@
   function move(s,out,c){
     const present=new Set(s.armies.map(a=>a.regionId+'|'+a.factionId)),alerted=new Set(),entering=new Map();
     for(const a of s.armies){
-      if(!a.order||a.morale<c.minMoraleToMarch)continue; // exhausted armies keep their order but do not advance
+      // Exhausted armies keep their order but do not advance; besiegers (siege order) hold their region.
+      if(!a.order||a.order.type!=='march'||a.morale<c.minMoraleToMarch)continue;
       const path=a.order.path;
       let progress=a.order.progress+armySpeedPoints(s,a),from=a.regionId,legs=0;
       while(legs<path.length){
@@ -598,8 +794,10 @@
   // ------------------------------------------------------------------ 6b. battles (#335)
   // Battle input: battleInput(s, regionId) + seed, i.e. {regionId?, terrain, neutral?, seed, attacker, defender} with
   // side = {factionId, armies:[{armyId, morale, regiments:[{id, role, combatKind, men}]}]}; neutral is a boolean, absent
-  // = false (the defender holds the region). Other top-level keys are ignored (room for #336, e.g. a defence bonus).
-  // A #336 garrison joins as a force with armyId = settlementId.
+  // = false (the defender holds the region). Two optional top-level keys come from #336 assaults (assaultInput):
+  // fortificationPct (integer 100..MAX_FORTIFICATION_PCT, the walls, multiplied into the defender's score; absent = 100)
+  // and settlementId (the defender is then exactly one force whose armyId is the settlement id: the garrison); neither
+  // is allowed with neutral:true. Other top-level keys are ignored.
   // Outcome (exactly these keys, JSON only): {winner:'attacker'|'defender'|null, lossesByRegiment:{[regimentId]: men lost},
   // finalMorale:{[armyId]: absolute morale 0..100}, retreat:'attacker'|'defender'|null (the side that leaves; the
   // engine picks the region)}. A draw (winner null, retreat null) can only come from an external source.
@@ -613,6 +811,19 @@
       if(typeof input.terrain!=='string'||!has(CONFIG.terrain,input.terrain))e.push('terrain: unknown '+show(input.terrain));
       if(has(input,'neutral')&&input.neutral!==true&&input.neutral!==false)e.push('neutral: true or false');
       if(!isU32(input.seed))e.push('seed: integer 0..4294967295');
+      const neutral=input.neutral===true;
+      if(has(input,'fortificationPct')){
+        const f=input.fortificationPct;
+        if(!isInt(f)||f<100||f>MAX_FORTIFICATION_PCT)e.push('fortificationPct: integer 100..'+MAX_FORTIFICATION_PCT);
+        else if(neutral)e.push('fortificationPct: not allowed on neutral ground');
+      }
+      if(has(input,'settlementId')){
+        const d=input.defender,id=input.settlementId;
+        if(!isId(id))e.push('settlementId: invalid');
+        else if(neutral)e.push('settlementId: not allowed on neutral ground');
+        else if(!isPlain(d)||!Array.isArray(d.armies)||d.armies.length!==1||!isPlain(d.armies[0])||d.armies[0].armyId!==id)
+          e.push('settlementId: the defender must be the single force '+id);
+      }
       const ids=new Set(),fids=[];
       for(const k of SIDES){
         const side=input[k];
@@ -691,23 +902,28 @@
   // Built-in automatic resolver: deterministic, integers only, never a draw, independent of the order of armies and
   // regiments. Uses only input.seed: two draws on a local stream (attacker first), plus a third one only for a tie on
   // neutral ground. On neutral ground there is no defender bonus and the side with the lower factionId (code-unit order)
-  // draws first, so swapping the labels gives the same result for each faction with every seed. Pure: never mutates the
-  // input (deep-frozen inputs welcome) and returns null for an invalid input.
+  // draws first, so swapping the labels gives the same result for each faction with every seed. The walls of an assault
+  // (fortificationPct, #336) multiply the defender's score after defenderPct and before luck; absent = 100, an exact
+  // identity, so every field battle is unchanged. Pure: never mutates the input (deep-frozen inputs welcome) and returns
+  // null for an invalid input.
   function resolveBattle(input){
     let x;
     try{
       if(!isPlain(input))return null;
       const src={terrain:input.terrain,seed:input.seed,attacker:input.attacker,defender:input.defender};
       if(has(input,'neutral'))src.neutral=input.neutral;
+      if(has(input,'fortificationPct'))src.fortificationPct=input.fortificationPct;
+      if(has(input,'settlementId'))src.settlementId=input.settlementId;
       x=cloneData(src,0);
     }catch(_){return null;}
     if(validateBattleInput(x).length)return null;
     const b=CONFIG.battle,t=x.terrain,neutral=x.neutral===true,probe={rng:{state:x.seed}};
+    const fort=has(x,'fortificationPct')?x.fortificationPct:100;
     const luck=()=>100-b.luckPct+randomInt(probe,2*b.luckPct+1);
     const first=neutral&&x.defender.factionId<x.attacker.factionId?'defender':'attacker',second=first==='attacker'?'defender':'attacker';
     const l={};l[first]=luck();l[second]=luck();
     const A=Math.max(1,Math.floor(sideStrength(x.attacker,t,b)*l.attacker/100));
-    const D=Math.max(1,Math.floor(Math.floor(sideStrength(x.defender,t,b)*(neutral?100:b.defenderPct[t])/100)*l.defender/100));
+    const D=Math.max(1,Math.floor(Math.floor(Math.floor(sideStrength(x.defender,t,b)*(neutral?100:b.defenderPct[t])/100)*fort/100)*l.defender/100));
     // A tie holds for the defender of the region; on neutral ground a third draw decides (0 = the side that drew first).
     const winner=A>D?'attacker':A<D?'defender':neutral?(randomInt(probe,2)===0?first:second):'defender';
     const loser=winner==='attacker'?'defender':'attacker';
@@ -759,6 +975,8 @@
       attackerMen:total.attacker[0],defenderMen:total.defender[0],attackerLosses:total.attacker[1],defenderLosses:total.defender[1]});
     applyCasualties(s,out,input,outcome);
     if(side)applyRetreat(s,out,input[side],dest);
+    // #336 relief: besiegers destroyed or in retreat (order cleared) no longer besiege; a siege left without them is lifted.
+    liftAbandoned(s,out,'relief');
   }
   // Losses and morale on every army of the input, in s.armies order; an army left without regiments is destroyed
   // (cause 'battle'), whatever its side. Forces that are not armies (a #336 garrison) are left to their caller.
@@ -818,19 +1036,96 @@
     }
     return true;
   }
+
+  // ------------------------------------------------------------------ 6c. sieges (#336)
+  // Sieges phase, after the battles: each settlement whose siege is at stage 'blockade', in s.settlements order. A
+  // contested region (a postponed field battle, an external draw) suspends its siege for the day: no ration, no hunger,
+  // no surrender, no assault, no seed. Otherwise: an empty garrison surrenders ('undefended'); then the day's ration
+  // (siegeNeed) from the settlement's own stock.food (enough: eaten, hungryDays = 0; short: the food left is eaten,
+  // hungryDays + 1 and the garrison morale loses hungerMoraleLoss; no attrition, no RNG); hungryDays >= surrenderHungerDays
+  // surrenders ('hunger', a pending assault is cancelled); otherwise an ordered assault is fought: seed = randomSeed(s),
+  // always drawn, and the same three-state hook as the battles phase. A postponed assault (hook null) keeps its order and
+  // records the offer in siege.assaultSeed: the only assault applyBattle accepts, until it is applied (any source),
+  // replaced by the next offer or cancelled by a surrender. Returns false when a hook gives an invalid outcome.
+  function sieges(s,out,call,c){
+    for(const st of s.settlements){
+      const g=st.siege;
+      if(g===null||g.stage!=='blockade'||isContested(s,st.regionId))continue;
+      if(!st.garrison.length){surrender(s,out,st,'undefended');continue;}
+      const need=siegeNeed(st);
+      if(st.stock.food>=need){st.stock.food-=need;g.hungryDays=0;}
+      else{st.stock.food=0;g.hungryDays++;g.garrisonMorale=Math.max(0,g.garrisonMorale-c.hungerMoraleLoss);}
+      if(g.hungryDays>=c.surrenderHungerDays){surrender(s,out,st,'hunger');continue;}
+      if(!g.assaultOrdered)continue;
+      const input=assaultInput(s,st.id);
+      if(!input)continue; // unreachable: stage, garrison, besiegers and an uncontested region are already checked
+      input.seed=randomSeed(s);
+      let outcome=null,source='auto';
+      if(call){
+        const given=call(jsonCopy(input));
+        // postponed: the order stays and is fought again the next day, with a new seed; this offer is the one the
+        // external path may apply (an older pending offer is replaced)
+        if(given===null){g.assaultSeed=input.seed;continue;}
+        if(given!==undefined){
+          outcome=cloneOutcome(given);
+          if(validateBattleOutcome(input,outcome).length)return false;
+          source='hook';
+        }
+      }
+      applyAssault(s,out,st,input,outcome||resolveBattle(input),source);
+    }
+    return true;
+  }
+  // The owner does not change and the garrison stays in place, disarmed while the settlement is fallen.
+  function surrender(s,out,st,cause){
+    const g=st.siege;
+    g.stage='surrendered';g.assaultOrdered=false;g.assaultSeed=null;
+    emit(s,out,'settlement-surrendered',{settlementId:st.id,regionId:st.regionId,factionId:g.factionId,ownerFactionId:st.factionId,
+      cause,hungryDays:g.hungryDays});
+  }
+  // The single writer of an assault outcome (auto, hook, external); input = assaultInput + seed and outcome are already
+  // validated. Losses and morale of the besiegers go through applyCasualties (an annihilated besieger is destroyed, cause
+  // 'battle'); the garrison loses its men and its morale becomes finalMorale. outcome.retreat is IGNORED (an exception
+  // to #335): the assailants fall back to their lines and the garrison stays inside the walls. A winning attacker storms
+  // the settlement; a defender win or an external draw repulses the assault and the blockade goes on. Never changes the
+  // owner: the conquest is the later conquer command.
+  function applyAssault(s,out,st,input,outcome,source){
+    const lost=outcome.lossesByRegiment,g=st.siege;
+    let attackerMen=0,attackerLosses=0,garrisonMen=0,garrisonLosses=0;
+    for(const f of input.attacker.armies)for(const r of f.regiments){attackerMen+=r.men;attackerLosses+=lost[r.id];}
+    for(const r of input.defender.armies[0].regiments){garrisonMen+=r.men;garrisonLosses+=lost[r.id];}
+    const stormed=outcome.winner==='attacker';
+    emit(s,out,'assault-resolved',{settlementId:st.id,regionId:st.regionId,terrain:input.terrain,seed:input.seed,source,
+      result:stormed?'stormed':'repulsed',winner:outcome.winner,fortificationPct:input.fortificationPct,
+      factionId:input.attacker.factionId,ownerFactionId:input.defender.factionId,armyIds:input.attacker.armies.map(f=>f.armyId),
+      attackerMen,garrisonMen,attackerLosses,garrisonLosses});
+    applyCasualties(s,out,input,outcome); // skips the garrison force: no army has the settlement's id
+    for(const r of st.garrison)if(has(lost,r.id))r.men-=lost[r.id];
+    st.garrison=st.garrison.filter(r=>r.men>0);
+    g.garrisonMorale=outcome.finalMorale[st.id];
+    g.assaultOrdered=false;g.assaultSeed=null;
+    if(stormed)g.stage='stormed';
+    liftAbandoned(s,out,'assault');
+  }
   // Canonical text of the forces of a battle input (terrain, neutral, sides; regionId and seed excluded): independent of
-  // key order and of the order of armies and regiments, which the resolver contract makes irrelevant. null when the
-  // forces are not well formed. Never throws.
+  // key order and of the order of armies and regiments, which the resolver contract makes irrelevant. With the #336 keys
+  // fortificationPct or settlementId it ends with [fortificationPct|null, settlementId|null] (only then: the key of a
+  // field battle is the #335 one). null when the forces are not well formed. Never throws.
   function forcesKey(input){
     try{
       if(!isPlain(input))return null;
       const src={terrain:input.terrain,seed:0,attacker:input.attacker,defender:input.defender};
       if(has(input,'neutral'))src.neutral=input.neutral;
+      const walls=has(input,'fortificationPct'),place=has(input,'settlementId');
+      if(walls)src.fortificationPct=input.fortificationPct;
+      if(place)src.settlementId=input.settlementId;
       const x=cloneData(src,0);
       if(validateBattleInput(x).length)return null;
       const byId=(p,q)=>p[0]<q[0]?-1:p[0]>q[0]?1:0;
       const side=k=>[x[k].factionId,x[k].armies.map(f=>[f.armyId,f.morale,f.regiments.map(g=>[g.id,g.role,g.men]).sort(byId)]).sort(byId)];
-      return JSON.stringify([x.terrain,x.neutral===true,side('attacker'),side('defender')]);
+      const key=[x.terrain,x.neutral===true,side('attacker'),side('defender')];
+      if(walls||place)key.push([walls?x.fortificationPct:null,place?x.settlementId:null]);
+      return JSON.stringify(key);
     }catch(_){return null;}
   }
   // Externally computed outcome (e.g. a CAMPAL battle played by the player, asynchronous): {input, outcome} where input
@@ -839,37 +1134,56 @@
   // speaks for a faction, such as the scripted opponent #337); unknown-region; no-battle; stale-battle (the forces are
   // no longer those of battleInput(s, regionId); key order and the order of armies and regiments do not count);
   // invalid-outcome. Validates everything, then applies through applyOutcome (source 'external'); the engine keeps
-  // using its own copy of the input, never the caller's. The seed is the one the caller declares, recorded as such in
-  // the event: the engine keeps no record of the seeds it drew for postponed battles (that would be a state field).
+  // using its own copy of the input, never the caller's. The seed of a field battle is the one the caller declares,
+  // recorded as such in the event: the engine keeps no record of the seeds it drew for postponed field battles.
+  // Assault path (#336): an input with an own settlementId key is an assault. After unknown-region come unknown-settlement
+  // (missing, or not in input.regionId) and no-battle (no pending offer: siege.assaultSeed is null, i.e. no sieges phase
+  // has offered and postponed an ordered assault since the last one was applied, or assaultInput(s, settlementId) is
+  // null); stale-battle also compares the walls, the settlementId and the garrison (morale included), and the seed, which
+  // must be the offered one (siege.assaultSeed: verified, unlike a field battle's). So the external path keeps the rules of
+  // the assault command: resolved in a sieges phase after the order, after that day's ration, at most one per offer. It is
+  // then applied by applyAssault (source 'external'), the writer of the automatic path.
   function applyBattle(s,cmd){
     if(s.outcome)return fail('game-over');
-    let factionId,input,raw,regionId;
+    let factionId,input,raw,regionId,isAssault=false,settlementId;
     try{factionId=isPlain(cmd)?cmd.factionId:undefined;}catch(_){factionId=null;}
     if(factionId!==undefined)return fail('not-owner');
     try{
       const o=isPlain(cmd)?cmd:{};
       input=o.input;raw=o.outcome;
-      regionId=isPlain(input)?input.regionId:undefined;
-    }catch(_){regionId=undefined;}
+      if(isPlain(input)){
+        regionId=input.regionId;
+        isAssault=has(input,'settlementId');
+        if(isAssault)settlementId=input.settlementId;
+      }
+    }catch(_){regionId=undefined;isAssault=false;}
     if(typeof regionId!=='string'||!region(s,regionId))return fail('unknown-region');
-    const current=battleInput(s,regionId);
+    let st=null,current;
+    if(isAssault){
+      st=typeof settlementId==='string'?settlement(s,settlementId):null;
+      if(!st||st.regionId!==regionId)return fail('unknown-settlement');
+      current=st.siege!==null&&st.siege.assaultSeed!==null?assaultInput(s,st.id):null;
+    }else current=battleInput(s,regionId);
     if(!current)return fail('no-battle');
     let seed;
     try{seed=input.seed;}catch(_){seed=undefined;}
     if(forcesKey(input)!==forcesKey(current))return fail('stale-battle');
+    if(st&&seed!==st.siege.assaultSeed)return fail('stale-battle'); // not the pending offer (an older one, or no seed)
     current.seed=seed;
     const outcome=cloneOutcome(raw);
     if(validateBattleOutcome(current,outcome).length)return fail('invalid-outcome');
     const out=[];
-    applyOutcome(s,out,current,outcome,'external');
+    if(st)applyAssault(s,out,st,current,outcome,'external');
+    else applyOutcome(s,out,current,outcome,'external');
     return {ok:true,events:jsonCopy(out)};
   }
 
   // ------------------------------------------------------------------ 7. ownership seam
-  // The only owner mutator. Not in the dispatcher: #336 calls transfer() from the voluntary annex command.
+  // The only owner mutator. Not in the dispatcher: the voluntary conquer command (#336, mode 'occupy') calls transfer()
+  // with cause 'annex' after it has set the garrison and cleared the siege.
   function transfer(s,settlementId,toFactionId,cause,out){
     const st=settlement(s,settlementId),from=st.factionId;
-    st.factionId=toFactionId; // garrison and stock unchanged (what survives a capture is #336's job)
+    st.factionId=toFactionId; // garrison and stock unchanged here (conquer sets them)
     emit(s,out,'settlement-transferred',{settlementId:st.id,regionId:st.regionId,from,to:toFactionId,cause});
     const owners=s.factions.filter(f=>s.settlements.some(x=>x.factionId===f.id));
     if(owners.length===1){
@@ -884,6 +1198,8 @@
     if(!st)return fail('unknown-settlement');
     if(!faction(s,toFactionId))return fail('unknown-faction');
     if(st.factionId===toFactionId)return fail('same-owner');
+    // A besieged settlement changes owner only through conquer (and a siege by its own owner cannot exist).
+    if(st.siege!==null)return fail('besieged');
     const out=[];
     transfer(s,st.id,toFactionId,isName(cause)?cause:'test',out);
     return {ok:true,events:jsonCopy(out)};
@@ -986,7 +1302,7 @@
       const ids=new Set(),taken=new Set();
       s.settlements.forEach((st,i)=>{
         const p='state.settlements['+i+']';
-        if(!exactKeys(st,['id','name','regionId','factionId','capital','stock','garrison'],p,e))return;
+        if(!exactKeys(st,SETTLEMENT_KEYS,p,e))return;
         if(!isId(st.id)||ids.has(st.id))e.push(p+'.id: invalid or duplicate');
         ids.add(st.id);
         if(typeof st.name!=='string')e.push(p+'.name: must be a string');
@@ -997,6 +1313,18 @@
         if(typeof st.capital!=='boolean')e.push(p+'.capital: must be boolean');
         if(exactKeys(st.stock,STOCK_KEYS,p+'.stock',e))for(const k of STOCK_KEYS)if(!isStock(st.stock[k]))e.push(p+'.stock.'+k+': integer 0..'+MAX_STOCK);
         validRegiments(st.garrison,p+'.garrison',ids,e);
+        // #336 siege. Not enforced: hungryDays < surrenderHungerDays (a retuned threshold must not invalidate saves).
+        const g=st.siege,q=p+'.siege';
+        if(g!==null&&exactKeys(g,SIEGE_KEYS,q,e)){
+          if(!fids.has(g.factionId)||g.factionId===st.factionId)e.push(q+'.factionId: a known faction other than the owner');
+          const started=isInt(g.startedDay)&&g.startedDay>=1&&g.startedDay<=s.day;
+          if(!started)e.push(q+'.startedDay: integer 1..day');
+          if(!SIEGE_STAGES.includes(g.stage))e.push(q+'.stage: unknown '+show(g.stage));
+          if(!isInt(g.hungryDays)||g.hungryDays<0||(started&&g.hungryDays>s.day-g.startedDay))e.push(q+'.hungryDays: integer 0..day-startedDay');
+          if(!isInt(g.garrisonMorale)||g.garrisonMorale<0||g.garrisonMorale>100)e.push(q+'.garrisonMorale: integer 0..100');
+          if(typeof g.assaultOrdered!=='boolean'||(g.assaultOrdered&&g.stage!=='blockade'))e.push(q+'.assaultOrdered: boolean, true only in blockade');
+          if(g.assaultSeed!==null&&(!isU32(g.assaultSeed)||g.assaultOrdered!==true))e.push(q+'.assaultSeed: null, or uint32 with an ordered assault');
+        }
       });
       // armies
       s.armies.forEach((a,i)=>{
@@ -1013,9 +1341,18 @@
         if(!isInt(a.morale)||a.morale<0||a.morale>100)e.push(p+'.morale: integer 0..100');
         if(!isInt(a.hungryDays)||a.hungryDays<0)e.push(p+'.hungryDays: integer >= 0');
         if(a.order!==null){
-          const q=p+'.order';
+          const q=p+'.order',type=isPlain(a.order)?a.order.type:undefined;
+          if(type==='siege'){
+            // #336: a siege of the settlement of the army's region, which has a siege of the army's faction.
+            if(!exactKeys(a.order,['type','settlementId'],q,e))return;
+            const st=s.settlements.find(x=>isPlain(x)&&x.id===a.order.settlementId);
+            if(!st)e.push(q+'.settlementId: unknown settlement');
+            else if(st.regionId!==a.regionId)e.push(q+'.settlementId: not in the army region');
+            else if(!isPlain(st.siege)||st.siege.factionId!==a.factionId)e.push(q+'.settlementId: no siege of the army faction');
+            return;
+          }
           if(!exactKeys(a.order,['type','path','progress'],q,e))return;
-          if(a.order.type!=='march')e.push(q+'.type: must be march');
+          if(type!=='march')e.push(q+'.type: must be march or siege');
           if(!Array.isArray(a.order.path)||!a.order.path.length){e.push(q+'.path: must not be empty');return;}
           let from=a.regionId;
           for(const step of a.order.path){
@@ -1025,6 +1362,11 @@
           const first=legCost(s,a.regionId,a.order.path[0]);
           if(!isInt(a.order.progress)||a.order.progress<0||a.order.progress>=first)e.push(q+'.progress: integer 0..'+(first-1));
         }
+      });
+      // #336: every siege has at least one army whose order besieges it.
+      s.settlements.forEach((st,i)=>{
+        if(isPlain(st)&&isPlain(st.siege)&&!s.armies.some(a=>isPlain(a)&&isPlain(a.order)&&a.order.type==='siege'&&a.order.settlementId===st.id))
+          e.push('state.settlements['+i+'].siege: no army besieges it');
       });
       // events
       if(s.events.length>c.eventLimit)e.push('state.events: more than eventLimit ('+c.eventLimit+')');
@@ -1049,6 +1391,19 @@
     }catch(ex){e.push('state: unreadable ('+(ex&&ex.message)+')');}
     return e;
   }
+  // MIGRATIONS[1] (#336), v1 -> v2: every settlement gains siege:null (after garrison, the v2 key order of newCampaign).
+  // Pure (new objects, the input untouched) and strict: a v1 state cannot hold a siege, a siege order, the
+  // surrenderHungerDays override or a v2 event type; any of them means the input is not a genuine v1 state and the
+  // migration throws (restore then returns null) instead of laundering it into v2. Everything else is left to validate.
+  function migrateV1toV2(v1){
+    if(!Array.isArray(v1.settlements)||!Array.isArray(v1.armies)||!Array.isArray(v1.events))
+      throw new TypeError('v1: settlements, armies and events must be arrays');
+    for(const st of v1.settlements)if(isPlain(st)&&has(st,'siege'))throw new TypeError('v1: settlement.siege is a v2 key');
+    for(const a of v1.armies)if(isPlain(a)&&a.order!==null&&!(isPlain(a.order)&&a.order.type==='march'))throw new TypeError('v1: only march orders');
+    if(isPlain(v1.config)&&has(v1.config,'surrenderHungerDays'))throw new TypeError('v1: surrenderHungerDays is a v2 override');
+    for(const ev of v1.events)if(isPlain(ev)&&V2_EVENT_TYPES.includes(ev.type))throw new TypeError('v1: '+ev.type+' is a v2 event');
+    return Object.assign({},v1,{version:2,settlements:v1.settlements.map(st=>isPlain(st)?Object.assign({},st,{siege:null}):st)});
+  }
   const valid=s=>validate(s).length===0;
   // Pure JSON copy of a valid state, or null.
   const serialize=s=>valid(s)?jsonCopy(s):null;
@@ -1066,10 +1421,11 @@
 
   // ------------------------------------------------------------------ 9. export
   const api=Object.freeze({SCHEMA,VERSION,DESCRIPTOR_FORMAT,STOCK_KEYS,CONFIG,OVERRIDABLE,OVERRIDE_RANGE,MAX_MEN,MAX_STOCK,REASONS,EVENT_TYPES,RESERVED_EVENT_TYPES,
+    SIEGE_STAGES,LOOT_KEYS,MAX_FORTIFICATION_PCT,
     validateDescriptor,newCampaign,validate,valid,serialize,restore,
-    recruit,march,halt,resupply,command,advance,applyBattle,transferSettlement,
+    recruit,march,halt,resupply,besiege,assault,withdraw,conquer,command,advance,applyBattle,transferSettlement,
     army,settlement,region,settlementIn,armiesIn,neighbors,legCost,pathfind,armyMen,armySpeedPoints,dailyFood,
-    provisionCapacity,eta,contested,battleInput,retreatDestination,outcomeFor,effectiveConfig,
+    provisionCapacity,eta,contested,battleInput,retreatDestination,outcomeFor,effectiveConfig,besiegers,siegeFood,assaultInput,
     resolveBattle,validateBattleInput,validateBattleOutcome,
     random,randomInt,randomSeed});
   root.ConquerCampaign=api;
