@@ -10,8 +10,16 @@
   - **Misure fuori dalla regressione, limite 200 giorni:** contro gli stessi 5 giocatori, semi 1–300, 5.999 vittorie su 6.000 (1 senza vincitore), al più tardi al giorno 89; contro 26 giocatori scriptati, 4.368 partite: 4.250 vinte, 0 perse, 118 senza vincitore, 0 ordini rifiutati su 263.263; fra due avversari identici, 115 partite su 200 senza vincitore; da partenze alterate a caso, 960 partite contro 8 giocatori: 588 vinte, 45 perse, 327 senza vincitore.
   - **Revisione della branch:** 13 rilievi verificati uno per uno e tutti reali. Sei nel codice (il più grave: bastava una leva al giorno davanti alla città assediata per far andare via l'avversario, 78 partite su 200 senza vincitore, ora 0), gli altri nei test e nei documenti. Costo misurato: contro i 26 giocatori le partite senza vincitore passano da 103 a 118, senza sconfitte.
   - **Controllo a mutazioni locale (non in CI):** 134 mutanti su 138 uccisi. Sono un campione scelto a mano, con alcuni doppioni, **non** uno per regola. Restano: la copia del registro eventi (mai letto, nessun effetto), l'uscita subito dopo l'ultima conquista (gli ordini seguenti sarebbero comunque rifiutati), 8 combattimenti al posto di 32 nella stima delle probabilità, e la battaglia in una regione senza insediamento, che la Valle non ha: queste ultime due senza un test diretto.
-  - **CI della PR da verificare.**
+  - **CI della PR:** verde sul ramo impilato (`4ffb451b`), dove `settlement-qa` non parte; con la base `main` parte ed è atteso verde prima del merge.
 - **Non verificato:** nessuna UI e nessuna prova contro una persona (#339); una sola mappa; probabilità stimate con il risolutore automatico, forse sbagliate per le battaglie giocate in CAMPAL (#338). Le partite in cui le due parti si sfiniscono restano senza fine: serve una regola del gioco (APERTO).
+
+### 2026-12-23 — CI-REDS: i due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
+
+- **`tile-worker`, instabile (2 fallimenti su 13 run fra il 22 e il 23/12, #360 e #377):** `ConquerCampalBattle.start()` aspetta che la scena si calmi (6 frame calmi, o oltre 4 s) e poi preme da sola «×1». `qa/tile-worker-browser.mjs` metteva in pausa e aspettava 300 ms: su un runner lento il «×1» arrivava dopo, la battaglia avanzava fra una foto e l'altra e il test diceva «the scene is not still». Non era un errore del worker.
+  - **Cosa cambia:** solo il test. Aspetta che `start()` abbia avviato l'orologio, poi mette in pausa, e controlla che l'orologio sia rimasto fermo per tutte le foto.
+  - **Prove in locale (SwiftShader):** ordine vecchio su `main` `d8f85767`: velocità tornata a 1 e da 13.351 a 14.598 pixel diversi fra foto uguali. Ordine nuovo: 0 pixel diversi in 4 confronti a scala 1,6 e in 3 a scala 6. Pose dal worker 54 e 52, come nei run verdi della CI: la copertura non cala.
+- **`browser`, sempre rosso su `main` dalla #365:** `qa/vehicle-cards-browser.mjs` cercava la vista della carrozza in fondo alla chiave, dove ora ci sono animale e telone. Ripresa la correzione `c9e3c53d` della #360, identica, per non creare un conflitto con quella PR.
+- Nessun file di gioco toccato.
 
 ### 2026-12-23 — LIGHT-TROOPS: fanteria leggera (giavellotti) e arcieri a cavallo (`feature/light-troops`)
 

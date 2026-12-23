@@ -52,6 +52,11 @@ try{
   // 2. Worker tiles against main-thread tiles
   await page.evaluate(()=>{State.daylightOverride='day';ConquerCampalBattle.start();State.clock.speed=0;draw()});
   await page.waitForFunction(()=>ConquerWorld3D.active(),null,{timeout:30000});
+  // start() sets the game clock running by itself (speed 1) once the scene is calm, up to 4 s or more
+  // later on a slow runner: pausing before that is undone and the armies march between two pictures.
+  // So the pause comes after it, and the pictures below check that it held.
+  await page.waitForFunction(()=>State.clock.speed>0,null,{timeout:60000});
+  await page.evaluate(()=>setTimeSpeed(0));
   const tiles=await page.evaluate(async()=>{
     const anim=ConquerCombatAnim,w3=ConquerWorld3D,look=window.ConquerCombatAppearance,jobs=[],seen=new Set();
     const men=[...State.combat.units,...State.combat.enemy].filter(u=>!u.defeated&&(u.kind==='infantry'||u.kind==='archer'));
@@ -106,8 +111,8 @@ try{
   // The forced daylight eases in: the shots wait until the light is steady.
   await page.waitForFunction(()=>!window.ConquerAmbientLight?.isTransitioning?.(),null,{timeout:60000});
   const game=await page.evaluate(async()=>{
-    // The battle frozen (the start sets the game clock running again) and the figures' animation clock.
-    State.clock.speed=0;await new Promise(r=>setTimeout(r,300));
+    // The battle is paused (above); the figures' animation clock stops too.
+    const day=State.clock.day;
     const w3=ConquerWorld3D,s=w3.perfSwitch,rect=wrap.getBoundingClientRect(),t=performance.now()/1000;
     ConquerCombatAnim.setClock(t);window.ConquerGore?.setEnabled?.(false);
     const frame=scale=>{State.view.scale=scale;for(let i=0;i<4;i++){const p=w2s({x:100,y:100},0);State.view.x+=rect.width/2-p.x;State.view.y+=rect.height/2-p.y}cameraChanged()};
@@ -124,7 +129,7 @@ try{
       const png=(a,b)=>{const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const g=c.getContext('2d'),im=g.createImageData(c.width,c.height);
         for(let i=0;i<a.length;i+=4){const d=a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2];im.data[i]=d?255:a[i]*.35;im.data[i+1]=d?0:a[i+1]*.35;im.data[i+2]=d?0:a[i+2]*.35;im.data[i+3]=255}
         g.putImageData(im,0,0);return c.toDataURL('image/png')};
-      res.push({scale,differ:n,noise,local:L.st,worker:W.st,noisePng:noise?png(L.data,L2.data):null,diffPng:n?png(L.data,W.data):null});
+      res.push({scale,moved:State.clock.speed!==0||State.clock.day!==day,differ:n,noise,local:L.st,worker:W.st,noisePng:noise?png(L.data,L2.data):null,diffPng:n?png(L.data,W.data):null});
     }
     ConquerCombatAnim.setClock(null);
     return res;
@@ -133,6 +138,7 @@ try{
   for(const r of game){
     assert.equal(r.worker.state,'ready','the worker started ('+r.worker.state+')');
     assert.ok(r.worker.arrived>0&&r.worker.pending===0,'poses arrived from the worker at scale '+r.scale+': '+JSON.stringify(r.worker));
+    assert.equal(r.moved,false,'battle at scale '+r.scale+': the game clock stayed paused');
     assert.equal(r.noise,0,'battle at scale '+r.scale+': two main-thread pictures are the same ('+r.noise+' pixels differ: the scene is not still)');
     assert.equal(r.differ,0,'battle at scale '+r.scale+': the worker picture is the main-thread picture ('+r.differ+' pixels differ)');
     console.log('PASS battle at scale '+r.scale+': '+r.worker.arrived+' poses from the worker, picture identical to the same path on the main thread');
