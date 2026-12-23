@@ -19,6 +19,84 @@
 - [x] Doppio colpo del trabucco (23/12): ogni tiro colpiva due volte, 3,5 punti vita dal trabucco più 42 dalla pietra incendiaria (`ConquerFire.volley` a forza 6), cioè 13 volte il previsto; una torre di livello 3 (489 punti vita) perdeva il piano alto in 4 colpi e cadeva in ~16. Ora la pietra del trabucco incendia soltanto (`opts.force:0`).
 - [x] Cadenza e peso del trabucco (scelta PO 23/12: un tiro ogni 20 s, pietra più pesante): `RELOAD_S=20` separato dall'animazione (lancio di 6 s, poi ricarica a braccio fermo), `FORCE` da 0,5 a 1,5 (10,5 punti vita su pietra: piano alto di una torre di livello 3 dopo ~16 tiri); nello scenario il bombardamento dura 160 s (`BOMBARD_S`), il runner prova 540 s. Prima: oggi un tiro a ogni ciclo d'animazione (6 s di gioco), 3,5 punti vita a colpo; dopo la correzione una torre di livello 3 perde il piano alto dopo ~47 colpi. Decidere ricarica separata dall'animazione e peso del colpo, poi la durata del bombardamento nello scenario.
 
+## 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri
+
+- [x] Feritoie e finestre su ogni piano sopra il pianterreno, L1 comprese; posti degli arcieri allineati.
+- [x] Una feritoia lascia il posto alla porta del camminamento; una sezione costruita copre le feritoie fino alla sua altezza reale.
+- [ ] Piano alto a graticcio delle torri W3: con la griglia dei piani copre due piani (circa 2,6 U) e non solo l'ultimo. `towerTimberFloorZ` usa ancora `livello-1`. Decidere se riportarlo a un piano.
+- [ ] Rigenerare la baseline dell'audit del Lab dopo aver rivisto i fogli della CI.
+
+## 2026-12-23 — CI-REDS · Rossi condivisi di `Main fixes`
+
+- [x] `tile-worker`: la pausa arriva dopo l'avvio automatico della battaglia; il test controlla che l'orologio resti fermo.
+- [x] `vehicle-cards`: la vista letta nel suo campo della chiave (stessa correzione della #360).
+
+## 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (P3, solo nemici IA)
+
+- [x] Profili, classe di movimento a cavallo, comportamento da schermagliatori, figure, scenario LEGGERI.
+- [ ] Arco dell'arciere a cavallo anche nelle 6 viste non di profilo (pipeline Blender dall'arte approvata).
+- [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
+- [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
+
+## 2026-12-22 — CAMPAIGN-03 · Assedio di campagna (P2-c #336, PRD #333)
+
+Branch `feature/campaign-siege`, PR #361. Specifica: [docs/campaign.md](../campaign.md) («Assedio di campagna (P2-c, #336)»), proposta tecnica `D-CAMPAIGN-SIEGE-261222`.
+
+- [x] Stato v2 (`settlement.siege`, ordini `siege`) con migrazione `MIGRATIONS[1]` severa, provata su 7 stati v1 autentici generati prima delle modifiche (`qa/campaign-v1-states.cjs`).
+- [x] Blocco con consumo esplicito di guarnigione e popolazione, fame e resa oltre la soglia configurabile `surrenderHungerDays`; resa immediata di un insediamento senza guarnigione; granaio chiuso (`besieged` per `recruit`, `resupply`, `transferSettlement`).
+- [x] Assalto con esito da `resolveBattle` (guarnigione come difensore, mura `fortificationPct`), automatico, da hook o esterno (`battle-outcome` con `settlementId`, solo sull'offerta rinviata `siege.assaultSeed`, seme verificato); preso o respinto; nessun cambio di proprietario.
+- [x] Assedio tolto da ritirata (`withdraw`, `march`, `halt`), soccorso vinto dal proprietario, fame degli assedianti, assalitori annientati; effetti che restano.
+- [x] Conquista volontaria: occupa (annessione via `transfer`, 20 uomini di guarnigione, scorte residue) o saccheggia (50%, cibo nelle provviste, resto al più vicino insediamento proprio non assediato).
+- [x] Regressioni `qa/campaign-siege-regression.cjs` e `qa/campaign-e2e-regression.cjs` (partita completa fino alla vittoria senza UI, 6 semi, con restore, eserciti invertiti e percorso esterno) nel workflow `campaign-regression.yml`.
+- [x] Merge di PR #345 (#335) il 23/12; `main` riunita in questa branch e PR #361 portata su `main`.
+- [ ] Taratura di mura (`fortificationPct`), soglia di resa e consumo civile.
+- [ ] Sete: comando dell'ospite che porti `starvationDays`/`thirstDays` dell'assedio locale ConquerSiege sullo stato astratto (v3).
+- [ ] Resa per morale (soglia configurabile), rinviata al collegamento con l'assedio locale: nello stato astratto il morale della guarnigione deriva dai giorni di fame.
+- [ ] Razzia prima della breccia, sortite, guarnigione nelle campali, trasferimento di guarnigione.
+- [ ] Danni a mura e città, riparazioni; bottino trasportato, scarico e convoglio del bottino.
+- [ ] Foraggiamento degli assedianti, macellazione dei cavalli, logoramento della guarnigione, rovina della popolazione.
+- [ ] Blocco dei messaggeri sotto assedio (D-SIEGE-COMMS), oggi solo come stato SOTTO ASSEDIO.
+- [ ] Verifica del seme degli esiti esterni delle campali in `applyBattle` (WORLD-08); per gli assalti è fatta nella v2 (`siege.assaultSeed`).
+
+## 2026-12-23 — QA-RIDER-LEGS · Test delle gambe dei cavalieri
+
+- [x] `qa/figure-hands-feet-regression.cjs` controlla le gambe sul disegno e non sul testo del sorgente.
+- [ ] Decidere se far partire `settlement-qa` anche quando una PR impilata passa alla base `main` (evento `edited`). Oggi non parte da solo: vedi [CI](../CI.md).
+
+## 2026-12-23 — CIVIL-ROUTES · Percorsi dei civili (PR #369)
+
+- [x] Istantanea degli ostacoli condivisa da ricerche a griglia e percorsi stradali dei civili.
+- [x] Memoria dei controlli dei tratti stradali sull'istantanea (equivalenza: 468 percorsi e 20.000 tratti, 0 differenze).
+- [x] Ricalcolo delle routine distribuito dopo uno svuotamento duro (tetto 6 ms ogni 33 ms, vecchi percorsi come riserva).
+- [ ] Svuotamenti locali: oggi una porta chiusa invalida tutti i percorsi; scartare solo quelli che passano vicino alla struttura cambiata.
+- [ ] Evacuazione in allarme fuori dal tetto di tempo: `findCivilianRoute` (combattimento) cerca senza budget; su `feature/new-siege-test` ha già scarto rapido, attesa crescente e checkpoint.
+- [ ] 283 dei 468 percorsi di prova casa → luogo pubblico non hanno via stradale (ancora oltre 4,5 U o raccordo fallito): l'abitante resta a casa. Verificare se è voluto.
+## 2026-12-23 — MATCH-REPLAY · Registrazione e replay della partita
+
+- [x] Registratore di stato, archivio IndexedDB, file `.conquer-replay`, visore con camera libera e punti di vista Tutto, Difensore e Attaccante (D-REPLAY-261223).
+- [ ] Decidere se registrare in automatico ogni battaglia o assedio (oggi solo da DEV).
+- [ ] Ridurre il costo della registrazione: oggi tutti i campi di ogni uomo sono confrontati a ogni campione (2–6 ms), e la foto della topologia arriva a 59 ms.
+- [ ] Animazioni sull'orologio reale nel visore: caduta e polvere dei crolli, girata dei civili, comparsa del sangue alle velocità diverse da 1×.
+- [ ] Notifiche del gioco (avvisi, «Costruzione completata») che compaiono nel visore.
+- [ ] Segui un'unità con la camera; punti di vista per più di due fazioni.
+## 2026-12-23 — BOOT-SCRIPTS · Script che non arriva al caricamento
+
+- [x] Guardia in `index.html`: uno script proprio che non arriva fa comparire un avviso bloccante con ricarica; la partita non parte e non si salva nulla, nemmeno con una mappa nuova.
+- [x] Regressione `qa/script-load-guard-regression.cjs` nel workflow Runtime integrity.
+- [ ] Stessa guardia per `camp/index.html`, che usa lo stesso bootstrap.
+- [ ] Server locale che regga più browser in parallelo per `preview-local.sh`/`.bat` e per le prove headless: la coda di `http.server` è 5 e gli script cadono.
+
+
+## 2026-12-22 — FOUNDING-STALL · Villaggio fondato che non cresce
+**FATTO sul branch `fix/founding-stall` (NON MERGE).**
+- [x] Altopiano o conca chiusa: confini irraggiungibili riconosciuti subito, due strade maestre al pozzo, avviso «Villaggio isolato dai confini».
+- [x] Pianificazione delle strade di confine che rifaceva da capo un percorso già trovato a ogni cambio della mappa.
+- [x] Barra di stato a fine pianificazione: N/M strade collegate e isolamento.
+- [ ] Costo della ricerca A* delle strade principali: 7–19 s di CPU per strada in pianura, ~0,6 ms per nodo (euristica octile, memoria del terreno per nodo).
+- [ ] Strade di completamento (`settlement-app-simulation.js`, `completionRoadJob`): stesso annullamento a ogni cambio di navigazione.
+- [ ] Carta di fondazione non applicata e pozzo sempre in cantiere (segnalato il 22/12 da una prova headless come «fondazione prima di `load`»). La causa, trovata il 23/12, è uno script della pagina che non arriva dal server di prova; non è il momento della fondazione. Il blocco con avviso di ricarica è nella PR #371 (`fix/early-founding-charter`, BOOT-SCRIPTS-261223), non in questo branch.
+- [ ] Design: un altopiano isolato resta senza strade verso i confini. Decidere se le rampe o le scalinate debbano portare anche le strade principali.
+
 ## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
 
 - [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).
@@ -121,9 +199,25 @@
 - [x] Stendardi dei reggimenti sottovento (vento della mappa delle navi), qualunque sia la direzione del portatore; Lab e battaglia.
 - [x] Pennoni liberi dei modelli degli eventi (tende, circo, banco, tribuna coperta, aste dell'arena) girati sottovento attorno all'asta; drappi appesi e festoni invariati.
 - [ ] Decidere se lo stendardo si stringe di scorcio quando il vento va verso chi guarda (oggi tiene sempre la larghezza approvata).
+## 2026-12-16 — CAMPAIGN-02 · Battaglie di campagna (P2-b #335, PRD #333)
+
+In `main` dal 23/12/2026 (PR #345). Specifica: [docs/campaign.md](../campaign.md) («Battaglie (P2-b, #335)»), proposta tecnica `D-CAMPAIGN-BATTLE-261216`.
+
+- [x] Interfaccia `resolveBattle` con contratto di formato unico (`validateBattleInput`, `validateBattleOutcome`) e risolutore automatico deterministico (numeri, ruolo, morale, terreno) in `CONFIG.battle`.
+- [x] Fase battaglie dopo il movimento: perdite, morale e ritirata applicati allo stato; sconfitto nella regione amica adiacente più economica o distrutto; più eserciti per lato; indipendente dall'ordine degli eserciti (vitto compreso); terreno neutro senza bonus del difensore.
+- [x] Hook `advance(s, days, hooks)` a tre stati con rollback; esiti esterni con `applyBattle` / comando `battle-outcome` dallo stesso codice.
+- [x] Suite di scenari condivisa `qa/campaign-battle-suite.cjs` (riusabile da #338) e regressione `qa/campaign-battle-regression.cjs` nel workflow `campaign-regression.yml`.
+- [x] Merge di PR #342 (#334) il 21/12; `main` riunita in questa branch e PR #345 portata su `main`.
+- [ ] Taratura dei numeri del risolutore (oggi a forze pari l'attaccante perde circa 3 volte su 4 in pianura).
+- [ ] Inseguimento e fuga prima della battaglia; perdita di bagagli e provviste nella ritirata.
+- [ ] Ritirata dentro le mura e guarnigione nelle campali. Con #336 (CAMPAIGN-03, su branch) la guarnigione combatte negli assalti; sortite e guarnigione nelle campali restano aperte.
+- [ ] Profili per ruolo in CAMPAL (leve, fanti e uomini d'arme oggi condividono `infantry`) e mappatura morale ↔ `brain` (#338).
+- [ ] Controllo d'autorità fra ospite e motore e verifica del seme degli esiti esterni di `applyBattle` (WORLD-08; oggi un `factionId` è rifiutato e il seme è solo dichiarato).
+- [ ] Difensore «per posizione» su terreno neutro (chi teneva la regione), se servirà: richiede un campo di stato.
+
 ## 2026-12-15 — CAMPAIGN-01 · Motore di campagna (P2-a #334, PRD #333)
 
-Branch `feature/campaign-engine`, NON MERGE. Specifica: [docs/campaign.md](../campaign.md), decisione `D-CAMPAIGN-261215`.
+Branch `feature/campaign-engine`, **MERGE PR #342 il 21/12/2026**. Specifica: [docs/campaign.md](../campaign.md), decisione `D-CAMPAIGN-261215`.
 
 - [x] Descrittore dati validato e scenario «La Valle del Guado» (2 fazioni, 6 regioni, un insediamento per regione).
 - [x] Arruolamento da scorte e popolazione, reggimenti allineati a ruoli e blocchi CAMPAL.
@@ -132,13 +226,13 @@ Branch `feature/campaign-engine`, NON MERGE. Specifica: [docs/campaign.md](../ca
 - [x] Allarme per invasione distinta; arresto al contatto con `contested`/`battleInput` per gli scontri.
 - [x] Vittoria e sconfitta tramite il seam `transferSettlement`.
 - [x] `serialize`/`restore` versionati con continuazione identica; regressione e workflow CI `campaign-regression.yml`.
-- [ ] #335 risoluzione automatica delle battaglie e applicazione degli esiti.
-- [ ] #336 assedio astratto, resa, assalto e annessione volontaria.
+- [x] #335 risoluzione automatica delle battaglie e applicazione degli esiti (in main, PR #345: vedi CAMPAIGN-02).
+- [x] #336 assedio astratto, resa, assalto e annessione volontaria (PR #361: vedi CAMPAIGN-03).
 - [ ] #337 avversario scriptato.
 - [ ] #338 adattatore CAMPAL.
 - [ ] #339 vista della campagna e ponte con l'insediamento.
 - [ ] #340 aggancio al salvataggio (bloccata da #304).
-- [ ] **APERTO:** produzione delle scorte o rendita degli insediamenti; tempo di arruolamento; consumo delle guarnigioni; carri 1,5× (convogli); più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità.
+- [ ] **APERTO:** produzione delle scorte o rendita degli insediamenti; tempo di arruolamento; consumo delle guarnigioni (proposta per l'assedio in CAMPAIGN-03: solo sotto blocco); carri 1,5× (convogli); più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità.
 
 ## 2026-12-15 — BATTLE-AI · IA di battaglia dei reggimenti
 
@@ -854,7 +948,7 @@ Branch `fix/messages-notifications`. Dettagli in [STATUS](STATUS.md).
 
 **DECISO / NON IMPLEMENTATO:** rapporti **fanteria 1×**, **messaggero a piedi 1×**, **cavalleria 2×**, **messaggero a cavallo 2×**, **carri mercanti/rifornimenti/immigrati 1,5×**; il riferimento è la velocità **strategica** di fanteria nella World Map, non unità/giorno arbitrariamente scelte. [D-WORLD-SPEED-261115](DECISIONS.md#d-world-speed-261115--rapporti-di-velocita-strategica-terrestri-15112026) · [SRS mobile v0.15 draft #222](https://github.com/erykwest/CONQUER/pull/222).
 
-- **15/12/2026:** nel motore di campagna (#334, `feature/campaign-engine`, non in main) sono applicati solo **fanteria 1× (40 punti al giorno)** e **cavalleria 2× (80)**, valore assoluto provvisorio. Carri 1,5× (60) è una costante definita ma **non usata** da nessuna unità (convogli ancora aperti, voce sotto); i messaggeri non sono simulati. [docs/campaign.md](../campaign.md).
+- **15/12/2026:** nel motore di campagna (#334, in main con PR #342 dal 21/12) sono applicati solo **fanteria 1× (40 punti al giorno)** e **cavalleria 2× (80)**, valore assoluto provvisorio. Carri 1,5× (60) è una costante definita ma **non usata** da nessuna unità (convogli ancora aperti, voce sotto); i messaggeri non sono simulati. [docs/campaign.md](../campaign.md).
 - [ ] Definire un **unico parametro autorevole** `V_fanteria` e calcolare velocità di tutti i cinque tipi come `1×, 1×, 2×, 2×, 1,5×` prima di modificatori di percorso.
 - [ ] Usare l'ETA del **messaggero pedone a 1×**, quando non ci sono cavalli; allarmi di invasione, rapporti e ordini devono poter partire senza inventare recapiti anticipati.
 - [ ] Armonizzare convogli di **mercanti, rifornimenti e immigrati** sul valore **1,5×**, senza applicarlo automaticamente a imbarcazioni o altri mezzi non inclusi.

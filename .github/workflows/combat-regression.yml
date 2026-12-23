@@ -51,6 +51,10 @@ on:
       - 'qa/threats-regression.cjs'
       - 'src/settlement-gore.js'
       - 'qa/gore-regression.cjs'
+      - 'src/match-replay.js'
+      - 'qa/match-replay-regression.cjs'
+      - 'src/settlement-app-persistence.js'
+      - 'src/settlement-trebuchets.js'
       - 'src/settlement-lod.js'
       - 'qa/lod-motion-regression.cjs'
       - 'src/settlement-app-simulation.js'
@@ -63,6 +67,7 @@ on:
       - 'qa/field-artillery-regression.cjs'
       - 'src/settlement-field-artillery.js'
       - 'src/settlement-siege-engines3d.js'
+      - 'qa/light-troops-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -113,6 +118,10 @@ on:
       - 'qa/threats-regression.cjs'
       - 'src/settlement-gore.js'
       - 'qa/gore-regression.cjs'
+      - 'src/match-replay.js'
+      - 'qa/match-replay-regression.cjs'
+      - 'src/settlement-app-persistence.js'
+      - 'src/settlement-trebuchets.js'
       - 'src/settlement-lod.js'
       - 'qa/lod-motion-regression.cjs'
       - 'src/settlement-app-simulation.js'
@@ -125,6 +134,7 @@ on:
       - 'qa/field-artillery-regression.cjs'
       - 'src/settlement-field-artillery.js'
       - 'src/settlement-siege-engines3d.js'
+      - 'qa/light-troops-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
       - '.github/workflows/combat-regression.yml'
@@ -170,6 +180,7 @@ jobs:
           node qa/combat-figures-roles-regression.cjs
           node qa/combat-appearance-regression.cjs
           node qa/gore-regression.cjs
+          node qa/match-replay-regression.cjs
           node qa/lod-motion-regression.cjs
           node qa/camera-single-draw-regression.cjs
           node qa/combat-selection-regression.cjs
@@ -190,6 +201,7 @@ jobs:
           node qa/archer-cadence-regression.cjs
           node qa/crossbow-armor-piercing-regression.cjs
           node qa/field-artillery-regression.cjs
+          node qa/light-troops-regression.cjs
           node qa/diplomacy-regression.cjs
           node qa/messenger-card-regression.cjs
           node qa/foot-views-regression.cjs

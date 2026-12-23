@@ -165,6 +165,25 @@ assert.deepEqual(small.journal().map(e => e.title), ['E4', 'E3']);
   delete globalThis.State; delete globalThis.underConstruction;
 }
 
+// A village whose border routes are all unreachable (isolated plateau) is told so; one reachable route clears it.
+{
+  const { createWatchers } = await import('../src/ui/alert-watchers.js');
+  let u = 0;
+  const box = createAlertCenter({ now: () => u, resolveGrace: 0 });
+  const roadPlan = ['north', 'east', 'south', 'west'].map((edge, i) => ({ id: 'arterial-' + i, edge, unreachable: true }));
+  globalThis.State = { seed: 4004, village: { name: 'Prova', founded: true, wellId: 'well', roadPlan }, clock: { day: 1 }, structures: [{ id: 'well', type: 'well' }] };
+  const game = { read: { defense: () => ({ alert: 'clear' }), logistics: () => null }, snapshot: () => ({ saveStatus: 'saved' }) };
+  const w = createWatchers(game, box, { now: () => u });
+  w.poll();
+  const cut = box.visible().items.find(a => a.key === 'village-isolated');
+  assert.ok(cut && cut.title === 'Villaggio isolato dai confini' && cut.focusId === 'well', 'an isolated village is announced and points at its well');
+  assert.doesNotMatch(cut.detail, /rampa|scalinata/i, 'no advice to build a ramp: main roads do not use them');
+  delete roadPlan[0].unreachable;
+  u = 1000; w.poll();
+  assert.ok(!box.visible().items.some(a => a.key === 'village-isolated' && a.title === 'Villaggio isolato dai confini'), 'a reachable border route clears it');
+  delete globalThis.State;
+}
+
 // "Mostra sulla mappa": the genuine ConquerGame.commands.focus centres the camera on a structure or a map point.
 {
   const { readFileSync } = await import('node:fs');

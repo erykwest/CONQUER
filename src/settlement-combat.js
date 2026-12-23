@@ -19,6 +19,9 @@
   const residentRouteFailedAt=new Map(),householdDestination=new Map(),ROUTE_RETRY_MS=10000,ROUTE_RETRY_MAX_MS=60000,HOUSEHOLD_DEST_MS=15000;
   let transitLastFrame=0,alarmRing=null;
   let combat=null;
+  // MATCH-REPLAY (src/match-replay.js): the replay viewer's point of view ({side:0 defender | 1 attacker,
+  // all: every figure, no fog}) and its civilian position override / the recorder's tap. Null in a game.
+  let replayView=null,civilOverride=null,civilTap=null;
   const archerCache=new Map();
   const mobileArcherCache=new WeakMap();
   let archerRoster=[],nextArcherRosterAt=0,archerRosterSize=-1;
@@ -30,7 +33,7 @@
   const circlePatrolWaypointsCache=new Map();
   const renderer=window.ConquerCombatRenderer.create({
     worldSize:WORLD,visionSize:N,
-    readState:()=>({combat,selected,selectedIds,selectionDrag}),
+    readState:()=>({combat,selected,selectedIds,selectionDrag,view:replayView}),
     activeWell:()=>activeWell(),refreshFog,circles,observers,spotted,wallWalk:()=>WW()
   });
 
@@ -577,6 +580,12 @@
     return{x:anchor.x+(p.x-anchor.x)*low,y:anchor.y+(p.y-anchor.y)*low};
   }
   function civilPosition(p,house,resident){
+    if(civilOverride)return civilOverride(p,house,resident);
+    const out=civilPositionLive(p,house,resident);
+    if(civilTap)civilTap(resident.id,p,out);
+    return out;
+  }
+  function civilPositionLive(p,house,resident){
     if(!activeWell())return p;
     if(enlistedIds().has(resident.id))return null;   // under arms: drawn as his levy unit
     const desired=civilianLegalPosition(p,house);
@@ -691,7 +700,19 @@
     for(let i=0;i<f.points.length;i++)min=Math.min(min,pointSegmentDistance(p,f.points[i],f.points[(i+1)%f.points.length]));
     return min>limit;
   }
+  // The attacker's seers in the replay viewer (view side 1): every hostile man standing, as the
+  // defender's soldiers are seers in observers().
+  function hostileObservers(){
+    const out=[];
+    for(const e of combat.enemy){
+      if(e.neutral||e.defeated||e.stats?.hp<=0||e.kind==='wolf'||e.faction==='wildlife')continue;
+      const h=clamp(Math.round(terrainElevation(e)+(e.z||0)),0,8);
+      out.push({x:e.x,y:e.y,h,r:combatVisionRadius(h),id:e.id,watch:false});
+    }
+    return out;
+  }
   function observers(){
+    if(replayView?.side===1)return hostileObservers();
     const out=[];
     const soldiers=window.ConquerSoldiers;
     for(const tower of State.structures){
@@ -804,11 +825,12 @@
         if(lineVisible(source,p,srcForest,f)){visible[i]=1;memory[i]=1}
       }
     }
+    if(replayView?.all)visible.fill(1);
     paintFogBitmap();maskDirty=false;
     const fogMs=performance.now()-fogStart;
     if(window.__conquerPerf)window.__conquerPerf.combatFogMs=fogMs;
     if(fogMs>35)window.__conquerAnalytics?.event('COMBAT_FOG_SLOW',{ms:+fogMs.toFixed(1),observers:sources.length},'warn',3000);
-    updateAlert(sources);
+    if(!window.__CONQUER_REPLAY__)updateAlert(sources);
   }
   // perf.sightGrid (MAIN-THREAD-LOAD): "does any of these observers see p?" asks only the observers
   // whose sight can reach p, nearest first, from a grid of the list built once (observers() makes a
@@ -2971,6 +2993,10 @@
       whiteBoundarySignature='';patrolNavRevision++;patrolRouteCache.clear();circlePatrolWaypointsCache.clear();
       for(const u of combat?.units||[]){u.path=null;if(u.kind==='patrol'){u.target=null;u.nextPatrolAt=0}}},
     invalidateArchers:()=>{nextArcherRosterAt=0;archerRosterSize=-1},
+    // MATCH-REPLAY hooks (src/match-replay.js). Never used by the game itself.
+    replay:{get combat(){return combat},
+      setView(v){replayView=v||null;visibilityDirty=true;lastObserverSig='';refreshFog(true);draw()},
+      setCivil(override,tap){civilOverride=override||null;civilTap=tap||null}},
     visibilityAt:p=>spotted(p,observers()),refresh:()=>{visibilityDirty=true;refreshFog(true);draw()}};
   draw();
 })();

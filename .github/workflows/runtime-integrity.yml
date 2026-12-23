@@ -18,6 +18,10 @@ on:
       - 'src/settlement-codex.js'
       - 'qa/codex-catalog-regression.cjs'
       - 'qa/save-safety-regression.cjs'
+      - 'qa/script-load-guard-regression.cjs'
+      - 'src/settlement-app-bootstrap.js'
+      - 'index.html'
+      - 'src/ui/shell.js'
       - 'qa/construction-priority-regression.cjs'
       - '.github/workflows/runtime-integrity.yml'
   workflow_dispatch:
@@ -69,6 +73,8 @@ jobs:
         run: node qa/stonecolor-regression.cjs
       - name: Preserve saves and DEV-only resource floor
         run: node qa/save-safety-regression.cjs
+      - name: Fail closed when a page script does not arrive
+        run: node qa/script-load-guard-regression.cjs
 
       - name: Codex catalog and live gameplay providers
         run: node qa/codex-catalog-regression.cjs

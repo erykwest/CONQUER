@@ -1233,10 +1233,14 @@
       if(key.startsWith('gothic'))lightWindow(edge,centerZ,width,height,offset,ground,out,key);
     };
     // Mastio heraldry hangs below the sill of its castle-facing window (one per window row).
-    const drape=(s,edge,windowZ,windowW,windowH,ground,out,push=.016)=>{
+    // It stays clear of the window of the storey below (clearZ): there it is scaled whole, so the
+    // arms keep their proportions.
+    const drapeClearZ=(s,rows,row)=>{const b=rows.filter(r=>r.z<row.z).pop();return b?b.z+towerGothicAssetSizeForRow(s,b).h/2+.03:-Infinity};
+    const drape=(s,edge,windowZ,windowW,windowH,ground,out,push=.016,clearZ=-Infinity)=>{
       if(!s.isMastio)return;
-      const width=Math.max(.30,windowW*1.08),height=.64,top=windowZ-windowH/2-.055,span=facadeAssetWorldSpan(edge,width,0);
-      quad(span.a,span.b,ground+top-height,ground+top,'__mastioDrape',out,WHITE,push);
+      const width=Math.max(.30,windowW*1.08),height=.64,top=windowZ-windowH/2-.055;
+      const k=clamp((top-clearZ)/height,0,1),span=facadeAssetWorldSpan(edge,width*k,0);
+      quad(span.a,span.b,ground+top-height*k,ground+top,'__mastioDrape',out,WHITE,push);
     };
     const edgesOf=fp=>fp.map((a,i)=>({a,b:fp[(i+1)%fp.length],index:i}));
     // A beam from wall point p0 to p1 ({off,z}), `width` thick within the wall plane.
@@ -1280,7 +1284,7 @@
             for(let i=0;i<4;i++){
               const a=base+i*Math.PI/2,o={x:Math.cos(a),y:Math.sin(a)},cc={x:s.x+o.x*r,y:s.y+o.y*r},tx=-o.y,ty=o.x;
               const edge={a:{x:cc.x-tx*span/2,y:cc.y-ty*span/2},b:{x:cc.x+tx*span/2,y:cc.y+ty*span/2}};
-              if(i===0){if(!towerEdgeOnDivider(s,edge,row.z)&&!towerWindowGivesWayToDoor(s,edge,row.floor)){onEdge(edge,row.z,sz.w*.86,sz.h,key,0,ground,o);drape(s,edge,row.z,sz.w*.86,sz.h,ground,o)}}
+              if(i===0){if(!towerEdgeOnDivider(s,edge,row.z)&&!towerWindowGivesWayToDoor(s,edge,row.floor)){onEdge(edge,row.z,sz.w*.86,sz.h,key,0,ground,o);drape(s,edge,row.z,sz.w*.86,sz.h,ground,o,.016,drapeClearZ(s,rows,row))}}
               else if(towerSlitFace(s,i,row.floor))onEdge(edge,row.z,.22,.60,'arrowSlit',0,ground,o);
             }
           }
@@ -1291,7 +1295,7 @@
             for(const edge of edgesOf(towerFacadePoints(s))){
               if(s.shape==='half'&&edge.index===ORIENTED_FACADE_REAR)continue;   // open gorge
               const o=outward(edge,center);
-              if(edge.index===interior){if(!towerWindowGivesWayToDoor(s,edge,row.floor)){onEdge(edge,row.z,sz.w,sz.h,key,0,ground,o);drape(s,edge,row.z,sz.w,sz.h,ground,o)}}
+              if(edge.index===interior){if(!towerWindowGivesWayToDoor(s,edge,row.floor)){onEdge(edge,row.z,sz.w,sz.h,key,0,ground,o);drape(s,edge,row.z,sz.w,sz.h,ground,o,.016,drapeClearZ(s,rows,row))}}
               else if(towerSlitFace(s,edge.index,row.floor)){const se=towerSlitEdge(s,edge);onEdge(se,row.z,.22,.60,'arrowSlit',0,ground,se===edge?o:outward(se,center))}
             }
           }

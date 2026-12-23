@@ -11,6 +11,8 @@
   const W=typeof window!=='undefined'?window:globalThis;
   let engine=null,ai=null,commander=null,snapshot=null,snapshotTick=-1,ticks=0,serial=1;
   const CLASS_BY_KIND={infantry:'infantry',archer:'archer',knight:'cavalry'};
+  // A horse archer (profile 'horseArcher', kind 'archer' to shoot) rides in his own movement class.
+  const classOf=u=>u.profile==='horseArcher'?'horseArcher':CLASS_BY_KIND[u.kind];
 
   function Core(){return W.ConquerFormation||globalThis.ConquerFormation}
   function combat(){return W.ConquerCombat}
@@ -82,9 +84,9 @@
   function formRegiment(unitIds,o={}){
     const E=ensure();if(!E)return{ok:false,reason:'no-engine'};
     // a knight who lost his horse (dismounted) never rides with a cavalry regiment again
-    const units=unitsByIds(unitIds).filter(u=>!u.defeated&&!u.routing&&!u.wall&&!u.climbing&&!u.legs?.length&&!u.campState&&CLASS_BY_KIND[u.kind]&&!u.dismounted&&!E.owns(u));
+    const units=unitsByIds(unitIds).filter(u=>!u.defeated&&!u.routing&&!u.wall&&!u.climbing&&!u.legs?.length&&!u.campState&&classOf(u)&&!u.dismounted&&!E.owns(u));
     if(!units.length)return{ok:false,reason:'no-eligible-units'};
-    const kinds=new Set(units.map(u=>CLASS_BY_KIND[u.kind]));
+    const kinds=new Set(units.map(classOf));
     if(kinds.size>1)return{ok:false,reason:'mixed-unit-classes'};
     if(new Set(units.map(u=>u.faction||'realm')).size>1)return{ok:false,reason:'mixed-sides'};
     for(const u of units){u.target=null;u.path=null;u.autoFoe=null}

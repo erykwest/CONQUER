@@ -107,5 +107,7 @@
     }
   }
   function requestFrame(){if(typeof requestDraw==='function')requestDraw()}
-  window.ConquerTrebuchets={add,remove,clear,crewHit,tick,dynamicMeshes,draw,list:()=>list.slice(),RANGE,FORCE,RELOAD_S,OUTRANGE_U};
+  // MATCH-REPLAY: the viewer sets the recorded engines (copies of list() items) each frame.
+  function replace(items){list.length=0;for(const t of items||[])list.push({...t});requestFrame()}
+  window.ConquerTrebuchets={add,remove,clear,replace,crewHit,tick,dynamicMeshes,draw,list:()=>list.slice(),RANGE,FORCE,RELOAD_S,OUTRANGE_U};
 })();

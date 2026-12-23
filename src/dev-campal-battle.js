@@ -26,6 +26,21 @@
       {label:'cavalieri',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:16,centers:[8]}
     ].map(g=>Object.freeze(g)))
   });
+  // DEV scenario «Leggeri» (23/12/2026, LIGHT-TROOPS): hostile light troops (AI enemies only) against
+  // a small realm army: javelin men screening in front, horse archers on both wings. Both armies are
+  // commanded by the battle AI (the hostile side attacks, the realm defends): the skirmishers throw,
+  // shoot and keep away from the realm's melee; the realm knights try to catch the horse archers.
+  const LIGHT_GROUPS=Object.freeze({
+    D:Object.freeze([
+      {label:'fanti',role:'infantry',kind:'infantry',blocks:2,size:15,cols:5,depth:5,centers:[-3,3]},
+      {label:'arcieri',role:'archer',kind:'archer',blocks:1,size:15,cols:5,depth:9,centers:[0]},
+      {label:'cavalieri',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:7,centers:[12]}
+    ].map(g=>Object.freeze(g))),
+    A:Object.freeze([
+      {label:'giavellottieri',role:'javelin',kind:'archer',profile:'javelin',blocks:3,size:12,cols:6,depth:13,centers:[-6,0,6]},
+      {label:'arcieri_cavallo',role:'horseArcher',kind:'archer',profile:'horseArcher',blocks:2,size:8,cols:4,depth:16,centers:[-10,10]}
+    ].map(g=>Object.freeze(g)))
+  });
   // DEV scenario «Cariche» (21/12/2026, D-CAV-BREAK-261221): three hostile cavalry regiments; one
   // charges the realm pikes in front (the brace stops it), one a block of levies (the breakthrough:
   // men thrown down and trampled, the front disordered), one the realm cavalry (they ride through
@@ -91,7 +106,7 @@
   function team(prefix,faction,sign,groups=GROUPS){
     const result=[];
     for(const group of groups)for(let block=0;block<group.blocks;block++)for(let i=0;i<group.size;i++){
-      const knight=group.kind==='knight',sx=knight?.9:.38,sy=knight?1.3:.4;
+      const knight=group.kind==='knight',sx=knight?.9:group.profile==='horseArcher'?1.3:.38,sy=knight?1.3:group.profile==='horseArcher'?1.7:.4;
       const lookId=group.role+'-'+block+'-'+i;
       const u={id:prefix+group.label+'-'+block+'-'+i,faction,kind:group.kind,combatKind:group.kind,troopRole:group.role,lookId,
         benchmarkGroup:group.label,benchmarkBlock:block,x:CX+sign*(group.depth+Math.floor(i/group.cols)*sy),
@@ -130,8 +145,8 @@
     for(const [side,prefix,sign] of [[sides[0],'D-',-1],[sides[1],'A-',1]])for(const group of groupsOf(sign))for(let block=0;block<group.blocks;block++){
       const members=side.filter(u=>u.benchmarkGroup===group.label&&u.benchmarkBlock===block),id=prefix+group.label+'-'+block;
       const result=ConquerFormationGame.formRegiment(members.map(u=>u.id),{id,formation:'block',frontage:group.cols,heading:sign<0?0:Math.PI,
-        anchor:{x:CX+sign*group.depth,y:CY+group.centers[block]},spacing:{x:group.kind==='knight'?.9:.38,y:group.kind==='knight'?1.3:.4},
-        radius:group.kind==='knight'?.42:.15,reach:group.kind==='knight'?.6:.32,standardBearerId:members[Math.floor((group.cols-1)/2)].id});
+        anchor:{x:CX+sign*group.depth,y:CY+group.centers[block]},spacing:{x:group.kind==='knight'?.9:group.profile==='horseArcher'?1.3:.38,y:group.kind==='knight'?1.3:group.profile==='horseArcher'?1.7:.4},
+        radius:group.kind==='knight'||group.profile==='horseArcher'?.42:.15,reach:group.kind==='knight'||group.profile==='horseArcher'?.6:.32,standardBearerId:members[Math.floor((group.cols-1)/2)].id});
       if(!result.ok||result.size!==group.size)throw Error('Regiment construction '+id+JSON.stringify(result));
       regiments.push({id,role:group.role,side:sign<0?'D':'A',members:members.map(u=>u.id),size:members.length,standardBearerId:members.find(u=>u.standardBearer)?.id});
     }
@@ -234,14 +249,18 @@
     return regiments.map(r=>({id:r.id,mode:march[r.id]?'hold-then-attack':'hold',target:march[r.id]||null}));
   }
   function start(o={}){
-    const crossbow=o.scenario==='crossbow',charges=o.scenario==='charges',jousts=o.scenario==='jousts',artillery=o.scenario==='artillery';
-    const roster=build(crossbow?{groups:CROSSBOW_GROUPS}:charges?{groups:CHARGE_GROUPS}:jousts?{groups:JOUST_GROUPS}:artillery?{groups:ARTILLERY_GROUPS}:{});
+    const crossbow=o.scenario==='crossbow',charges=o.scenario==='charges',jousts=o.scenario==='jousts',light=o.scenario==='light',artillery=o.scenario==='artillery';
+    const roster=build(light?{groups:LIGHT_GROUPS}:crossbow?{groups:CROSSBOW_GROUPS}:charges?{groups:CHARGE_GROUPS}:jousts?{groups:JOUST_GROUPS}:artillery?{groups:ARTILLERY_GROUPS}:{});
     if(artillery)roster.engines=artilleryEngines();
-    const opening=o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):charges?()=>chargeOrders(roster.regiments):jousts?()=>joustOrders(roster.regiments):artillery?()=>artilleryOrders(roster.regiments):()=>orders(roster.regiments);
+    // Light troops raid: the hostile skirmishers ride and walk up to their reach, shoot and keep away
+    // (aggressive stance on a shooting regiment, formation-ai.js), instead of the archers' defensive wait.
+    const lightOrders=()=>{const d=aiOrders(),ai=ConquerFormationGame.ai();ai.setStance(roster.regiments.filter(r=>r.side==='A').map(r=>r.id),'aggressive');return d};
+    const opening=light?lightOrders:o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):charges?()=>chargeOrders(roster.regiments):jousts?()=>joustOrders(roster.regiments):artillery?()=>artilleryOrders(roster.regiments):()=>orders(roster.regiments);
     if(typeof status==='function')status('Campal battle · preparazione del campo…');
     const go=()=>{
       opening();
       const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
+      if(light){if(typeof status==='function')status('Leggeri · giavellottieri e arcieri a cavallo nemici contro il regno (IA contro IA)');return}
       if(crossbow){if(typeof status==='function')status('Balestre · balestrieri e arcieri del regno contro armigeri e cavalieri');return}
       if(charges){if(typeof status==='function')status('Cariche · cavalleria nemica contro picchieri, leve e cavalleria del regno');return}
       if(jousts){if(typeof status==='function')status('Giostre · cavalleria contro cavalleria: alla pari, travolgimento, mischia vorticosa, cede prima');return}
@@ -259,6 +278,6 @@
     return roster;
   }
   window.ConquerCampalBattle={GROUPS,build,orders,aiOrders,start,startAI:()=>start({ai:true}),startCrossbow:()=>start({scenario:'crossbow'}),
-    startCharges:()=>start({scenario:'charges'}),startJousts:()=>start({scenario:'jousts'}),startArtillery:()=>start({scenario:'artillery'}),
-    CROSSBOW_GROUPS,CHARGE_GROUPS,JOUST_GROUPS,ARTILLERY_GROUPS,ARTILLERY_ENGINES,ARTILLERY_HOLD_S};
+    startCharges:()=>start({scenario:'charges'}),startJousts:()=>start({scenario:'jousts'}),startLight:()=>start({scenario:'light'}),startArtillery:()=>start({scenario:'artillery'}),
+    LIGHT_GROUPS,CROSSBOW_GROUPS,CHARGE_GROUPS,JOUST_GROUPS,ARTILLERY_GROUPS,ARTILLERY_ENGINES,ARTILLERY_HOLD_S};
 })();

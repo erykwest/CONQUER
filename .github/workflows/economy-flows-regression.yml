@@ -18,6 +18,9 @@ on:
       - 'qa/economy-panel-history-regression.cjs'
       - 'index.html'
       - 'src/settlement-population-figures.js'
+      - 'src/settlement-population-navigation.js'
+      - 'src/settlement-population-routines.js'
+      - 'qa/civil-routes-regression.cjs'
       - 'src/ui/**'
       - 'qa/labor*.cjs'
       - 'src/settlement-fields.js'
@@ -125,6 +128,7 @@ jobs:
           node qa/founding-regression.cjs
           node qa/builder-placement-regression.cjs
           node qa/refactor-app-population-regression.cjs
+          node qa/civil-routes-regression.cjs
       - name: Routines, commerce, convoys and vehicles regressions
         run: |
           node qa/male-routines-regression.cjs

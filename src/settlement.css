@@ -255,3 +255,15 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .ux-flyout::-webkit-scrollbar-track,#functionPanel::-webkit-scrollbar-track{background:transparent}
 .ux-flyout::-webkit-scrollbar-thumb,#functionPanel::-webkit-scrollbar-thumb{background:rgba(214,186,140,.35);border-radius:3px}
 .ux-flyout::-webkit-scrollbar-button,#functionPanel::-webkit-scrollbar-button{display:none}
+/* MATCH-REPLAY: the viewer's bar (index.html?replay=<id>) and the DEV panel's archive (src/match-replay.js) */
+#replayBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(24,19,14,.92);border:1px solid var(--line-strong,#6b5636);border-radius:8px;color:var(--text-1,#f1e4c8);font-size:12px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+#replayBar button,#replayBar select{background:#3a2e20;color:inherit;border:1px solid #6b5636;border-radius:5px;padding:3px 8px;font:inherit;cursor:pointer}
+#replayBar input[type=range]{width:min(42vw,520px)}
+#replayBar [data-r=time]{font-variant-numeric:tabular-nums;min-width:88px;text-align:center}
+#replayBar [data-r=title]{opacity:.7;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.replay-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;font-size:11px;color:var(--text-2,#cdbb98)}
+.replay-row{grid-template-columns:1fr auto auto auto!important;align-items:center}
+.replay-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.replay-import{cursor:pointer;text-align:center;padding:5px;border:1px dashed var(--line-strong,#6b5636);border-radius:5px;font-size:11px}
+/* In the replay the game clock is the recording's: its speed buttons are hidden (the bar has its own). */
+body.replay-mode #timePanel [data-speed]{display:none}
