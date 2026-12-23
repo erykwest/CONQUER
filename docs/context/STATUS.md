@@ -55,7 +55,7 @@
   - **Controllo a mutazioni locale (non in CI):** 36 mutanti scelti a mano prima della revisione, tutti uccisi, e 25 sul codice finale: 24 uccisi (due solo dopo un test in più). Quello che resta inverte l'ordine degli eserciti dentro un ruolo: un altro ordine fisso, ugualmente valido.
   - **Con le branch vicine:** la regressione passa anche sui sorgenti di `feature/light-troops` (`d35c52f9`) e `feature/campal-artillery` (`b6c2686a`), esportati a parte.
   - **CI della PR #370 (`dfc332f2`, Node 22):** 9 controlli verdi su 9; lo step dell'adattatore dura 33 s. `settlement-qa` non parte sul ramo impilato; con la base `main` parte ed è atteso verde prima del merge.
-  - **Sul `main` del 23/12 con fanteria leggera (#367) e replay (#377):** la regressione dell'adattatore passa ancora, 60 lavori su 60, equivalenza con `ConquerCombat.tick` compresa.
+  - **Sul `main` del 23/12 con fanteria leggera (#367) e replay (#377):** la regressione dell'adattatore passa ancora, 60 lavori su 60, equivalenza con `ConquerCombat.tick` compresa. 60 battaglie miste casuali danno esiti identici, perdite comprese, sul combattimento di prima (`d30d90e9`) e su quello nuovo: le misure di `docs/campaign.md` restano valide.
 - **Non verificato:** la battaglia nella pagina e in un Worker (#339); esito identico fra versioni diverse di Node o browser.
 
 ### 2026-12-23 — CAMPAIGN-04: avversario scriptato P2-d (`feature/campaign-opponent`, #337, MERGE PR #366)
