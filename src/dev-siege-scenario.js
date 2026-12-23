@@ -1,12 +1,15 @@
 'use strict';
 // DEV scenario «ASSEDIO» (21/12/2026): a full siege on the Portoreale village (layouts/TEST.json),
 // to study whether the siege dynamics work together.
-//   - The castle of the layout is replaced by a concentric one: an irregular outer ring (7 towers,
-//     a north gate; H2 curtains, H1 on the south-east and south for the ladders) and an inner ring
-//     taking a quarter of the castle's area (4 towers, its own gate, the Mastio).
+//   - The castle of the layout is replaced by a concentric one: an irregular outer ring (7 medium T2
+//     towers, a north gate; H1 curtains all round, so the ladders reach every one: PO 23/12/2026
+//     «nello scenario mettiamo i muri h1»; before, H2 with H1 only south-east and south) and an inner
+//     ring taking a quarter of the castle's area (4 towers, its own gate, the Mastio; H3 curtains).
+//   - The outer towers carry a mangonel or a ballista on their deck (topWeapon, alternate): the realm's
+//     tower artillery (settlement-field-artillery.js), which shoots first at the siege engines.
 //   - 300 attackers come in at the east border, march to a camp site, pitch the camp (open ->
 //     fence -> palisade), build three trebuchets and bombard; then they storm: a covered ram at the
-//     gate, two assault towers on the H2 curtains, three ladders on the H1 ones, bows and crossbows
+//     gate, two assault towers (the H1 build) and three ladders on the curtains, bows and crossbows
 //     in a firing line, men-at-arms and knights in reserve until the way in is open.
 //   - The red alarm sends women, children and L3/L4 men into the Common Halls of the castle; the
 //     L1/L2 men run to the armory and are mustered there as levy (ConquerCombat.musterRecruits).
@@ -23,9 +26,12 @@
   const OUTER=[{id:'so0',x:86,y:100},{id:'so1',x:114,y:100},{id:'so2',x:121,y:112},{id:'so3',x:118,y:128},
     {id:'so4',x:105,y:136},{id:'so5',x:89,y:134},{id:'so6',x:81,y:117}];
   const OUTER_GATE={id:'sgo',x:100,y:100};
-  // Wall height per outer curtain, keyed by the tower it runs to: H1 only on the south-east (so3 -> so4)
-  // and south (so4 -> so5) curtains, where the ladders can reach; H2 elsewhere (assault towers).
-  const OUTER_LEVEL={so2:2,so3:2,so4:1,so5:1,so6:2,so0:2};
+  // Wall height per outer curtain, keyed by the tower it runs to (the curtains either side of the gate
+  // too): H1 all round (23/12/2026; before H2, with H1 only on the south-east and south curtains).
+  const OUTER_LEVEL={so2:1,so3:1,so4:1,so5:1,so6:1,so0:1},GATE_CURTAIN_LEVEL=1;
+  // The outer towers are medium (T2: the deck that takes an engine) and armed in turn; the inner ring and
+  // the Mastio keep their large towers.
+  const OUTER_TOWER={size:1.7,r:.85},OUTER_WEAPON={so0:'mangonel',so1:'ballista',so2:'mangonel',so3:'ballista',so4:'mangonel',so5:'ballista',so6:'mangonel'};
   // Inner ring: 17 x 17 U = 289 U², a quarter of the outer ring's 1155 U².
   const INNER=[{id:'si0',x:92,y:112},{id:'si1',x:109,y:112},{id:'si2',x:109,y:129},{id:'si3',x:92,y:129}];
   const INNER_GATE={id:'sgi',x:100.5,y:112};
@@ -37,9 +43,12 @@
     si0:['commonHall','armory','barracks'],si1:['commonHall','storage','barracks'],si2:['commonHall','granary','storage'],si3:['commonHall','storage','barracks']};
   const CASTLE_BOX={x0:78,x1:124,y0:98.5,y1:139};
   const CAMP={x:160,y:118};
-  const TREBUCHETS=[{x:142,y:106},{x:143,y:118},{x:140,y:131}];
-  const tower=(p,level=3)=>({id:p.id,type:'tower',shape:'square',size:2.4,r:1.2,x:p.x,y:p.y,level,material:'stone',angle:0,
-    functions:(TOWER_ROOMS[p.id]||['barracks','storage','barracks']).slice(),roofStyle:'battlement',baseStyle:'standard',topWeapon:'none',
+  // The trebuchets stand beyond the reach of the towers' ballistas (they outrange a ballista on a level-3
+  // deck: ConquerTrebuchets.RANGE) and within their own of the east towers and curtains: a bombardment
+  // of attrition the walls cannot answer (23/12/2026; before at 21-23 U, inside the ballistas' reach).
+  const TREBUCHETS=[{x:149,y:108},{x:150,y:118},{x:147,y:130}];
+  const tower=(p,level=3,o={})=>({id:p.id,type:'tower',shape:'square',size:o.size||2.4,r:o.r||1.2,x:p.x,y:p.y,level,material:'stone',angle:0,
+    functions:(TOWER_ROOMS[p.id]||['barracks','storage','barracks']).slice(),roofStyle:'battlement',baseStyle:'standard',topWeapon:o.topWeapon||'none',
     variantVersion:2,archerCount:TOWER_ARCHERS[p.id]||0,cutaway:true});
   const gate=(p)=>({id:p.id,type:'gate',x:p.x,y:p.y,w:2.4,h:1.6,level:2,material:'stone',angle:-Math.PI/2,functions:[],gateGroundIsPassage:true,doorOpen:1,cutaway:true});
   // A wall between two anchors, shortened by each anchor's half size along the run. The rings run
@@ -50,19 +59,20 @@
     return{id,type:'wall',a,b,aSnap:from.id,bSnap:to.id,width:.6,level,tier:Math.max(2,level),material:'stone',
       length:Math.hypot(b.x-a.x,b.y-a.y),skin:'standard',variantVersion:2,flip:true};
   }
-  // Anchor half-size along an axis-aligned or diagonal run: towers 1.2, gates 1.2 across their width.
+  // Anchor half-size along an axis-aligned or diagonal run: large towers 1.2 (the outer T2 ones .85),
+  // gates 1.2 across their width.
   const anchor=(p,cut=1.2)=>({...p,cut});
   function castle(){
     const out=[];
-    for(const p of OUTER)out.push(tower(p));
+    for(const p of OUTER)out.push(tower(p,3,{...OUTER_TOWER,topWeapon:OUTER_WEAPON[p.id]}));
     for(const p of INNER)out.push(tower(p));
     out.push(gate(OUTER_GATE),gate(INNER_GATE));
     out.push({...tower(KEEP),size:3,r:1.5,isMastio:true,archerCount:0,functions:['commonHall','armory','storage']});
     // Outer curtains: NW tower -> gate -> NE tower, then round the ring.
-    const ring=[anchor(OUTER[0]),anchor(OUTER_GATE),...OUTER.slice(1).map(p=>anchor(p)),anchor(OUTER[0])];
+    const cut=OUTER_TOWER.size/2,ring=[anchor(OUTER[0],cut),anchor(OUTER_GATE),...OUTER.slice(1).map(p=>anchor(p,cut)),anchor(OUTER[0],cut)];
     for(let i=0;i<ring.length-1;i++){
-      const from=ring[i],to=ring[i+1],level=from.id===OUTER_GATE.id?OUTER_LEVEL.so0:OUTER_LEVEL[to.id]??2;
-      out.push(wall('swo'+i,from,to,from.id===OUTER_GATE.id||to.id===OUTER_GATE.id?2:level));
+      const from=ring[i],to=ring[i+1],level=from.id===OUTER_GATE.id?OUTER_LEVEL.so0:OUTER_LEVEL[to.id]??1;
+      out.push(wall('swo'+i,from,to,from.id===OUTER_GATE.id||to.id===OUTER_GATE.id?GATE_CURTAIN_LEVEL:level));
     }
     const inner=[anchor(INNER[0]),anchor(INNER_GATE),...INNER.slice(1).map(p=>anchor(p)),anchor(INNER[0])];
     for(let i=0;i<inner.length-1;i++)out.push(wall('swi'+i,inner[i],inner[i+1],3));

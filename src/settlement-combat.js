@@ -1927,6 +1927,23 @@
       }
     }
   }
+  // Hits of the defenders' engines (settlement-field-artillery.js, 23/12/2026): a stone or a bolt breaks
+  // a siege engine's timbers (o.wreck added to s.wreck, 0..1); broken through it is lost as a burnt
+  // one (the same flags: no longer drawn, the assault ends, its men go back to the sector campaign,
+  // a ram is rebuilt after ENGINE_REBUILD_MS). o.fire: an incendiary shot sets it alight (heat added).
+  // Returns the storm, or null when it is no longer a target.
+  function hitStorm(id,o={}){
+    // not a target: lost already, a ram that has broken the gate in, the ladder at the Mastio (inside)
+    const s=(combat?.storms||[]).find(x=>x.id===id);if(!s||s.burnt||s.kind==='ram'&&s.done||s.kind==='keep')return null;
+    if(o.fire>0){if(!s.fire){s.fire={heat:Math.min(1,o.fire)};status(engineName(s)+' set alight by the engines')}else s.fire.heat=Math.min(1,s.fire.heat+o.fire)}
+    s.wreck=Math.min(1,(s.wreck||0)+Math.max(0,o.wreck||0));
+    if(s.wreck>=1){
+      s.burnt=true;s.wrecked=true;s.done=true;s.fire=null;s.burntAt=performance.now();
+      for(const e of combat.enemy)if(e.assault===s.id&&!e.wall&&!e.climbing){e.assault=null;e.legs=null;e.nextThink=0}
+      status(engineName(s)+' broken by the engines');changed();
+    }
+    return s;
+  }
   function breakIn(storm){
     storm.done=true;
     // They go in through the gate passage itself (narrow for the grid router).
@@ -2786,7 +2803,7 @@
     '<label>Brush radius <input id="combatBrushSize" type="range" min="1" max="16" value="5"><b id="combatBrushReadout">5U</b></label>'+
     '<div class="combat-row"><button id="combatIntruder">Test intruder</button><button id="combatClearEnemies">Clear intruders</button></div>'+
     '<div class="combat-row"><button id="combatTorch" title="Place an attacker with a torch: he sets alight the nearest thing that burns">Torch-bearer</button><button data-combat-fire="arrows" title="Click a structure: a volley of fire arrows from outside">Fire arrows</button><button data-combat-fire="stone" title="Click a structure: a burning trebuchet stone">Fire stone</button><button id="combatBuckets" title="Bucket brigade: women run water from the nearest well to every fire">Buckets ON</button></div>'+
-    '<div class="combat-row"><button data-combat-storm="ladder" title="Set an assault ladder against a wall: intruders storm it">Assault · ladder</button><button data-combat-storm="tower" title="Set an assault tower against a wall: intruders storm it">Assault · tower</button><button data-combat-storm="ram" title="Set a ram against a gate: intruders batter it in">Assault · ram</button><button data-combat-storm="fill" title="Fill a ravine up to the plateau: three moat-fills per level, dug by infantry">Assault · fill</button><button data-combat-storm="trebuchet" title="Place an enemy trebuchet outside the walls: it shoots burning stones at the nearest fortification within 28U">Assault · trebuchet</button></div>'+
+    '<div class="combat-row"><button data-combat-storm="ladder" title="Set an assault ladder against a wall: intruders storm it">Assault · ladder</button><button data-combat-storm="tower" title="Set an assault tower against a wall: intruders storm it">Assault · tower</button><button data-combat-storm="ram" title="Set a ram against a gate: intruders batter it in">Assault · ram</button><button data-combat-storm="fill" title="Fill a ravine up to the plateau: three moat-fills per level, dug by infantry">Assault · fill</button><button data-combat-storm="trebuchet" title="Place an enemy trebuchet outside the walls: it shoots burning stones at the nearest fortification in reach (beyond a tower ballista\u2019s)">Assault · trebuchet</button></div>'+
     '<div class="legend" id="combatSelection">Select a unit to move</div>'+ 
     '<div class="legend" id="combatStats">Combat stats · Coffee Battles</div>'+
     '<div class="legend" id="combatAlarm" data-level="clear">No alert</div>'+
@@ -2884,7 +2901,7 @@
       return{N,STEP,heights,forests,deep,sightU:FOREST_SIGHT_U,sight:combatForestSight(),
         observers:sources.map(s=>({x:s.x,y:s.y,h:s.h,r:s.r,forest:forestAt(s)})),cpuVisible:visible.slice(),cpuMs:window.__conquerPerf?.combatFogMs};
     },get unitStore(){return unitStore},_spottedForTest:spotted,spotted,hostileObservers,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
-    dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,
+    dynamicMeshes,addStorm,addRamStorm,addKeepStorm,hitStorm,storms:()=>combat?.storms||[],issueWallOrder,planLegs,areaOf,
     // DEV/QA: the shared civilian checkpoint legs (keys of the failed ones).
     checkpointStats:()=>({legs:checkpointLegs.size,failed:[...checkpointLegs].filter(([,v])=>!v).map(([k])=>k)}),inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],

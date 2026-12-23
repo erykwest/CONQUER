@@ -30,6 +30,11 @@
   // only the reload is stretched); range [min,max] U; speed of the shot U/s; arc: height of the lob per
   // U; spread: aim error per U of range [along, across]; turn: rad/s the crew can swing it; release:
   // the model's phase at which the shot leaves.
+  // Shared values are read, not copied (23/12/2026, «altre sessioni stanno già modificando quei
+  // valori ... non sovrascriviamo»): the greatest reach is ConquerSiegeEngines3D.RANGE (the models'
+  // table, also the Lab's), the trebuchet's shot-to-shot time ConquerTrebuchets.RELOAD_S where it is
+  // set (the siege trebuchet's); the figures here stand only where no shared value exists yet (the
+  // least reach, the mangonel's and ballista's period, the turn speed, the aim error), provisional.
   const TYPES=Object.freeze({
     mangonel:Object.freeze({model:'catapult',label:'Mangano',crew:3,period:11,range:[5,16],speed:10,arc:.3,spread:[.05,.025],turn:.6,release:.127,ammo:['stone','fire']}),
     trebuchet:Object.freeze({model:'trebuchet',label:'Trabucco',crew:4,period:18,range:[8,28],speed:12,arc:.36,spread:[.04,.02],turn:.25,release:.19,ammo:['stone','fire']}),
@@ -182,7 +187,24 @@
   const safeRadius=(e,d)=>blastRadius(e)+FRIEND_MARGIN_U+FRIEND_WALK_U*flightTime(e,d);
   // How far a bolt aimed at d U flies on (it stops in a man or in the ground): its lane, also for
   // holding fire with a friend in it.
-  const boltLength=(e,d)=>e.mount?d+2.5:Math.min(TYPES[e.type].range[1]+2,d+6);
+  const boltLength=(e,d)=>e.mount?d+2.5:Math.min(rangeMax(e)+2,d+6);
+  // the shared values (see TYPES): the models' greatest reach, the siege trebuchet's reload
+  // (the trebuchet's is the siege trebuchet's: ConquerTrebuchets.RANGE, which outranges a tower ballista)
+  function rangeOfType(type){
+    const T=TYPES[type];if(!T)return 0;
+    if(T.model==='trebuchet'){const r=window.ConquerTrebuchets?.RANGE?.();if(Number.isFinite(r)&&r>0)return r}
+    const r=SE()?.RANGE?.[T.model];return Number.isFinite(r)&&r>0?r:T.range[1];
+  }
+  const rangeMax=e=>rangeOfType(e.type);
+  // How far an engine of this type reaches from the deck of a level `level` tower over ground at the
+  // tower's foot (a medium T2 tower, the one that takes an engine): its reach + the deck's height.
+  function reachFromTower(type,level=3){
+    let h=null;
+    try{if(typeof structureHeight==='function')h=structureHeight({type:'tower',shape:'square',size:1.7,r:.85,level,material:'stone'})}catch{h=null}
+    if(!(h>0))h=[2.35,3.55,4.75,5.95][Math.max(1,Math.min(4,level))-1]+.12;
+    return rangeOfType(type)+h*MOUNT.reachPerU;
+  }
+  const basePeriod=e=>{const r=e.model==='trebuchet'?window.ConquerTrebuchets?.RELOAD_S:null;return Number.isFinite(r)&&r>0?r:TYPES[e.type].period};
   // A bolt from a deck flies over the men near the tower and comes down on the target: it meets men
   // only in the last BOLT_DROP_U of its way to the aim point.
   const BOLT_DROP_U=3.5;
@@ -190,9 +212,9 @@
   // Reach to a point: a tower engine adds the deck's height above it; a ballista on a deck cannot be
   // laid down at the wall foot. Its arc: within MOUNT.arc of the outward heading.
   function reachTo(e,p){
-    const T=TYPES[e.type];if(!e.mount)return T.range;
+    const T=TYPES[e.type],far=rangeMax(e);if(!e.mount)return[T.range[0],far];
     const lift=Math.max(0,e.z-ground(p));
-    return[e.type==='ballista'?Math.max(T.range[0],lift*MOUNT.boltDepress):T.range[0],T.range[1]+lift*MOUNT.reachPerU];
+    return[e.type==='ballista'?Math.max(T.range[0],lift*MOUNT.boltDepress):T.range[0],far+lift*MOUNT.reachPerU];
   }
   const inArc=(e,p)=>!e.mount||Math.abs(angDiff(Math.atan2(p.y-e.y,p.x-e.x),e.baseHeading))<=MOUNT.arc;
   function flightTime(e,d){const T=TYPES[e.type];return e.type==='ballista'?d/T.speed:Math.max(.9,Math.min(3,d/T.speed))}
@@ -208,7 +230,12 @@
     const L=Math.hypot(p.x-e.x,p.y-e.y)||1;
     return!friendInLane(e,(p.x-e.x)/L,(p.y-e.y)/L,boltLength(e,L),laneFrom(e,L));
   };
+  // Defending engines (the realm's: on the towers or in the field) look first for the enemy's siege engines
+  // (PO 23/12/2026 «le macchine d'assedio in difesa cercano per primi proprio i macchinari d'assedio come
+  // regola di targeting»): only with none within reach and sight do they shoot at regiments, then at the
+  // men outside regiments. The hostiles' engines shoot at regiments, then men.
   function pickTarget(e){
+    if(e.side==='realm'){const m=pickMachine(e);if(m)return m}
     const E=FG()?.engine?.();
     let best=null;
     for(const r of E?.regiments||[]){
@@ -220,50 +247,74 @@
       if(!clearShot(e,lead,d))continue;
       best={reg:r,aim:lead,d};
     }
-    if(best)return best;
-    // no regiment: the men outside regiments, or the enemy's siege engines (counter-battery)
-    const men=pickMen(e),eng=pickEngine(e);
-    if(!men||!eng)return men||eng;
-    if(e.type==='ballista')return eng.d<men.d?eng:men;
-    return ENGINE_SCORE-eng.d*.01>men.score?eng:men;
+    return best||pickMen(e);
   }
-  // ---------- counter-battery ----------
-  // The hostiles' siege trebuchets (settlement-trebuchets.js) are targets for the realm's engines: their
-  // crews are figures at the engine's posts; a stone landing among them or a bolt through them takes men
-  // down (ConquerTrebuchets.crewHit); with none left the trebuchet stops. For a lobbed shot a trebuchet is
-  // worth a group of ENGINE_SCORE men; a ballista takes the nearer of the two.
-  const ENGINE_SCORE=3,ENGINE_HALF_U=.6,BOLT_ENGINE_KILL=.6;
-  const enemyEngines=e=>e.side==='realm'?(window.ConquerTrebuchets?.list?.()||[]).filter(t=>t.crew>0):[];
+  // ---------- siege engines as targets ----------
+  // The hostiles' siege engines: the trebuchets of settlement-trebuchets.js (their crews are figures at the
+  // posts: a stone among them or a bolt through them takes men down, ConquerTrebuchets.crewHit; none left,
+  // it stops), the storms of settlement-combat.js (rams, assault towers, ladders: stones and bolts break
+  // their timbers, ConquerCombat.hitStorm, broken through they are lost; an incendiary shot sets them
+  // alight) and the hostiles' field engines (their crews are men: the blast, the bolt). The most dangerous
+  // kind first (MACHINE_RANK), then the nearest. WRECK: how much of an engine's timbers one hit breaks
+  // (1 = lost): provisional.
+  const MACHINE_RANK=Object.freeze({trebuchet:4,tower:3,ram:3,field:3,ladder:1});
+  const WRECK=Object.freeze({stone:Object.freeze({ram:.25,ramLight:.5,tower:.2,ladder:1}),bolt:Object.freeze({ram:.06,ramLight:.15,tower:.05,ladder:.5})});
+  const STORM_FIRE=Object.freeze({stone:.35,bolt:.15});
+  const STORM_HALF_U=.8,ENGINE_HALF_U=.6,BOLT_ENGINE_KILL=.6;
   const trebPlace=t=>({x:t.x,y:t.y,z:ground(t),heading:t.heading});
   const crewPosts=t=>(SE()?.crew?.('trebuchet',trebPlace(t))||[]).slice(0,t.crew);
-  function pickEngine(e){
+  function machines(e){
+    if(e.side!=='realm')return[];
+    const out=[];
+    for(const t of window.ConquerTrebuchets?.list?.()||[])if(t.crew>0)out.push({kind:'trebuchet',id:'treb:'+t.id,t});
+    for(const st of CB()?.storms?.()||[])if(!st.burnt&&st.origin&&st.kind!=='keep'&&!(st.kind==='ram'&&st.done))
+      out.push({kind:st.kind==='ram'?'ram':st.kind==='ladder'?'ladder':'tower',id:'storm:'+st.id,s:st});
+    for(const o of list)if(o.side!==e.side&&!o.mount&&crewWorking(o).length)out.push({kind:'field',id:'engine:'+o.id,o});
+    return out;
+  }
+  const machineAt=m=>m.t?{x:m.t.x,y:m.t.y}:m.s?{x:m.s.origin.x,y:m.s.origin.y}:{x:m.o.x,y:m.o.y};
+  const machineLive=m=>m.t?m.t.crew>0:m.s?!m.s.burnt&&!(m.s.kind==='ram'&&m.s.done):crewWorking(m.o).length>0;
+  function pickMachine(e){
     let best=null;
-    for(const t of enemyEngines(e)){
-      const d=Math.hypot(t.x-e.x,t.y-e.y),[lo,hi]=reachTo(e,t);if(d<lo||d>hi||!inArc(e,t)||best&&d>=best.d)continue;
-      const aim={x:t.x,y:t.y};
-      if(!seenBy(e,aim)||!clearShot(e,aim,d))continue;
-      best={engine:t,aim,d};
+    for(const m of machines(e)){
+      const p=machineAt(m),d=Math.hypot(p.x-e.x,p.y-e.y),[lo,hi]=reachTo(e,p);if(d<lo||d>hi||!inArc(e,p))continue;
+      const score=MACHINE_RANK[m.kind]*100-d;if(best&&score<=best.score)continue;
+      if(!seenBy(e,p)||!clearShot(e,p,d))continue;
+      best={machine:m,aim:p,d,score};
     }
     return best;
   }
-  // A stone landing at p: the crewmen of an enemy engine within its blast (sure under the stone).
-  function hitEngineCrews(e,p,opt){
-    for(const t of enemyEngines(e)){
-      if(Math.hypot(t.x-p.x,t.y-p.y)>(opt.knock||.9)+2)continue;
-      for(const q of crewPosts(t)){
-        const d=Math.hypot(q.x-p.x,q.y-p.y);
-        if(d<=(opt.crush||.3)||d<=(opt.knock||.9)&&rnd()<.5){window.ConquerTrebuchets.crewHit(t.id);e.stats.killed++;e.stats.hits++}
-      }
+  const wreckOf=(m,ammo)=>WRECK[ammo]?.[m.kind==='ram'&&m.s.variant==='light'?'ramLight':m.kind]||0;
+  function breakStorm(e,m,ammo,fireShot){
+    const st=CB()?.hitStorm?.(m.s.id,{wreck:wreckOf(m,ammo),fire:fireShot?STORM_FIRE[ammo]:0});if(!st)return;
+    e.stats.hits++;
+    if(st.burnt){e.stats.wrecked=(e.stats.wrecked||0)+1;const p=machineAt(m);dust(p,1.2,false);burst(p,10)}
+  }
+  // A stone landing at p: the trebuchet crewmen within its blast (sure under the stone), the timbers of a
+  // storm it falls on.
+  function hitMachines(e,p,opt,fireShot){
+    for(const m of machines(e)){
+      const q=machineAt(m),dm=Math.hypot(q.x-p.x,q.y-p.y);
+      if(m.t){
+        if(dm>(opt.knock||.9)+2)continue;
+        for(const c of crewPosts(m.t)){
+          const d=Math.hypot(c.x-p.x,c.y-p.y);
+          if(d<=(opt.crush||.3)||d<=(opt.knock||.9)&&rnd()<.5){window.ConquerTrebuchets.crewHit(m.t.id);e.stats.killed++;e.stats.hits++}
+        }
+      }else if(m.s&&dm<=STORM_HALF_U+(opt.crush||.3))breakStorm(e,m,'stone',fireShot);
     }
   }
-  // A bolt flying from a to b along (ux,uy): through an enemy engine on its way, where it strikes a
-  // crewman (BOLT_ENGINE_KILL) or the timbers, and stops. Returns how far along it stopped, or null.
-  function boltIntoEngine(e,from,ux,uy,len){
-    for(const t of enemyEngines(e)){
-      const dx=t.x-from.x,dy=t.y-from.y,along=dx*ux+dy*uy;
-      if(along<0||along>len||Math.abs(dy*ux-dx*uy)>ENGINE_HALF_U)continue;
-      if(rnd()<BOLT_ENGINE_KILL){window.ConquerTrebuchets.crewHit(t.id);e.stats.killed++}
-      e.stats.hits++;return along;
+  // A bolt flying from `from` along (ux,uy) for len: into a trebuchet (a crewman with BOLT_ENGINE_KILL, or
+  // the timbers) or a storm's timbers on its way, where it stops. Returns how far along, or null. (A field
+  // engine's crew are men: the pierce takes them.)
+  function boltIntoMachine(e,from,ux,uy,len,fireShot){
+    for(const m of machines(e)){
+      if(m.o)continue;
+      const q=machineAt(m),dx=q.x-from.x,dy=q.y-from.y,along=dx*ux+dy*uy,half=m.t?ENGINE_HALF_U:STORM_HALF_U;
+      if(along<0||along>len||Math.abs(dy*ux-dx*uy)>half)continue;
+      if(m.t){if(rnd()<BOLT_ENGINE_KILL){window.ConquerTrebuchets.crewHit(m.t.id);e.stats.killed++}e.stats.hits++}
+      else breakStorm(e,m,'bolt',fireShot);
+      return along;
     }
     return null;
   }
@@ -308,7 +359,7 @@
     if(a){const tf=flightTime(e,Math.hypot(a.x-e.x,a.y-e.y));aim={x:a.x+a.vx*tf,y:a.y+a.vy*tf}}
     // a man outside regiments: where he stands now (his group's middle moved with him)
     else if(e.targetUnit&&living(e.targetUnit)&&e.aim){const u=e.targetUnit,o=e.aimFrom||u;aim={x:e.aim.x+u.x-o.x,y:e.aim.y+u.y-o.y}}
-    else if(e.targetEngine&&e.targetEngine.crew>0)aim={x:e.targetEngine.x,y:e.targetEngine.y};
+    else if(e.targetMachine&&machineLive(e.targetMachine))aim=machineAt(e.targetMachine);
     if(!aim)return;
     // friends walked in meanwhile: the point aimed at before, if it is still clear, else no shot
     if(e.type!=='ballista'){
@@ -338,7 +389,7 @@
     const opt=BLASTS[e.type]?.[p.fire?'fire':'stone']||{},victims=near(p.to,(opt.knock||.9)+.05),before=new Set(victims);
     const out=rules.blast(e.agent,p.to,victims,opt);
     tally(e,victims,before);e.stats.down+=out.down;if(out.killed||out.wounded||out.down)e.stats.hits++;
-    hitEngineCrews(e,p.to,opt);
+    hitMachines(e,p.to,opt,p.fire);
     for(const t of out.thrown)slides.push({u:t.u,dx:t.dx,dy:t.dy,left:SLIDE_S});
     const big=e.type==='trebuchet';
     dust(p.to,big?1.25:1,p.fire);crater(p.to,big?.55:.42,p.fire);
@@ -349,8 +400,8 @@
     const e=p.e,T=TYPES[e.type],rules=R(),b=Math.min(p.len,p.s+T.speed*dt),a=Math.max(p.s,p.skipTo||0);
     p.s=b;
     // (from a deck the bolt is still in the air over the men near the tower until skipTo)
-    // an enemy engine on its way takes the bolt (a crewman or its timbers)
-    if(b>a){const hit=boltIntoEngine(e,{x:p.from.x+p.ux*a,y:p.from.y+p.uy*a},p.ux,p.uy,b-a);if(hit!=null){p.s=a+hit;p.done=true;p.stopIn=true}}
+    // an enemy siege engine on its way takes the bolt (a crewman or its timbers)
+    if(b>a){const hit=boltIntoMachine(e,{x:p.from.x+p.ux*a,y:p.from.y+p.uy*a},p.ux,p.uy,b-a,p.fire);if(hit!=null){p.s=a+hit;p.done=true;p.stopIn=true}}
     if(!p.done&&rules?.pierce&&p.left>0&&b>a){
       const from={x:p.from.x+p.ux*a,y:p.from.y+p.uy*a},victims=near({x:from.x+p.ux*(b-a)/2,y:from.y+p.uy*(b-a)/2},(b-a)/2+.8),before=new Set(victims);
       const out=rules.pierce(e.agent,from,p.ux,p.uy,victims,{len:b-a,max:p.left,exclude:p.met,state:p.run,skip:a<.01?.25:0});
@@ -392,7 +443,7 @@
   function think(e){
     if(e.state!=='ready')return;
     const pick=pickTarget(e);
-    e.target=pick?.reg?.id||pick?.unit?.id||(pick?.engine?'engine:'+pick.engine.id:null);e.targetUnit=pick?.unit||null;e.targetEngine=pick?.engine||null;e.aim=pick?.aim||null;
+    e.target=pick?.reg?.id||pick?.unit?.id||pick?.machine?.id||null;e.targetUnit=pick?.unit||null;e.targetMachine=pick?.machine||null;e.aim=pick?.aim||null;
     e.aimFrom=pick?.unit?{x:pick.unit.x,y:pick.unit.y}:null;
     e.want=pick?Math.atan2(pick.aim.y-e.y,pick.aim.x-e.x):null;
   }
@@ -405,7 +456,7 @@
       if(e.state==='ready'&&e.want!=null){
         const diff=angDiff(e.want,e.heading),turn=T.turn*dt*Math.min(1,men/2);
         e.heading+=Math.max(-turn,Math.min(turn,diff));
-        if(Math.abs(diff)<AIM_TOL&&e.aim){e.state='cycle';e.t=0;e.period=T.period*Math.pow(T.crew/men,.8)}
+        if(Math.abs(diff)<AIM_TOL&&e.aim){e.state='cycle';e.t=0;e.period=basePeriod(e)*Math.pow((e.mount?MOUNT.crew:T.crew)/men,.8)}
       }
       if(e.state==='cycle'){
         const rel=T.release*cycleOf(e),before=e.t;e.t+=dt;
@@ -690,7 +741,7 @@
     g.restore();
   }
   function requestFrame(){if(typeof requestDraw==='function')requestDraw()}
-  window.ConquerFieldArtillery={TYPES,BLASTS,FIRE,MOUNT,add,clear,tick,dynamicMeshes,draw,drawOverlay,drawsCrew,drawCrewman,drawEngineCrew,busy,mounted,syncMounts,
+  window.ConquerFieldArtillery={TYPES,BLASTS,FIRE,MOUNT,add,clear,tick,dynamicMeshes,draw,drawOverlay,drawsCrew,drawCrewman,drawEngineCrew,busy,mounted,syncMounts,reachFromTower,
     list:()=>list.slice(),
     // Read-only summary (QA, the DEV console): engines with their crews and tallies.
     state:()=>({clock:+clock.toFixed(2),shots:shots.length,fires:fires.length,dusts:dusts.length,craters:craters.length,

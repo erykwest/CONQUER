@@ -1,4 +1,11 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-23 — FIELD-ARTILLERY · Assedio: muri H1, torri armate, prima le macchine d'assedio (`feature/campal-artillery`, NON MERGE)
+
+- Lo scenario ASSEDIO (unito da `feature/new-siege-test`) ha le cortine esterne tutte basse (H1), così le scale arrivano ovunque, e torri esterne medie con mangani e baliste.
+- In difesa mangani e baliste tirano per prime alle macchine d'assedio nemiche: trabucchi, torri d'assalto, arieti, scale. Massi e dardi rompono il legname (l'ariete regge quattro massi, la scala uno); rotta, la macchina è persa come se fosse bruciata.
+- Gittata massima e ricarica del trabucco lette dai valori delle altre sessioni, senza cambiarli.
+- Il trabucco tira più lontano di una balista su una torre di livello 3 (oggi 30,9 U contro 26,9): bombarda le mura da dove le torri non rispondono. Nello scenario ASSEDIO i trabucchi stanno fuori dalla portata delle baliste e logorano le torri (la torre est perde il piano alto).
+
 ### 2026-12-22 — FIELD-ARTILLERY · Mangani, trabucchi e baliste in campale (`feature/campal-artillery`, NON MERGE)
 
 - **Artiglieria campale** (D-FIELD-ART-261222): mangani, trabucchi e baliste per entrambi gli schieramenti in battaglia campale, con i modelli Blender delle macchine d'assedio. Puntano il reggimento nemico più vicino che il loro schieramento vede, tengono il tiro se il colpo cadrebbe sui propri, e si fermano senza serventi.

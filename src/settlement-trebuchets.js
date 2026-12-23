@@ -8,7 +8,18 @@
 // (ConquerTrebuchets.crewHit) it stops. Runs on game time (tick from the simulation).
 (function(){
   const SE=()=>window.ConquerSiegeEngines3D;
-  const RANGE=()=>SE()?.RANGE?.trebuchet||28,CYCLE=()=>SE()?.CYCLE?.trebuchet||6;
+  // Reach (PO 23/12/2026, «il trabucco dovrebbe avere una gittata maggiore di una balista su torre h3 in
+  // modo da essere una seria minaccia per le mura in un bombardamento di logoramento»): OUTRANGE_U beyond
+  // what a ballista reaches from the deck of a level-3 tower (ConquerFieldArtillery.reachFromTower: its
+  // reach + the deck's height), so it can wear the walls down from where the towers cannot answer; never
+  // less than the model's own (ConquerSiegeEngines3D.RANGE.trebuchet). A rule, not a figure: it holds
+  // whatever reach the ballista or height the tower is given elsewhere.
+  const OUTRANGE_U=4;
+  const RANGE=()=>{
+    const base=SE()?.RANGE?.trebuchet||28,tower=window.ConquerFieldArtillery?.reachFromTower?.('ballista',3);
+    return Number.isFinite(tower)&&tower>0?Math.max(base,tower+OUTRANGE_U):base;
+  };
+  const CYCLE=()=>SE()?.CYCLE?.trebuchet||6;
   // One shot every RELOAD_S (PO 23/12/2026: it shot at every 6 s cycle of the model, too often):
   // the throw is the model's cycle, then the crew winches the arm down and loads (the model rests at
   // the start of its cycle). A heavier stone: 1.5 x 7 = 10.5 hp on stone (a level-3 tower loses its
@@ -32,7 +43,7 @@
     if(!Number.isFinite(x)||!Number.isFinite(y))return null;
     const t={id:id||'treb-'+(typeof uid==='function'?uid():Date.now()+Math.random()),x,y,heading:0,age:0,clock:0,shots:0,crew:CREW,target:null};
     const target=pickTarget(t);
-    if(!target)return{ok:false,reason:'No fortification within '+RANGE()+'U'};
+    if(!target)return{ok:false,reason:'No fortification within '+RANGE().toFixed(1)+'U'};
     t.target=target.id;const c=centre(target);t.heading=Math.atan2(c.y-y,c.x-x);
     list.push(t);requestFrame();
     return{ok:true,trebuchet:t,target:target.id};
@@ -96,5 +107,5 @@
     }
   }
   function requestFrame(){if(typeof requestDraw==='function')requestDraw()}
-  window.ConquerTrebuchets={add,remove,clear,crewHit,tick,dynamicMeshes,draw,list:()=>list.slice(),RANGE,FORCE,RELOAD_S};
+  window.ConquerTrebuchets={add,remove,clear,crewHit,tick,dynamicMeshes,draw,list:()=>list.slice(),RANGE,FORCE,RELOAD_S,OUTRANGE_U};
 })();

@@ -133,7 +133,7 @@ test('crew poses: winding, the loader carrying and laying in the stone (bolt), f
 });
 
 // ---------- the module in a VM ----------
-function battle({seed=9,engines=[],hostile=20,at={x:12,y:0},friends=[],crewDead=false,mounts=null,loose=null,trebuchets=null}={}){
+function battle({seed=9,engines=[],hostile=20,at={x:12,y:0},friends=[],crewDead=false,mounts=null,loose=null,trebuchets=null,storms=null}={}){
   const realm=[],enemy=[];
   const members=[];for(let i=0;i<hostile;i++)members.push({id:'h'+i,kind:'infantry',faction:'dev_hostile',regimentId:'H',x:at.x+(i%5-2)*.4,y:at.y+Math.floor(i/5)*.4});
   enemy.push(...members);
@@ -141,7 +141,8 @@ function battle({seed=9,engines=[],hostile=20,at={x:12,y:0},friends=[],crewDead=
   for(const f of friends)realm.push({id:f.id||'friend',kind:'infantry',x:f.x,y:f.y});
   const ctx=vm.createContext({Math:seeded(seed),console,terrainElevation:()=>0});
   ctx.window={};ctx.window.window=ctx.window;
-  ctx.window.ConquerCombat={units:()=>realm,enemy:()=>enemy,spotted:()=>true,observers:()=>[],hostileObservers:()=>[]};
+  ctx.window.ConquerCombat={units:()=>realm,enemy:()=>enemy,spotted:()=>true,observers:()=>[],hostileObservers:()=>[],
+    storms:()=>storms||[],hitStorm:(id,o)=>{const st=(storms||[]).find(x=>x.id===id);if(!st||st.burnt)return null;st.wreck=Math.min(1,(st.wreck||0)+(o.wreck||0));st.hits=(st.hits||0)+1;if(st.wreck>=1)st.burnt=true;return st}};
   ctx.window.ConquerFormationGame={engine:()=>({regiments:[reg],get:id=>id==='H'?reg:null}),adoptCrew(){},releaseCrew:u=>{u.released=true},
     knockDown:(u,o)=>{if(u.knockT>0)return false;u.knockT=u.knockDur=o.down;return true},shakeMorale(){},moraleOf:u=>u.regimentId!=null?.8:null,world:{blocked:()=>false}};
   ctx.window.ConquerGore={hit(){},died(){},addArrow(){}};
@@ -242,7 +243,7 @@ test('counter-battery: tower engines shoot at a siege trebuchet and take its cre
   const trebs=[{id:'tb',x:16,y:0,heading:Math.PI,crew:4}];
   const m=battle({mounts:deck('catapult'),loose:[],trebuchets:trebs});sim(m.A,60);
   const sm=m.A.state().engines[0];
-  assert.ok(sm.stats.shots>=3,'stones at the trebuchet: '+sm.stats.shots);assert.ok(sm.target==null||/^engine:/.test(sm.target));
+  assert.ok(sm.stats.shots>=3,'stones at the trebuchet: '+sm.stats.shots);assert.ok(sm.target==null||/^treb:/.test(sm.target));
   assert.ok(trebs[0].crew<4,'crewmen down: '+trebs[0].crew);
   const t2=[{id:'tb2',x:15,y:0,heading:Math.PI,crew:4}];
   const b=battle({mounts:deck('ballista'),loose:[],trebuchets:t2});sim(b.A,60);
@@ -250,6 +251,43 @@ test('counter-battery: tower engines shoot at a siege trebuchet and take its cre
   const gone=[{id:'tb3',x:15,y:0,heading:Math.PI,crew:0}];
   const c=battle({mounts:deck('ballista'),loose:[],trebuchets:gone});sim(c.A,20);
   assert.equal(c.A.state().engines[0].stats.shots,0,'an abandoned trebuchet is no target');
+});
+
+test('defending engines shoot first at the siege engines: a ram before a nearer group of men',()=>{
+  // PO 23/12/2026 «le macchine d'assedio in difesa cercano per primi proprio i macchinari d'assedio»
+  const storms=[{id:'ram1',kind:'ram',origin:{x:15,y:2},wreck:0}];
+  const m=battle({mounts:deck('catapult'),loose:raiders(11,0),storms});
+  let firstTarget=null;for(let t=0;t<120&&!storms[0].burnt;t+=.1){m.A.tick(.1);firstTarget??=m.A.state().engines[0].target}
+  assert.equal(firstTarget,'storm:ram1','the ram first, though the men are nearer');
+  assert.ok(storms[0].burnt&&storms[0].hits>=4,'four stones break the covered ram: '+storms[0].hits);
+  sim(m.A,25);
+  assert.ok(/^r\d/.test(m.A.state().engines[0].target||'')||m.A.state().engines[0].stats.shots>storms[0].hits,'then the men');
+  // a ballista bolt stops in an assault tower and breaks its timbers a little
+  const tw=[{id:'at1',kind:'tower',origin:{x:14,y:0},wreck:0}];
+  const b=battle({mounts:deck('ballista'),loose:[],storms:tw});sim(b.A,30);
+  assert.ok(tw[0].hits>=3&&tw[0].wreck>0&&!tw[0].burnt,'bolts into the tower: '+tw[0].hits+' hits, wreck '+tw[0].wreck.toFixed(2));
+  // the hostiles' engines keep shooting at men (the rule is the defenders')
+  const h=battle({engines:[{type:'mangonel',side:'dev_hostile',x:0,y:0,heading:0}],storms:[{id:'r2',kind:'ram',origin:{x:12,y:0}}]});
+  sim(h.A,15);assert.notEqual(h.A.state().engines[0].target,'storm:r2');
+});
+
+test('the trebuchet outranges a ballista on a level-3 tower: an attrition bombardment the towers cannot answer',()=>{
+  // PO 23/12/2026 «il trabucco dovrebbe avere una gittata maggiore di una balista su torre h3»
+  const ctx=vm.createContext({window:{},Math,console});ctx.window.window=ctx.window;
+  siegeVM(ctx);
+  vm.runInContext(SRC('settlement-field-artillery.js'),ctx);
+  vm.runInContext(SRC('settlement-trebuchets.js'),ctx);
+  const FA=ctx.window.ConquerFieldArtillery,TB=ctx.window.ConquerTrebuchets,SEx=ctx.window.ConquerSiegeEngines3D;
+  const tower=FA.reachFromTower('ballista',3);
+  assert.ok(Math.abs(tower-(SEx.RANGE.ballista+4.87))<1e-6,'ballista reach + the H3 deck: '+tower.toFixed(2));
+  assert.ok(TB.RANGE()>=tower+TB.OUTRANGE_U-1e-9&&TB.RANGE()>=SEx.RANGE.trebuchet,'trebuchet '+TB.RANGE().toFixed(1)+' U beyond '+tower.toFixed(1));
+  // a tower ballista (deck 4.87 U up) cannot reach a trebuchet set beyond its reach; nearer, it can
+  const t1=[{id:'far',x:tower+1.5,y:0,heading:Math.PI,crew:4}];
+  const far=battle({mounts:deck('ballista',{z:4.87}),loose:[],trebuchets:t1});sim(far.A,30);
+  assert.equal(far.A.state().engines[0].stats.shots,0,'out of the ballista\'s reach');
+  const t2=[{id:'near',x:tower-3,y:0,heading:Math.PI,crew:4}];
+  const near=battle({mounts:deck('ballista',{z:4.87}),loose:[],trebuchets:t2});sim(near.A,30);
+  assert.ok(near.A.state().engines[0].stats.shots>=2,'within it');
 });
 
 test('clear(): engines, shots and effects gone, the crews released',()=>{
