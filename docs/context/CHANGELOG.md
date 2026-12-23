@@ -1,5 +1,10 @@
 # Livello 5 — Diario delle variazioni del contesto
 
+### 2026-12-23 — CIVIL-ROUTES · Percorsi dei civili più leggeri (`perf/civil-routines`, NON MERGE)
+
+- `sharedPeasantObstacleSnapshot`, memoria di `peasantSegmentClear` sull'istantanea, ricalcolo delle routine distribuito (`retirePeasantPaths`, `peasantRouteDeferred`, `peasantRouteSpent`); test `qa/civil-routes-regression.cjs`; scheda `engine/pathfinding` aggiornata.
+- ROADMAP e DECISIONS invariate: correzione di prestazioni con risultati identici (salvo il ritardo di qualche fotogramma nel ricalcolo dopo uno svuotamento).
+
 ### 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni (`feature/formation-bonuses`, PR 364)
 
 - D-FORM-TRAITS-261222: cuneo per l'urto, linea per il tiro, blocco per il morale, colonna per la marcia; tirano solo le prime due file; cavalieri più vicini.

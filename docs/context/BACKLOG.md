@@ -1,5 +1,14 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
 
+## 2026-12-23 — CIVIL-ROUTES · Percorsi dei civili
+
+- [x] Istantanea degli ostacoli condivisa da ricerche a griglia e percorsi stradali dei civili.
+- [x] Memoria dei controlli dei tratti stradali sull'istantanea (equivalenza: 468 percorsi e 20.000 tratti, 0 differenze).
+- [x] Ricalcolo delle routine distribuito dopo uno svuotamento duro (tetto 6 ms ogni 33 ms, vecchi percorsi come riserva).
+- [ ] Svuotamenti locali: oggi una porta chiusa invalida tutti i percorsi; scartare solo quelli che passano vicino alla struttura cambiata.
+- [ ] Evacuazione in allarme fuori dal tetto di tempo: `findCivilianRoute` (combattimento) cerca senza budget; su `feature/new-siege-test` ha già scarto rapido, attesa crescente e checkpoint.
+- [ ] 283 dei 468 percorsi di prova casa → luogo pubblico non hanno via stradale (ancora oltre 4,5 U o raccordo fallito): l'abitante resta a casa. Verificare se è voluto.
+
 ## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
 
 - [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).
