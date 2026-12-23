@@ -27,9 +27,17 @@ check('one row per storey above the ground floor, on its floor and under the top
 check('the ground floor stays blind, the first keep included',()=>{
   for(const isMastio of [false,true])assert.equal(floorsOf(put([tower({level:1,isMastio})])),'2');
 });
-check('a framed top keeps the one row of its timber storey',()=>{
-  const s=put([tower({size:2,level:3,upper:'timber'})]);
-  assert.ok(run('towerTimberUpper')(s));assert.equal(floorsOf(s),'2 3');
+check('a framed top storey has house windows, the stone storeys below keep their rows',()=>{
+  for(const level of [2,3]){
+    const s=put([tower({size:2,level,upper:'timber'})]),floor=run('towerTimberFloorZ')(s),top=run('structureHeight')(s);
+    assert.ok(run('towerTimberUpper')(s));assert.equal(floorsOf(s),level===2?'2':'2 3');
+    for(const r of rows(s))assert.ok(r.z+.3<floor,'L'+level+': the masonry openings stay below the frame');
+    const faces=run('towerTimberFacade')(s);assert.equal(faces.length,4);
+    for(const f of faces){
+      assert.ok(f.windows.length>0,'L'+level+': windows on every face');
+      for(const w of f.windows)assert.ok(w.z>floor&&w.z<top,'L'+level+': inside the timber storey');
+    }
+  }
 });
 // What runs into the +x face, and the floors of that face left with a slit.
 const east=(level,link)=>{

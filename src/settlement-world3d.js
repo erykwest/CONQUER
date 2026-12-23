@@ -1275,7 +1275,7 @@
           quad({x:c.x-t.x*half,y:c.y-t.y*half},{x:c.x+t.x*half,y:c.y+t.y*half},ground+spec.baseZ,ground+spec.baseZ+height,'towerDoor',spec.outward);
         }
         // Framed top: no masonry openings in the timber storey, its frame and windows instead.
-        const framed=towerTimberUpper(s),rows=framed?towerWindowRows(s).filter(r=>r.z<towerTimberFloorZ(s)):towerWindowRows(s);
+        const framed=towerTimberUpper(s),rows=towerWindowRows(s);
         if(framed)timberFacadeDecals(towerTimberFacade(s),ground,center);
         if(s.shape==='round'){                                                   // roundTowerFacadeEdges, all four
           const iv=structureInteriorVector(s),base=Math.atan2(iv.y,iv.x),r=Math.max(.2,Number(s.r)||.5)+.006,span=Math.min(.54,r*.95);
@@ -1742,7 +1742,22 @@
         if(r)return{x:s.x+dir.x*(r-.006),y:s.y+dir.y*(r-.006)};
         let best=null,bd=-Infinity;for(let i=0;i<g.inner.length;i++){const a=g.inner[i],b=g.inner[(i+1)%g.inner.length],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},d=(mid.x-s.x)*dir.x+(mid.y-s.y)*dir.y;if(d>bd){bd=d;best=mid}}
         return{x:best.x-dir.x*.006,y:best.y-dir.y*.006};};
+      // House windows of a timber frame's face f, on its inner wall a-b.
+      const frameWindowsInside=(f,a,b,dir)=>{
+        const L=Math.hypot(b.x-a.x,b.y-a.y)||1,u={x:(b.x-a.x)/L,y:(b.y-a.y)/L};
+        for(const w of f.windows.filter(w=>w.z<H)){
+          const at={x:(a.x+b.x)/2+u.x*w.off-dir.x*.006,y:(a.y+b.y)/2+u.y*w.off-dir.y*.006};
+          openingQuad(m,at,dir,G0+w.z-HOUSE_WINDOW_HALF_H,G0+w.z+HOUSE_WINDOW_HALF_H,HOUSE_WINDOW_HALF_W*2+.04,'#5b412c');
+          openingQuad(m,{x:at.x-dir.x*.002,y:at.y-dir.y*.002},dir,G0+w.z-HOUSE_WINDOW_HALF_H+.02,G0+w.z+HOUSE_WINDOW_HALF_H-.02,HOUSE_WINDOW_HALF_W*2,'#8fa2b2');
+        }
+      };
       if(s.type==='tower'){
+        // Framed top storey: its house windows, like the small gate's timber room.
+        if(timber)for(const f of towerTimberFacade(s)){
+          const e=f.edge.index;if(!keep.has(e))continue;
+          const mx=(f.edge.a.x+f.edge.b.x)/2-s.x,my=(f.edge.a.y+f.edge.b.y)/2-s.y,l=Math.hypot(mx,my)||1;
+          frameWindowsInside(f,g.inner[e],g.inner[(e+1)%n],{x:mx/l,y:my/l});
+        }
         for(const row of towerWindowRows(s))for(const d of towerFaceDirections(s)){
           const dir={x:d.nx,y:d.ny};if(!keptDir(dir))continue;
           const at=innerAt(dir),zc=row.z;if(zc>=H||!outside(at,zc))continue;
@@ -1772,11 +1787,7 @@
           const mo={x:(fp[e].x+fp[(e+1)%4].x)/2,y:(fp[e].y+fp[(e+1)%4].y)/2},dl=Math.hypot(mo.x-s.x,mo.y-s.y)||1,dir={x:(mo.x-s.x)/dl,y:(mo.y-s.y)/dl};
           const edge={a:fp[e],b:fp[(e+1)%4],index:e},rear=e===interiorFacadeEdgeIndex(s);
           // Timber frame: its house windows, seen from inside.
-          if(timber)for(const w of gateTimberFacade(s)[e].windows.filter(w=>w.z<H)){
-            const at={x:(a.x+b.x)/2+u.x*w.off-dir.x*.006,y:(a.y+b.y)/2+u.y*w.off-dir.y*.006};
-            openingQuad(m,at,dir,G0+w.z-HOUSE_WINDOW_HALF_H,G0+w.z+HOUSE_WINDOW_HALF_H,HOUSE_WINDOW_HALF_W*2+.04,'#5b412c');
-            openingQuad(m,{x:at.x-dir.x*.002,y:at.y-dir.y*.002},dir,G0+w.z-HOUSE_WINDOW_HALF_H+.02,G0+w.z+HOUSE_WINDOW_HALF_H-.02,HOUSE_WINDOW_HALF_W*2,'#8fa2b2');
-          }
+          if(timber)frameWindowsInside(gateTimberFacade(s)[e],a,b,dir);
           for(const z of gateWindowRows(s).filter(z=>z<H))for(const off of rear?[0]:gateSlitOffsets(edge)){
             const at={x:(a.x+b.x)/2+u.x*off-dir.x*.006,y:(a.y+b.y)/2+u.y*off-dir.y*.006};
             if(rear)decal(at,dir,G0+z-sz.h/2,G0+z+sz.h/2,sz.w,gothicAssetForLevel(s),'#8fa2b2');

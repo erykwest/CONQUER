@@ -1,4 +1,13 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-23 — FRAMED-TOP-STOREY: il graticcio delle torri W3 torna a un solo piano (`fix/framed-top-one-storey`)
+
+- **Causa:** la stessa di TOWER-TOP-OPENINGS. `towerTimberFloorZ` contava i livelli e non i piani: con la griglia del #299 il legno copriva due piani (circa 2,6 U), con un solaio a metà parete.
+- **CODICE:** `settlement-castle.js`: il graticcio parte dal solaio dell'ultimo piano (`towerStoreyCount-1`). `settlement-architecture.js`: `towerWindowRows` dà una riga a ogni piano in pietra sopra il pianterreno e nessuna al piano in legno, che ha le sue finestre. `settlement-world3d.js`: in sezione il piano in legno mostra le finestre da casa, con lo stesso codice della porta piccola.
+- **Si vede:** più pietra e una fila di aperture in più. Tornano visibili le porte sul camminamento che il legno copriva (L3 con mura H2, L2 con mura H1).
+- **Non cambia:** altezza, tetto, costi, incendio (brucia un piano, la torre perde un livello) e numero di posti da arciere, ora tutti dietro una feritoia disegnata.
+- **Limite noto, già presente prima:** con mura della stessa altezza (L2 con mura H2) la porta si apre sul piano in legno e resta nascosta dietro lo sbalzo.
+- **Prove:** `qa/tower-openings-regression.cjs` e `qa/tower-framed-top-regression.cjs` estese: falliscono su `main`, passano sul branch. Render del motore confrontati con `main` su 7 casi e 3 rotazioni.
+
 ### 2026-12-22 — LOOP-PROFILE: costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`, PR #360)
 
 - **Misura (`main` `da80b8e0`, Chrome headless 1440×900 su Iris Xe, TEST e CAMPAL):** profiler a runtime su ogni funzione e metodo `window.Conquer*` chiamato da `simulationFrame`, più un profilo CPU (`cpuprof`). Un solo giro, rumore ±20%: è una classifica.
