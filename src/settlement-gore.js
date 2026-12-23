@@ -100,6 +100,8 @@
   // How each soldier type is drawn: same mapping as settlement-combat-render.js.
   function figureOf(u){
     if(u.profile==='crossbow')return'crossbowman';
+    if(u.profile==='javelin')return'javelinman';
+    if(u.profile==='horseArcher')return'horseArcher';
     if(u.troopRole&&window.ConquerCombatAppearance)return window.ConquerCombatAppearance.typeOf(u,'spearman');
     if(u.faction){
       return u.kind==='knight'||u.combatKind==='knight'?'knight':u.kind==='archer'||u.combatKind==='archer'?'archer'

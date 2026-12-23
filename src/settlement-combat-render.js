@@ -6,22 +6,31 @@
     if(!effects)return;
     const {shots,stones,meleeFlashes,elapsed}=effects;
     g.save();
-    // Every arrow in flight has one style: one path and one stroke for all of them (each was its own
-    // stroke, a raster op in Chrome's GPU process: ~40 a frame late in the CAMPAL melee, 12/2026).
-    if(shots.length){g.strokeStyle='#d7c6a1';g.lineWidth=2;g.beginPath()}
-    for(const p of shots){
-      const t=Math.min(1,(elapsed-p.start)/p.duration);
-      // An arrow arcs; a crossbow bolt (flat) flies in a straight line.
-      const lift=p.flat?0:Math.min(3,Math.hypot(p.to.x-p.from.x,p.to.y-p.from.y)*.20);
-      const rise=Math.sin(Math.PI*t)*lift;
-      const x=p.from.x+(p.to.x-p.from.x)*t,y=p.from.y+(p.to.y-p.from.y)*t;
-      const z=p.from.z+(p.to.z-p.from.z)*t+rise;
-      const pos=project({x,y},z);
-      const end=project({x:p.from.x+(p.to.x-p.from.x)*Math.min(1,t+.045),y:p.from.y+(p.to.y-p.from.y)*Math.min(1,t+.045)},
-        p.from.z+(p.to.z-p.from.z)*Math.min(1,t+.045)+Math.sin(Math.PI*Math.min(1,t+.045))*lift);
-      g.moveTo(pos.x,pos.y);g.lineTo(end.x,end.y);
+    // Missiles in flight: a short dark shaft of fixed length (world U) with a pale tip, not a streak
+    // that grows with the distance. Batched per style: one path and one stroke per kind (a stroke is a
+    // raster op in Chrome's GPU process: ~40 a frame late in the CAMPAL melee, 12/2026).
+    if(shots.length){
+      const STYLE={arrow:{len:.55,w:1.2,c:'#4a3b2a'},bolt:{len:.35,w:1.6,c:'#3a3128'},javelin:{len:1.1,w:1.8,c:'#5b4631'}};
+      const at=(p,lift,t)=>project({x:p.from.x+(p.to.x-p.from.x)*t,y:p.from.y+(p.to.y-p.from.y)*t},
+        p.from.z+(p.to.z-p.from.z)*t+Math.sin(Math.PI*t)*lift);
+      const tips=[];
+      for(const kind in STYLE){
+        const st=STYLE[kind];let any=false;
+        for(const p of shots){
+          if((p.kind||'arrow')!==kind)continue;
+          const t=Math.min(1,(elapsed-p.start)/p.duration),dist=Math.max(.01,Math.hypot(p.to.x-p.from.x,p.to.y-p.from.y));
+          // An arrow or a javelin arcs; a crossbow bolt (flat) flies in a straight line.
+          const lift=p.flat?0:Math.min(3,dist*.20),tail=Math.max(0,t-st.len/dist);
+          const head=at(p,lift,t),back=at(p,lift,tail);
+          if(!any){g.strokeStyle=st.c;g.lineWidth=st.w;g.lineCap='round';g.beginPath();any=true}
+          g.moveTo(back.x,back.y);g.lineTo(head.x,head.y);tips.push(head);
+        }
+        if(any)g.stroke();
+      }
+      g.fillStyle='#b9b2a6';g.beginPath();
+      for(const h of tips){g.moveTo(h.x+1,h.y);g.arc(h.x,h.y,1,0,Math.PI*2)}
+      g.fill();g.lineCap='butt';
     }
-    if(shots.length)g.stroke();
     for(const s of stones){
       // Falls with gravity from the gallery; a puff where it lands.
       const t=Math.min(1,(elapsed-s.start)/s.duration),k=t*t;
@@ -254,7 +263,7 @@
     pose.appearance=window.ConquerCombatAppearance?.lookOf(unit);
     // a knight pulled from the saddle: drawn by his falling horse until he lands, then on foot
     if(type==='knight'&&unit?.dismounted){if(anim.unhorsing?.(unit))return'S';anim.drawFigure(p,z,'knight',id,State.clock.day,livery,pose,footView(p,unit,foe));return'S'}
-    if(type==='knight'&&drawMountedKnight(p,id,livery,unit,pose,foe,z))return'S';
+    if((type==='knight'||type==='horseArcher')&&drawMountedKnight(p,id,livery,unit,pose,foe,z))return'S';
     const view=footView(p,unit,foe);
     // The captain commands on foot, drawn as the knight figure.
     if(type==='captain'){anim.drawFigure(p,z,'knight',id,State.clock.day,livery,pose,view);return view}
@@ -307,7 +316,7 @@
     if(State.view.scale*dpr>2*W.cardViewScale()*mag+1e-6)return false;
     const phase=r.mode==='idle'?null:M2.phaseOf(r.t,r.mode);
     const attack=Math.round((pose?.attack||0)*4)/4,ready=pose&&pose.ready>.05?1:0,flash=Math.round(Math.max(0,Math.min(1,pose?.flash||0))*3)/3;
-    let key=['knight',view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
+    let key=[opts.bow?'horseArcher':'knight',view,phase,r.mode,opts.coat,opts.seed,JSON.stringify(opts.livery),opts.paint?window.__conquerHeraldryCanvas?.signature?.():'',
       opts.crest,opts.helmet,opts.shield,attack,ready,flash,opts.weapon||''].join('|');
     const tilePose=pose?{...pose,attack,ready,flash,alpha:1,fall:0}:pose,o={...opts,pose:tilePose,view,phase,paint:!!opts.paint};
     // The arms are looked up when the tile is painted: a tile of the 128 px atlas draws them as Canvas
@@ -343,7 +352,9 @@
     const paint=livery?null:window.__conquerHeraldryCanvas?.paint,lookId=unit.lookId||id;
     r.livery=livery;r.lookId=lookId;r.id=id;
     const a=w2sRaw(p,0),b=w2sRaw({x:p.x+Math.cos(r.heading),y:p.y+Math.sin(r.heading)},0);
-    const opts={kind:'knight',facing:b.x>=a.x?1:-1,
+    // A horse archer (profile 'horseArcher') rides the messenger's light art with a bow.
+    const archer=unit.profile==='horseArcher';
+    const opts={kind:archer?'messenger':'knight',bow:archer,facing:b.x>=a.x?1:-1,
       mode:r.mode,from:r.from,blend:r.blend,t:r.t,seed:peasantHash(lookId)%7,coat:HORSE_COATS[peasantHash(lookId)%7%4],
       pose,livery:livery||soldierLivery(id),paint,crest:unit.equipment?.crest||(typeof knightCrestKind==='function'?knightCrestKind(lookId):null),
       // The realm's own knights wear the feudal equipment once one is chosen (until then, and for
@@ -356,7 +367,7 @@
     // come from the same art built in 3D. Short actions (guard, blow, flash, fall) keep the profile.
     // Plan view (TOP-VIEW): World 3D draws the knight from above (stylised horse, rider's circle).
     if(typeof isPlanView==='function'&&isPlanView()&&M2.card&&!(pose&&pose.fall>0)&&
-      M2.card(p,z,id,{kind:'knight',coat:opts.coat,livery:opts.livery,heading:{x:Math.cos(r.heading),y:Math.sin(r.heading)}}))return true;
+      M2.card(p,z,id,{kind:opts.kind,coat:opts.coat,livery:opts.livery,heading:{x:Math.cos(r.heading),y:Math.sin(r.heading)}}))return true;
     const view=M2.viewAt?M2.viewAt(p,{x:Math.cos(r.heading),y:Math.sin(r.heading)}):'E';
     // (the sword exists only in the profile art: a knight with his sword drawn keeps the profile too)
     const action=opts.weapon==='sword'||pose&&(pose.ready>.05||Math.abs(pose.attack||0)>.05||pose.flash>.05||pose.fall>0||(pose.alpha??1)<1);
@@ -507,7 +518,7 @@
     for(const c of worldCharacters){
       if(c.wildlife)continue;
       if(c.type==='captain'&&!plan)continue;
-      if(c.type==='knight'&&!c.unit.dismounted){
+      if((c.type==='knight'||c.type==='horseArcher')&&!c.unit.dismounted){
         // Knights: a World 3D card when it can be one (knightCard; in plan view the horse from above,
         // TOP-VIEW), else the overlay draws them.
         if(!c.unit.defeated){const foe=anim.foeOf(c.unit),pose=anim.pose(c.unit,c.index||0,w2sRaw(c.p,0),foe?w2sRaw(foe,0):null);
@@ -564,7 +575,7 @@
     withRenderContext(g,()=>{
       for(const soldier of characters){
         if(soldier.wildlife){window.ConquerWolves?.draw(g,soldier.p);continue}
-        const view=queuedFigures.has(soldier.id)?soldier.type==='knight'?'S':footView(soldier.p,soldier.unit,anim.foeOf(soldier.unit)):drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
+        const view=queuedFigures.has(soldier.id)?soldier.type==='knight'||soldier.type==='horseArcher'?'S':footView(soldier.p,soldier.unit,anim.foeOf(soldier.unit)):drawPosedFigure(soldier.p,soldier.type,soldier.id,soldier.livery||null,soldier.unit,soldier.index,soldier.z);
         if(soldier.unit.defeated||soldier.unit.stats?.hp<=0)continue;
         if(soldier.flag)withUrbanFigureOcclusion(soldier.p,soldier.z,()=>
           drawSquadStandard(soldier.p,soldier.unit.id,soldier.z+(soldier.type==='knight'?.45:0),view||'S',soldier.livery||null,!!soldier.unit.regimentId,

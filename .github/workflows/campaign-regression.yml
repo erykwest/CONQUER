@@ -9,14 +9,14 @@ on:
   pull_request:
     paths:
       - 'march/campaign-*.js'
-      - 'qa/campaign-regression.cjs'
+      - 'qa/campaign-*.cjs'
       - '.github/workflows/campaign-regression.yml'
   push:
     branches:
       - main
     paths:
       - 'march/campaign-*.js'
-      - 'qa/campaign-regression.cjs'
+      - 'qa/campaign-*.cjs'
       - '.github/workflows/campaign-regression.yml'
 
 permissions:
@@ -30,7 +30,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test campaign engine (P2-a, #334)
+      - name: Test campaign engine (P2-a/P2-b, #334-#335)
         run: node qa/campaign-regression.cjs
+      - name: Test battle resolution (P2-b, #335)
+        run: node qa/campaign-battle-regression.cjs
       - name: MARCH skeleton unchanged
         run: node qa/march-regression.cjs

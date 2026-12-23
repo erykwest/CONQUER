@@ -1,5 +1,6 @@
 'use strict';
-// CAMPAIGN engine regression (P2-a, issue #334): pure Node, deterministic, no browser.
+// CAMPAIGN engine regression (P2-a, issue #334): pure Node, deterministic, no browser. Battles (#335) are tested in
+// qa/campaign-battle-regression.cjs; here they only change the stand-off tests, which postpone them (NO_BATTLE).
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -33,6 +34,8 @@ function assertDeepFrozen(o,where){
   for(const k of Object.keys(o))assertDeepFrozen(o[k],where+'.'+k);
 }
 function deepFreeze(o){if(o&&typeof o==='object'){Object.freeze(o);for(const k of Object.keys(o))deepFreeze(o[k]);}return o;}
+// Since #335 a contested region fights in the battles phase; postponing every battle reproduces the #334 stand-off.
+const NO_BATTLE=Object.freeze({resolveBattle:()=>null});
 
 // ---------------------------------------------------------------- T0 hygiene and UMD
 for(const re of [/Math\.random/,/Date\.now/,/new Date/,/performance\.now/,/document\./,/localStorage/,/State\./,/setTimeout/])
@@ -590,16 +593,16 @@ checkValid(s);
   }
 }
 
-// ---------------------------------------------------------------- T7 contact seam (stand-off until #335)
+// ---------------------------------------------------------------- T7 contact seam (stand-off while the battle is postponed)
 s=fresh();
 ok(C.command(s,{type:'march',armyId:'crimson-host',to:'guadonero'}));
 assert.equal(ok(C.march(s,{armyId:'azure-host',to:'montevetta'})).eta,9);
-r=ok(C.advance(s,5));
+r=ok(C.advance(s,5,NO_BATTLE));
 assert.equal(C.army(s,'crimson-host').regionId,'guadonero');
 assert.ok(ev(r.events,'movement-arrived').some(e=>e.armyId==='crimson-host'));
 assert.equal(ev(r.events,'region-invaded').length,0,'own region');
 assert.equal(A(s).regionId,'pratolungo');
-r=ok(C.advance(s,1));
+r=ok(C.advance(s,1,NO_BATTLE));
 assert.equal(A(s).regionId,'guadonero');
 assert.equal(A(s).order,null,'contact stops the march towards montevetta');
 assert.equal(ev(r.events,'region-invaded').length,1);
@@ -622,7 +625,8 @@ assert.deepEqual(C.contested(s),[{regionId:'guadonero',terrain:'marsh',
   bi.attacker.armies[0].regiments[0].men=0;bi.defender.armies[0].morale=0;
   assert.equal(J(s),snap,'battleInput is a deep copy');
   assert.equal(C.battleInput(s,'altopiano'),null);
-  // Injected stub of the #335 interface: battleInput + randomSeed(s) is the whole input; v1 never applies results.
+  // Stub of the #335 interface: battleInput + randomSeed(s) is the whole input. The engine now applies outcomes itself
+  // (qa/campaign-battle-regression.cjs); this stub only checks the seed.
   const copy=C.restore(C.serialize(s)),seen=[];
   const stubResolveBattle=input=>{seen.push(input);return {winner:'defender',lossesByRegiment:{},finalMorale:{},retreat:null};};
   const expectedSeed=Math.round(mulberry(copy.rng.state)()*4294967296),nextState=(copy.rng.state+0x6D2B79F5)>>>0;
@@ -631,6 +635,7 @@ assert.deepEqual(C.contested(s),[{regionId:'guadonero',terrain:'marsh',
   assert.equal(seen[0].seed,expectedSeed,'randomSeed is the next mulberry32 draw of the saved state');
   assert.equal(copy.rng.state,nextState,'randomSeed advances the rng by one step');
   assert.equal(J(s),snap,'the stub runs on a restored copy');
+  assert.deepEqual(C.validateBattleOutcome(seen[0],C.resolveBattle(seen[0])),[],'the built-in resolver honours the contract');
   // battleInput reports each army's current morale.
   const hurt=C.restore(C.serialize(s));
   C.army(hurt,'azure-host').morale=77;C.army(hurt,'crimson-host').morale=33;
@@ -639,11 +644,11 @@ assert.deepEqual(C.contested(s),[{regionId:'guadonero',terrain:'marsh',
   assert.deepEqual([hb.attacker.armies[0].morale,hb.defender.armies[0].morale],[77,33]);
 }
 const menBefore=s.armies.map(C.armyMen);
-r=ok(C.advance(s,3));
+r=ok(C.advance(s,3,NO_BATTLE));
 assert.equal(ev(r.events,'encounter').length,0,'one encounter per contact, not per day');
-assert.deepEqual(s.armies.map(C.armyMen),menBefore,'stand-off: no losses in #334');
+assert.deepEqual(s.armies.map(C.armyMen),menBefore,'postponed battle: no losses');
 ok(C.march(s,{armyId:'azure-host',to:'pratolungo'}));
-ok(C.advance(s,3));
+ok(C.advance(s,3,NO_BATTLE));
 assert.equal(A(s).regionId,'pratolungo');
 assert.deepEqual(C.contested(s),[]);
 checkValid(s);
@@ -658,7 +663,7 @@ checkValid(s);
   assert.equal(C.army(m,'crimson-host').regionId,'guadonero');
   ok(C.march(m,{armyId:'azure-host',to:'guadonero'}));
   ok(C.march(m,{armyId:x,to:'guadonero'}));
-  const q=ok(C.advance(m,3));
+  const q=ok(C.advance(m,3,NO_BATTLE));
   assert.deepEqual(m.armies.map(a=>[a.id,a.regionId,a.order]),[['azure-host','guadonero',null],['crimson-host','guadonero',null],[x,'guadonero',null]]);
   assert.equal(ev(q.events,'region-invaded').length,1,'same-day reinforcement is the same invasion');
   assert.equal(ev(q.events,'encounter').length,1,'one encounter per region per day');
@@ -675,7 +680,7 @@ checkValid(s);
   const canonEvents=list=>list.map(e=>e.type==='region-invaded'?[e.type,e.regionId,e.invaderFactionId].join('|'):
     e.type==='encounter'?[e.type,e.regionId,[...e.armyIds].sort().join(',')].join('|'):
     [e.type,e.armyId,e.regionId].join('|')).sort();
-  function duel(a,b,days){
+  function duel(a,b,days,hooks){
     const runs=[false,true].map(reversed=>{
       const d=D();
       d.armies=[{id:'A',name:'A',factionId:'azure',regionId:a.from,regiments:a.regiments},
@@ -684,7 +689,7 @@ checkValid(s);
       const x=C.newCampaign(d,{seed:9});
       ok(C.march(x,{armyId:'A',to:a.to}));ok(C.march(x,{armyId:'B',to:b.to}));
       const daily=[];
-      for(let i=0;i<days;i++)daily.push(canonEvents(ok(C.advance(x,1)).events));
+      for(let i=0;i<days;i++)daily.push(canonEvents(ok(C.advance(x,1,hooks)).events));
       checkValid(x);
       return {x,daily,canon:canon(x)};
     });
@@ -694,21 +699,21 @@ checkValid(s);
   }
   const knights=[{role:'knight',men:10}],levies=[{role:'levySpear',men:20}];
   // A passes through Guadonero on the day B leaves it: no contact, A reaches Montevetta.
-  let run=duel({from:'pratolungo',to:'montevetta',regiments:knights},{from:'guadonero',to:'collerosso',regiments:levies},6);
+  let run=duel({from:'pratolungo',to:'montevetta',regiments:knights},{from:'guadonero',to:'collerosso',regiments:levies},6,NO_BATTLE);
   assert.deepEqual([C.army(run.x,'A').regionId,C.army(run.x,'B').regionId],['montevetta','collerosso']);
   assert.ok(run.daily.flat().every(e=>!e.startsWith('encounter')),'no phantom encounter');
   // Same road, opposite directions, same day: they cross without meeting.
-  run=duel({from:'pratolungo',to:'guadonero',regiments:levies},{from:'guadonero',to:'pratolungo',regiments:levies},4);
+  run=duel({from:'pratolungo',to:'guadonero',regiments:levies},{from:'guadonero',to:'pratolungo',regiments:levies},4,NO_BATTLE);
   assert.deepEqual([C.army(run.x,'A').regionId,C.army(run.x,'B').regionId],['guadonero','pratolungo']);
   assert.ok(run.daily.flat().every(e=>!e.startsWith('encounter')));
   assert.equal(run.daily[2].filter(e=>e.startsWith('movement-arrived')).length,2,'both arrive on day 4');
   // A enters Guadonero while B is still on its leg out (accounted there): A stops, B leaves the next day.
-  run=duel({from:'pratolungo',to:'montevetta',regiments:knights},{from:'guadonero',to:'pratolungo',regiments:levies},3);
+  run=duel({from:'pratolungo',to:'montevetta',regiments:knights},{from:'guadonero',to:'pratolungo',regiments:levies},3,NO_BATTLE);
   assert.deepEqual(run.daily[1],['encounter|guadonero|A,B','region-invaded|guadonero|azure']);
   assert.deepEqual(run.daily[2],['movement-arrived|B|pratolungo','region-invaded|pratolungo|crimson']);
   assert.deepEqual([C.army(run.x,'A').regionId,C.army(run.x,'A').order],['guadonero',null]);
   // Both reach the same destination on the same day: both arrive, the region is contested, one encounter.
-  run=duel({from:'pratolungo',to:'guadonero',regiments:knights},{from:'collerosso',to:'guadonero',regiments:levies},2);
+  run=duel({from:'pratolungo',to:'guadonero',regiments:knights},{from:'collerosso',to:'guadonero',regiments:levies},2,NO_BATTLE);
   assert.deepEqual(run.daily,[[],['encounter|guadonero|A,B','movement-arrived|A|guadonero','movement-arrived|B|guadonero','region-invaded|guadonero|azure']]);
   assert.deepEqual(C.contested(run.x).map(k=>k.regionId),['guadonero']);
 }
@@ -793,7 +798,7 @@ checkValid(s);
   ok(C.march(m,{armyId:'azure-host',to:'guadonero'}));
   ok(C.march(m,{armyId:'crimson-host',to:'guadonero'}));
   assert.deepEqual(m.events.map(e=>e.seq),[2,3]);
-  const q=ok(C.advance(m,6));
+  const q=ok(C.advance(m,6,NO_BATTLE));
   assert.deepEqual(q.events.map(e=>e.type),['movement-arrived','region-invaded','encounter']);
   assert.deepEqual(m.events.map(e=>e.type),['region-invaded','encounter']);
   assert.equal(m.events.at(-1).seq,m.nextEventSeq-1);
@@ -807,8 +812,8 @@ s=fresh();ok(C.march(s,{armyId:'azure-host',to:'guadonero'}));ok(C.advance(s,2))
 checkpoints.push(['mid-leg',s]);
 s=starving({});ok(C.advance(s,3));assert.notEqual(s.rng.state,42);
 checkpoints.push(['hunger',s]);
-s=fresh();ok(C.march(s,{armyId:'crimson-host',to:'guadonero'}));ok(C.march(s,{armyId:'azure-host',to:'montevetta'}));ok(C.advance(s,6));
-assert.equal(C.contested(s).length,1);
+s=fresh();ok(C.march(s,{armyId:'crimson-host',to:'guadonero'}));ok(C.march(s,{armyId:'azure-host',to:'montevetta'}));ok(C.advance(s,6,NO_BATTLE));
+assert.equal(C.contested(s).length,1); // postponed: the continuation below (no hooks) fights it after restore
 checkpoints.push(['contact',s]);
 s=fresh();ok(C.advance(s,4));ok(C.transferSettlement(s,'torreguado','azure'));
 checkpoints.push(['after transfer',s]);
@@ -874,7 +879,7 @@ const corruptions=[
   ['unknown order type',x=>{x.armies[0].order={type:'raid',path:['pratolungo'],progress:0};}],
   ['capital not boolean',x=>{x.settlements[0].capital='yes';}],
   ['outcome day in the future',x=>{for(const st of x.settlements)st.factionId='azure';x.outcome={winnerFactionId:'azure',day:x.day+1};}],
-  ['reserved event type',x=>{x.events[0].type='battle-resolved';}],
+  ['reserved event type',x=>{x.events[0].type='siege-started';}],
   ['unknown player faction',x=>{x.playerFactionId='viridian';}],
   ['bad scenario id',x=>{x.scenarioId='bad id!';}],
   ['nextId 0',x=>{x.nextId=0;}],
