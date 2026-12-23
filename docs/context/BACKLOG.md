@@ -16,7 +16,8 @@
 
 - [x] Feritoie e finestre su ogni piano sopra il pianterreno, L1 comprese; posti degli arcieri allineati.
 - [x] Una feritoia lascia il posto alla porta del camminamento; una sezione costruita copre le feritoie fino alla sua altezza reale.
-- [ ] Piano alto a graticcio delle torri W3: con la griglia dei piani copre due piani (circa 2,6 U) e non solo l'ultimo. `towerTimberFloorZ` usa ancora `livello-1`. Decidere se riportarlo a un piano.
+- [x] Piano alto a graticcio delle torri W3 riportato al solo ultimo piano (FRAMED-TOP-STOREY, scelta del product owner del 23/12).
+- [ ] Torre W3 a graticcio con mura della sua stessa altezza (L2 con mura H2): la porta sul camminamento si apre sul piano in legno e non si vede, coperta dallo sbalzo. Era così anche prima.
 - [ ] Rigenerare la baseline dell'audit del Lab dopo aver rivisto i fogli della CI.
 
 ## 2026-12-23 — CI-REDS · Rossi condivisi di `Main fixes`
