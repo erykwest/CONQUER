@@ -1,5 +1,36 @@
 # Livello 2 — Stato tecnico e prove
 
+### 2026-12-23 — MATCH-REPLAY: registrazione e replay della partita (`feature/match-replay`, NON MERGE)
+
+- **Cosa cambia** (D-REPLAY-261223):
+  - **DEV › Replay › ⏺ Registra** registra la partita; **⏹ Ferma e salva** la archivia nel browser (IndexedDB, gzip). Dall'elenco si guarda (▶, in una nuova scheda), si esporta (⬇, file `.conquer-replay`), si importa o si elimina.
+  - **Visore `index.html?replay=<id>`:** riproduzione, pausa, barra del tempo, velocità da 0,25× a 8×, spazio e frecce (±5 s).
+  - **Punti di vista:** Tutto senza nebbia, Difensore, Attaccante. La camera è libera e parte dall'inquadratura della registrazione.
+- **Agganci nel gioco** (nessun effetto quando non si registra né si guarda):
+  - `localSavePayload()` estratta da `saveLocal`; slot `conquer.replay.sandbox` e nessun salvataggio, né locale né cloud, nel visore;
+  - ramo replay in `simulationFrame` e campionamento dopo il tick del combattimento;
+  - `ConquerCombat.replay`: punto di vista, osservatori ostili, posizioni dei civili. Nel visore niente allarmi;
+  - filtro delle figure nel renderer del combattimento, `ConquerGore.setTap`, `ConquerTrebuchets.replace`.
+- **Prove:**
+  - `qa/match-replay-regression.cjs` (7, in CI nel workflow combattimento): collegamenti; registratore (differenze, punti di ripresa, roster, topologia, danni, eventi, frecce, sangue); visore (interpolazione, oggetti stabili, eventi rigiocati, ricostruzione sul salto indietro, punti di vista). Fallisce su main (il modulo non c'è).
+  - Adeguati `night-vision` (dichiara `replayView` nel ritaglio) e `save-safety` (ammette il ritorno del visore prima di `saveBlocked`). Passano le altre 87 regressioni node che leggono i file toccati, più `tests/hardening` e `runtime-integrity`.
+  - **Browser, CAMPAL·IA (490 uomini), 81 s di gioco:** 283 campioni, 5.153 eventi, 11,7 MB di JSON, 1,9 MB compresso.
+    - Il visore disegna in 41 ms contro i 27–57 ms del gioco, con la stessa camera; il riproduttore costa 2 ms per fotogramma.
+    - Spostarsi nella registrazione: 0,5–190 ms.
+    - Fermare la registrazione: 39 ms.
+  - **Browser, ASSEDIO a 3× (copia del worktree `feature/new-siege-test` con questa patch), 6:10 di gioco:**
+    - 920 campioni, 2.086 eventi, 10 foto della topologia (brecce, crollo di una torre); 17,4 MB di JSON, 1,55 MB compresso; compressione 1,7–2 s alla fine.
+    - Registrare costa 2–6 ms per campione (picco 59 ms per la foto di 180 strutture): circa il 5% del thread a 3×.
+    - Riproduzione dal secondo 200 a 2×: 16,5 s di gioco in 8 s reali, 23 FPS, disegno 25 ms, riproduttore 0,5 ms per fotogramma.
+    - L'ultimo istante del replay coincide con la fine della partita: mura, torre d'assedio, torre crollata, difensori e attaccanti.
+    - Vista dell'attaccante: la nebbia copre l'interno del castello e i difensori non visti.
+    - Nessun errore di pagina.
+- **Correzioni trovate provando:**
+  - il caricamento rigenerava il paesaggio di uno scenario (il campo piatto di CAMPAL), che diventava collinare e 6 volte più lento da disegnare: il visore rimette quello della base;
+  - camera iniziale e impostazioni di luce e meteo registrate;
+  - la topologia aggiorna le strutture per id invece di sostituirle: disegno da 56 a 25 ms in una prova.
+- **Non verificato:** registrazioni lunghe (oltre 10 minuti) e la memoria che occupano; replay di partite con il villaggio in vita normale (civili fuori allarme) per molti giorni; GPU vere (le prove sono headless).
+
 ### 2026-12-22 — FORM-TRAITS: vantaggi delle formazioni e tiro dalle prime due file (`feature/formation-bonuses`, PR 364)
 
 - **Cosa cambia** (D-FORM-TRAITS-261222): blocco, linea, colonna e cuneo hanno un effetto proprio; tirano solo le prime due file; cavalieri più vicini; l'IA sceglie la formazione per i suoi eserciti; descrizioni nel pannello; armigeri aggiunti allo scenario CARICHE.

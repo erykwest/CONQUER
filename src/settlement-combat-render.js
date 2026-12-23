@@ -46,7 +46,7 @@
   function create({worldSize,visionSize,readState,activeWell,refreshFog,circles,observers,spotted,wallWalk}){
   const WORLD=worldSize,N=visionSize,WW=wallWalk;
   const COLORS={allow:'#ddd8bf',yellow:'#e6b845',green:'#65bc83'};
-  let combat=null,selected=null,selectedIds=null,selectionDrag=null;
+  let combat=null,selected=null,selectedIds=null,selectionDrag=null,replayView=null;
   const canvasLayer=document.createElement('canvas');
   canvasLayer.id='combatCanvas';
   canvasLayer.setAttribute('aria-hidden','true');
@@ -404,8 +404,13 @@
   function collectCharacters(){
     const anim=window.ConquerCombatAnim;
     const characters=[];
+    // MATCH-REPLAY view: all = every figure (no fog); side 1 = the attacker's eyes (observers() are the
+    // hostiles then): the defender's men show only where a hostile sees them, the hostiles always.
+    const seeAll=!!replayView?.all,attackerEyes=!seeAll&&replayView?.side===1;
+    const ownSources=attackerEyes?observers():null;
     for(const u of combat.units){
       if(u.campState==='barracks')continue;
+      if(attackerEyes&&!u.defeated&&!spotted(u,ownSources))continue;
       // Defeated units stay on screen while their fall animation plays.
       if(u.defeated&&!anim?.dying(u))continue;
       const z=.08+(u.z||0);
@@ -440,15 +445,15 @@
         }
       }
     }
-    const sightSources=combat.enemy.length?observers():null;
+    const sightSources=combat.enemy.length&&!seeAll&&!attackerEyes?observers():null;
     for(const e of combat.enemy){
       const down=e.defeated||e.stats?.hp<=0;
       if(down&&!anim?.dying(e))continue;
       if(e.kind==='wolf'||e.faction==='wildlife'){
-        if(!down&&(!combat.fog||spotted(e,sightSources)))characters.push({p:e,wildlife:true,z:0});
+        if(!down&&(seeAll||attackerEyes||!combat.fog||spotted(e,sightSources)))characters.push({p:e,wildlife:true,z:0});
         continue;
       }
-      if(!spotted(e,sightSources))continue;
+      if(!seeAll&&!attackerEyes&&!spotted(e,sightSources))continue;
       const baseType=e.atRam?'unarmed':e.kind==='knight'||e.combatKind==='knight'?'knight':e.kind==='archer'||e.combatKind==='archer'?'archer':e.weapon==='axe'?'axeman':'spearman';
       const type=window.ConquerCombatAppearance?.typeOf(e,baseType)||baseType;
       characters.push({p:e,type,id:e.id,unit:e,z:.08+(e.z||0),hostile:true,
@@ -480,7 +485,7 @@
     return characters;
   }
   function drawWorldFigures(){
-    ({combat,selected,selectedIds,selectionDrag}=readState());
+    ({combat,selected,selectedIds,selectionDrag,view:replayView}=readState());
     queuedFigures.clear();worldCharacters=null;
     if(!combat||!activeWell())return;
     const anim=window.ConquerCombatAnim;
@@ -531,7 +536,7 @@
     }
   }
   function renderOverlay(){
-    ({combat,selected,selectedIds,selectionDrag}=readState());
+    ({combat,selected,selectedIds,selectionDrag,view:replayView}=readState());
     if(!combat)return;
     const overlayStart=performance.now();
     standardBakes=0;

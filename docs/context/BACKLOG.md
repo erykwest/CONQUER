@@ -1,5 +1,14 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
 
+## 2026-12-23 — MATCH-REPLAY · Registrazione e replay della partita
+
+- [x] Registratore di stato, archivio IndexedDB, file `.conquer-replay`, visore con camera libera e punti di vista Tutto, Difensore e Attaccante (D-REPLAY-261223).
+- [ ] Decidere se registrare in automatico ogni battaglia o assedio (oggi solo da DEV).
+- [ ] Ridurre il costo della registrazione: oggi tutti i campi di ogni uomo sono confrontati a ogni campione (2–6 ms), e la foto della topologia arriva a 59 ms.
+- [ ] Animazioni sull'orologio reale nel visore: caduta e polvere dei crolli, girata dei civili, comparsa del sangue alle velocità diverse da 1×.
+- [ ] Notifiche del gioco (avvisi, «Costruzione completata») che compaiono nel visore.
+- [ ] Segui un'unità con la camera; punti di vista per più di due fazioni.
+
 ## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
 
 - [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).
