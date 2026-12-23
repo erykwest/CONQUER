@@ -1,4 +1,9 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-23 — CI-REDS · I due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
+
+- `qa/tile-worker-browser.mjs` mette in pausa dopo che `start()` ha avviato la battaglia da sola: prima, su un runner lento, la pausa veniva annullata e il test falliva a caso.
+- `qa/vehicle-cards-browser.mjs` legge la vista della carrozza nel suo campo della chiave (rosso su `main` dalla #365). Nessun file di gioco cambiato. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (`feature/light-troops`)
 
 
@@ -20,6 +25,9 @@ Terzo pezzo del PRD #333: l'assedio astratto nel motore di campagna, fino alla v
 
 - `sharedPeasantObstacleSnapshot`, memoria di `peasantSegmentClear` sull'istantanea, ricalcolo delle routine distribuito (`retirePeasantPaths`, `peasantRouteDeferred`, `peasantRouteSpent`); test `qa/civil-routes-regression.cjs`; scheda `engine/pathfinding` aggiornata.
 - ROADMAP e DECISIONS invariate: correzione di prestazioni con risultati identici (salvo il ritardo di qualche fotogramma nel ricalcolo dopo uno svuotamento).
+### 2026-12-23 — MATCH-REPLAY · Registrazione e replay della partita (`feature/match-replay`, PR 377, NON MERGE)
+
+- D-REPLAY-261223: si registra lo stato (campioni ogni 0,25 s di gioco, punti di ripresa ogni 5 s, eventi di animazione), non i comandi. Visore in una scheda propria con camera libera e punti di vista Tutto, Difensore e Attaccante. Archivio nel browser, esportazione in file. Profilo Engine/Simulazione e Persistenza aggiornati.
 ### 2026-12-23 — BOOT-SCRIPTS · Uno script che non arriva ferma il gioco (`fix/early-founding-charter`, NON MERGE)
 
 - Il «villaggio fondato prima di `load` che non cresce» del 22/12 non dipendeva dal momento della fondazione. Era uno script non arrivato, `settlement-economy.js`, rifiutato dal server statico locale sotto carico. Senza l'economia la carta di fondazione non partiva e il pozzo restava in cantiere, senza errori in pagina.

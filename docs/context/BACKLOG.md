@@ -1,4 +1,9 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-23 — CI-REDS · Rossi condivisi di `Main fixes`
+
+- [x] `tile-worker`: la pausa arriva dopo l'avvio automatico della battaglia; il test controlla che l'orologio resti fermo.
+- [x] `vehicle-cards`: la vista letta nel suo campo della chiave (stessa correzione della #360).
+
 ## 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (P3, solo nemici IA)
 
 - [x] Profili, classe di movimento a cavallo, comportamento da schermagliatori, figure, scenario LEGGERI.
@@ -39,6 +44,14 @@ Branch `feature/campaign-siege`, PR #361. Specifica: [docs/campaign.md](../campa
 - [ ] Svuotamenti locali: oggi una porta chiusa invalida tutti i percorsi; scartare solo quelli che passano vicino alla struttura cambiata.
 - [ ] Evacuazione in allarme fuori dal tetto di tempo: `findCivilianRoute` (combattimento) cerca senza budget; su `feature/new-siege-test` ha già scarto rapido, attesa crescente e checkpoint.
 - [ ] 283 dei 468 percorsi di prova casa → luogo pubblico non hanno via stradale (ancora oltre 4,5 U o raccordo fallito): l'abitante resta a casa. Verificare se è voluto.
+## 2026-12-23 — MATCH-REPLAY · Registrazione e replay della partita
+
+- [x] Registratore di stato, archivio IndexedDB, file `.conquer-replay`, visore con camera libera e punti di vista Tutto, Difensore e Attaccante (D-REPLAY-261223).
+- [ ] Decidere se registrare in automatico ogni battaglia o assedio (oggi solo da DEV).
+- [ ] Ridurre il costo della registrazione: oggi tutti i campi di ogni uomo sono confrontati a ogni campione (2–6 ms), e la foto della topologia arriva a 59 ms.
+- [ ] Animazioni sull'orologio reale nel visore: caduta e polvere dei crolli, girata dei civili, comparsa del sangue alle velocità diverse da 1×.
+- [ ] Notifiche del gioco (avvisi, «Costruzione completata») che compaiono nel visore.
+- [ ] Segui un'unità con la camera; punti di vista per più di due fazioni.
 ## 2026-12-23 — BOOT-SCRIPTS · Script che non arriva al caricamento
 
 - [x] Guardia in `index.html`: uno script proprio che non arriva fa comparire un avviso bloccante con ricarica; la partita non parte e non si salva nulla, nemmeno con una mappa nuova.

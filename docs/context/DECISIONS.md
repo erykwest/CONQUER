@@ -1,5 +1,40 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-REPLAY-261223 — Registrazione e replay della partita: si registra lo stato, non i comandi (23/12/2026)
+
+- **RICHIESTA del product owner (23/12/2026):** «possiamo creare un motore di registrazione della partita, ad esempio age of empires ce l'ha», «con la modalità camera libera sarebbe figo», «con la possibilità di vedere solo giocatore A, solo giocatore B, spegnere la nebbia di guerra e vedere liberamente tutto»; poi «ora il motore di registrazione partita».
+- **DECISO (architettura):** si registra lo **stato**, non i comandi.
+  - Il gioco non è deterministico (`Math.random`, timer su `performance.now`, passi di simulazione variabili): rigiocare i comandi non riprodurrebbe la partita.
+  - Scartato il lockstep alla Age of Empires, che richiederebbe una simulazione deterministica.
+- **CONTRATTO** (`src/match-replay.js`, `ConquerReplay`):
+  - **Base:** il salvataggio locale all'inizio (`localSavePayload()`, lo stesso testo di `saveLocal`), più la camera e le impostazioni di sessione che il salvataggio non tiene (luce, meteo, stagione). Il visore rimette il paesaggio della base: il caricamento rigenera quello che giudica incompleto (il campo piatto di uno scenario).
+  - **Campioni:** uno ogni 0,25 s di **tempo di gioco**, con:
+    - le posizioni, in Float32 base64;
+    - i campi cambiati di ogni uomo, tutti i campi ogni 20 campioni (punto di ripresa, 5 s);
+    - il roster;
+    - una foto della topologia quando cambiano mura e torri, e i danni delle strutture;
+    - il fuoco senza scintille, le macchine d'assalto e i trabucchi;
+    - i civili in fuga;
+    - le frecce, le pietre, i lampi di mischia e i segni del sangue nuovi.
+  - **Eventi di animazione** (colpo, ferita, caduta, atterramento, disarcionamento), registrati sull'orologio delle animazioni.
+  - **Archivio** in IndexedDB (`conquer-replays`), compresso in gzip. Esportazione e importazione come file `.conquer-replay` (pannello DEV, gruppo Replay).
+  - **Visore** `index.html?replay=<id>` (nuova scheda):
+    - ha uno **slot di salvataggio proprio** (`conquer.replay.sandbox`) e non salva mai, né in locale né sul cloud;
+    - non simula nulla (ramo replay di `simulationFrame`): scrive l'istante registrato negli oggetti vivi che i renderer già disegnano, con le posizioni interpolate tra due campioni;
+    - gli uomini restano gli stessi oggetti finché si va avanti, così lo stato di animazione legato a ogni oggetto resta valido. Un salto indietro, o molto avanti, li ricostruisce dal punto di ripresa;
+    - `State.clock.speed` vale la velocità di riproduzione: le andature che si animano «solo a gioco in corso» si muovono.
+  - **Camera libera:** quella del gioco, che parte dall'inquadratura della registrazione.
+  - **Punti di vista:**
+    - **Tutto:** nessuna nebbia, tutte le figure.
+    - **Difensore:** la nebbia del gioco.
+    - **Attaccante:** vedono gli ostili; i difensori compaiono solo dove un ostile li vede.
+- **PROVVISORIO:** passo di 0,25 s, punto di ripresa ogni 5 s, registrazione avviata solo dal pannello DEV.
+- **NON DECISO:**
+  - registrazione automatica di ogni battaglia;
+  - condivisione dei replay (oggi solo il file);
+  - un punto di vista per ciascuna di più di due fazioni;
+  - le animazioni che dipendono dall'orologio reale (polvere e caduta dei crolli, girata dei civili) non seguono la velocità di riproduzione.
+- **CODICE:** `feature/match-replay` (PR #377).
 ## D-CAMPAIGN-SIEGE-261222 — Assedio di campagna: blocco, resa, assalto, conquista volontaria (22/12/2026)
 
 - **Già DECISO (march.md, D-MARCH-01, PRD #333; nessuna decisione nuova del product owner):** invasione (INVASO) distinta dall'assedio effettivo (SOTTO ASSEDIO); un assalto vinto non cambia mai il proprietario; la conquista è una scelta esplicita e successiva, **occupare o saccheggiare**; ritirata possibile in ogni fase, con effetti (danni, bottino) che restano; un insediamento assediato si arrende quando **fame/sete/morale superano una soglia** (user story 19 del PRD), con soglie di resa configurabili (le decisioni d'implementazione del PRD le fanno leggere `starvationDays`/`thirstDays`/morale quando l'assedio è giocato nell'insediamento); il criterio d'accettazione di #336 chiede la resa per fame/sete oltre una **soglia configurabile**. Gli altri criteri dell'issue #336 (esito dell'assalto via `risolviBattaglia`, assedio tolto da un soccorso, stato d'assedio che sopravvive a salva/carica, partita completa senza UI) sono requisiti da soddisfare, non scelte di questa proposta.

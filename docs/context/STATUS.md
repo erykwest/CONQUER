@@ -1,4 +1,12 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-23 — CI-REDS: i due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
+
+- **`tile-worker`, instabile (2 fallimenti su 13 run fra il 22 e il 23/12, #360 e #377):** `ConquerCampalBattle.start()` aspetta che la scena si calmi (6 frame calmi, o oltre 4 s) e poi preme da sola «×1». `qa/tile-worker-browser.mjs` metteva in pausa e aspettava 300 ms: su un runner lento il «×1» arrivava dopo, la battaglia avanzava fra una foto e l'altra e il test diceva «the scene is not still». Non era un errore del worker.
+  - **Cosa cambia:** solo il test. Aspetta che `start()` abbia avviato l'orologio, poi mette in pausa, e controlla che l'orologio sia rimasto fermo per tutte le foto.
+  - **Prove in locale (SwiftShader):** ordine vecchio su `main` `d8f85767`: velocità tornata a 1 e da 13.351 a 14.598 pixel diversi fra foto uguali. Ordine nuovo: 0 pixel diversi in 4 confronti a scala 1,6 e in 3 a scala 6. Pose dal worker 54 e 52, come nei run verdi della CI: la copertura non cala.
+- **`browser`, sempre rosso su `main` dalla #365:** `qa/vehicle-cards-browser.mjs` cercava la vista della carrozza in fondo alla chiave, dove ora ci sono animale e telone. Ripresa la correzione `c9e3c53d` della #360, identica, per non creare un conflitto con quella PR.
+- Nessun file di gioco toccato.
+
 ### 2026-12-23 — LIGHT-TROOPS: fanteria leggera (giavellotti) e arcieri a cavallo (`feature/light-troops`)
 
 - **CODICE:** `settlement-combat-rules.js`: profili `javelin` (gittata 5, ricarica 10/3 s, combat 2, armatura 0) e `horseArcher` (gittata 10, ricarica 7/3 s, combat 1, armatura 0), kind `archer`. `formation-core.js`: classe `horseArcher` (velocità della cavalleria, fatica di Coffee Battles horse_archer), fuori dalla logica dei cavalieri (carica, impatto, invischiamento, disarcionamento); `formation-game.js`: classe dal profilo. `formation-ai.js`/`formation-commander.js`: `horseArcher` si comporta come un reggimento di tiro; distanza di sottrazione alla mischia legata alla gittata (giavellotti 2,5 U fronte a fronte) e portata misurata fronte a fronte per armi corte (≤ 6). Figure: `javelinman` (scudo tondo, due giavellotti); arciere a cavallo = arte approvata del messaggero con arco e faretra (`settlement-mounted2d.js` `bow`, solo nella vista di profilo; le altre viste restano il messaggero). Scenario `LEGGERI` nel Layout di prova (IA contro IA, schermagliatori nemici in attitudine aggressiva). Codex: `Fante leggero.md`, `Arciere a cavallo.md`.
@@ -32,6 +40,37 @@
 - **Test:** nuovo `qa/civil-routes-regression.cjs` (istantanea, memoria, ricalcolo distribuito in sandbox; fallisce su main), registrato in `economy-flows-regression.yml` con i file di navigazione e routine fra i percorsi; `construction-commute` con le nuove dipendenze nella sandbox. PASS: civil-routes, refactor-app-population, female/male-routines, urban (36), pier, wolves, keep-entrance, alarm-bell, patrol, patrol-route, gate-roads, construction-workers, construction-commute, fields, idle-farmers, storage-yard, haulage, l1-carter-market, urban-livestock, economy, migration, visitors, fire, combat-engage, access-roads, civil-views, combat-formation-navigation, main-road-finalization, movement-path-performance, road-sign-convoy, wall-road-gate, bridge-road-magnet, dovecote, military-stables, diplomacy, built-portico, coast, commerce-skeleton, gate-breach, gate-fittings, mastio-selection-zoom, shops-l3-advanced.
 - **Prova nell'ASSEDIO** (scenario di `feature/new-siege-test`, due copie identiche del suo albero di lavoro del 23/12, la seconda con questa patch applicata pulita; `qa/siege-assedio-scenario.cjs`, 300 s di gioco a 3×, A/B/A/B): durata reale della corsa 387/439 → 323/335 s; secondi reali per secondo di gioco nell'evacuazione (0–60 s) 2,30/2,32 → 1,49/1,49, in marcia e campo (60–165 s) 0,77/0,76 → 0,57/0,61, nell'assalto (165–300 s) 1,11/1,44 → 1,22/1,12 (nessuna differenza: lì pesa il combattimento). Comportamento uguale: leva 48/50 in entrambe, assalto a ~235 s, ripiegamento a ~293 s, superstiti simili. FPS medi e fotogramma peggiore troppo variabili fra giri per contarli.
 - **Non verificato:** in partita normale il fotogramma peggiore resta ~1 s per altre cause (`buildDynamic`, LOOP-PROFILE #360); la chiusura della porta interna nell'ASSEDIO (le corse da 300 s finiscono all'inizio del ripiegamento).
+### 2026-12-23 — MATCH-REPLAY: registrazione e replay della partita (`feature/match-replay`, PR 377, NON MERGE)
+
+- **Cosa cambia** (D-REPLAY-261223):
+  - **DEV › Replay › ⏺ Registra** registra la partita; **⏹ Ferma e salva** la archivia nel browser (IndexedDB, gzip). Dall'elenco si guarda (▶, in una nuova scheda), si esporta (⬇, file `.conquer-replay`), si importa o si elimina.
+  - **Visore `index.html?replay=<id>`:** riproduzione, pausa, barra del tempo, velocità da 0,25× a 8×, spazio e frecce (±5 s).
+  - **Punti di vista:** Tutto senza nebbia, Difensore, Attaccante. La camera è libera e parte dall'inquadratura della registrazione.
+- **Agganci nel gioco** (nessun effetto quando non si registra né si guarda):
+  - `localSavePayload()` estratta da `saveLocal`; slot `conquer.replay.sandbox` e nessun salvataggio, né locale né cloud, nel visore;
+  - ramo replay in `simulationFrame` e campionamento dopo il tick del combattimento;
+  - `ConquerCombat.replay`: punto di vista, osservatori ostili, posizioni dei civili. Nel visore niente allarmi;
+  - filtro delle figure nel renderer del combattimento, `ConquerGore.setTap`, `ConquerTrebuchets.replace`.
+- **Prove:**
+  - `qa/match-replay-regression.cjs` (7, in CI nel workflow combattimento): collegamenti; registratore (differenze, punti di ripresa, roster, topologia, danni, eventi, frecce, sangue); visore (interpolazione, oggetti stabili, eventi rigiocati, ricostruzione sul salto indietro, punti di vista). Fallisce su main (il modulo non c'è).
+  - Adeguati `night-vision` (dichiara `replayView` nel ritaglio) e `save-safety` (ammette il ritorno del visore prima di `saveBlocked`). Passano le altre 87 regressioni node che leggono i file toccati, più `tests/hardening` e `runtime-integrity`.
+  - **Browser, CAMPAL·IA (490 uomini), 81 s di gioco:** 283 campioni, 5.153 eventi, 11,7 MB di JSON, 1,9 MB compresso.
+    - Il visore disegna in 41 ms contro i 27–57 ms del gioco, con la stessa camera; il riproduttore costa 2 ms per fotogramma.
+    - Spostarsi nella registrazione: 0,5–190 ms.
+    - Fermare la registrazione: 39 ms.
+  - **Browser, ASSEDIO a 3× (copia del worktree `feature/new-siege-test` con questa patch), 6:10 di gioco:**
+    - 920 campioni, 2.086 eventi, 10 foto della topologia (brecce, crollo di una torre); 17,4 MB di JSON, 1,55 MB compresso; compressione 1,7–2 s alla fine.
+    - Registrare costa 2–6 ms per campione (picco 59 ms per la foto di 180 strutture): circa il 5% del thread a 3×.
+    - Riproduzione dal secondo 200 a 2×: 16,5 s di gioco in 8 s reali, 23 FPS, disegno 25 ms, riproduttore 0,5 ms per fotogramma.
+    - L'ultimo istante del replay coincide con la fine della partita: mura, torre d'assedio, torre crollata, difensori e attaccanti.
+    - Vista dell'attaccante: la nebbia copre l'interno del castello e i difensori non visti.
+    - Nessun errore di pagina.
+- **Correzioni trovate provando:**
+  - il caricamento rigenerava il paesaggio di uno scenario (il campo piatto di CAMPAL), che diventava collinare e 6 volte più lento da disegnare: il visore rimette quello della base;
+  - camera iniziale e impostazioni di luce e meteo registrate;
+  - la topologia aggiorna le strutture per id invece di sostituirle: disegno da 56 a 25 ms in una prova.
+- **Test riparato di passaggio:** `qa/vehicle-cards-browser.mjs` falliva già su main (anche su `fix/founding-stall` e `feature/light-troops`): la #365 ha aggiunto animale e telone in fondo alla chiave della carta del mezzo, e il test cercava la vista come ultimo campo. Ora la legge come terzultimo.
+- **Non verificato:** registrazioni lunghe (oltre 10 minuti) e la memoria che occupano; replay di partite con il villaggio in vita normale (civili fuori allarme) per molti giorni; GPU vere (le prove sono headless).
 ### 2026-12-23 — BOOT-SCRIPTS: uno script che non arriva ferma il gioco invece di romperlo in silenzio (`fix/early-founding-charter`, NON MERGE)
 
 - **Causa** del villaggio che «fondato prima di `load`» non cresce mai (segnalazione del 22/12, seme 1292718625, pozzo a 128,128): non era il momento della fondazione. Uno script classico di `index.html` non era arrivato e gli script successivi giravano senza i suoi globali.
