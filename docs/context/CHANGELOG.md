@@ -2023,3 +2023,5 @@ Riallineata UI2 quickfix alla main 6c5ac79; conflitto solo nel diario, mantenute
 ## 2026-11-15 — Integrazione PR #162 dopo UI2 (pre-merge)
 
 Riallineato il branch regionale alla main a0ed0c7, preservando FIELD-LEND #212 e UI2 #199. Merge automatico senza conflitti di codice; regole regionali e limiti gia documentati invariati. Verifica finale affidata alla CI del nuovo HEAD (suite completa, Sea and pier, browser e Asset Lab) prima dello squash. ROADMAP e DECISIONS invariate rispetto alla PR: nessun requisito aggiunto in integrazione.
+
+CINEMATICS: guardia formazione vuota, export --frames-only e workflow manuale FFmpeg con report e artifact a 7 giorni.
