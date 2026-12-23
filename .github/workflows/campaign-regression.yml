@@ -38,5 +38,7 @@ jobs:
         run: node qa/campaign-siege-regression.cjs
       - name: End-to-end campaign game (P2-c, #336)
         run: node qa/campaign-e2e-regression.cjs
+      - name: Test scripted opponent (P2-d, #337)
+        run: node qa/campaign-opponent-regression.cjs
       - name: MARCH skeleton unchanged
         run: node qa/march-regression.cjs
