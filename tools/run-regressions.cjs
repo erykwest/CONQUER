@@ -14,7 +14,7 @@ const SOLO=[
 ];
 // Slowest first, so that no long test starts when the pool is about to finish. Only a hint on
 // the order: a missing or outdated entry costs time, never coverage.
-const HEAVY=['hills-zone','stream-count','biome-recipes','hydrology-network','plains-woods','regional-surroundings',
+const HEAVY=['hills-zone','stream-count','campaign-campal','biome-recipes','hydrology-network','plains-woods','regional-surroundings',
   'swamp-balance','regional-boundary-drainage','stream-hierarchy','valley-hills','sporadic-hills','settlement-freshwater',
   'regional-mountain-placement','landscape-order','island-coast','organic-hills','campaign-opponent','combat-sectors',
   'boundary-river','marsh','woodland-density'].map(name=>'qa/'+name+'-regression.cjs');

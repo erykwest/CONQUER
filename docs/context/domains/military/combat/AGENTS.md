@@ -6,5 +6,6 @@
 
 - Verify current rules for targeting, line of sight, morale, damage and fog before editing; consult relevant decisions including current DEV controls.
 - Keep simulation vs visual representation separate. Coordinate with Formations, Circle, Siege and Engine/Rendering when their interfaces change.
+- The campaign fights regiment battles without a page and copies part of `ConquerCombat.tick`: after changing the combat tick or the rules run `node qa/campaign-campal-regression.cjs`.
 
 **Evidence:** Relevant combat rules/animation/render/alerts/equivalence regressions and battle behavior checks.

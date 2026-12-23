@@ -12,6 +12,7 @@ const CLOCK_SAFE=new Map([
  ['campaign-battle','replaces the clocks to prove that the engine never reads them'],
  ['campaign-siege','replaces the clocks to prove that the engine never reads them'],
  ['campaign-opponent','prints durations, asserts none'],
+ ['campaign-campal','prints durations; stops a job only after 180 s, the whole file takes about 25 s in CI'],
  ['combat-engage','limit of 20 s against a route search that never ends'],
  ['terraforming','limits of 10 s for work that takes less than 0.3 s'],
  ['wolves','uses a fake clock'],

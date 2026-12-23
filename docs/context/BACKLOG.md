@@ -16,7 +16,8 @@
 
 - [x] Feritoie e finestre su ogni piano sopra il pianterreno, L1 comprese; posti degli arcieri allineati.
 - [x] Una feritoia lascia il posto alla porta del camminamento; una sezione costruita copre le feritoie fino alla sua altezza reale.
-- [ ] Piano alto a graticcio delle torri W3: con la griglia dei piani copre due piani (circa 2,6 U) e non solo l'ultimo. `towerTimberFloorZ` usa ancora `livello-1`. Decidere se riportarlo a un piano.
+- [x] Piano alto a graticcio delle torri W3 riportato al solo ultimo piano (FRAMED-TOP-STOREY, scelta del product owner del 23/12).
+- [ ] Torre W3 a graticcio con mura della sua stessa altezza (L2 con mura H2): la porta sul camminamento si apre sul piano in legno e non si vede, coperta dallo sbalzo. Era così anche prima.
 - [ ] Rigenerare la baseline dell'audit del Lab dopo aver rivisto i fogli della CI.
 
 ## 2026-12-23 — CI-SUITE-PARALLEL · `settlement-qa` in parallelo
@@ -36,9 +37,31 @@
 - [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
 - [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
 
+## 2026-12-23 — CAMPAIGN-05 · Battaglia CAMPAL come risolutore (P2-e #338, PRD #333)
+
+Branch `feature/campaign-campal`, PR #370. Specifica: [docs/campaign.md](../campaign.md) («Battaglia CAMPAL (P2-e, #338)»), proposta tecnica `D-CAMPAIGN-CAMPAL-261223`.
+
+- [x] Adattatore `march/campaign-campal.js`: eserciti → scena, battaglia a reggimenti del gioco, stato finale → esito; in Node con seme fissato, senza toccare `src/` né il motore di campagna.
+- [x] Stessa suite di scenari di #335 in `scope: 'universal'` (semi 1, 2, 3 in CI, gli altri tre con `--full`).
+- [x] Superstiti e morale tornano sulla mappa, con l'hook e con rinvio + `applyBattle`; lo sconfitto ha uomini da ritirare.
+- [x] Un esercito ridotto a tanti reggimenti minimi non ci guadagna: in campo gli uomini si dividono in blocchi per ruolo.
+- [x] Ospite senza pagina identico al tick del gioco, controllato uomo per uomo (`qa/campaign-campal-regression.cjs`).
+- [x] Merge di PR #345, #361 e #366 il 23/12; `main` riunita in questa branch e PR #370 portata su `main`.
+- [ ] **APERTO (product owner):** forza della cavalleria e degli arcieri in CAMPAL, terreno, pareggio al calare della notte, vantaggio di chi tiene la regione (vedi `D-CAMPAIGN-CAMPAL-261223`).
+- [ ] **COMBAT:** l'effetto di una carica non dipende da quanti cavalieri caricano: né il panico delle leve (`BREAK.PANIC_*`) né il morale tolto dall'urto (`CHARGE.HIT`, `CAV_SHOCK` in `formation-core.js`). Un cavaliere solo batte 80 leve, 20 uomini d'arme e quasi sempre 30 fanti; 2 o 3 cavalieri possono perdere contro uno solo.
+- [ ] **COMBAT:** 45 arcieri battono 45 fanti 20 volte su 20 in campo aperto; 60 fanti contro 40 arcieri sono alla pari.
+- [ ] A forze pari il vincitore dipende dalla grandezza e da come gli uomini si dividono in blocchi (tre osti per lato: sempre l'attaccante; una: sempre chi difende; 49 fanti battono sempre 48).
+- [ ] Su terreno neutro il lato ovest vince 109 volte su 150 a forze pari: causa da isolare; oggi la compensa la parità del seme, solo in media.
+- [ ] Terreno in CAMPAL (palude, bosco, colline, montagne): oggi campo piano e aperto.
+- [ ] **COMBAT:** l'IA di battaglia insegue il punto dove un reggimento si è rotto, non i suoi uomini; l'adattatore la corregge solo a fine battaglia.
+- [ ] L'avversario (#337) stima le probabilità con il risolutore automatico: per le battaglie in CAMPAL servono probabilità sue, o i due risolutori vanno avvicinati.
+- [ ] Costo sopra i 500 uomini: da 1 a 2,5 s, molto di più con la macchina carica. Per la pagina serve un Worker o la battaglia giocata (#339).
+- [ ] Ferite, cavalli persi e stanchezza non tornano sulla mappa.
+- [ ] #339: far giocare la battaglia nella pagina con i passi di docs/campaign.md («Uso da #339»); salvare e ripristinare la sessione dell'insediamento.
+
 ## 2026-12-23 — CAMPAIGN-04 · Avversario scriptato (P2-d #337, PRD #333)
 
-Branch `feature/campaign-opponent`, PR #366. Specifica: [docs/campaign.md](../campaign.md) («Avversario scriptato (P2-d, #337)»), proposta tecnica `D-CAMPAIGN-OPPONENT-261223`.
+In `main` dal 23/12/2026 (PR #366). Specifica: [docs/campaign.md](../campaign.md) («Avversario scriptato (P2-d, #337)»), proposta tecnica `D-CAMPAIGN-OPPONENT-261223`.
 
 - [x] Funzione pura `opponentTurn(s, factionId)` in `march/campaign-opponent.js`: recluta, difende, attacca il più debole, assedia, conquista; nessun ordine rifiutato, nessuna memoria, `s.rng` mai toccato.
 - [x] Difende un insediamento minacciato (primo criterio di #337): assediato o solo invaso, per entrambe le fazioni, con controllo che senza difesa cade.
@@ -224,7 +247,7 @@ In `main` dal 23/12/2026 (PR #345). Specifica: [docs/campaign.md](../campaign.md
 - [ ] Taratura dei numeri del risolutore (oggi a forze pari l'attaccante perde circa 3 volte su 4 in pianura).
 - [ ] Inseguimento e fuga prima della battaglia; perdita di bagagli e provviste nella ritirata.
 - [ ] Ritirata dentro le mura e guarnigione nelle campali. Con #336 (CAMPAIGN-03, su branch) la guarnigione combatte negli assalti; sortite e guarnigione nelle campali restano aperte.
-- [ ] Profili per ruolo in CAMPAL (leve, fanti e uomini d'arme oggi condividono `infantry`) e mappatura morale ↔ `brain` (#338).
+- [x] Profili per ruolo in CAMPAL e mappatura del morale (#338, su branch: valori di partenza per ruolo, arcieri di leva compresi, e morale sul reggimento; proposta tecnica, vedi CAMPAIGN-05).
 - [ ] Controllo d'autorità fra ospite e motore e verifica del seme degli esiti esterni di `applyBattle` (WORLD-08; oggi un `factionId` è rifiutato e il seme è solo dichiarato).
 - [ ] Difensore «per posizione» su terreno neutro (chi teneva la regione), se servirà: richiede un campo di stato.
 
@@ -241,8 +264,8 @@ Branch `feature/campaign-engine`, **MERGE PR #342 il 21/12/2026**. Specifica: [d
 - [x] `serialize`/`restore` versionati con continuazione identica; regressione e workflow CI `campaign-regression.yml`.
 - [x] #335 risoluzione automatica delle battaglie e applicazione degli esiti (in main, PR #345: vedi CAMPAIGN-02).
 - [x] #336 assedio astratto, resa, assalto e annessione volontaria (in main, PR #361: vedi CAMPAIGN-03).
-- [x] #337 avversario scriptato (PR #366: vedi CAMPAIGN-04).
-- [ ] #338 adattatore CAMPAL.
+- [x] #337 avversario scriptato (in main, PR #366: vedi CAMPAIGN-04).
+- [x] #338 adattatore CAMPAL (PR #370: vedi CAMPAIGN-05).
 - [ ] #339 vista della campagna e ponte con l'insediamento.
 - [ ] #340 aggancio al salvataggio (bloccata da #304).
 - [ ] **APERTO:** produzione delle scorte o rendita degli insediamenti; tempo di arruolamento; consumo delle guarnigioni (proposta per l'assedio in CAMPAIGN-03: solo sotto blocco); carri 1,5× (convogli); più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità.
