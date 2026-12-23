@@ -10,7 +10,8 @@
 - [ ] Attaccanti bloccati sulle macerie di una breccia (impronta su ostacolo): renderle attraversabili come terreno difficile.
 - [x] Ripiegamento sulla cerchia interna (22–23/12): soglia in parità su tutto il settore, porta interna sorvegliata e sbarrata dietro chi ripiega, passaggio a folla e soglia liberata; t9: 31 dei 32 superstiti dentro, porta sbarrata, cerchia interna tenuta a 420 s.
 - [x] Schieramento (PO 22/12): tiratori prima nelle torri (piattaforma → bertesche → feritoie), poi sulle mura; fanti sulle mura, nessuna riserva nel cortile.
-- [ ] Ripiegamento più rapido: ~160 s dall'ordine alla porta sbarrata; valutare l'ordine anticipato (al primo nemico sul cammino di ronda) e un percorso di ripiegamento precalcolato per settore (si lega ai checkpoint).
+- [x] Ripiegamento più rapido (23/12): arrivo appena passata la porta, passo svelto, ultimatum di 3,5 U che chiude e sigilla la porta; dall'ordine alla porta sbarrata 131 → 70 s (t13).
+- [ ] Eventuale ordine di ripiegamento anticipato (al primo nemico sul cammino di ronda) e percorso precalcolato per settore: da valutare solo se 70 s risultano ancora troppi in partita.
 - [ ] Crolli di FPS nell'ASSEDIO (1–3 FPS, fotogrammi fino a 1,5 s) in evacuazione e nella mischia del cortile: profilare con `ASSEDIO_EVERY=15` (FPS e secondi reali per secondo di gioco sono nel flipbook).
 - [ ] Ariete contro una porta aperta: con la porta interna aperta per il ripiegamento l'ariete la batte lo stesso; gli assalitori dovrebbero entrare (o l'ariete aspettare la chiusura).
 - [ ] Macchine d'assedio costruite al campo e spinte fino alle mura (oggi ariete, torri e scale compaiono già al muro).
