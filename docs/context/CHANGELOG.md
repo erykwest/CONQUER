@@ -1,4 +1,11 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-23 — SIEGE-STALL · Blocco all'inizio dell'assalto e inseguimento fuori dal castello (`feature/campal-artillery`, PR #380)
+
+- Gli assalitori di una scala, torre o ariete condividono la strada, cercata a fette nel tempo di gioco: l'inizio dell'assalto dell'ASSEDIO non ferma più la pagina (da 72 s reali a 0,25 s nel tick peggiore). Chi non ha una strada aspetta invece di comparire ai piedi della scala.
+- Chi scende dal muro insegue solo difensori dentro il castello. `combat-sectors` torna tutta verde, con 3 casi nuovi.
+- Memoria dei segmenti liberi separata per soldati e civili (macerie dei crolli), con prova in `rubble-crossing`.
+- BACKLOG: aggiunti i difetti aperti della verifica delle macchine d'assedio (tiratore fantasma sulla porta, fossato, mantelletto). Profilo di dominio `military/siege` aggiornato. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-23 — FIELD-ARTILLERY · Assedio: muri H1, torri armate, prima le macchine d'assedio (`feature/campal-artillery`, NON MERGE)
 
 - Lo scenario ASSEDIO (unito da `feature/new-siege-test`) ha le cortine esterne tutte basse (H1), così le scale arrivano ovunque, e torri esterne medie con mangani e baliste.
