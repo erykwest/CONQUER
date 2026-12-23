@@ -1,8 +1,8 @@
 'use strict';
 // Light troops (23/12/2026, Coffee Battles light_infantry / horse_archer; AI enemies only for now):
-//  · profiles: javelin men throw at 5 U every 10/3 s and fight hand to hand; horse archers shoot at
+//  · profiles: javelin men throw at 7 U every 10/3 s and fight hand to hand; horse archers shoot at
 //    10 U every 7/3 s; both unarmoured, kind 'archer' to shoot;
-//  · the shooter's own profile governs reach: a target at 6 U is out of javelin reach, in bow reach.
+//  · the shooter's own profile governs reach: a target at 8 U is out of javelin reach, in bow reach.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -17,7 +17,7 @@ function rules(seed){
   return ctx.window.ConquerCombatRules;
 }
 const R=rules(3),J=R.PROFILES.javelin,H=R.PROFILES.horseArcher;
-assert.equal(J.range,5);assert.equal(J.armor,0);assert.equal(J.combat,2);
+assert.equal(J.range,7);assert.equal(J.armor,0);assert.equal(J.combat,2);
 assert.equal(H.range,10);assert.equal(H.armor,0);
 assert.equal(R.rangedProfile({owner:{id:'j',kind:'archer',profile:'javelin'}}),J);
 assert.equal(R.rangedProfile({owner:{id:'h',kind:'archer',profile:'horseArcher'}}),H);
@@ -28,8 +28,8 @@ function looses(profile,dist,seconds,DT=.1){
   for(let i=0;i<seconds/DT;i++){target.stats.hp=target.stats.maxHp;target.defeated=false;target.routing=false;Rx.update(DT,[owner],[target],[shooter],()=>true,()=>false)}
   return n;
 }
-assert.equal(looses('javelin',6,20),0,'6 U is beyond a javelin');
-assert.ok(looses('horseArcher',6,20)>0,'6 U is within a horse archer\'s bow');
+assert.equal(looses('javelin',8,20),0,'8 U is beyond a javelin');
+assert.ok(looses('horseArcher',8,20)>0,'8 U is within a horse archer\'s bow');
 const j=looses('javelin',4,600),h=looses('horseArcher',8,600);
 assert.ok(j>160&&j<200,'javelin every ~3.3 s: '+j+' in 600 s');
 assert.ok(h>230&&h<290,'horse archer every ~2.3 s: '+h+' in 600 s');

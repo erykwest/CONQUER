@@ -389,7 +389,7 @@
       if(shooting(cls)){
         const meleeNear=nearest(r,enemies(r),o=>!o.routed&&!shooting(o.unitClass));
         // Keep away from melee, but not so far that the weapon never reaches: ELUSIVE_U for bows and
-        // crossbows, 2.5 U front to front for javelins (range 5: the front ranks still throw).
+        // crossbows, 2.5 U front to front for javelins (range 7: the front ranks still throw).
         const keep=meleeNear?Math.min(CFG.ELUSIVE_U,Math.max(1,range(r)-2.5)):0;
         // Horse archers (user, 23/12/2026: «a circa 80% della gittata per tirare e avere il tempo di
         // ripiegare senza essere caricata»): they stand at HA_STAND of their reach, centre to centre,
@@ -398,7 +398,7 @@
         if(a.stance!=='hold'&&meleeNear&&(horse?centre(meleeNear.reg)<range(r)*CFG.HA_FLEE:meleeNear.d<keep)){fallBack(r,a,meleeNear.reg);return}
         const shoot=nearest(r,enemies(r),o=>!o.routed);
         // in reach: centre to centre (bows, crossbows), or front rank to front rank for short weapons
-        const inRange=x=>!!x&&(Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range(r)-.5||range(r)<=6&&gap(r,x)<=range(r)-1.5);
+        const inRange=x=>!!x&&(Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range(r)-.5||range(r)<=7&&gap(r,x)<=range(r)-1.5);
         const aimAt=found.locked?t:shoot?.reg;
         if(inRange(aimAt)&&(a.fireAtWill||found.locked)){
           if(r.phaseCount&&a.phase==='approach')engine.orderStop(r.id);
