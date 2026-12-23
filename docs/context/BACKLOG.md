@@ -1,4 +1,9 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-23 — CI-REDS · Rossi condivisi di `Main fixes`
+
+- [x] `tile-worker`: la pausa arriva dopo l'avvio automatico della battaglia; il test controlla che l'orologio resti fermo.
+- [x] `vehicle-cards`: la vista letta nel suo campo della chiave (stessa correzione della #360).
+
 ## 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (P3, solo nemici IA)
 
 - [x] Profili, classe di movimento a cavallo, comportamento da schermagliatori, figure, scenario LEGGERI.

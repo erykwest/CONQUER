@@ -1,4 +1,12 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-23 — CI-REDS: i due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
+
+- **`tile-worker`, instabile (2 fallimenti su 13 run fra il 22 e il 23/12, #360 e #377):** `ConquerCampalBattle.start()` aspetta che la scena si calmi (6 frame calmi, o oltre 4 s) e poi preme da sola «×1». `qa/tile-worker-browser.mjs` metteva in pausa e aspettava 300 ms: su un runner lento il «×1» arrivava dopo, la battaglia avanzava fra una foto e l'altra e il test diceva «the scene is not still». Non era un errore del worker.
+  - **Cosa cambia:** solo il test. Aspetta che `start()` abbia avviato l'orologio, poi mette in pausa, e controlla che l'orologio sia rimasto fermo per tutte le foto.
+  - **Prove in locale (SwiftShader):** ordine vecchio su `main` `d8f85767`: velocità tornata a 1 e da 13.351 a 14.598 pixel diversi fra foto uguali. Ordine nuovo: 0 pixel diversi in 4 confronti a scala 1,6 e in 3 a scala 6. Pose dal worker 54 e 52, come nei run verdi della CI: la copertura non cala.
+- **`browser`, sempre rosso su `main` dalla #365:** `qa/vehicle-cards-browser.mjs` cercava la vista della carrozza in fondo alla chiave, dove ora ci sono animale e telone. Ripresa la correzione `c9e3c53d` della #360, identica, per non creare un conflitto con quella PR.
+- Nessun file di gioco toccato.
+
 ### 2026-12-23 — LIGHT-TROOPS: fanteria leggera (giavellotti) e arcieri a cavallo (`feature/light-troops`)
 
 - **CODICE:** `settlement-combat-rules.js`: profili `javelin` (gittata 5, ricarica 10/3 s, combat 2, armatura 0) e `horseArcher` (gittata 10, ricarica 7/3 s, combat 1, armatura 0), kind `archer`. `formation-core.js`: classe `horseArcher` (velocità della cavalleria, fatica di Coffee Battles horse_archer), fuori dalla logica dei cavalieri (carica, impatto, invischiamento, disarcionamento); `formation-game.js`: classe dal profilo. `formation-ai.js`/`formation-commander.js`: `horseArcher` si comporta come un reggimento di tiro; distanza di sottrazione alla mischia legata alla gittata (giavellotti 2,5 U fronte a fronte) e portata misurata fronte a fronte per armi corte (≤ 6). Figure: `javelinman` (scudo tondo, due giavellotti); arciere a cavallo = arte approvata del messaggero con arco e faretra (`settlement-mounted2d.js` `bow`, solo nella vista di profilo; le altre viste restano il messaggero). Scenario `LEGGERI` nel Layout di prova (IA contro IA, schermagliatori nemici in attitudine aggressiva). Codex: `Fante leggero.md`, `Arciere a cavallo.md`.
