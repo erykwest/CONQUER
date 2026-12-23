@@ -13,6 +13,13 @@ Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta
 - `qa/figure-hands-feet-regression.cjs`, rosso su `main` dalla #365, controlla le gambe di cavaliere, messaggero e viaggiatore sul disegno e non sul testo del sorgente. Nessun file di gioco cambiato.
 - In [CI](../CI.md) è scritto perché `settlement-qa` può mancare su una PR impilata. ROADMAP e DECISIONS invariate.
 
+### 2026-12-23 — BOOT-SCRIPTS · Uno script che non arriva ferma il gioco (`fix/early-founding-charter`, NON MERGE)
+
+- Il «villaggio fondato prima di `load` che non cresce» del 22/12 non dipendeva dal momento della fondazione. Era uno script non arrivato, `settlement-economy.js`, rifiutato dal server statico locale sotto carico. Senza l'economia la carta di fondazione non partiva e il pozzo restava in cantiere, senza errori in pagina.
+- `index.html` registra gli script propri che non arrivano e mostra un avviso bloccante con «Ricarica la pagina». Il bootstrap non avvia la partita e ignora la tastiera, `saveBlocked()` impedisce ogni salvataggio e il journal degli avvisi non viene riscritto: la partita salvata resta intatta.
+- Nuova `qa/script-load-guard-regression.cjs` nel workflow Runtime integrity. ROADMAP e DECISIONS invariate.
+
+
 ### 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni (`feature/formation-bonuses`, PR 364)
 
 - D-FORM-TRAITS-261222: cuneo per l'urto, linea per il tiro, blocco per il morale, colonna per la marcia; tirano solo le prime due file; cavalieri più vicini.
