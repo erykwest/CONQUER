@@ -13,7 +13,7 @@ Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta
 - `qa/figure-hands-feet-regression.cjs`, rosso su `main` dalla #365, controlla le gambe di cavaliere, messaggero e viaggiatore sul disegno e non sul testo del sorgente. Nessun file di gioco cambiato.
 - In [CI](../CI.md) è scritto perché `settlement-qa` può mancare su una PR impilata. ROADMAP e DECISIONS invariate.
 
-### 2026-12-23 — MATCH-REPLAY · Registrazione e replay della partita (`feature/match-replay`, NON MERGE)
+### 2026-12-23 — MATCH-REPLAY · Registrazione e replay della partita (`feature/match-replay`, PR 377, NON MERGE)
 
 - D-REPLAY-261223: si registra lo stato (campioni ogni 0,25 s di gioco, punti di ripresa ogni 5 s, eventi di animazione), non i comandi. Visore in una scheda propria con camera libera e punti di vista Tutto, Difensore e Attaccante. Archivio nel browser, esportazione in file. Profilo Engine/Simulazione e Persistenza aggiornati.
 

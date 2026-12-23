@@ -34,7 +34,7 @@
   - condivisione dei replay (oggi solo il file);
   - un punto di vista per ciascuna di più di due fazioni;
   - le animazioni che dipendono dall'orologio reale (polvere e caduta dei crolli, girata dei civili) non seguono la velocità di riproduzione.
-- **CODICE:** `feature/match-replay`.
+- **CODICE:** `feature/match-replay` (PR #377).
 
 ## D-FORM-TRAITS-261222 — Vantaggi delle formazioni, tiro dalle prime due file, cavalieri più vicini (22/12/2026)
 

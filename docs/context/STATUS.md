@@ -12,7 +12,7 @@
 - **Prove:** il test passa; su copie guaste del sorgente fallisce in 6 casi su 6 (gambe tolte a tutti o al solo viaggiatore, colore mancante, stivale tolto, gamba tronca, gamba del colore del contorno) e passa su una riscrittura equivalente della riga.
 - **Perché non è stato fermato:** sulla #365, e poi sulla #358, `settlement-qa` non è partito. Vedi «PR impilate» in [CI](../CI.md).
 
-### 2026-12-23 — MATCH-REPLAY: registrazione e replay della partita (`feature/match-replay`, NON MERGE)
+### 2026-12-23 — MATCH-REPLAY: registrazione e replay della partita (`feature/match-replay`, PR 377, NON MERGE)
 
 - **Cosa cambia** (D-REPLAY-261223):
   - **DEV › Replay › ⏺ Registra** registra la partita; **⏹ Ferma e salva** la archivia nel browser (IndexedDB, gzip). Dall'elenco si guarda (▶, in una nuova scheda), si esporta (⬇, file `.conquer-replay`), si importa o si elimina.
