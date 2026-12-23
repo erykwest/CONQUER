@@ -100,5 +100,5 @@ const mounted=fs.readFileSync(path.join(__dirname,'..','src','settlement-mounted
 assert.match(mounted,/HAND='#e8a58f'/,'mounted riders use the hand colour');
 assert.match(mounted,/hand\(ctx,L\.grip\[0\]-4,L\.grip\[1\]\+2,lw\)/,'knight hand on the lance');
 assert.match(mounted,/hand\(ctx,150,64,o\.lw\)/,'messenger hand on the reins');
-assert.match(mounted,/function legs\(ctx,o\)\{\s*const c=o\.kind==='knight'\?MAIL:CLOTH;\s*limb\(/,'riders keep their legs');
+assert.match(mounted,/function legs\(ctx,o\)\{\s*const c=o\.kind==='knight'\?MAIL:(?:o\.kind==='traveller'\?o\.palette\.hose:)?CLOTH;\s*limb\(/,'riders keep their legs');
 console.log('PASS mounted riders: pink hands, legs kept');
