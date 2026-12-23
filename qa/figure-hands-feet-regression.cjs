@@ -100,5 +100,26 @@ const mounted=fs.readFileSync(path.join(__dirname,'..','src','settlement-mounted
 assert.match(mounted,/HAND='#e8a58f'/,'mounted riders use the hand colour');
 assert.match(mounted,/hand\(ctx,L\.grip\[0\]-4,L\.grip\[1\]\+2,lw\)/,'knight hand on the lance');
 assert.match(mounted,/hand\(ctx,150,64,o\.lw\)/,'messenger hand on the reins');
-assert.match(mounted,/function legs\(ctx,o\)\{\s*const c=o\.kind==='knight'\?MAIL:CLOTH;\s*limb\(/,'riders keep their legs');
+// The legs are checked on the drawing, not on the source text: every rider against the same horse riderless.
+// Points are recorded in the horse's art space (y down): the seat is at about 88, the boot sole at 158.
+sandbox.Path2D=class{moveTo(){}lineTo(){}rect(){}closePath(){}};
+for(const f of ['settlement-animals.js','settlement-mounted2d.js'])
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src',f),'utf8'),context,{filename:f});
+function riderLegs(opts){
+  const strokes=[],shapes=[];let pts=[];
+  const pen={beginPath(){pts=[]},moveTo(x,y){pts.push([x,y])},lineTo(x,y){pts.push([x,y])},
+    stroke(){strokes.push({color:pen.strokeStyle,width:pen.lineWidth,pts})},fill(){shapes.push({color:pen.fillStyle,pts})}};
+  window.ConquerMounted2D.draw(new Proxy(pen,{get:(t,k)=>k in t?t[k]:()=>{},set:(t,k,v)=>{t[k]=v;return true}}),0,0,60,
+    {livery:{main:'#b53636',alt:'#355fb8'},mode:'idle',facing:1,...opts});
+  return{limbs:strokes.filter(s=>s.width>=10&&s.pts.length>2&&s.pts[0][1]<100&&s.pts.at(-1)[1]>145),
+    boots:shapes.filter(s=>s.pts.length>2&&s.pts.every(([,y])=>y>145&&y<165))};
+}
+for(const kind of ['knight','messenger','traveller']){
+  const {limbs,boots}=riderLegs({kind}),bare=riderLegs({kind,riderless:true});
+  assert.deepEqual([bare.limbs.length,bare.boots.length],[0,0],kind+': the horse alone has no rider legs');
+  assert.equal(limbs.length,2,kind+' keeps the near leg, outline and colour');
+  assert.ok(limbs[1].width<limbs[0].width&&limbs[1].color!==limbs[0].color,kind+' leg shows inside its outline');
+  assert.match(String(limbs[1].color),/^#[0-9a-f]{6}$/i,kind+' leg has a colour');
+  assert.equal(boots.length,1,kind+' keeps the boot');
+}
 console.log('PASS mounted riders: pink hands, legs kept');

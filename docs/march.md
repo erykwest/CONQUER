@@ -65,13 +65,14 @@ Questi sono **rapporti di velocità strategica**: non stabiliscono né una dista
 
 ## Evoluzione P2: motore di campagna (15/12/2026)
 
-Lo skeleton descritto sopra resta il **prototipo V0, invariato** (`march/engine.js`, `march/ui.js`, `qa/march-regression.cjs`). Il contratto proposto prende forma nel nuovo **motore di campagna** `march/campaign-engine.js` (P2-a, issue #334, PRD #333), su branch `feature/campaign-engine`, non in main:
+Lo skeleton descritto sopra resta il **prototipo V0, invariato** (`march/engine.js`, `march/ui.js`, `qa/march-regression.cjs`). Il contratto proposto prende forma nel nuovo **motore di campagna** `march/campaign-engine.js` (P2-a, issue #334, PRD #333), in main con PR #342 (21/12/2026):
 
 - la *Company* diventa l'**esercito** (fazione, regione, reggimenti, provviste, morale, ordine); i feudi `player|enemy` diventano **insediamenti** con `factionId`, guarnigione e scorte;
 - marcia fra regioni a punti interi con i rapporti di velocità di questa pagina: applicati fanteria 1× e cavalleria 2× (l'esercito va al passo del più lento); carri 1,5× definiti ma non usati (nessun convoglio), messaggeri non simulati;
 - un allarme `region-invaded` per **invasione distinta**, emesso subito (messaggero non ancora simulato);
 - conquista sempre **volontaria**: il proprietario cambia solo con il seam `transferSettlement`, che chiamerà l'annessione di #336;
 - `movement-arrived` già emesso; `raid-resolved`, `siege-started`, `assault-resolved`, `operation-withdrawn` e `fief-annexed` restano nomi riservati a #336.
+- Battaglie (P2-b, #335, branch `feature/campaign-battles` impilata su #334, non in main): `battle-resolved` e `army-retreated` ora sono emessi (risoluzione automatica nella fase dopo il movimento, sconfitto in ritirata o distrutto); una battaglia vinta non cambia mai proprietario: la conquista resta volontaria.
 
 Specifica completa, API, scenario e limiti: [campaign.md](campaign.md).
 

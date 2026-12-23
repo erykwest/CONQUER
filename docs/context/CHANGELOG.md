@@ -6,8 +6,22 @@
 - La chiave contiene anche la fondazione e le case L1 che possono pescare: una casa alzata di livello, distrutta o abbandonata sul posto smette di pescare (prima restava pescatore con barca e pescato).
 - Lupi e orsi controllano le collisioni con l'istantanea degli ostacoli, come il combattimento: in pace nel villaggio TEST il loro tick passa da ~1 s a ~80 ms ogni 13 s, stesse risposte.
 - `qa/vehicle-cards-browser.mjs` legge la vista della carrozza nel suo campo della chiave: dopo la PR #365 il test falliva su `main`.
+- Merge di `main` `41024e2d`: porta la correzione di `qa/figure-hands-feet-regression.cjs` (#373), che faceva cadere `settlement-qa` su questa PR.
 - ROADMAP e DECISIONS invariate.
 
+### 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (`feature/light-troops`)
+
+
+Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balestra era 13), giavellotto 7 (era 5), pietre dagli spalti 1.
+
+Proiettili in volo: asta corta e scura con punta chiara, di lunghezza fissa per arma (freccia, quadrello, giavellotto), al posto della striscia chiara.
+Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta gittata, combattono anche in mischia) e arcieri a cavallo (veloci, tirano e non si fanno prendere). Per ora solo nemici IA; scenario LEGGERI nel Layout di prova. ROADMAP e DECISIONS invariati.
+
+
+### 2026-12-23 — QA-RIDER-LEGS · Test delle gambe dei cavalieri (`fix/rider-legs-test`, NON MERGE)
+
+- `qa/figure-hands-feet-regression.cjs`, rosso su `main` dalla #365, controlla le gambe di cavaliere, messaggero e viaggiatore sul disegno e non sul testo del sorgente. Nessun file di gioco cambiato.
+- In [CI](../CI.md) è scritto perché `settlement-qa` può mancare su una PR impilata. ROADMAP e DECISIONS invariate.
 
 ### 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni (`feature/formation-bonuses`, PR 364)
 
@@ -118,8 +132,11 @@ Gli stendardi volano dal lato sottovento del vento della mappa, come le bandiere
 - **Pilota GPU della visibilità in WebGL2:** non è caricato dal gioco; la decisione su WebGPU («non ora», confermata il 16/12; si procede sui worker) è in D-GPU-COMPUTE-261215.
 - **Strumenti di misura:** in `qa/perf/`, fuori dalla CI.
 - **Documenti:** ROADMAP invariata; DECISIONS con due voci nuove (D-FOG-261215 e D-GPU-COMPUTE-261215, entrambe decise).
+### 2026-12-16 — CAMPAIGN-02 · Battaglie di campagna P2-b (`feature/campaign-battles`, #335, NON MERGE, impilata su PR #342)
 
-### 2026-12-15 — CAMPAIGN-01 · Motore di campagna P2-a (`feature/campaign-engine`, #334, NON MERGE)
+Secondo pezzo del PRD #333: quando due fazioni ostili si trovano nella stessa regione, la battaglia si combatte lo stesso giorno del contatto, in una nuova fase dopo il movimento. `march/campaign-engine.js` riceve l'interfaccia `resolveBattle(input) → {winner, lossesByRegiment, finalMorale, retreat}` con il contratto unico `validateBattleInput`/`validateBattleOutcome`, un risolutore automatico deterministico a interi (`CONFIG.battle`: forza per ruolo, terreno, morale, bonus del difensore, fortuna dal seme), l'applicazione di perdite e morale, la ritirata nella regione amica adiacente più economica (`retreatDestination`) o la distruzione, l'hook a tre stati `advance(s, days, hooks)` con rollback e `applyBattle` / comando `battle-outcome` per gli esiti calcolati fuori (CAMPAL #338, vista #339). Nuovi eventi `battle-resolved` e `army-retreated`, cause `battle` e `no-retreat` per `army-destroyed`, codici `invalid-hooks`, `no-battle`, `stale-battle`, `invalid-outcome`. Stato v1 invariato (nessuna migrazione). Regole di #334 cambiate: in una regione senza insediamento l'etichetta di difensore va alla fazione con indice minore, ma la battaglia è neutra (`neutral: true`, nessun bonus del difensore, esito per fazione indipendente dalle etichette); il vitto serve gli eserciti in ordine di id, così fame e granai condivisi non rendono le battaglie dipendenti dall'ordine dell'array. Dopo la revisione: terreno neutro senza vantaggio per la fazione elencata per prima (prima vinceva 153 battaglie su 200 a forze pari), cavalieri deboli anche per uomo in bosco, palude e montagna (`terrainPct` 35/30/35), `applyBattle` con confronto canonico delle forze e rifiuto `not-owner` per ogni `factionId`, seme degli esiti esterni documentato come dichiarato dal chiamante, `garrison-assault` reso decisivo (due osti e cavalieri) con un meta-test del rapporto 1,6 per le aspettative universali, nuovo scenario `mirror-open-ground`. Nuovi `qa/campaign-battle-suite.cjs` (suite condivisa) e `qa/campaign-battle-regression.cjs`; workflow `campaign-regression.yml` con filtro `qa/campaign-*.cjs` e un nuovo step. Test di #334 adattati in `qa/campaign-regression.cjs` (rinvio delle battaglie con `NO_BATTLE`): blocco del contatto di T7, due eserciti della stessa fazione, i quattro duelli, `eventLimit` di T8, checkpoint «contact» di T9; lo stato corrotto «tipo di evento riservato» usa `siege-started`. Aggiornati `docs/campaign.md`, `docs/march.md`, `docs/CI.md`, DECISIONS (`D-CAMPAIGN-BATTLE-261216`, proposta tecnica), STATUS e BACKLOG (CAMPAIGN-02). ROADMAP invariata.
+
+### 2026-12-15 — CAMPAIGN-01 · Motore di campagna P2-a (`feature/campaign-engine`, #334, MERGE PR #342 il 21/12)
 
 Primo pezzo del PRD #333 (P2 WORLD): il motore di campagna puro e deterministico `march/campaign-engine.js`, evoluzione di MARCH con lo skeleton V0 invariato, con lo scenario dati «La Valle del Guado» in `march/campaign-scenarios.js`. Arruolamento da scorte e popolazione, marcia a punti con i rapporti D-WORLD-SPEED, vitto, fame e logoramento con RNG nello stato, allarme per invasione distinta, arresto al contatto (scontri in #335), vittoria quando una fazione resta senza insediamenti, `serialize`/`restore` versionati. Dopo la revisione: movimento in due passi indipendente dall'ordine degli eserciti (niente scontri fantasma), limiti di grandezza per override, uomini e scorte, test rafforzati con verifica a mutazioni. Nuova regressione `qa/campaign-regression.cjs` e workflow `campaign-regression.yml`; specifica in `docs/campaign.md`. ROADMAP e DECISIONS aggiornate (D-CAMPAIGN-261215).
 
