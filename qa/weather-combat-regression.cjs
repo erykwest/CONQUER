@@ -38,3 +38,7 @@ assert.match(read('settlement-vehicles.js'),/weatherGroundFactor/);
 assert.match(read('settlement-convoys.js'),/weatherGroundFactor/);
 assert.match(read('combat-formation/formation-core.js'),/weatherGroundFactor/);
 console.log('weather-mud: ok');
+// The player reads the cause: convoys on the road and the regiment panel.
+assert.match(read('settlement-convoys.js'),/rallentato '\+\(j\.slowedBy==='neve'\?'dalla neve':'dal fango'\)/);
+assert.match(read('combat-formation/formation-panel.js'),/Marcia rallentata/);
+console.log('weather-mud-ui: ok');

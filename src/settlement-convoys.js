@@ -84,10 +84,20 @@
     // On land, mud or snow on the day of departure slows the whole trip (settlement-weather.js).
     const ground=!sea&&typeof weatherGroundFactor==='function'?weatherGroundFactor(!['porter','mule'].includes(j.transport?.mode)):1;
     const speed=(sea?SEA_UNITS_PER_DAY:UNITS_PER_DAY)*ground;
-    const outward=Math.max(1,Math.ceil((Math.max(0,+j.routeDistance||0)+PROVINCE_DISTANCE)/speed));
+    const legDays=v=>Math.max(1,Math.ceil((Math.max(0,+j.routeDistance||0)+PROVINCE_DISTANCE)/v));
+    const outward=legDays(speed);
+    // What the player reads: the cause (fango/neve) and the days it adds to each leg.
+    const slowedBy=ground<1&&typeof weatherGroundLabel==='function'?weatherGroundLabel()||null:null;
+    const weatherDays=slowedBy?outward-legDays(speed/ground):0;
     // Escort plus two drivers (or the crew), there and back.
     const food=Math.ceil(((j.escorts?.requested||0)+2)*outward*2*PROVISIONS_PER_PERSON_DAY);
-    return{outward,food,arrival:(+j.departDay||0)+outward,returnDay:(+j.departDay||0)+2*outward};
+    return{outward,food,slowedBy,weatherDays,arrival:(+j.departDay||0)+outward,returnDay:(+j.departDay||0)+2*outward};
+  }
+  // "rallentato dal fango (+2 giorni per tratta)" on a convoy on the road that left in mud or snow.
+  function slowNote(j){
+    if(!['outbound','returning'].includes(j.status)||!j.slowedBy)return'';
+    const d=+j.weatherDays||0;
+    return' · rallentato '+(j.slowedBy==='neve'?'dalla neve':'dal fango')+(d>0?' (+'+d+(d===1?' giorno':' giorni')+' per tratta)':'');
   }
   function guardSlots(){
     // Siege capacity is a maximum *barracks capacity*, NOT an actual roster.
@@ -204,6 +214,7 @@
     }
     e.castle.food=money(Math.max(0,Number(e.castle.food)-metrics.food));
     j.status='outbound';j.actualDepartDay=at;j.arrivalDay=at+metrics.outward;j.returnDay=at+2*metrics.outward;
+    j.slowedBy=metrics.slowedBy;j.weatherDays=metrics.weatherDays;
     j.provisionsSpent=metrics.food;j.blockedBy=null;
     window.ConquerEconomy?.syncBuilderResources?.();
     State.dirty=true;return true;
@@ -324,7 +335,7 @@
         '<button type="button" data-convoy-guards="'+ref+'">Aggiorna scorta</button>':'';
       return'<div class="legend">'+label+' · '+htmlEscape(goodsText)+
         ' · forziere '+j.chest.gold+' oro · guardie richieste '+j.escorts.requested+
-        ' · '+({draft:'bozza',planned:'in partenza',blocked:'bloccato: manca '+htmlEscape(j.blockedBy||''),ready:j.scheduled?'accantonato, in partenza':'risorse accantonate',outbound:'in viaggio',returning:'di ritorno'}[j.status]||j.status)+'</div>'+
+        ' · '+({draft:'bozza',planned:'in partenza',blocked:'bloccato: manca '+htmlEscape(j.blockedBy||''),ready:j.scheduled?'accantonato, in partenza':'risorse accantonate',outbound:'in viaggio',returning:'di ritorno'}[j.status]||j.status)+slowNote(j)+'</div>'+
         guardEdit+(j.status==='draft'?'<button type="button" data-convoy-reserve="'+ref+
         '">Accantona oro e merci</button>':'')+
         (['draft','ready'].includes(j.status)&&!j.scheduled?'<button type="button" data-convoy-schedule="'+ref+'">Programma partenza</button>':'')+
