@@ -80,7 +80,10 @@
       goldPerDay:sum('goldPerDay')};
   }
   function travel(j){
-    const speed=shipVehicle(j.transport?.mode)?SEA_UNITS_PER_DAY:UNITS_PER_DAY;
+    const sea=shipVehicle(j.transport?.mode);
+    // On land, mud or snow on the day of departure slows the whole trip (settlement-weather.js).
+    const ground=!sea&&typeof weatherGroundFactor==='function'?weatherGroundFactor(!['porter','mule'].includes(j.transport?.mode)):1;
+    const speed=(sea?SEA_UNITS_PER_DAY:UNITS_PER_DAY)*ground;
     const outward=Math.max(1,Math.ceil((Math.max(0,+j.routeDistance||0)+PROVINCE_DISTANCE)/speed));
     // Escort plus two drivers (or the crew), there and back.
     const food=Math.ceil(((j.escorts?.requested||0)+2)*outward*2*PROVISIONS_PER_PERSON_DAY);

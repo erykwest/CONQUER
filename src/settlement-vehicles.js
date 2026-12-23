@@ -25,6 +25,8 @@
     coveredWagon:{chassis:'wagon',team:2,animal:'ox',covered:true,speed:6.4,gap:2.2,views:null},
     coach:{chassis:'carriage',team:2,speed:7.4,gap:2.3,views:'coach'}
   });
+  // Mud and snow (settlement-weather.js): wheels bog down more in snow than porters and mules.
+  const groundPace=k=>typeof weatherGroundFactor==='function'?weatherGroundFactor(k.chassis!=='porter'&&k.chassis!=='pack'):1;
   // Means of the scale that have no drawing of their own are shown with the nearest approved
   // vehicle (only the picture: the economy uses the real mean). Every land mean of D-CARGO-261221
   // is drawn now (21/12/2026); an unknown kind still falls back on the wagon.
@@ -140,7 +142,7 @@
     const path=pathOf(points),k=kindOf(rec.vehicle),s=Math.min(path.total,rec.distance||0);
     const bend=Math.max(.45,1-bendAhead(path,s)/1.7);
     const brake=Math.sqrt(Math.max(0,2*ACCEL*(path.total-s)));
-    const target=Math.min(k.speed*bend,brake+.35);
+    const target=Math.min(k.speed*bend*groundPace(k),brake+.35);
     const v=rec.speed||0,next=target>v?Math.min(target,v+ACCEL*dt):Math.max(target,v-ACCEL*1.6*dt);
     rec.speed=next;rec.distance=Math.min(path.total,s+next*dt);
     return rec.distance>=path.total-1e-6;

@@ -339,7 +339,9 @@
     if(this.routed)return this.run;
     const k=fatigueSpeed(this)*this.pace();
     if((this.charging||this.breaking)&&!this.retreating&&!this.walkCharge)return Math.max(this.run*fatigueSpeed(this),this.chargeSpeed*(fatigueLevel(this)===1?FATIGUE.TIRED_CHARGE:1));
-    return this.run*k;
+    // Mud or snow slow the march, not the charge (settlement-weather.js; cavalry as heavy in snow).
+    const ground=typeof weatherGroundFactor==='function'?weatherGroundFactor(this.unitClass==='cavalry'):1;
+    return this.run*k*ground;
   };
   // a formation's trait (FORM), 1 without one; the wedge is a cavalry formation
   RP.trait=function(k){return this.type==='wedge'&&this.unitClass!=='cavalry'?1:FORM[this.type]?.[k]??1};
