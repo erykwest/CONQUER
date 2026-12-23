@@ -6,6 +6,7 @@
 
 - Keep placement/geometry, cost and timed construction synchronized; preserve stable entity IDs, resource deductions and save contracts.
 - Placement and construction own the act of building; Military owns structural battle consequences and Engine owns shared geometry/rendering.
+- Stone tower storeys: count them with `towerStoreyCount` (level + 1), never with `structureLevel`. `towerWindowRows` and `towerSlitFace` (`src/settlement-architecture.js`) are the single source for drawn slits, windows and archer posts (`archerSlots`); a slit yields to a wall-walk door and to whatever covers it by real height.
 - Register newly authored visual models through Development/Asset Lab.
 
 **Evidence:** Relevant builder placement/menu, construction materials/completion, terrain, gate and save regressions; Asset Lab only for actual visual changes.

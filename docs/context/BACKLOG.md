@@ -1,4 +1,23 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri
+
+- [x] Feritoie e finestre su ogni piano sopra il pianterreno, L1 comprese; posti degli arcieri allineati.
+- [x] Una feritoia lascia il posto alla porta del camminamento; una sezione costruita copre le feritoie fino alla sua altezza reale.
+- [ ] Piano alto a graticcio delle torri W3: con la griglia dei piani copre due piani (circa 2,6 U) e non solo l'ultimo. `towerTimberFloorZ` usa ancora `livello-1`. Decidere se riportarlo a un piano.
+- [ ] Rigenerare la baseline dell'audit del Lab dopo aver rivisto i fogli della CI.
+
+## 2026-12-23 — CI-REDS · Rossi condivisi di `Main fixes`
+
+- [x] `tile-worker`: la pausa arriva dopo l'avvio automatico della battaglia; il test controlla che l'orologio resti fermo.
+- [x] `vehicle-cards`: la vista letta nel suo campo della chiave (stessa correzione della #360).
+
+## 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (P3, solo nemici IA)
+
+- [x] Profili, classe di movimento a cavallo, comportamento da schermagliatori, figure, scenario LEGGERI.
+- [ ] Arco dell'arciere a cavallo anche nelle 6 viste non di profilo (pipeline Blender dall'arte approvata).
+- [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
+- [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
+
 ## 2026-12-23 — CAMPAIGN-04 · Avversario scriptato (P2-d #337, PRD #333)
 
 Branch `feature/campaign-opponent`, PR #366. Specifica: [docs/campaign.md](../campaign.md) («Avversario scriptato (P2-d, #337)»), proposta tecnica `D-CAMPAIGN-OPPONENT-261223`.
@@ -13,18 +32,6 @@ Branch `feature/campaign-opponent`, PR #366. Specifica: [docs/campaign.md](../ca
 - [ ] **APERTO (product owner):** l'avversario deve vedere tutto, o rispettare una nebbia di guerra?
 - [ ] Provare l'avversario contro una persona, con la vista di #339 e il protocollo giornaliero di docs/campaign.md.
 - [ ] Rimisurare vittorie e durata dopo ogni modifica ai numeri di battaglia, assedio o costi, e su una seconda mappa.
-
-## 2026-12-23 — CI-REDS · Rossi condivisi di `Main fixes`
-
-- [x] `tile-worker`: la pausa arriva dopo l'avvio automatico della battaglia; il test controlla che l'orologio resti fermo.
-- [x] `vehicle-cards`: la vista letta nel suo campo della chiave (stessa correzione della #360).
-
-## 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (P3, solo nemici IA)
-
-- [x] Profili, classe di movimento a cavallo, comportamento da schermagliatori, figure, scenario LEGGERI.
-- [ ] Arco dell'arciere a cavallo anche nelle 6 viste non di profilo (pipeline Blender dall'arte approvata).
-- [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
-- [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
 
 ## 2026-12-22 — CAMPAIGN-03 · Assedio di campagna (P2-c #336, PRD #333)
 
@@ -51,6 +58,14 @@ In `main` dal 23/12/2026 (PR #361). Specifica: [docs/campaign.md](../campaign.md
 - [x] `qa/figure-hands-feet-regression.cjs` controlla le gambe sul disegno e non sul testo del sorgente.
 - [ ] Decidere se far partire `settlement-qa` anche quando una PR impilata passa alla base `main` (evento `edited`). Oggi non parte da solo: vedi [CI](../CI.md).
 
+## 2026-12-23 — CIVIL-ROUTES · Percorsi dei civili (PR #369)
+
+- [x] Istantanea degli ostacoli condivisa da ricerche a griglia e percorsi stradali dei civili.
+- [x] Memoria dei controlli dei tratti stradali sull'istantanea (equivalenza: 468 percorsi e 20.000 tratti, 0 differenze).
+- [x] Ricalcolo delle routine distribuito dopo uno svuotamento duro (tetto 6 ms ogni 33 ms, vecchi percorsi come riserva).
+- [ ] Svuotamenti locali: oggi una porta chiusa invalida tutti i percorsi; scartare solo quelli che passano vicino alla struttura cambiata.
+- [ ] Evacuazione in allarme fuori dal tetto di tempo: `findCivilianRoute` (combattimento) cerca senza budget; su `feature/new-siege-test` ha già scarto rapido, attesa crescente e checkpoint.
+- [ ] 283 dei 468 percorsi di prova casa → luogo pubblico non hanno via stradale (ancora oltre 4,5 U o raccordo fallito): l'abitante resta a casa. Verificare se è voluto.
 ## 2026-12-23 — MATCH-REPLAY · Registrazione e replay della partita
 
 - [x] Registratore di stato, archivio IndexedDB, file `.conquer-replay`, visore con camera libera e punti di vista Tutto, Difensore e Attaccante (D-REPLAY-261223).
@@ -66,6 +81,16 @@ In `main` dal 23/12/2026 (PR #361). Specifica: [docs/campaign.md](../campaign.md
 - [ ] Stessa guardia per `camp/index.html`, che usa lo stesso bootstrap.
 - [ ] Server locale che regga più browser in parallelo per `preview-local.sh`/`.bat` e per le prove headless: la coda di `http.server` è 5 e gli script cadono.
 
+
+## 2026-12-22 — FOUNDING-STALL · Villaggio fondato che non cresce
+**FATTO sul branch `fix/founding-stall` (NON MERGE).**
+- [x] Altopiano o conca chiusa: confini irraggiungibili riconosciuti subito, due strade maestre al pozzo, avviso «Villaggio isolato dai confini».
+- [x] Pianificazione delle strade di confine che rifaceva da capo un percorso già trovato a ogni cambio della mappa.
+- [x] Barra di stato a fine pianificazione: N/M strade collegate e isolamento.
+- [ ] Costo della ricerca A* delle strade principali: 7–19 s di CPU per strada in pianura, ~0,6 ms per nodo (euristica octile, memoria del terreno per nodo).
+- [ ] Strade di completamento (`settlement-app-simulation.js`, `completionRoadJob`): stesso annullamento a ogni cambio di navigazione.
+- [ ] Carta di fondazione non applicata e pozzo sempre in cantiere (segnalato il 22/12 da una prova headless come «fondazione prima di `load`»). La causa, trovata il 23/12, è uno script della pagina che non arriva dal server di prova; non è il momento della fondazione. Il blocco con avviso di ricarica è nella PR #371 (`fix/early-founding-charter`, BOOT-SCRIPTS-261223), non in questo branch.
+- [ ] Design: un altopiano isolato resta senza strade verso i confini. Decidere se le rampe o le scalinate debbano portare anche le strade principali.
 
 ## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
 
