@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+
+### 2026-12-23 — MERGE-MAIN-HEX · `3dworldvoronoi` allineato a main
+
+- Codice di main adattato alle mappe esagonali: prova di raggiungibilità dei bordi (`hex:<id>`), acqua dolce garantita dentro la cella, cespugli di costa, nebbia di guerra ritagliata sul bordo a 50U e disegnata dalla sua griglia (pan su mappa 4× da ~12 a ~27 fps). Nuovo test `qa/hex-founding-border-regression.cjs`. Roadmap e decisioni invariate.
 ### 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`, PR #360)
 
 - Misurato il costo di ogni sistema chiamato da `simulationFrame` nel villaggio TEST e in CAMPAL: i moduli chiamati a vuoto non costano nulla; il tempo sta in `buildDynamic`, `drawPeasants`, `Wolves.tick`, `fisherIds` e, in battaglia, nella simulazione che avanza a ogni rAF anche per frame mai disegnati.
