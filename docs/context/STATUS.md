@@ -8,6 +8,13 @@
 - **Revisione (22/12/2026, stesso working tree non committato):** 8 rilievi verificati e corretti. Il percorso esterno accettava un assalto ordinato e applicato lo stesso giorno, ripetibile più volte (5 assalti esterni nel giorno 3 riprodotti): ora `applyBattle` applica solo l'offerta rinviata registrata nel nuovo campo v2 `siege.assaultSeed` (`no-battle` senza, `stale-battle` con un altro seme), e il seme degli assalti esterni è verificato. Nuovi test per la guardia del percorso esterno, due rami di `validate` (assediante in un'altra regione, assedio del proprietario), il saccheggio di un esercito oltre la capacità, gli arrotondamenti di razione e bottino; i 6 mutanti dei revisori e 7 nuovi sul campo `assaultSeed` sono uccisi. Documentati la resa per morale rinviata e i limiti senza etichetta «v1»; tolto lo stato di branch da `docs/context/domains/world/campaign/AGENTS.md`. Le 4 regressioni di campagna, `march-regression`, `context-guard-regression`, `ci-p1-regression` PASS, `git diff --check` pulito.
 - **Non verificato:** nessuna UI né prova nel browser (vista #339); avversario scriptato non scritto (#337); adattatore CAMPAL non scritto (#338, per gli assalti restituirà `undefined`); bilanciamento di mura, soglia e consumo civile non tarato; nessun salvataggio integrato (#340).
 
+### 2026-12-23 — QA-RIDER-LEGS: di nuovo verde il test delle gambe dei cavalieri (`fix/rider-legs-test`, NON MERGE)
+
+- **Problema:** su `main` falliva `qa/figure-hands-feet-regression.cjs`, e con lui `settlement-qa` su ogni PR di codice verso `main`. Il test cercava una riga esatta di `src/settlement-mounted2d.js`, che CARGO-ART (#365) ha cambiato per aggiungere il viaggiatore a cavallo. Il disegno è giusto: le gambe ci sono.
+- **Cosa cambia:** solo il test. Ora disegna cavaliere, messaggero e viaggiatore e li confronta con lo stesso cavallo senza cavaliere: una gamba colorata dalla sella allo stivale e uno stivale. Nessun file di gioco toccato.
+- **Prove:** il test passa; su copie guaste del sorgente fallisce in 6 casi su 6 (gambe tolte a tutti o al solo viaggiatore, colore mancante, stivale tolto, gamba tronca, gamba del colore del contorno) e passa su una riscrittura equivalente della riga.
+- **Perché non è stato fermato:** sulla #365, e poi sulla #358, `settlement-qa` non è partito. Vedi «PR impilate» in [CI](../CI.md).
+
 ### 2026-12-22 — FORM-TRAITS: vantaggi delle formazioni e tiro dalle prime due file (`feature/formation-bonuses`, PR 364)
 
 - **Cosa cambia** (D-FORM-TRAITS-261222): blocco, linea, colonna e cuneo hanno un effetto proprio; tirano solo le prime due file; cavalieri più vicini; l'IA sceglie la formazione per i suoi eserciti; descrizioni nel pannello; armigeri aggiunti allo scenario CARICHE.
