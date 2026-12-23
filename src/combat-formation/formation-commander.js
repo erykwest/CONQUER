@@ -87,7 +87,7 @@
       const along=r=>(cx(r)-c.x)*axis.x+(cy(r)-c.y)*axis.y,lat=r=>(cx(r)-c.x)*perp.x+(cy(r)-c.y)*perp.y;
       g.group.clear();
       // archers stay with the line they shoot for: the reserve is close-combat troops
-      const byDepth=own.filter(r=>r.unitClass!=='archer').sort((a,b)=>along(a)-along(b));
+      const byDepth=own.filter(r=>!(r.unitClass==='archer'||r.unitClass==='horseArcher')).sort((a,b)=>along(a)-along(b));
       const nRes=own.length>=4?Math.min(byDepth.length-1,Math.floor(own.length*D.reserve)):0;
       const reserve=new Set(byDepth.slice(0,Math.max(0,nRes)).map(r=>r.id));
       const line=own.filter(r=>!reserve.has(r.id)).sort((a,b)=>lat(a)-lat(b));
@@ -149,7 +149,7 @@
     }
     function stanceFor(ctx,r,phase){
       const grp=groupOf(ctx.g,r);
-      if(r.unitClass==='archer')return'defensive';
+      if((r.unitClass==='archer'||r.unitClass==='horseArcher'))return'defensive';
       if(r.unitClass==='cavalry'&&ctx.D.cavWait&&!ctx.touched)return'defensive';
       return ctx.D[phase][grp]||'defensive';
     }
@@ -170,10 +170,10 @@
       if(!ctx.g.reserveIn)say(ctx.g.side,'la riserva entra in linea');
       ctx.g.reserveIn=true;
       for(const r of ctx.active)ai.command(r.id,{stance:stanceFor(ctx,r,'post'),post:null});
-      for(const r of ctx.reserve)ai.command(r.id,{stance:r.unitClass==='archer'?'defensive':'aggressive',post:null});
+      for(const r of ctx.reserve)ai.command(r.id,{stance:(r.unitClass==='archer'||r.unitClass==='horseArcher')?'defensive':'aggressive',post:null});
     }
     function envelop(ctx){
-      for(const r of ctx.active){const grp=groupOf(ctx.g,r);ai.command(r.id,{stance:r.unitClass==='archer'?'defensive':grp==='center'?stanceFor(ctx,r,'post'):'aggressive',post:null})}
+      for(const r of ctx.active){const grp=groupOf(ctx.g,r);ai.command(r.id,{stance:(r.unitClass==='archer'||r.unitClass==='horseArcher')?'defensive':grp==='center'?stanceFor(ctx,r,'post'):'aggressive',post:null})}
       if(ctx.g.reserveIn)commit(ctx);else reservePosts(ctx);
     }
     function withdraw(ctx){

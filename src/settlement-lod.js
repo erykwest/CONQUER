@@ -72,7 +72,7 @@ window.ConquerLOD=Object.freeze({
   militaryColor(type,liveryOverride=null){
     if(liveryOverride)return '#e56d61';
     if(type==='knight')return '#ffd37a';
-    if(type==='archer'||type==='crossbowman')return '#9ec9dd';
+    if(type==='archer'||type==='crossbowman'||type==='horseArcher')return '#9ec9dd';
     return '#cbd8e7';
   },
   // A semantic footprint for extremely distant views: one rectangle per

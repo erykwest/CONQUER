@@ -1,7 +1,7 @@
 // Generated from content/codex/*.md. Do not edit; run node tools/export-codex-content.cjs.
 (function(root){root.ConquerWikiEditorial={
   "schemaVersion": 1,
-  "sourceDigest": "ff61304643a82df57828f9405c99d044a2b1a83dd37fe169cc15cba92df5cd98",
+  "sourceDigest": "08900a16977165ae43922545c3f2cdd086705253e890fd32ae96c84d49ce5576",
   "pages": [
     {
       "id": "building:balivo",
@@ -6117,6 +6117,49 @@
       "members": []
     },
     {
+      "id": "unit:horseArcher",
+      "kind": "entry",
+      "title": "Arciere a cavallo",
+      "aliases": [
+        "Arciere a cavallo",
+        "Arcieri a cavallo",
+        "Cavalleria leggera"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Arciere a cavallo è un profilo presente nel [[Combattimento E Assedio|combattimento]], per ora solo tra i nemici. Cavalleria leggera senza armatura: si muove veloce come la cavalleria, tira con l'arco a media distanza e si sottrae alla mischia invece di caricare come l'[[Arciere]] a piedi. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento.",
+          "tokens": [
+            {
+              "text": "Arciere a cavallo è un profilo presente nel "
+            },
+            {
+              "text": "combattimento",
+              "id": "topic:combat"
+            },
+            {
+              "text": ", per ora solo tra i nemici. Cavalleria leggera senza armatura: si muove veloce come la cavalleria, tira con l'arco a media distanza e si sottrae alla mischia invece di caricare come l'"
+            },
+            {
+              "text": "Arciere",
+              "id": "unit:archer"
+            },
+            {
+              "text": " a piedi. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Arciere a cavallo è un profilo presente nel combattimento, per ora solo tra i nemici. Cavalleria leggera senza armatura: si muove veloce come la cavalleria, tira con l'arco a media distanza e si sottrae alla mischia invece di caricare come l'Arciere a piedi. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+      ],
+      "related": [
+        "category:unit",
+        "topic:combat"
+      ],
+      "members": []
+    },
+    {
       "id": "unit:infantry",
       "kind": "entry",
       "title": "Fanteria",
@@ -6147,6 +6190,43 @@
       "related": [
         "category:unit",
         "topic:population",
+        "topic:combat"
+      ],
+      "members": []
+    },
+    {
+      "id": "unit:javelin",
+      "kind": "entry",
+      "title": "Fante leggero",
+      "aliases": [
+        "Fante leggero",
+        "Fanti leggeri",
+        "Giavellottiere",
+        "Giavellottieri"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Fante leggero è un profilo presente nel [[Combattimento E Assedio|combattimento]], per ora solo tra i nemici. Senza armatura, lancia giavellotti a corta distanza e combatte anche in mischia; tiene le distanze dalla fanteria nemica per restare a tiro senza farsi prendere. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento.",
+          "tokens": [
+            {
+              "text": "Fante leggero è un profilo presente nel "
+            },
+            {
+              "text": "combattimento",
+              "id": "topic:combat"
+            },
+            {
+              "text": ", per ora solo tra i nemici. Senza armatura, lancia giavellotti a corta distanza e combatte anche in mischia; tiene le distanze dalla fanteria nemica per restare a tiro senza farsi prendere. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Fante leggero è un profilo presente nel combattimento, per ora solo tra i nemici. Senza armatura, lancia giavellotti a corta distanza e combatte anche in mischia; tiene le distanze dalla fanteria nemica per restare a tiro senza farsi prendere. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+      ],
+      "related": [
+        "category:unit",
         "topic:combat"
       ],
       "members": []

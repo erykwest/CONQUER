@@ -25,9 +25,10 @@
     SIGHT_U:25,            // fog of war: a regiment sees enemy regiments this far (centre to centre);
                            // the general sees farther (formation-commander SIGHT_U)            // each regiment decides every half second (staggered)
     ARMY_S:2,              // Army AI refresh (Coffee Battles ARMY_AI_REFRESH_S)
-    CHARGE_U:Object.freeze({infantry:6,archer:4,cavalry:12}),   // auto-charge range, edge to edge
+    CHARGE_U:Object.freeze({infantry:6,archer:4,cavalry:12,horseArcher:4}),   // auto-charge range, edge to edge
     COUNTER_U:4,           // defensive: counter-charge an enemy this close
-    ELUSIVE_U:7,           // elusive / skirmishers fall back from melee this close
+    ELUSIVE_U:7,
+    HA_STAND:.8,HA_FLEE:.65,   // horse archers: stand at 80% of the bow's reach, ride off inside 65%           // elusive / skirmishers fall back from melee this close
     FALLBACK_U:9,          // how far they fall back
     PURSUIT_U:25,          // pursuit gives up after this much distance run
     PURSUIT_S:20,          // ... or after this long
@@ -76,9 +77,11 @@
       return (m&&R?.rangedProfile?R.rangedProfile(m):R?.PROFILES?.archer)?.range||15;
     });
 
+    // Regiments that shoot and skirmish: foot archers (bows, crossbows, javelins) and horse archers.
+    const shooting=c=>c==='archer'||c==='horseArcher';
     function rec(r){
       let a=recs.get(r.id);
-      if(!a){a={id:r.id,stance:r.unitClass==='archer'?'defensive':'hold',fireAtWill:true,lockId:null,chargeOverride:null,
+      if(!a){a={id:r.id,stance:shooting(r.unitClass)?'defensive':'hold',fireAtWill:true,lockId:null,chargeOverride:null,
         manual:false,pinned:false,wasRouted:false,moraleState:'steady',targetId:null,pursuit:null,phase:null,
         lastAim:null,lastAimT:-1e9,nextThink:(serial++%7)*CFG.THINK_S/7};recs.set(r.id,a)}
       return a;
@@ -380,21 +383,30 @@
       const t=found.reg,d=found.d,cls=r.unitClass;
       const voluntary=st==='steady'||st==='shaken';   // wavering men do not go looking for a fight
       if(t.routed){
-        if((a.stance==='aggressive'||found.locked)&&voluntary&&cls!=='archer'){pursue(r,a,t);return}
+        if((a.stance==='aggressive'||found.locked)&&voluntary&&!shooting(cls)){pursue(r,a,t);return}
         a.targetId=null;halt(r,a);return;
       }
-      if(cls==='archer'){
-        const meleeNear=nearest(r,enemies(r),o=>!o.routed&&o.unitClass!=='archer');
-        if(a.stance!=='hold'&&meleeNear&&meleeNear.d<CFG.ELUSIVE_U){fallBack(r,a,meleeNear.reg);return}
+      if(shooting(cls)){
+        const meleeNear=nearest(r,enemies(r),o=>!o.routed&&!shooting(o.unitClass));
+        // Keep away from melee, but not so far that the weapon never reaches: ELUSIVE_U for bows and
+        // crossbows, 2.5 U front to front for javelins (range 7: the front ranks still throw).
+        const keep=meleeNear?Math.min(CFG.ELUSIVE_U,Math.max(1,range(r)-2.5)):0;
+        // Horse archers (user, 23/12/2026: «a circa 80% della gittata per tirare e avere il tempo di
+        // ripiegare senza essere caricata»): they stand at HA_STAND of their reach, centre to centre,
+        // and ride off only when melee comes inside HA_FLEE of it, never in between: no back and forth.
+        const horse=cls==='horseArcher',centre=x=>Math.hypot(cx(x)-cx(r),cy(x)-cy(r));
+        if(a.stance!=='hold'&&meleeNear&&(horse?centre(meleeNear.reg)<range(r)*CFG.HA_FLEE:meleeNear.d<keep)){fallBack(r,a,meleeNear.reg);return}
         const shoot=nearest(r,enemies(r),o=>!o.routed);
-        const inRange=x=>!!x&&Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range(r)-.5;
+        // in reach: centre to centre (bows, crossbows), or front rank to front rank for short weapons
+        const inRange=x=>!!x&&(Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range(r)-.5||range(r)<=7&&gap(r,x)<=range(r)-1.5);
         const aimAt=found.locked?t:shoot?.reg;
         if(inRange(aimAt)&&(a.fireAtWill||found.locked)){
           if(r.phaseCount&&a.phase==='approach')engine.orderStop(r.id);
           a.phase='shoot';a.targetId=aimAt.id;face(r,aimAt);return;
         }
         if((a.stance==='aggressive'||found.locked)&&voluntary){
-          const to=aimAt||t;approach(r,a,to,Math.max(1,range(r)-size(r)-size(to)-3));return;
+          const to=aimAt||t,stand=horse?range(r)*CFG.HA_STAND-size(r)-size(to):range(r)-size(r)-size(to)-3;
+          approach(r,a,to,Math.max(1,stand));return;
         }
         halt(r,a);return;
       }

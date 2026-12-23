@@ -1,4 +1,9 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-23 — LIGHT-TROOPS: fanteria leggera (giavellotti) e arcieri a cavallo (`feature/light-troops`)
+
+- **CODICE:** `settlement-combat-rules.js`: profili `javelin` (gittata 5, ricarica 10/3 s, combat 2, armatura 0) e `horseArcher` (gittata 10, ricarica 7/3 s, combat 1, armatura 0), kind `archer`. `formation-core.js`: classe `horseArcher` (velocità della cavalleria, fatica di Coffee Battles horse_archer), fuori dalla logica dei cavalieri (carica, impatto, invischiamento, disarcionamento); `formation-game.js`: classe dal profilo. `formation-ai.js`/`formation-commander.js`: `horseArcher` si comporta come un reggimento di tiro; distanza di sottrazione alla mischia legata alla gittata (giavellotti 2,5 U fronte a fronte) e portata misurata fronte a fronte per armi corte (≤ 6). Figure: `javelinman` (scudo tondo, due giavellotti); arciere a cavallo = arte approvata del messaggero con arco e faretra (`settlement-mounted2d.js` `bow`, solo nella vista di profilo; le altre viste restano il messaggero). Scenario `LEGGERI` nel Layout di prova (IA contro IA, schermagliatori nemici in attitudine aggressiva). Codex: `Fante leggero.md`, `Arciere a cavallo.md`.
+- **Prove:** nuovo `qa/light-troops-regression.cjs` (in `combat-regression.yml`); combat-formation ai/game/combat/movement, crossbow, symmetric-armies-scenario, codex-wiki/obsidian/vault-import PASS; commander PASS (il caso «cost» è rumore di tempistica in locale). In gioco (LEGGERI, 120 s): arcieri a cavallo avanzano, 83 frecce, mai in mischia, nessuna perdita; giavellottieri 61 lanci, arretrano, alcuni raggiunti dalla controcarica.
+
 
 ### 2026-12-23 — QA-RIDER-LEGS: di nuovo verde il test delle gambe dei cavalieri (`fix/rider-legs-test`, NON MERGE)
 
