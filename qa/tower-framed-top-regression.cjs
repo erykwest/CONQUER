@@ -35,8 +35,17 @@ check('cost: the stone tower one level lower plus wood only for the top storey',
 check('jettied storey and wider roof eaves',()=>{
   const pts=run('towerTimberStoreyPoints')(tower()),d=Math.hypot(pts[1].x-pts[0].x,pts[1].y-pts[0].y);
   assert.ok(Math.abs(d-(2+2*run('TOWER_JETTY')))<1e-9);
-  assert.ok(run('towerTimberFloorZ')(tower())<run('structureHeight')(tower()));
   assert.ok(run('towerRoofRise')(tower())>run('towerRoofRise')(tower({upper:'stone',roofStyle:'pitched'})));
+});
+check('the frame is the top storey only: it starts at the last floor, stone below',()=>{
+  for(const level of [2,3]){
+    const s=tower({level}),z=run('towerTimberFloorZ')(s),n=run('towerStoreyCount')(s);
+    assert.equal(n,level+1);assert.equal(z,run('towerUpperFloorZ')(s,n-1),'L'+level);
+    assert.ok(z<run('structureHeight')(s));
+    assert.ok(!run('cutawayFloorLevels')(s).some(l=>l.z>z+.05),'L'+level+': no floor crosses the frame');
+    // Burnt out, the tower loses exactly that storey (settlement-fire.js burnout: level-1, stone).
+    assert.equal(run('towerStoreyCount')(tower({level:level-1,upper:'stone'})),n-1);
+  }
 });
 const built=(extra={})=>run('normalizeStructureVariants')({id:'b',type:'built',tier:2,level:2,width:1,length:3,a:{x:0,y:0},b:{x:3,y:0},upper:'timber',functions:[],...extra});
 check('built section: timber P1 only on W1 stone sections at L2, wood-only extra cost',()=>{
