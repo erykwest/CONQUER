@@ -13,6 +13,16 @@
   - `qa/seasonal-solar-regression.cjs` cercava il testo esatto di `combatVisionFactor`, che ora moltiplica anche per il meteo. Il test esegue la funzione: un terzo del raggio di notte, per il fattore del meteo, e nessun cambiamento dove `settlement-weather.js` non è caricato. Fallisce se la notte viene ignorata.
   - `wiki/catalog.json` rigenerato (`node tools/export-codex.cjs`): cambia solo `sourceDigest`.
 
+### 2026-12-23 — FRAMED-TOP-STOREY: il graticcio delle torri W3 torna a un solo piano (`fix/framed-top-one-storey`)
+
+- **Causa:** la stessa di TOWER-TOP-OPENINGS. `towerTimberFloorZ` contava i livelli e non i piani: con la griglia del #299 il legno copriva due piani (circa 2,6 U), con un solaio a metà parete.
+- **CODICE:** `settlement-castle.js`: il graticcio parte dal solaio dell'ultimo piano (`towerStoreyCount-1`). `settlement-architecture.js`: `towerWindowRows` dà una riga a ogni piano in pietra sopra il pianterreno e nessuna al piano in legno, che ha le sue finestre. `settlement-world3d.js`: in sezione il piano in legno mostra le finestre da casa, con lo stesso codice della porta piccola.
+- **Si vede:** più pietra e una fila di aperture in più. Tornano visibili le porte sul camminamento che il legno copriva (L3 con mura H2, L2 con mura H1).
+- **Non cambia:** altezza, tetto, costi, incendio (brucia un piano, la torre perde un livello) e numero di posti da arciere, ora tutti dietro una feritoia disegnata.
+- **Limite noto, già presente prima:** con mura della stessa altezza (L2 con mura H2) la porta si apre sul piano in legno e resta nascosta dietro lo sbalzo.
+- **Prove:** `qa/tower-openings-regression.cjs` e `qa/tower-framed-top-regression.cjs` estese: falliscono su `main`, passano sul branch. Render del motore confrontati con `main` su 7 casi e 3 rotazioni.
+
+
 ### 2026-12-22 — LOOP-PROFILE: costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`, PR #360)
 
 - **Misura (`main` `da80b8e0`, Chrome headless 1440×900 su Iris Xe, TEST e CAMPAL):** profiler a runtime su ogni funzione e metodo `window.Conquer*` chiamato da `simulationFrame`, più un profilo CPU (`cpuprof`). Un solo giro, rumore ±20%: è una classifica.
@@ -41,6 +51,13 @@
 - **Mastio:** `settlement-world3d.js`: il drappo che ha una finestra sotto si riduce in proporzione e non la copre più.
 - **Effetto di gioco:** `archerSlots` segue le feritoie disegnate, quindi ogni torre in pietra guadagna i posti dell'ultimo piano (fino a 3 su una torre isolata). Gli arcieri assegnati non cambiano da soli.
 - **Prove:** nuova `qa/tower-openings-regression.cjs` (in `tower-variants-regression.yml`), fallisce su `main` e passa sul branch; aggiornate `cutaway-furniture` e `room-exterior-latrine`. Render del motore confrontati prima e dopo su 18 casi e 4 rotazioni. Audit del Lab su 4 torri (38 render): 0 errori, 0 avvisi. Audit completo da CI; baseline non rigenerata.
+
+### 2026-12-23 — CI-SUITE-PARALLEL: `settlement-qa` in parallelo (`ci/settlement-qa-parallel`, NON MERGE)
+
+- **Problema:** la suite completa girava in sequenza e il 23/12 due run sono stati annullati al limite di 15 minuti senza test falliti.
+- **Cosa cambia:** nuovo `tools/run-regressions.cjs`, lanciato da `settlement-routing-spawn.yml`: un processo per core; i tre test con limiti stretti sul tempo reale girano da soli. Tutti i test restano, nome del check e limite di 15 minuti anche. Nuovo test `qa/regression-runner-regression.cjs`; `qa/ci-p0-regression.cjs` e `qa/ci-p1-regression.cjs` adeguati. Nessun file di gioco toccato. Dettagli in [CI](../CI.md).
+- **Misure in CI:** job da 8–15 minuti a circa 5 minuti e mezzo (tre run verdi sulla PR #381, 274 test su 274). Verde anche un run con gli orologi dei test accelerati di 3 volte: nessun altro test dipende dal carico.
+- **Limite:** i run misurati sono pochi e su runner di velocità media; sui più lenti si stimano circa 7 minuti.
 
 ### 2026-12-23 — CI-REDS: i due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
 
