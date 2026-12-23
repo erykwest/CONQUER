@@ -235,3 +235,33 @@ assert.ok(cub,'a new bear once the old one is dead');
 assert.ok(!fauna.includes(bear),'the dead are cleared when a newcomer arrives');
 assert.equal(api.census().bears,1);
 console.log('PASS fauna on demand: new packs, a new bear only when none lives, census');
+
+// ---- Obstacle snapshot (2026-12-22 loop profile) ----
+// Wolf and bear collision checks share one peasantObstacleSnapshot instead of scanning every
+// structure per sample; it is rebuilt when the structure list, its length or the navigation
+// topology change, and every 200 wildlife ticks. Without one (these stubs above) they get null.
+{
+  let builds=0;const seen=[];
+  context.navPerf={navInvalidations:0};
+  context.peasantObstacleSnapshot=()=>({build:++builds});
+  context.peasantSegmentClear=(a,b,id,parts)=>{seen.push(parts);return true};
+  night=true;
+  const roam=()=>{for(const w of wolves){w.wolfDecisionIn=0;w.wolfPath=null}api.tick(.05)};
+  roam();roam();roam();
+  assert.equal(builds,1,'one snapshot serves every wildlife check across ticks');
+  assert.ok(seen.length>0&&seen.every(p=>p&&p.build===1),'every segment check gets the snapshot');
+  context.navPerf.navInvalidations++;roam();
+  assert.equal(builds,2,'a navigation change rebuilds it');
+  state.structures.push({id:'qa-hut',type:'house',x:150,y:150});roam();
+  assert.equal(builds,3,'a structure added rebuilds it');
+  state.structures.pop();roam();
+  assert.equal(builds,4,'a structure removed rebuilds it');
+  state.structures=state.structures.slice();roam();
+  assert.equal(builds,5,'a new structure list (a load) rebuilds it');
+  for(let i=0;i<201;i++)api.tick(.05);
+  seen.length=0;roam();
+  assert.equal(builds,6,'it is refreshed after 200 wildlife ticks');
+  assert.ok(seen.length>0&&seen.every(p=>p&&p.build===6),'later checks use the newest snapshot');
+  delete context.peasantObstacleSnapshot;delete context.navPerf;context.peasantSegmentClear=()=>true;night=false;
+}
+console.log('PASS wildlife collision checks share the obstacle snapshot, rebuilt on topology changes');

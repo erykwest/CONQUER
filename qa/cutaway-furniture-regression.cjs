@@ -45,9 +45,10 @@ check('archer posts match the drawn arrow slits',()=>{
   }
   // Every drawn slit has its archer post.
   for(const r of rows)for(const f of faces)if(slit(tower,f.face,r.floor))assert.ok(slots.some(s=>s.floor===r.floor&&s.face===f.face),'post for slit '+r.floor+'/'+f.face);
-  // The wall (H2) towards the other tower blocks floor 2 on that face, not floor 3.
+  // The wall (H2) towards the other tower covers floor 2 on that face; on floor 3 its wall-walk door
+  // takes the place of the slit; floor 4 (the top storey) is free.
   const east=faces.find(f=>f.nx>.9);
-  assert.ok(!slit(tower,east.face,2)&&slit(tower,east.face,3),'wall junction covers only the floors it reaches');
+  assert.ok(!slit(tower,east.face,2)&&!slit(tower,east.face,3)&&slit(tower,east.face,4),'wall junction covers only the floors it reaches');
 });
 
 const ROLES=['guard','barracks','armory','storage','granary','kitchen','stables','nobleRoom','workshop','chapel','commonHall','throneHall','treasury','prison','infirmary'];

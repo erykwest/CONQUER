@@ -35,6 +35,26 @@
   - un punto di vista per ciascuna di più di due fazioni;
   - le animazioni che dipendono dall'orologio reale (polvere e caduta dei crolli, girata dei civili) non seguono la velocità di riproduzione.
 - **CODICE:** `feature/match-replay` (PR #377).
+
+## D-CAMPAIGN-OPPONENT-261223 — Avversario scriptato minimo della campagna (23/12/2026)
+
+- **Già nel PRD #333 e nell'issue #337 (nessuna decisione nuova del product owner):** funzione pura `turnoAvversario(stato) → ordini`; recluta se può, difende gli insediamenti minacciati, attacca la regione nemica adiacente più debole, assedia; **non è WORLD-07**. Criteri d'accettazione: difende un insediamento minacciato; una partita interamente simulata finisce con un vincitore entro N giorni.
+- **PROPOSTA TECNICA #337, da confermare:**
+  - **File e nome:** `march/campaign-opponent.js`, separato dal motore, `ConquerCampaignOpponent = {opponentTurn(s, factionId), TUNING}`. Motore, scenari e stato invariati (`VERSION` resta 2).
+  - **Pianifica su una copia** dello stato con i comandi del motore e restituisce solo gli ordini accettati: nessun ordine rifiutato se applicati subito.
+  - **Niente `s.rng`:** estrarne muterebbe lo stato. Le probabilità usano `resolveBattle` su semi locali costanti. **SUPERA** la nota del seam di #334 «ogni casualità passa da `random(s)`».
+  - **Nessuna memoria:** bastano gli ordini di marcia e d'assedio già nello stato.
+  - **Bersaglio:** prima una capitale che può prendere d'assalto, poi l'insediamento nemico **raggiungibile** più debole (nessun altro insediamento o esercito nemico sul percorso), non solo quello adiacente: **deviazione dal testo** di PRD e issue, che dicono «la regione nemica adiacente più debole». Attacca solo la colonna principale.
+  - **Difesa:** gli eserciti fermi in terra propria vanno a ogni minaccia; una marcia fra insediamenti propri è richiamata solo da uno assediato o già invaso; da terra nemica, e da una marcia verso di essa, si torna solo per un insediamento assediato, non per una semplice incursione. Un assedio che sta per finire, per assalto o con il granaio nemico vuoto, non si lascia. Soccorso e difensori contano insieme solo se combattono la stessa battaglia.
+  - **Terra contesa:** davanti a un esercito nemico in terra nemica si resta e si combatte se si vince almeno 50 volte su 100; prima bastava un pugno di reclute per far andare via l'avversario, e la partita non finiva.
+  - **Attesa limitata:** una colonna con 20 reggimenti non aspetta più reclute (`musterRegiments`), così anche con molte scorte il primo attacco arriva entro il giorno 20.
+  - **Marce ordinate oggi** dal nemico (progresso 0): non note. Per il resto informazione completa.
+  - **Numeri** in `TUNING`, nel file dell'avversario e non in `CONFIG`: descrivono il suo comportamento, non le regole del gioco.
+  - **Protocollo dell'ospite (#339):** una volta al giorno, dopo gli ordini del giocatore; ordini applicati subito, poi `advance` di un giorno.
+  - **N = 120 giorni** nella regressione (partita più lunga misurata sui semi della suite: 88).
+- **APERTO:** come finisce una partita quando le due parti sono sfinite (pareggio, resa di una fazione o produzione); ritmo di mobilitazione (oggi un reggimento al giorno per insediamento in pace, attesa fino a 20 reggimenti) e livelli di difficoltà; nebbia di guerra per l'avversario; taratura su una seconda mappa.
+- **STATO:** codice nella PR #366 (23/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Avversario scriptato (P2-d, #337)».
+
 ## D-CAMPAIGN-SIEGE-261222 — Assedio di campagna: blocco, resa, assalto, conquista volontaria (22/12/2026)
 
 - **Già DECISO (march.md, D-MARCH-01, PRD #333; nessuna decisione nuova del product owner):** invasione (INVASO) distinta dall'assedio effettivo (SOTTO ASSEDIO); un assalto vinto non cambia mai il proprietario; la conquista è una scelta esplicita e successiva, **occupare o saccheggiare**; ritirata possibile in ogni fase, con effetti (danni, bottino) che restano; un insediamento assediato si arrende quando **fame/sete/morale superano una soglia** (user story 19 del PRD), con soglie di resa configurabili (le decisioni d'implementazione del PRD le fanno leggere `starvationDays`/`thirstDays`/morale quando l'assedio è giocato nell'insediamento); il criterio d'accettazione di #336 chiede la resa per fame/sete oltre una **soglia configurabile**. Gli altri criteri dell'issue #336 (esito dell'assalto via `risolviBattaglia`, assedio tolto da un soccorso, stato d'assedio che sopravvive a salva/carica, partita completa senza UI) sono requisiti da soddisfare, non scelte di questa proposta.
@@ -51,7 +71,7 @@
   - **Eventi:** `siege-started`, `settlement-surrendered` (unico nome non di march.md), `assault-resolved`, `operation-withdrawn`, `fief-annexed`, `raid-resolved`; nessun evento giornaliero.
   - **Determinismo:** indipendente dall'ordine di `s.armies`; semi degli assalti dopo quelli delle battaglie. Tutti i numeri in `CONFIG.siege` (tabella non sovrascrivibile) e `surrenderHungerDays`, **provvisori**.
 - **APERTO:** taratura di mura e soglia; sete (con un comando dell'ospite che porti `starvationDays`/`thirstDays` dell'assedio locale ConquerSiege, v3); razzia prima della breccia, sortite, guarnigione nelle campali, trasferimento di guarnigione; operazioni come entità (`s.operations`), bottino trasportato e scarico, convoglio del bottino; danni a mura e città e riparazioni; macellazione dei cavalli, foraggiamento degli assedianti, logoramento della guarnigione, rovina della popolazione, scioglimento degli eserciti; eventi extra (`settlement-starving`, `assault-ordered`, `siege-joined`, `siege-lifted`); previsioni nel motore (`surrenderDue`, `siegeForecast`); una soglia di morale per la resa (rinviata, vedi sopra); più di 2 fazioni; blocco dei messaggeri D-SIEGE-COMMS (rispettato solo come stato); verifica del seme degli esiti esterni delle **campali** (resta aperta come in D-CAMPAIGN-BATTLE-261216: servirebbe un registro dei semi pendenti per regione, WORLD-08; per gli assalti è chiusa da `siege.assaultSeed`).
-- **STATO:** codice nella PR #361 (23/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Assedio di campagna (P2-c, #336)».
+- **STATO:** codice in `main` (PR #361, 23/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Assedio di campagna (P2-c, #336)».
 
 ## D-FORM-TRAITS-261222 — Vantaggi delle formazioni, tiro dalle prime due file, cavalieri più vicini (22/12/2026)
 

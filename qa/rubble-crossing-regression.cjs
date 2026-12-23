@@ -44,6 +44,11 @@ async function main(){
         out.core++;if(pointBlockedForPeasant(p)&&!soldier(p)){out.soldierFree++;core.push(p)}
       }
       out.civilianBlocked=core.every(p=>pointBlockedForPeasant(p));
+      // The segments remembered on the shared snapshot (CIVIL-ROUTES) keep the two answers apart, whoever asks first.
+      const seg=p=>[{x:p.x-.1,y:p.y},{x:p.x+.1,y:p.y}],clear=p=>peasantSegmentClear(...seg(p),null,sharedPeasantObstacleSnapshot());
+      const probe=core.filter(p=>withMilitaryNav(()=>peasantSegmentClear(...seg(p),null,peasantObstacleSnapshot()))).slice(0,20);
+      const asked=militaryFirst=>{invalidateNavigation();return probe.every(p=>{let m,c;if(militaryFirst){m=withMilitaryNav(()=>clear(p));c=clear(p)}else{c=clear(p);m=withMilitaryNav(()=>clear(p))}return m&&!c})};
+      out.memory={probes:probe.length,militaryFirst:asked(true),civilianFirst:asked(false)};
       // Burning rubble: blocks soldiers too.
       const hot=core[0];
       if(hot&&window.ConquerFire){const old=ConquerFire.blocks;ConquerFire.blocks=p=>Math.hypot(p.x-hot.x,p.y-hot.y)<.3;out.burningBlocksSoldier=soldier(hot);ConquerFire.blocks=old}
@@ -75,6 +80,7 @@ async function main(){
     assert.ok(r.core>0&&r.soldierFree===r.core,'the heap has a high core, and a soldier may stand on all of it');
     assert.ok(r.civilianBlocked,'a civilian may not');
     assert.ok(r.stumpBlocksSoldier,'the stump is still solid');
+    assert.ok(r.memory.probes>0&&r.memory.militaryFirst&&r.memory.civilianFirst,'the remembered segments keep soldiers and civilians apart: '+JSON.stringify(r.memory));
     assert.ok(r.burningBlocksSoldier!==false,'burning rubble blocks soldiers too');
     assert.ok(r.planned.caught&&r.planned.over,'routes are found over the rubble');
     assert.equal(r.rubbleSlow,.5,'rubble halves the pace');

@@ -20,8 +20,22 @@
   const hash=s=>(peasantHash('camp-wolf:'+s)>>>0)/4294967296;
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const live=u=>u&&!u.defeated&&u.stats?.hp!==0&&!u.routing&&u.campState!=='barracks';
+  // Wolf and bear steps sample peasantSegmentClear/pointBlockedForPeasant many times a tick. Without
+  // the obstacle snapshot every sample scanned all State.structures and rebuilt the house footprints
+  // (the MOVE-LAG-261116 pattern): ~7% of the main thread in peace on the TEST map (2026-12-22 loop
+  // profile). Same snapshot and rebuild rule as formation-game.js and the combat melee check: a new
+  // structure list, a navigation change, a structure added or removed, or every 200 wildlife ticks.
+  let obstacles=null,obstaclesKey='',obstaclesList=null,obstaclesTick=0,wildTicks=0;
+  function obstacleParts(){
+    if(typeof peasantObstacleSnapshot!=='function')return null;
+    const key=(typeof navPerf!=='undefined'?navPerf.navInvalidations||0:0)+':'+(State.structures?.length||0);
+    if(!obstacles||key!==obstaclesKey||obstaclesList!==State.structures||wildTicks-obstaclesTick>200){
+      obstaclesKey=key;obstaclesList=State.structures;obstaclesTick=wildTicks;obstacles=peasantObstacleSnapshot();
+    }
+    return obstacles;
+  }
   const free=p=>p.x>1&&p.y>1&&p.x<WORLD-1&&p.y<WORLD-1&&
-    !pointBlockedForPeasant(p,'camp-wolf')&&!terrainSegmentCrossesCliff(p,p);
+    !pointBlockedForPeasant(p,'camp-wolf',obstacleParts())&&!terrainSegmentCrossesCliff(p,p);
   function createPack(well){
     const wolves=[];
     for(let group=0;group<PACK_COUNT;group++){
@@ -212,7 +226,7 @@
   // nighttime frames for hundreds of milliseconds when the target is blocked.
   function routeTo(wolf,goal){
     if(!goal||!free(goal))return false;
-    const can=(a,b)=>peasantSegmentClear(a,b,wolf.id);
+    const parts=obstacleParts(),can=(a,b)=>peasantSegmentClear(a,b,wolf.id,parts);
     let path=null;
     if(can(wolf,goal))path=[{x:wolf.x,y:wolf.y},goal];
     else{
@@ -246,7 +260,7 @@
       if(len<.025){wolf.wolfPathIndex++;continue}
       const step=Math.min(budget,len);
       const next={x:wolf.x+(p.x-wolf.x)*step/len,y:wolf.y+(p.y-wolf.y)*step/len};
-      if(!peasantSegmentClear(wolf,next,wolf.id)){
+      if(!peasantSegmentClear(wolf,next,wolf.id,obstacleParts())){
         wolf.wolfPath=null;wolf.wolfPathIndex=1;wolf.wolfDecisionIn=.7;break;
       }
       wolf.wolfFace=next.x>=wolf.x?1:-1;
@@ -303,6 +317,7 @@
   }
   function tick(dt){
     if(!Number.isFinite(dt)||dt<=0)return;
+    wildTicks++;
     const t0=performance.now();
     ensure();
     const night=isNight();
