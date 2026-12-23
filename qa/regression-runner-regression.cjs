@@ -33,16 +33,23 @@ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'conquer-runner-qa-'));
  fs.copyFileSync(path.join(root,'tools/run-regressions.cjs'),path.join(temp,'tools/run-regressions.cjs'));
  const test=(file,body)=>fs.writeFileSync(path.join(temp,file),"const fs=require('node:fs');"+body);
  const run=()=>spawnSync(process.execPath,['tools/run-regressions.cjs','--jobs','2'],{cwd:temp,encoding:'utf8'});
- // Each solo test needs the previous one finished; each pool test needs all of them finished.
- [...SOLO].sort().forEach((file,i)=>test(file,`if(${i}&&!fs.existsSync('solo${i-1}'))process.exit(1);setTimeout(()=>fs.writeFileSync('solo${i}',''),50)`));
+ for(const file of SOLO)test(file,'');
  // The two meet only if they are running at the same time.
- const meet=(me,other)=>`if(!fs.existsSync('solo${SOLO.length-1}'))process.exit(1);fs.writeFileSync('${me}','');
+ const meet=(me,other)=>`fs.writeFileSync('${me}','');
   let n=0;const t=setInterval(()=>{if(fs.existsSync('${other}')){clearInterval(t);console.log('${me} met ${other}')}else if(++n>400)process.exit(1)},50)`;
  test('qa/pool-a-regression.cjs',meet('a','b'));test('qa/pool-b-regression.cjs',meet('b','a'));
  let r=run();
  assert.equal(r.status,0,r.stdout+r.stderr);
  assert.match(r.stdout,/a met b/);assert.match(r.stdout,/b met a/);
  assert.match(r.stdout,/All deterministic regressions passed\./);
+
+ // Record which tests are running at each start: a solo test never has company.
+ const started=[];
+ class Running extends Map{set(file,child){super.set(file,child);started.push([...this.keys()]);return this}}
+ const all=await runSuite(temp,plan(discover(temp)),{jobs:2,running:new Running(),log(){}});
+ assert.ok(all.every(x=>x.ok)&&all.length===SOLO.length+2);
+ for(const together of started)assert.ok(together.length===1||!together.some(f=>SOLO.includes(f)),'not alone: '+together.join(', '));
+ assert.ok(started.some(together=>together.length===2),'the pool runs tests together');
 
  test('qa/bad-assert-regression.cjs',"console.log('useful detail');throw Error('broken rule')");
  test('qa/bad-exit-regression.cjs','process.exitCode=3');

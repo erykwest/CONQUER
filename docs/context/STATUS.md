@@ -32,6 +32,8 @@
 
 - **Problema:** la suite completa girava in sequenza e il 23/12 due run sono stati annullati al limite di 15 minuti senza test falliti.
 - **Cosa cambia:** nuovo `tools/run-regressions.cjs`, lanciato da `settlement-routing-spawn.yml`: un processo per core; i tre test con limiti stretti sul tempo reale girano da soli. Tutti i test restano, nome del check e limite di 15 minuti anche. Nuovo test `qa/regression-runner-regression.cjs`; `qa/ci-p0-regression.cjs` e `qa/ci-p1-regression.cjs` adeguati. Nessun file di gioco toccato. Dettagli in [CI](../CI.md).
+- **Misure in CI:** job da 8–15 minuti a circa 5 minuti e mezzo (due run verdi sulla PR #381, 274 test su 274). Il runner è stato provato anche su dieci copie guaste.
+- **Limite:** i tempi dipendono dal runner GitHub assegnato; i due run misurati sono pochi per una media.
 
 ### 2026-12-23 — CI-REDS: i due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
 

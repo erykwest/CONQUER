@@ -18,9 +18,9 @@ const HEAVY=['hills-zone','stream-count','biome-recipes','hydrology-network','pl
   'swamp-balance','regional-boundary-drainage','stream-hierarchy','valley-hills','sporadic-hills','settlement-freshwater',
   'regional-mountain-placement','landscape-order','island-coast','organic-hills','campaign-opponent','combat-sectors',
   'boundary-river','marsh','woodland-density'].map(name=>'qa/'+name+'-regression.cjs');
-// The slowest test takes about 145 s alone on a slow runner. A hung one must be named before the
-// 15-minute job limit cancels everything.
-const TEST_TIMEOUT_MS=8*60*1000;
+// In CI a hung test must be named before the 15-minute job limit cancels everything; the slowest
+// one takes about 190 s there. No limit elsewhere: on a busy PC a healthy test can take longer.
+const TEST_TIMEOUT_MS=process.env.CI?10*60*1000:0;
 
 function discover(root){
   return fs.readdirSync(path.join(root,'qa')).filter(f=>f.endsWith('-regression.cjs')).sort().map(f=>'qa/'+f);
@@ -39,7 +39,7 @@ function runTest(root,file,timeout,running){
     const start=Date.now(),output=[];let error=null,timedOut=false;
     const child=spawn(process.execPath,[file],{cwd:root,stdio:['ignore','pipe','pipe']});
     running.set(file,child);
-    const timer=setTimeout(()=>{timedOut=true;child.kill('SIGKILL')},timeout);
+    const timer=timeout?setTimeout(()=>{timedOut=true;child.kill('SIGKILL')},timeout):null;
     child.stdout.on('data',d=>output.push(d));child.stderr.on('data',d=>output.push(d));
     child.on('error',e=>{error=e});
     child.on('close',(code,signal)=>{
@@ -57,7 +57,7 @@ async function runSuite(root,{solo,pool},{jobs=os.availableParallelism(),timeout
     for(let file;(file=queue.shift());){
       const r=await runTest(root,file,timeout,running);results.push(r);
       // One write per test: the output of tests running together never interleaves.
-      log(`::group::${r.ok?'PASS':'FAIL'} ${file} (${(r.ms/1000).toFixed(1)} s)\n${r.output.trimEnd()}\n::endgroup::`);
+      log(`::group::${r.ok?'PASS':'FAIL'} ${file} (${(r.ms/1000).toFixed(1)} s${r.ok?'':', '+r.reason})\n${r.output.trimEnd()}\n::endgroup::`);
     }
   };
   await lane([...solo]);
