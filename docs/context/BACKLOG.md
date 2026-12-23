@@ -19,6 +19,19 @@
 - [x] Doppio colpo del trabucco (23/12): ogni tiro colpiva due volte, 3,5 punti vita dal trabucco più 42 dalla pietra incendiaria (`ConquerFire.volley` a forza 6), cioè 13 volte il previsto; una torre di livello 3 (489 punti vita) perdeva il piano alto in 4 colpi e cadeva in ~16. Ora la pietra del trabucco incendia soltanto (`opts.force:0`).
 - [x] Cadenza e peso del trabucco (scelta PO 23/12: un tiro ogni 20 s, pietra più pesante): `RELOAD_S=20` separato dall'animazione (lancio di 6 s, poi ricarica a braccio fermo), `FORCE` da 0,5 a 1,5 (10,5 punti vita su pietra: piano alto di una torre di livello 3 dopo ~16 tiri); nello scenario il bombardamento dura 160 s (`BOMBARD_S`), il runner prova 540 s. Prima: oggi un tiro a ogni ciclo d'animazione (6 s di gioco), 3,5 punti vita a colpo; dopo la correzione una torre di livello 3 perde il piano alto dopo ~47 colpi. Decidere ricarica separata dall'animazione e peso del colpo, poi la durata del bombardamento nello scenario.
 
+## 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco
+
+- [x] `fisherIds` una volta per frame di simulazione (~7% del thread principale nel villaggio TEST).
+- [x] Chiave della cache di `fisherIds` con la fondazione e le case L1 che possono pescare («sì aggiungilo alla PR con il test», 22/12): una casa alzata di livello, distrutta o abbandonata sul posto smette di pescare e perde la barca; prima restava pescatore finché non cambiava altro.
+- [ ] `buildDynamic` (`settlement-world3d.js`): non ricostruire a ogni disegno la geometria dinamica che non è cambiata (~30% della CPU nel villaggio TEST).
+- [ ] Simulazione di movimento e formazioni al ritmo del disegno o a passo fisso, invece che a ogni rAF (in CAMPAL ~metà dei passi cade su frame mai disegnati). Da verificare movimento e collisioni con passi più lunghi.
+- [ ] Villaggio in pausa ridisegnato a 30 FPS da onde e gabbiani: decidere se in pausa bastano 12–15 FPS.
+- [x] Lupi e orsi (`settlement-wolves.js`) con l'istantanea `peasantObstacleSnapshot` («Correggi i lupi», 22/12): il tick dei lupi da ~1 s a ~80 ms su 13 s nel villaggio TEST, stesse risposte.
+- [ ] `laborAllocation` (`settlement-economy.js`) senza cache, ricalcolata più volte per frame dai disegni (`drawWorkers`, turni dei campi): ~3% nel villaggio TEST.
+- [ ] `archerSlots` (`settlement-siege.js`): la chiave `slotKey` serializza tutta la torre e scorre tutte le strutture a ogni disegno, per ogni torre: ~0,75% nel villaggio TEST.
+- [ ] Scheduler a registro per il ciclo (ritmi dichiarati, misura per sistema): utile per i ritmi, non per saltare i moduli inattivi, che non costano.
+
+
 ## 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri
 
 - [x] Feritoie e finestre su ogni piano sopra il pianterreno, L1 comprese; posti degli arcieri allineati.
@@ -38,9 +51,24 @@
 - [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
 - [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
 
+## 2026-12-23 — CAMPAIGN-04 · Avversario scriptato (P2-d #337, PRD #333)
+
+Branch `feature/campaign-opponent`, PR #366. Specifica: [docs/campaign.md](../campaign.md) («Avversario scriptato (P2-d, #337)»), proposta tecnica `D-CAMPAIGN-OPPONENT-261223`.
+
+- [x] Funzione pura `opponentTurn(s, factionId)` in `march/campaign-opponent.js`: recluta, difende, attacca il più debole, assedia, conquista; nessun ordine rifiutato, nessuna memoria, `s.rng` mai toccato.
+- [x] Difende un insediamento minacciato (primo criterio di #337): assediato o solo invaso, per entrambe le fazioni, con controllo che senza difesa cade.
+- [x] Partita interamente simulata con un vincitore entro 120 giorni (secondo criterio): 120 partite contro 5 giocatori scriptati nella regressione.
+- [x] Correzioni dopo la revisione della branch: soccorso che combatte insieme ai difensori, reclute davanti alla città che non fanno più scappare l'assediante, assedio non lasciato alla vigilia della resa, eserciti esausti, attesa limitata a 20 reggimenti.
+- [x] Merge di PR #345 e PR #361 il 23/12; `main` riunita in questa branch e PR #366 portata su `main`.
+- [ ] **APERTO (product owner):** come finisce una partita quando le due parti sono sfinite: pareggio, resa di una fazione o produzione (vedi anche la produzione delle scorte in CAMPAIGN-01).
+- [ ] **APERTO (product owner):** ritmo di mobilitazione dell'avversario (un reggimento al giorno per insediamento in pace, attesa fino a 20 reggimenti) come prima difficoltà.
+- [ ] **APERTO (product owner):** l'avversario deve vedere tutto, o rispettare una nebbia di guerra?
+- [ ] Provare l'avversario contro una persona, con la vista di #339 e il protocollo giornaliero di docs/campaign.md.
+- [ ] Rimisurare vittorie e durata dopo ogni modifica ai numeri di battaglia, assedio o costi, e su una seconda mappa.
+
 ## 2026-12-22 — CAMPAIGN-03 · Assedio di campagna (P2-c #336, PRD #333)
 
-Branch `feature/campaign-siege`, PR #361. Specifica: [docs/campaign.md](../campaign.md) («Assedio di campagna (P2-c, #336)»), proposta tecnica `D-CAMPAIGN-SIEGE-261222`.
+In `main` dal 23/12/2026 (PR #361). Specifica: [docs/campaign.md](../campaign.md) («Assedio di campagna (P2-c, #336)»), proposta tecnica `D-CAMPAIGN-SIEGE-261222`.
 
 - [x] Stato v2 (`settlement.siege`, ordini `siege`) con migrazione `MIGRATIONS[1]` severa, provata su 7 stati v1 autentici generati prima delle modifiche (`qa/campaign-v1-states.cjs`).
 - [x] Blocco con consumo esplicito di guarnigione e popolazione, fame e resa oltre la soglia configurabile `surrenderHungerDays`; resa immediata di un insediamento senza guarnigione; granaio chiuso (`besieged` per `recruit`, `resupply`, `transferSettlement`).
@@ -227,8 +255,8 @@ Branch `feature/campaign-engine`, **MERGE PR #342 il 21/12/2026**. Specifica: [d
 - [x] Vittoria e sconfitta tramite il seam `transferSettlement`.
 - [x] `serialize`/`restore` versionati con continuazione identica; regressione e workflow CI `campaign-regression.yml`.
 - [x] #335 risoluzione automatica delle battaglie e applicazione degli esiti (in main, PR #345: vedi CAMPAIGN-02).
-- [x] #336 assedio astratto, resa, assalto e annessione volontaria (PR #361: vedi CAMPAIGN-03).
-- [ ] #337 avversario scriptato.
+- [x] #336 assedio astratto, resa, assalto e annessione volontaria (in main, PR #361: vedi CAMPAIGN-03).
+- [x] #337 avversario scriptato (PR #366: vedi CAMPAIGN-04).
 - [ ] #338 adattatore CAMPAL.
 - [ ] #339 vista della campagna e ponte con l'insediamento.
 - [ ] #340 aggancio al salvataggio (bloccata da #304).
