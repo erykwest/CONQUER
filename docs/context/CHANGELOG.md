@@ -5,6 +5,7 @@
 - `fisherIds` costruisce la chiave della cache una volta per frame di simulazione: da ~7% del thread principale a meno dello 0,5% nel villaggio TEST.
 - La chiave contiene anche la fondazione e le case L1 che possono pescare: una casa alzata di livello, distrutta o abbandonata sul posto smette di pescare (prima restava pescatore con barca e pescato).
 - Lupi e orsi controllano le collisioni con l'istantanea degli ostacoli, come il combattimento: in pace nel villaggio TEST il loro tick passa da ~1 s a ~80 ms ogni 13 s, stesse risposte.
+- `qa/vehicle-cards-browser.mjs` legge la vista della carrozza nel suo campo della chiave: dopo la PR #365 il test falliva su `main`.
 - ROADMAP e DECISIONS invariate.
 
 

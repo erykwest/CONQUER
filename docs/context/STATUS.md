@@ -14,6 +14,8 @@
   - **Profilo CPU, TEST ×1, 2 branchi di lupi e 1 orso, giri alternati vecchio/nuovo:** il tick dei lupi da 1075 e 909 ms su ~13 s (1064 e 850 nelle collisioni) a 79 e 92 ms (56 e 83). Un giro «nuovo» con la macchina sotto il carico di un altro benchmark è scartato (profilo di 36 s per 12 s di misura).
   - **Equivalenza nel gioco:** ogni chiamata con l'istantanea ripetuta senza, di giorno e di notte: 0 differenze in tre giri: 1974, 10.865 e 11.213 segmenti, 10.727, 55.552 e 57.034 punti.
   - **Test:** `qa/wolves-regression.cjs` PASS, con un blocco nuovo che fallisce sul codice vecchio (una sola istantanea fra i tick; ricostruita a cambio di navigazione, struttura aggiunta o tolta, lista nuova, dopo 200 tick).
+- **CI della PR (23/12): `qa/vehicle-cards-browser.mjs` falliva su `main`** («westbound coach faces left», anche su `feature/light-troops`, PR 367). La PR #365 ha aggiunto alla chiave della card del veicolo l'animale del tiro e il telone, letti da `qa/vehicles-transport-art-regression.cjs`: la vista non è più l'ultimo campo. Il test ora legge la vista nel suo campo; stessa asserzione. In locale: il test vecchio riproduce l'errore della CI, quello nuovo PASS (2 giri).
+  - `qa/tile-worker-browser.mjs` (job `tile-worker`) è caduto una volta per 1 pixel di «scena non ferma» dopo il merge di `main`. Passato sulla PR prima del merge e su `feature/light-troops`; in locale fallisce allo stesso modo anche su `main` pulito `a1213b72` (17 e 634 pixel): instabile, non legato a questa PR.
 
 
 ### 2026-12-22 — FORM-TRAITS: vantaggi delle formazioni e tiro dalle prime due file (`feature/formation-bonuses`, PR 364)
