@@ -664,10 +664,13 @@ document.getElementById('confirmVillageBtn').onclick=()=>{
   closeVillageModal();
   // Report a failed placement in the persistent founding status below.
   connectBorderMainRoadsInFrames(mainSegments=>{
+    // No route reached a border (an isolated plateau): the village grows along its own main street.
+    const street=ensureVillageMainStreet();
     markDirty(true,['ground','base']);
     renderUI();
-    const connected=ensureRoadPlan().filter(r=>arterialRouteContinuous(r.id)).length;
-    status(`${name} founded — ${connected}/4 border main roads connected${mainSegments?` · ${mainSegments} segments`:''}${yard?' · Piazzale 2×2U':' · ⚠ PIAZZALE NON POSIZIONATO (7U occupate)'}`);
+    const plan=ensureRoadPlan(),connected=plan.filter(r=>arterialRouteContinuous(r.id)).length,cut=plan.filter(r=>r.unreachable).length;
+    const isolation=!cut?'':cut===plan.length?' · ⚠ villaggio isolato: i pendii chiudono ogni strada principale':` · ⚠ ${cut} confini oltre i pendii`;
+    status(`${name} founded — ${connected}/${plan.length} border main roads connected${mainSegments?` · ${mainSegments} segments`:''}${isolation}${street?' · strada maestra del villaggio':''}${yard?' · Piazzale 2×2U':' · ⚠ PIAZZALE NON POSIZIONATO (7U occupate)'}`);
     processVillageGrowth();draw();
   });
   markDirty(true,['ground','base']);

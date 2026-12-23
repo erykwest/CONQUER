@@ -38,7 +38,8 @@ const context=vm.createContext({
   urbanHouseLineVisible:()=>true,
   tileOf:()=>({x:0,y:0}),tileHeight:()=>0,tileForest:()=>-1
 });
-const populationPrelude="function peasantVisualDay(){return State.clock.day*PEASANT_VISUAL_SPEED}\n"+
+// replayView: the MATCH-REPLAY viewer's point of view, declared at the top of settlement-combat.js (null in a game).
+const populationPrelude="let replayView=null;\n"+"function peasantVisualDay(){return State.clock.day*PEASANT_VISUAL_SPEED}\n"+
   "function visualCycleDay(){return peasantVisualDay()}\n";
 vm.runInContext(populationPrelude+population.slice(populationStart,populationEnd)+
   combat.slice(start,end),context);

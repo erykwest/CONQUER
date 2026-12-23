@@ -10,6 +10,28 @@
 - `qa/seasonal-solar-regression.cjs` esegue il fattore di vista invece di cercarne il testo; `wiki/catalog.json` rigenerato.
 - DECISIONS: aggiunta D-WEATHER-FX-261223. ROADMAP invariata.
 
+### 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`, PR #360)
+
+- Misurato il costo di ogni sistema chiamato da `simulationFrame` nel villaggio TEST e in CAMPAL: i moduli chiamati a vuoto non costano nulla; il tempo sta in `buildDynamic`, `drawPeasants`, `Wolves.tick`, `fisherIds` e, in battaglia, nella simulazione che avanza a ogni rAF anche per frame mai disegnati.
+- `fisherIds` costruisce la chiave della cache una volta per frame di simulazione: da ~7% del thread principale a meno dello 0,5% nel villaggio TEST.
+- La chiave contiene anche la fondazione e le case L1 che possono pescare: una casa alzata di livello, distrutta o abbandonata sul posto smette di pescare (prima restava pescatore con barca e pescato).
+- Lupi e orsi controllano le collisioni con l'istantanea degli ostacoli, come il combattimento: in pace nel villaggio TEST il loro tick passa da ~1 s a ~80 ms ogni 13 s, stesse risposte.
+- `qa/vehicle-cards-browser.mjs` legge la vista della carrozza nel suo campo della chiave: dopo la PR #365 il test falliva su `main`.
+- Merge di `main` `41024e2d`: porta la correzione di `qa/figure-hands-feet-regression.cjs` (#373), che faceva cadere `settlement-qa` su questa PR. Poi merge di `main` `d0f532e8` (CIVIL-ROUTES, MATCH-REPLAY, #378 e altri): conflitti solo nei documenti e nei token di `index.html`.
+- ROADMAP e DECISIONS invariate.
+
+
+### 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri (`fix/tower-top-openings`)
+
+- Le torri in pietra hanno feritoie e finestre anche all'ultimo piano, rimasto cieco da quando la griglia dei piani (#299) ne ha aggiunto uno. Vale per tutte le forme e per le L1. Ogni torre guadagna i posti da arciere di quel piano.
+- Una feritoia non si disegna più sopra la porta del camminamento, e i drappi del mastio non coprono più la finestra sotto. ROADMAP e DECISIONS invariate.
+
+### 2026-12-23 — CI-REDS · I due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
+
+- `qa/tile-worker-browser.mjs` mette in pausa dopo che `start()` ha avviato la battaglia da sola: prima, su un runner lento, la pausa veniva annullata e il test falliva a caso.
+- `qa/vehicle-cards-browser.mjs` legge la vista della carrozza nel suo campo della chiave (rosso su `main` dalla #365). Nessun file di gioco cambiato. ROADMAP e DECISIONS invariate.
+
+
 ### 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (`feature/light-troops`)
 
 
@@ -18,7 +40,15 @@ Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balest
 Proiettili in volo: asta corta e scura con punta chiara, di lunghezza fissa per arma (freccia, quadrello, giavellotto), al posto della striscia chiara.
 Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta gittata, combattono anche in mischia) e arcieri a cavallo (veloci, tirano e non si fanno prendere). Per ora solo nemici IA; scenario LEGGERI nel Layout di prova. ROADMAP e DECISIONS invariati.
 
-### 2026-12-22 — CAMPAIGN-03 · Assedio di campagna P2-c (`feature/campaign-siege`, #336, PR #361)
+### 2026-12-23 — CAMPAIGN-04 · Avversario scriptato P2-d (`feature/campaign-opponent`, #337, PR #366)
+
+- **Avversario** (`march/campaign-opponent.js`, D-CAMPAIGN-OPPONENT-261223, proposta tecnica): una funzione pura, `opponentTurn(s, factionId)`, dà gli ordini di un giorno. Recluta, soccorre gli insediamenti minacciati, attacca il più debole, assedia, assalta e conquista. Motore e stato invariati; non è l'IA dei signori di WORLD-07.
+- **Partite che finiscono:** contro 5 giocatori scriptati vince sempre entro 88 giorni sui semi della suite (limite del test: 120). Contro 26 giocatori, 118 partite su 4.368 restano senza vincitore; fra due avversari identici, più della metà. Per chiuderle tutte serve una regola del gioco (produzione, pareggio o resa): resta aperta.
+- **Corretto dopo la revisione:** un giocatore che arma una leva al giorno davanti alla città assediata non blocca più la partita (prima 78 partite su 200 senza vincitore, ora 0); un soccorso e chi difende non si separano più il giorno prima dello scontro; un assedio non si lascia più quando la città sta per arrendersi; gli eserciti esausti riposano senza trattenere gli altri; l'attesa di reclute finisce a 20 reggimenti.
+- **Test e CI:** nuova `qa/campaign-opponent-regression.cjs` e uno step in `campaign-regression.yml`.
+- **Documenti:** `docs/campaign.md` (sezione «Avversario scriptato», seam, limiti), `docs/CI.md`, DECISIONS, STATUS, BACKLOG, ROADMAP e il profilo del dominio Campaign.
+
+### 2026-12-22 — CAMPAIGN-03 · Assedio di campagna P2-c (`feature/campaign-siege`, #336, MERGE PR #361)
 
 Terzo pezzo del PRD #333: l'assedio astratto nel motore di campagna, fino alla vittoria. `march/campaign-engine.js` passa allo **stato v2**: `settlement.siege` (`blockade` → `surrendered` | `stormed`) e ordini `{type:'siege', settlementId}`, con `MIGRATIONS[1]` severa (rifiuta stati v1 che contengono già assedi, ordini non di marcia, l'override `surrenderHungerDays` o eventi v2) provata su 7 stati v1 autentici generati dal motore v1 prima delle modifiche (`qa/campaign-v1-states.cjs`). Nuovi comandi `besiege`, `assault`, `withdraw`, `conquer` (`occupy` | `sack`) nel dispatcher, query `besiegers`, `siegeFood`, `assaultInput`, fase **assedi** dopo le battaglie. Sotto blocco guarnigione e popolazione mangiano dal granaio (2 viveri per unità di popolazione più la razione dei soldati); senza cibo cresce la fame e cala il morale della guarnigione, e oltre `surrenderHungerDays` (5, configurabile 1…365) l'insediamento si arrende; granaio chiuso per tutti, `recruit`/`resupply`/`transferSettlement` rispondono `besieged`. L'assalto passa da `resolveBattle` con la guarnigione come difensore e le mura nella nuova chiave validata `fortificationPct` (città 200, capitale 300; assente = identità, campali invariate), insieme a `settlementId`; `retreat` è ignorato negli assalti; esiti esterni con `battle-outcome` e `settlementId`, accettati solo per l'assalto che la fase assedi ha proposto e l'hook ha rinviato (`siege.assaultSeed`, seme verificato). Assedio tolto quando non resta un assediante (ritirata, soccorso, fame, assalto: `operation-withdrawn`). Occupare stacca 20 uomini dall'esercito che comanda e chiama `transfer` (`fief-annexed`, poi `settlement-transferred`); saccheggiare prende il 50% delle scorte trasportabili (`raid-resolved`). Eventi emessi: i cinque nomi di march.md più `settlement-surrendered`; `RESERVED_EVENT_TYPES` vuoto. Sete rinviata (nessun dato sull'acqua) e resa per morale rinviata (nello stato astratto il morale della guarnigione deriva dai giorni di fame). Nuovi `qa/campaign-siege-regression.cjs` e `qa/campaign-e2e-regression.cjs` (la Valle giocata fino alla vittoria azzurra al giorno 60 senza UI, con ogni seme della suite, restore a metà assedio, eserciti invertiti e percorso esterno); due step nuovi in `campaign-regression.yml`. Cinque asserzioni adattate nei test esistenti (versione 2, `OVERRIDE_RANGE`, nomi riservati, stato corrotto «version 3», tipo di evento sconosciuto). Aggiornati `docs/campaign.md`, `docs/march.md`, `docs/CI.md`, DECISIONS (`D-CAMPAIGN-SIEGE-261222`, proposta tecnica, con note in D-CAMPAIGN-261215 e D-CAMPAIGN-BATTLE-261216), STATUS, BACKLOG (CAMPAIGN-03) e ROADMAP.
 
@@ -27,12 +57,26 @@ Terzo pezzo del PRD #333: l'assedio astratto nel motore di campagna, fino alla v
 - `qa/figure-hands-feet-regression.cjs`, rosso su `main` dalla #365, controlla le gambe di cavaliere, messaggero e viaggiatore sul disegno e non sul testo del sorgente. Nessun file di gioco cambiato.
 - In [CI](../CI.md) è scritto perché `settlement-qa` può mancare su una PR impilata. ROADMAP e DECISIONS invariate.
 
+### 2026-12-23 — CIVIL-ROUTES · Percorsi dei civili più leggeri (`perf/civil-routines`, PR #369, NON MERGE)
+
+- `sharedPeasantObstacleSnapshot`, memoria di `peasantSegmentClear` sull'istantanea, ricalcolo delle routine distribuito (`retirePeasantPaths`, `peasantRouteDeferred`, `peasantRouteSpent`); test `qa/civil-routes-regression.cjs`; scheda `engine/pathfinding` aggiornata.
+- ROADMAP e DECISIONS invariate: correzione di prestazioni con risultati identici (salvo il ritardo di qualche fotogramma nel ricalcolo dopo uno svuotamento).
+### 2026-12-23 — MATCH-REPLAY · Registrazione e replay della partita (`feature/match-replay`, PR 377, NON MERGE)
+
+- D-REPLAY-261223: si registra lo stato (campioni ogni 0,25 s di gioco, punti di ripresa ogni 5 s, eventi di animazione), non i comandi. Visore in una scheda propria con camera libera e punti di vista Tutto, Difensore e Attaccante. Archivio nel browser, esportazione in file. Profilo Engine/Simulazione e Persistenza aggiornati.
 ### 2026-12-23 — BOOT-SCRIPTS · Uno script che non arriva ferma il gioco (`fix/early-founding-charter`, NON MERGE)
 
 - Il «villaggio fondato prima di `load` che non cresce» del 22/12 non dipendeva dal momento della fondazione. Era uno script non arrivato, `settlement-economy.js`, rifiutato dal server statico locale sotto carico. Senza l'economia la carta di fondazione non partiva e il pozzo restava in cantiere, senza errori in pagina.
 - `index.html` registra gli script propri che non arrivano e mostra un avviso bloccante con «Ricarica la pagina». Il bootstrap non avvia la partita e ignora la tastiera, `saveBlocked()` impedisce ogni salvataggio e il journal degli avvisi non viene riscritto: la partita salvata resta intatta.
 - Nuova `qa/script-load-guard-regression.cjs` nel workflow Runtime integrity. ROADMAP e DECISIONS invariate.
 
+
+### 2026-12-22 — FOUNDING-STALL · Il villaggio fondato cresce anche se isolato dai confini (`fix/founding-stall`, NON MERGE)
+
+- Su un altopiano chiuso dai pendii il pianificatore delle strade di confine riconosce subito i confini irraggiungibili invece di cercarli per centinaia di giorni; il villaggio riceve due strade maestre proprie e il giocatore l'avviso «Villaggio isolato dai confini».
+- In pianura un percorso già trovato non viene più rifatto da capo quando la mappa cambia durante la pianificazione: la prima casa arriva prima e la barra di stato non resta ferma su «connecting…».
+- Prova: `qa/founding-regression.cjs` e `qa/ui-alerts-regression.mjs` (falliscono su `main`, PASS sul branch).
+- ROADMAP e DECISIONS invariate.
 
 ### 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni (`feature/formation-bonuses`, PR 364)
 

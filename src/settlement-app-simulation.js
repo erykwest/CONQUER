@@ -173,7 +173,21 @@ function simulationFrame(now){
   window.__conquerAnalytics?.frame(now,rawDtMs);
   const dt=Math.min(.25,rawDtMs/1000);simLast=now;
   window.ConquerRoadSignTests?.tick?.(dt);
-  if(State.clock.speed>0){
+  // MATCH-REPLAY viewer (?replay=<id>, src/match-replay.js): nothing is simulated. The viewer writes the
+  // recorded state of this instant into the live objects (clock, men, structures, fire, engines) and
+  // the scene is drawn at the usual cadence; State.clock.speed is the playback speed, so the renderers
+  // that animate only "while the game runs" (gaits, walking views) do so.
+  const replay=window.__CONQUER_REPLAY__?window.ConquerReplay?.viewer:null;
+  if(replay?.ready){
+    try{replay.frame(rawDtMs)}catch(err){console.error(CONQUER_REPLAY_FRAME_ERROR,err)}
+    if(sceneDrawRequested||now-simDrawAt>=adaptiveVisualFrameMs-FRAME_SLACK_MS){
+      const t0=performance.now();sceneDrawRequested=false;draw();
+      const drawMs=performance.now()-t0;simDrawEmaMs=simDrawEmaMs?simDrawEmaMs*.82+drawMs*.18:drawMs;
+      adaptiveVisualFrameMs=simDrawEmaMs>34?VISUAL_FRAME_HEAVY_MS:simDrawEmaMs>20?VISUAL_FRAME_MEDIUM_MS:VISUAL_FRAME_FAST_MS;
+      if(window.__conquerPerf){window.__conquerPerf.lastDrawMs=drawMs;window.__conquerPerf.drawEmaMs=simDrawEmaMs}
+      simDrawAt=now;
+    }
+  }else if(State.clock.speed>0){
     const previousDay=State.clock.day;
     State.clock.day+=dt*BASE_DAYS_PER_SECOND*State.clock.speed;
     window.ConquerSiege?.tick(previousDay,State.clock.day);
@@ -208,6 +222,8 @@ function simulationFrame(now){
       // The controller requires sustained uncontested enemy ground presence.
       window.ConquerCircle?.tickOccupation?.(State.clock.day);
     }catch(err){console.warn('CONQUER_CIRCLE_TICK_ERROR',err)}
+    // MATCH-REPLAY: a sample of the match every quarter game second while recording (src/match-replay.js).
+    window.ConquerReplay?.tick?.();
     if(syncSeasonToCalendar())scheduleLocalSave(100);
 
     // Time itself remains frame-continuous, but expensive simulation decisions

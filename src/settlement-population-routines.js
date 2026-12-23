@@ -4,9 +4,11 @@ function peasantPath(house,assignment){
   syncPeasantPathCache();
   const field=assignment.field,cell=assignment.cell,key=house.id+'>'+field.id+':'+cell.index;
   if(peasantPathCache.has(key))return peasantPathCache.get(key);
+  if(peasantRouteDeferred(key))return peasantPathStale.get(key);
+  const searchStart=performance.now();
   const start=houseDoorInfo(house).outside,goal={...cell.world};
   let path=roadNetworkPath(start,goal,house.id);
-  if(!path&&peasantSegmentClear(start,goal,house.id))path=[start,goal];
+  if(!path&&peasantSegmentClear(start,goal,house.id,sharedPeasantObstacleSnapshot()))path=[start,goal];
   // A farm can be reachable on foot even without a viable nearby road-anchor
   // connector. Only search the local field route once (then cache it) rather
   // than leaving the worker "assigned" but unable to plough or harvest.
@@ -17,6 +19,7 @@ function peasantPath(house,assignment){
     if(!path)path=findPeasantPath(start,goal,house.id,8);
   }
   if(!path){navPerf.routeMisses=(navPerf.routeMisses||0)+1;path=[start]}
+  peasantRouteSpent(performance.now()-searchStart);
   peasantPathCache.set(key,path);return path;
 }
 function nearestCompletedStructure(type,from){
@@ -70,6 +73,8 @@ function wellApproachPath(house,well){
   syncPeasantPathCache();
   const key='well:'+house.id+'>'+well.id;
   if(peasantPathCache.has(key))return peasantPathCache.get(key);
+  if(peasantRouteDeferred(key))return peasantPathStale.get(key);
+  const searchStart=performance.now();
 
   const start=houseDoorInfo(house).outside,center=structureCenter(well);
   let path=roadNetworkPath(start,center,house.id);
@@ -85,6 +90,7 @@ function wellApproachPath(house,well){
     path=[start];
   }
 
+  peasantRouteSpent(performance.now()-searchStart);
   peasantPathCache.set(key,path);
   return path;
 }
@@ -163,13 +169,16 @@ function villagerPathBetween(house,start,goal,tag){
     navPerf.reverseRouteHits=(navPerf.reverseRouteHits||0)+1;
     return path;
   }
+  if(peasantRouteDeferred(key))return peasantPathStale.get(key);
+  const searchStart=performance.now();
 
   let path=roadNetworkPath(start,goal,house.id);
-  if(!path&&peasantSegmentClear(start,goal,house.id))path=[start,goal];
+  if(!path&&peasantSegmentClear(start,goal,house.id,sharedPeasantObstacleSnapshot()))path=[start,goal];
   if(!path){
     navPerf.routeMisses=(navPerf.routeMisses||0)+1;
     path=[start];
   }
+  peasantRouteSpent(performance.now()-searchStart);
   peasantPathCache.set(key,path);
   return path;
 }
@@ -215,6 +224,8 @@ function constructionWorkerPath(worker,site){
   syncPeasantPathCache();
   const key='construction:'+worker.id+'>'+site.id;
   if(peasantPathCache.has(key))return peasantPathCache.get(key);
+  if(peasantRouteDeferred(key))return peasantPathStale.get(key);
+  const searchStart=performance.now();
   let path=roadNetworkPath(home.point,dest,home.sourceId);
   if(!path&&peasantSegmentClear(home.point,dest,home.sourceId))
     path=[home.point,dest];
@@ -223,6 +234,7 @@ function constructionWorkerPath(worker,site){
       findPeasantPath(home.point,dest,home.sourceId,9);
   // An unreachable building is not staffed by invisible teleporting workers.
   if(!path?.length||dist(path.at(-1),dest)>.28)path=null;
+  peasantRouteSpent(performance.now()-searchStart);
   peasantPathCache.set(key,path);
   return path;
 }
