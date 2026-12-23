@@ -1,5 +1,126 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-FORM-TRAITS-261222 — Vantaggi delle formazioni, tiro dalle prime due file, cavalieri più vicini (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** «stringiamo un po le distanze tra i cavalieri inoltre darei dei vantaggi veri alle formazioni»: «quella a cuneo per la cavalleria per massimizzare l'impatto e lo scompaginamento della carica», «quella in linea per permettere di tirare a più arceri (inserendo il limite che sparano solo le prime 2 file)», «quella standard neutra ma riduce il logoramento del morale», «quella in colonna da un piccolo vantaggio al movimento». Alla proposta con i punti deboli: «proviamo».
+- **CONTRATTO** (`ConquerFormation.FORM`):
+  - **Blocco (standard):** ferite, caduti, spinta persa e shock di una carica **di fronte** tolgono il 25% di morale in meno. Una carica sul fianco o alle spalle resta com'era.
+  - **Linea:** su due file, quindi tirano tutti gli arcieri. I punti deboli vengono dalla sua forma: si attraversa, spinge meno, gira lentamente.
+  - **Colonna:** marcia +15%, non in carica. Contatti e cariche sul fianco pesano il 25% in più.
+  - **Cuneo (solo cavalleria):** shock +25%, 1,4 U in più dentro un fronte, 25% di probabilità in più di buttare a terra, disordine +40%, rallentamenti ridotti al 40%. I suoi fianchi pesano il 25% in più. I picchieri fermano anche il cuneo, che perde il 25% di morale in più.
+  - **Tiro:** in un reggimento di arcieri o balestrieri tirano solo le prime due file; chi sta dietro avanza al posto dei caduti. Esclusi torri, mura e uomini fuori dai reggimenti. Un reggimento di arcieri nasce in linea.
+  - **Distanze tra cavalieri:** 0,9 U di lato e 1,3 in profondità (prima 1,05 e 1,6), con un ingombro di 0,84.
+  - **IA:** sceglie la formazione solo per gli eserciti che comanda: cavalleria a cuneo verso il bersaglio (non contro picchieri), arcieri in linea, fanteria in colonna nelle marce lunghe lontano dal nemico. Non tocca una formazione scelta dal giocatore.
+- **NON DECISO:** quadrato e sciolta non hanno vantaggi propri.
+- **PROVVISORIO:** tutti i valori.
+- **CODICE:** `feature/formation-bonuses`.
+
+## D-FATIGUE-261222 — Fatica per reggimento, da Coffee Battles (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** alla domanda se esista la fatica nel combattimento, «si su coffebattles è un po più strutturata e inficia movimento efficacia in combat e morale».
+- **CONTRATTO** (`formation-core.js`, `ConquerFormation.FATIGUE`; regole in `settlement-combat-rules.js`), da Coffee Battles `Resources.update`:
+  - ogni reggimento ha un'energia da 0 a 150, come il morale. V è la salute del reggimento sulla scala di Coffee Battles: 100 per fanti e arcieri, 30 per la cavalleria, per la quota di punti ferita rimasti;
+  - **movimento:** consuma V/180 × M al secondo. M vale 1 in marcia, corsa/passo in corsa, 3 in carica per i fanti e 6 per la cavalleria. La cavalleria consuma ×0,5 in marcia e ×0,25 in carica;
+  - **combattimento:** consuma 3 al secondo (cavalleria 2) per la quota del fronte a contatto; ×3 nel secondo della propria carica;
+  - **riposo:** fermo e fuori dalla mischia recupera V/15 al secondo. In rotta non consuma e non recupera;
+  - **a 0:** non si muove (si ferma e rifiuta gli ordini di movimento, la rotta resta possibile), combatte a 0 e, se è in mischia, perde 1/150 di morale al secondo, fino a cedere;
+  - **ritmo:** tutti i consumi e i recuperi vanno 3 volte più veloci che in Coffee Battles, perché in CONQUER le battaglie si decidono circa 3 volte prima. Con il ritmo di Coffee Battles, in CAMPAL·IA nessun reggimento scendeva sotto il 70%. Confermato dal product owner il 22/12/2026 («Keep ×3»);
+  - la vecchia energia del singolo soldato resta per le unità fuori dai reggimenti.
+  - **gradini** (product owner, 22/12/2026: «mettiamo degli step? a 50% e 25%», poi «procedi» sulla tabella proposta):
+    - **stanco** (50% o meno): velocità ×0,85, velocità di carica ×0,8, spinta ×0,8, recupero del morale dimezzato fuori dalla mischia;
+    - **sfinito** (25% o meno): velocità ×0,7, niente carica (entra in contatto camminando, senza impatto), spinta ×0,8, −1 al combattimento e, in mischia, metà della perdita di morale da esausto;
+    - **IA:** la cavalleria sfinita non ricarica: resta ferma a riprendere fiato finché non torna sopra il 50%.
+- **PROVVISORIO:** tutte le costanti.
+- **CODICE:** `feature/regiment-fatigue`.
+
+## D-CAV-UNHORSE-261222 — La carica come nella storia: panico, respinta dalle picche, cavalieri invischiati e disarcionati (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** ha incollato una nota storica sui tre esiti della carica di cavalleria pesante («Il nemico cede: sfondamento e inseguimento», «Il nemico resiste: impatto, ritirata e nuova carica», «La trappola: rimanere invischiati»), poi ha chiesto «disarcionamenti? e combattimento a terra?» e infine «forka e coninuiamo», cioè sì alla proposta che li traduceva in regole.
+- **COMPLETA** D-CAV-BREAK-261221. Lo sfondamento resta dove il nemico non regge: fianchi, retro, linee sottili, cavalleria.
+- **CONTRATTO** (`formation-core.js` `BREAK.PANIC_*` / `detach`, `formation-ai.js` `CAV_*`, `formation-game.js`, `settlement-combat-rules.js`):
+  - **Il nemico cede:** una carica di cavalleria lanciata (almeno alla corsa) che arriva entro 4 U da un reggimento a piedi senza picche manda in rotta, prima del contatto, le leve (`levySpear`, `levyArcher`) e chi è già scosso (morale ≤ 0,5). Evento `panic`. Picchieri e truppe salde non cedono. La guarnigione del mastio non va in rotta nemmeno così.
+  - **Il nemico resiste (picche):** dopo l'urto contro un fronte di picche (0,8 s di scambio), la cavalleria non resta in mischia. Si sgancia, torna al trotto 10 U verso le proprie linee (lontano dal nemico, piegando verso il centro del proprio esercito), si riordina 3 s («lance nuove») e ricarica. Il giro attorno al nemico resta solo dopo un attraversamento.
+  - **Invischiati:** un cavaliere fermo in mischia con due o più fanti nemici entro 1 U combatte a −1, e i colpi dei fanti contano 2 punti di armatura in meno. La cavalleria si sgancia da una mischia ferma dopo 1,5 s (prima 3 s), e prima ancora quanti più cavalieri ha perso dalla sella.
+  - **Disarcionamento:** un cavaliere invischiato colpito dai fanti cade di sella con il 30% (50% se il colpo l'avrebbe ucciso: atterra vivo con 1 punto ferita). Un colpo di lancia tra cavallerie che va a segno lo disarciona con il 35%: metà danno, mai mortale. Il cavaliere esce dal reggimento (−0,04 di morale al reggimento, meno di un caduto). Il cavallo scappa senza cavaliere ed esce di scena in 4 s; il cavaliere resta a terra 2,5 s.
+  - **Combattimento a piedi:** si rialza come cavaliere a piedi (figura del cavaliere a piedi, profilo `knightFoot`: 20 punti ferita, combattimento 3, armatura 3, colpo da fante). Va a piedi (0,8 U/s) verso il nemico più vicino entro 5 U, altrimenti verso il reggimento amico più vicino. Non rimonta e non torna in un reggimento di cavalleria. Nei salvataggi resta a piedi (`dismounted`, `profile`); `entangled` e `detached` non si salvano.
+  - **Cavallo ucciso** (product owner, 22/12/2026: «sarebbe figo un disarcionamento con il cavallo che muore trafitto dalle lance o addirittura con una freccia che scaraventa in avanti il cavaliere mentre lui collassa con la testa a terra e strisciando», poi «serve gore per cavallo»): una freccia che colpisce un cavaliere montato di un reggimento uccide il cavallo con il 10%; le picche che respingono una carica uccidono con il 20% il cavallo di ogni cavaliere a contatto. Il cavallo crolla in avanti (ginocchia che cedono, muso a terra) e si accascia, con la freccia o la picca spezzata nel petto; resta a terra 8 s. Il cavaliere è sbalzato 1,3 U in avanti oltre la testa, atterra di testa e striscia; perde 2 punti ferita, mai mortali, e poi combatte a piedi. Sangue (opzione VIOLENZA): ferite e colature su petto, collo e zampe, schizzi a terra, scia della scivolata e una pozza sotto la carcassa. Disegno: lo scheletro del cavallo 2D approvato (`drawAnimal` `poseAdd`), Lab `knightHorseKill2d`.
+  - **Carica contro carica di cavalleria** (product owner, 22/12/2026: «aggiungerei anche un ultima situazione in caso di carica vs carica di cavalleria», poi «fai tutti e quattro, anche la mischia vorticosa»). All'urto ogni lato vale velocità / velocità di carica × √cavalieri × (0,4 + 0,6 morale) × 0,6 se scompaginato.
+    - **Cede prima:** la cavalleria scossa (morale ≤ 0,5), o ferma/al passo con il morale sotto 0,75, gira i cavalli e fugge prima dell'urto (evento `panic`).
+    - **Travolgimento:** se un lato vale 1,6 volte l'altro, il più forte attraversa; il più debole si ferma di colpo, è scompaginato 5 s e subisce lo shock pieno di cavalleria (0,5). Ogni suo cavaliere incontrato dai vincitori cade con il cavallo con il 30%: metà delle volte il cavallo muore (cavaliere sbalzato), le altre il cavaliere cade e il cavallo scappa.
+    - **Alla pari:** come prima, metà shock ciascuno e si attraversano.
+    - **Mischia vorticosa:** se entrambi arrivano sotto 2,2 U/s nessuno attraversa; per 8 s i cavalieri girano attorno ai loro avversari invece di stare fermi (un quarto dello shock ciascuno). L'IA fa sganciare per primo il lato con meno morale, dopo 4 s; l'altro resiste 1,6 volte di più.
+    - **Correzione del motore emersa dalle prove:** l'urto conta anche il contatto riconosciuto dalle regole (fino a 1 U) e, quando il fronte del bersaglio sarà raggiunto entro il tick, parte subito. Prima una carica lenta fermata a 1 U non colpiva mai, e a basso frame rate due cariche potevano attraversarsi senza urto.
+    - Scenario DEV «GIOSTRE»: alla pari (10 contro 10), travolgimento (3 contro 10), mischia vorticosa (10 contro 10 partiti a 3 U), cede prima (cavalleria del regno con morale 0,3).
+- **PROVVISORIO:** tutte le probabilità e le costanti, da bilanciare in partita.
+- **NON FATTO:** la cattura per riscatto (Azincourt), che toccherebbe economia e prigionieri.
+- **CODICE:** `feature/cavalry-unhorse`, PR 362 (dopo il merge di PR #355).
+
+## D-VISIT-261221 — Visitatori: mercanti, pellegrini, ospiti nobili, viaggiatori, turismo degli eventi (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026):** nella prima versione ci sono **quattro tipi** di visitatori (mercanti al mercato, pellegrini alla chiesa, ospiti nobili al castello, viaggiatori di passaggio) e, aggiunto lo stesso giorno, il **turismo degli eventi**: giostre, sagre, feste portano più visitatori nei giorni dell'evento. Ognuno entra dal confine col mezzo del suo ceto (D-CARGO-261221) e poi riparte.
+- **CONTRATTO** (`src/settlement-visitors.js`, `ConquerVisitors`; stato in `State.economy.visitors`):
+  - **Mercanti (L3):** partono il giovedì per esserci venerdì sera; ognuno porta una merce col mezzo della scala; pagano il pedaggio all'arrivo, dormono in locanda se c'è un letto, il sabato comprano i beni delle botteghe con monete forestiere, ripartono domenica mattina. Sono viaggi esterni di `ConquerCommerce` (`planJourney` → `confirmArrival` → `checkIn` → `depart`).
+  - **Pellegrini (L1, a piedi):** pianificati il venerdì, arrivano sabato sera se l'Ospizio (annesso `almshouse` della chiesa) ha posto, altrimenti domenica mattina; lasciano un'offerta alla Chiesa (`ConquerChurch.pilgrims`) e ripartono domenica.
+  - **Ospiti nobili (L4, carrozza):** servono il mastio e almeno una camera nobiliare; ogni 40 giorni meno 3 per punto di prestigio del castello (minimo 10); restano 3 giorni, il castello li nutre e la lealtà L4 sale se il cibo è bastato.
+  - **Viaggiatori (L2 carro telato o L3 a cavallo):** passano da un confine all'altro, pagano il pedaggio e dormono una notte in locanda se c'è un letto (si riparte la mattina dopo l'arrivo vero).
+  - **Turismo degli eventi:** ogni giorno che uno spiazzo per feste è «in corso» arrivano gruppi in giornata (giostra e torneo: L1, L1, L2, L3, L4; sagra: L1, L1, L1, L2; circo: L1, L1, L2; teatro: L1, L2) e spendono alle bancarelle.
+  - **Pericolo:** con banditi, predoni o una battaglia (`ConquerMigration.dangerNow`) non si pianifica nessun visitatore; i mercanti si riducono col `tradeFactor` dei fuorilegge.
+  - **Locanda:** una locanda finita ha 4 letti, più 6 per ogni annesso «Guest lodging», finché il signore non fissa i letti (`configureInnCapacity`).
+- **IPOTESI (numeri provvisori):** mercanti 1 + 1 ogni 40 abitanti (massimo 4); ognuno compra 0,2 di ogni bene L3 (× peso commerciale); notte in locanda 1 oro al borsellino L3; offerta 0,5 oro per gruppo di pellegrini; 8 posti per Ospizio; 1 oro di spesa per gruppo di turisti al borsellino L2; ospiti nobili 1 cibo al giorno, +2 lealtà L4; viaggiatori nel 40% dei giorni; al massimo 30 gruppi in giro.
+- **CONSEGUENZE:** il pedaggio di FISCO-01 ora ha qualcuno che lo paga (resta 0 finché il signore non fissa un'aliquota); la locanda ha letti veri; le botteghe hanno clienti forestieri.
+- **APERTO:** l'oste L3 come gestore e il suo reddito (oggi la notte va al borsellino L3); ospiti nobili come aggancio della diplomazia; visitatori dentro le scene degli eventi (oggi gli spettatori dello spiazzo sono comparse provvisorie); bilanciamento.
+- **STATO:** implementato su `feature/migration`, non in main. Test `qa/visitors-regression.cjs`.
+
+## D-MIGR-261221 — Immigrazione, emigrazione e traslochi per ceto (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026, modulo di domande):**
+  - **Arrivi L1:** una famiglia di servi arriva a piedi dal confine **solo se le conviene** (cibo e felicità L1); la casa si costruisce per lei. Con fame o malcontento la crescita delle case L1 si ferma. **Supera** la crescita incondizionata (una casa ogni 2,5 giorni).
+  - **Upgrade della casa:** i ceti sono identità fisse (D-SOC-CLASS). Quando il signore alza o abbassa il livello di una casa, **la famiglia trasloca** in una casa vuota del suo ceto o resta senza casa, e **arriva una famiglia nuova** del ceto giusto, con il mezzo del suo ceto. Nessuno cambia ceto con la casa.
+  - **Emigrazione L2/L3:** per **malcontento prolungato**, per **lavoro o clienti assenti**, per **pericolo**. **Non** per le tasse. L1 non parte mai, L4 perde lealtà invece di partire (D-SOC-CLASS invariata).
+  - **Mezzi:** quelli di D-CARGO-261221 (L1 a piedi, L2 carro coperto telato, L3 a cavallo, L4 carrozza).
+- **CONTRATTO** (`src/settlement-migration.js`, `ConquerMigration`; stato in `State.economy.migration`, salvato con l'economia):
+  - **Casa vuota:** `house.vacant = {tier, since, reason}` (salvato con la struttura). `ConquerSocialClasses.capacity` vale 0: nessun abitante, nessun lavoratore, finché la famiglia non arriva.
+  - **Viaggio:** `travellers` con tipo `arrive` / `move` / `leave`, ceto, casa, partenza e arrivo in giorni di gioco. Il percorso segue le strade (`ConquerVehicles.route`) dall'ingresso di confine più vicino. Solo il giorno di arrivo cambia la popolazione; il viaggio sulla mappa è il suo disegno.
+  - **Crescita L1:** `processVillageGrowth` chiede `l1Growth()` prima di una casa; la casa nasce vuota e la famiglia parte subito (`onHouseSpawned`) e la aspetta al cantiere. Le famiglie L1 senza casa hanno sempre la loro casa, anche senza condizioni.
+  - **Riempimento:** ogni giorno al massimo 2 famiglie partono verso case vuote già finite (non verso cantieri): prima le famiglie senza casa dello stesso ceto (trasloco dal centro del villaggio), poi i nuovi arrivi se il ceto è accogliente.
+  - **Il sabato** (dopo il mercato): settimane di malcontento, botteghe senza vendite, settimane di pericolo; i senza casa L1 tolgono felicità L1, i senza casa L4 tolgono lealtà.
+  - **Upgrade:** `changeHouseDensity` chiama `onHouseLevelChanged(casa, ceto prima, ceto dopo)`.
+- **IPOTESI (numeri provvisori):** arrivi con felicità ≥ 45 (L1) / ≥ 50 (L2, L3) e almeno il 95% del cibo della settimana; partenza dopo 3 sabati con felicità < 35, dopo 3 settimane senza una vendita della bottega, dopo 2 settimane con briganti, banditi, predoni o una battaglia in corso (1 famiglia L2 e 1 L3 a settimana); i senza casa L2/L3 emigrano dopo 28 giorni; −1 a settimana a felicità L1 e lealtà L4 per i senza casa; passo sulla mappa 72 U al giorno a piedi (cavallo 2×, carro telato 0,8×, carrozza 1,5×).
+- **NON COPERTO:** la criminalità (il motore CRIME non gira nel gioco), il lavoro degli istruiti (i ruoli di SCOL-01 non esistono ancora: oggi valgono solo le botteghe avanzate dei mercanti L3), il carico degli assedi veri oltre alle battaglie. I lupi e l'orso non fanno fuggire nessuno.
+- **STATO:** implementato su `feature/migration` (sopra `feature/transport-weight-volume`), non in main. Test `qa/migration-regression.cjs`.
+
+## D-CARGO-261221 — Peso e ingombro; scala dei mezzi di trasporto (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026):** il mezzo dipende dalla quantità. **Merci via terra:** pochissime **a spalla** (zaino, cesto, sacco) · poche **a dorso di mulo** con le bisacce, uno o più muli condotti a piedi · alcune sul **carretto a due ruote** · gran quantità sul **carro a quattro ruote con due buoi**. **Via mare:** molte sulla **nave piccola** · moltissime sulla **nave grande**. **Visitatori, immigrati ed emigranti per ceto:** L1 **a piedi** · L2 **carro coperto telato** · L3 **a cavallo** · L4 **carrozza**.
+- **DECISO dal product owner (21/12/2026):** la quantità si misura con **due grandezze distinte, peso e ingombro** («manca il concetto importante di peso ed ingombro»). Ogni mezzo ha un limite per ciascuna; servono tanti mezzi quanti ne chiede **il limite più stretto**.
+- **CONTRATTO** (`src/settlement-commerce.js`, `ConquerCommerce`):
+  - `CARGO_LOAD`: peso e ingombro di un'unità di ogni merce (base e beni L3); `CARGO_WEIGHTS` resta e coincide con i pesi.
+  - `VEHICLES`: `capacity` = limite di peso (la vecchia scala a punti), `volume` = limite di ingombro, `route` terra/mare, `rank` nella scala, `maxUnits` (un mulattiere conduce fino a 2 muli), `animal`/`animals`, `speed` rispetto alla fanteria.
+  - `chooseVehicle(carico, 'land'|'sea')`: il mezzo più piccolo che porta **tutto** il carico in una volta; oltre il più grande, più unità del più grande. `caravanQuote(…, {vehicle:'land'|'sea'})` sceglie dalla scala e riporta peso, ingombro e limite decisivo (`limitedBy`).
+  - **Convogli del signore:** via terra o via mare, il mezzo lo sceglie il carico; un convoglio viaggia con **un solo mezzo** (il più grande scelto per una delle sue merci) e ogni merce resta nei suoi mezzi. Il campo `route` permette di riscegliere a ogni modifica. Un mezzo indicato per nome resta quello.
+  - **Carrettieri:** scelgono il mezzo dalla scala; un carico più grande di un carro a buoi parte un carro alla volta e il resto aspetta il viaggio successivo. Il libro contabile non cambia (D-HAULAGE-261106).
+  - `TRAVEL_BY_CLASS` / `travelMeanFor(ceto)`: piedi, carro coperto, cavallo, carrozza.
+- **IPOTESI (numeri provvisori, da bilanciare):**
+
+  | Mezzo | Peso | Ingombro | Animali | Velocità |
+  |---|---|---|---|---|
+  | A spalla | 3 | 3 | — | 1× |
+  | Mulo con bisacce (fino a 2) | 12 ciascuno | 12 ciascuno | mulo | 1× |
+  | Carretto a due ruote | 40 | 40 | 1 cavallo | 1,5× |
+  | Carro a buoi | 100 | 100 | 2 buoi | 0,8× |
+  | Nave piccola / grande | 300 / 900 | 300 / 900 | — | — |
+
+  | Merce (1 unità) | cibo | legno | pietra | argilla | metallo | equipaggiamento | lusso |
+  |---|---|---|---|---|---|---|---|
+  | Peso | 2 | 5 | 10 | 10 | 8 | 3 | 1 |
+  | Ingombro | 2,5 | 8 | 4 | 5 | 2 | 4 | 1,5 |
+
+  Pietra, argilla e metallo riempiono un mezzo per peso; legno, cibo, equipaggiamento e lusso per ingombro. Conseguenza voluta: un carro a buoi porta 12,5 legni invece di 20 e 40 di cibo invece di 50.
+- **SUPERA in parte D-WORLD-SPEED-261115:** il carro a buoi è più lento della fanteria (0,8×), non 1,5×; il carretto a cavallo resta 1,5×. I coefficienti sono registrati nei dati ma **non** ancora usati dalle ETA dei convogli (velocità assolute ancora aperte).
+- **COERENZA con D-SOC-CLASS:** gli L1 servi non emigrano di loro volontà, quindi «L1 a piedi» vale per arrivi e visite.
+- **APERTO:** viste fuori profilo dal Blender di carro a buoi, carro telato, fila di muli e viaggiatore a cavallo (i disegni 2D ci sono, su `feature/transport-art`: finché mancano le viste restano di profilo); traino del carro telato (provvisorio: due buoi, così è disegnato); traffico reale di visitatori, immigrati ed emigranti (oggi non esiste).
+- **STATO:** implementato su `feature/transport-weight-volume`, non in main. Test `qa/cargo-scale-regression.cjs`.
+
 ## D-CAV-BREAK-261221 — Sfondamento della cavalleria, calpestamento, picchieri, cariche successive (21/12/2026)
 
 - **DECISO dal product owner (21/12/2026):**
@@ -22,7 +143,7 @@
   - **Arma:** i cavalieri fermi in una mischia impugnano la spada; in carica, in sfondamento e mentre si sganciano la lancia. La spada esiste solo nel profilo 2D, che è sempre la vista dei cavalieri in mischia.
 - **SCELTA DELL'AGENTE, DA CONFERMARE:** «picchieri (con scudo)» è letto come la figura `pikeman` (fanti, ruolo `infantry`). Le leve con lancia e scudo (`levySpear`) non fermano la cavalleria.
 - **PROVVISORIO:** tutte le costanti (`BREAK`, `CAV_*` dell'IA), da bilanciare in partita.
-- **CODICE:** `feature/cavalry-breakthrough`.
+- **CODICE:** `feature/cavalry-breakthrough`, MERGE PR #355 il 22/12.
 
 ## D-CHARGE-261218 — La carica di Coffee Battles, con lo shock (18/12/2026)
 

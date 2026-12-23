@@ -89,6 +89,9 @@ test('T15 orderly retreat: backs off facing the enemy, breaks contact, stays for
   e.orderCharge('a','foe');run(e,30,{onTick:rules});
   assert.equal(e.state('a').state,'engaged');
   const h0=e.state('a').heading;
+  // a fresh regiment (fatigue, D-FATIGUE-261222: after 30 s of melee it would be too spent to retreat;
+  // qa/combat-formation-fatigue-regression.cjs covers that)
+  e.get('a').energy=F.FATIGUE.MAX;
   e.orderRetreat('a',{x:e.state('a').x-10,y:e.state('a').y});
   let maxTurn=0;
   const m=run(e,60,{until:settled(e,['a']),onTick:()=>{rules();maxTurn=Math.max(maxTurn,Math.abs(F.angDiff(h0,e.state('a').heading)))}});
