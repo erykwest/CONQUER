@@ -55,7 +55,7 @@ assert.ok(asset.includes('node qa/asset-audit-scope-regression.cjs'),'asset scop
 assert.ok(asset.includes('src/settlement-world3d.js'), 'world3d must be covered by Asset Lab audit');
 assert.ok(asset.includes('node qa/asset-audit.mjs'),'retain exhaustive asset audit');
 const main=f('main-fixes-regression.yml'),gate=f('gate-six-sockets-regression.yml');
-for(const [name,s] of [['main-fixes',main],['gate',gate]])assert.ok(!s.includes('for test in qa/*-regression.cjs'),name+' repeats P0 complete suite');
+for(const [name,s] of [['main-fixes',main],['gate',gate]])assert.ok(!s.includes('for test in qa/*-regression.cjs')&&!s.includes('run-regressions.cjs'),name+' repeats P0 complete suite');
 assert.ok(!main.includes('node qa/asset-audit.mjs'),'Asset Lab audit must have one CI owner');
 assert.ok(!main.includes('node tools/context-guard.cjs'),'Context pyramid guard must have one CI owner');
 assert.ok(!gate.includes('settlement-all:'),'Gate workflow still repeats full suite');
