@@ -470,9 +470,9 @@ function towerSlitFace(s,face,floor){
 function towerWindowRows(s){
   // One row per storey above the ground floor, the top one included: a stone tower of level L has
   // L+1 storeys (towerStoreyCount), so counting levels left its top storey blind.
-  // A framed top is one tall timber storey with its own windows (towerTimberFacade): one row for it.
+  // A framed top storey has no row: its frame carries house windows instead (towerTimberFacade).
   const framed=typeof towerTimberUpper==='function'&&towerTimberUpper(s);
-  const n=typeof towerStoreyCount==='function'&&!framed?towerStoreyCount(s):structureLevel(s),rows=[];
+  const n=(typeof towerStoreyCount==='function'?towerStoreyCount(s):structureLevel(s))-(framed?1:0),rows=[];
   // The ground floor keeps its defensive blind walls, except an interior window for a mastio with
   // no storey above it, so that it can display the hanging heraldry.
   if(n===1&&s.isMastio)rows.push({floor:1,z:1.53});

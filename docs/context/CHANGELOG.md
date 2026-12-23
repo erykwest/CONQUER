@@ -5,6 +5,11 @@
 - `qa/seasonal-solar-regression.cjs` esegue il fattore di vista invece di cercarne il testo; `wiki/catalog.json` rigenerato.
 - DECISIONS: aggiunta D-WEATHER-FX-261223. ROADMAP invariata.
 
+### 2026-12-23 — FRAMED-TOP-STOREY · Graticcio delle torri W3 a un solo piano (`fix/framed-top-one-storey`)
+
+- Scelta del product owner sul confronto per immagini («La proposta»): il piano alto in legno copre solo l'ultimo piano; sotto torna la pietra con le sue aperture e le porte sul camminamento. ROADMAP e DECISIONS invariate.
+
+
 ### 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`, PR #360)
 
 - Misurato il costo di ogni sistema chiamato da `simulationFrame` nel villaggio TEST e in CAMPAL: i moduli chiamati a vuoto non costano nulla; il tempo sta in `buildDynamic`, `drawPeasants`, `Wolves.tick`, `fisherIds` e, in battaglia, nella simulazione che avanza a ogni rAF anche per frame mai disegnati.
@@ -20,6 +25,10 @@
 
 - Le torri in pietra hanno feritoie e finestre anche all'ultimo piano, rimasto cieco da quando la griglia dei piani (#299) ne ha aggiunto uno. Vale per tutte le forme e per le L1. Ogni torre guadagna i posti da arciere di quel piano.
 - Una feritoia non si disegna più sopra la porta del camminamento, e i drappi del mastio non coprono più la finestra sotto. ROADMAP e DECISIONS invariate.
+
+### 2026-12-23 — CI-SUITE-PARALLEL · `settlement-qa` in parallelo (`ci/settlement-qa-parallel`, NON MERGE)
+
+- La suite completa gira su un processo per core con `tools/run-regressions.cjs`; i test che misurano il tempo reale girano da soli. Nessun test tolto, nome del check invariato. Nuovo `qa/regression-runner-regression.cjs`. ROADMAP e DECISIONS invariate.
 
 ### 2026-12-23 — CI-REDS · I due rossi condivisi di `Main fixes` (`fix/ci-shared-reds`)
 
