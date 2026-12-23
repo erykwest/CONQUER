@@ -9,7 +9,11 @@
 (function(){
   const SE=()=>window.ConquerSiegeEngines3D;
   const RANGE=()=>SE()?.RANGE?.trebuchet||28,CYCLE=()=>SE()?.CYCLE?.trebuchet||6;
-  const SETUP_S=6,RELEASE=.18,FORCE=.5,CREW=4;
+  // One shot every RELOAD_S (PO 23/12/2026: it shot at every 6 s cycle of the model, too often):
+  // the throw is the model's cycle, then the crew winches the arm down and loads (the model rests at
+  // the start of its cycle). A heavier stone: 1.5 x 7 = 10.5 hp on stone (a level-3 tower loses its
+  // top storey after ~16 shots).
+  const SETUP_S=6,RELEASE=.18,FORCE=1.5,CREW=4,RELOAD_S=20;
   const HOSTILE='#171716',HOSTILE_LIVERY={main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e'};
   const list=[];
   const centre=s=>s.a&&s.b?{x:(s.a.x+s.b.x)/2,y:(s.a.y+s.b.y)/2}:{x:s.x,y:s.y};
@@ -49,7 +53,8 @@
     if(!s)return;
     const c=centre(s);
     // The burning stone leaves from the sling, where the model holds it at the release.
-    window.ConquerFire?.volley?.(s,'stone',{x:2*c.x-t.x,y:2*c.y-t.y},{from:slingPoint(t)});
+    // It sets alight where it lands; the blow is the hit below (force 0: no second strike).
+    window.ConquerFire?.volley?.(s,'stone',{x:2*c.x-t.x,y:2*c.y-t.y},{from:slingPoint(t),force:0});
     const out=window.ConquerSiege?.attackStructure?.(s.id,'trebuchet',FORCE);
     t.shots++;t.last={target:s.id,ok:!!out?.ok,damage:out?.damage||0};
   }
@@ -58,8 +63,11 @@
     for(const t of list){
       t.age+=dt;
       if(t.age<SETUP_S||t.crew<=0||!t.target&&!pickTarget(t))continue;
-      const n=CYCLE(),before=(t.clock%n)/n;t.clock+=dt;const after=(t.clock%n)/n;
+      if(t.wait>0){t.wait=Math.max(0,t.wait-dt);continue}             // reloading
+      const n=CYCLE(),before=(t.clock%n)/n,cycle=Math.floor(t.clock/n);t.clock+=dt;const after=(t.clock%n)/n;
       if((before<RELEASE&&after>=RELEASE)||(after<before&&before<RELEASE))shoot(t);
+      // The throw is over: rest at the start of the cycle while the crew reloads.
+      if(Math.floor(t.clock/n)>cycle){t.clock=Math.floor(t.clock/n)*n;t.wait=Math.max(0,RELOAD_S-n)}
     }
     requestFrame();
   }
@@ -82,5 +90,5 @@
     }
   }
   function requestFrame(){if(typeof requestDraw==='function')requestDraw()}
-  window.ConquerTrebuchets={add,remove,clear,crewHit,tick,dynamicMeshes,draw,list:()=>list.slice(),RANGE,FORCE};
+  window.ConquerTrebuchets={add,remove,clear,crewHit,tick,dynamicMeshes,draw,list:()=>list.slice(),RANGE,FORCE,RELOAD_S};
 })();

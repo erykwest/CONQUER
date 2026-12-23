@@ -24,6 +24,7 @@ on:
       - 'qa/*formation*'
       - 'src/combat-formation/**'
       - 'src/dev-campal-battle.js'
+      - 'src/dev-siege-scenario.js'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -95,6 +96,7 @@ on:
       - 'qa/*formation*'
       - 'src/combat-formation/**'
       - 'src/dev-campal-battle.js'
+      - 'src/dev-siege-scenario.js'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -150,6 +152,8 @@ jobs:
           node --check src/combat-formation/formation-commander.js
           node --check src/combat-formation/formation-panel.js
           node --check src/dev-campal-battle.js
+          node --check src/dev-siege-scenario.js
+          node --check qa/siege-assedio-scenario.cjs
           node qa/webgl-error-poll-regression.cjs
       - name: Rendering boundaries and combat behavior
         run: |

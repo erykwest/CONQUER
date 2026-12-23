@@ -36,6 +36,18 @@ Nuova decisione D-CARGO-261221: ogni merce ha peso e ingombro, ogni mezzo un lim
 
 ### 2026-12-21 — FORMATION-MOVE · Controlli di segmento più leggeri in mischia e per i fanti (`perf/formation-movement`, MERGE PR #354 il 21/12)
 
+### 2026-12-22 — ASSEDIO · Scenario DEV d'assedio completo (`feature/new-siege-test`, NON MERGE)
+
+- Nuovo scenario `ASSEDIO` (`src/dev-siege-scenario.js`, test `qa/siege-assedio-scenario.cjs`): doppia cerchia su Portoreale, 300 contro 60 più la leva, regista delle fasi su tempo di gioco.
+- Motore: `ConquerCombat.musterRecruits` (leva armata all'armeria, `combat.enlisted`), flag `scripted` per gli attaccanti, aggancio `ConquerSiegeScenario.tick`; evacuazione civile con potatura, destinazione per famiglia e attesa dopo un fallimento; passaggio delle porte esteso oltre la fascia d'ingombro in `pointBlockedForPeasant`.
+- Ripiegamento (23/12): `fallbackThink` in parità sull'intero settore (o con il settore aperto), `retreatGateWatch` chiude la porta del rifugio, chi ripiega attraversa i compagni e libera la soglia; `ramThink` con bilancio e attesa; `infantryRoute`/`findCivilianRoute` scartano i punti separati da mura o porte chiuse; attesa crescente (10→60 s) per le case senza percorso.
+- Checkpoint civili (23/12): `checkpointRoute` spezza i percorsi verso i settori del castello alle porte, con tratti condivisi in `checkpointLegs` (svuotati quando cambia l'assetto delle mura); `ConquerCombat.checkpointStats()` per DEV/QA.
+- Trabucco (23/12): `ConquerFire.volley(..., {force})`; il trabucco passa `force:0`, quindi un solo colpo per tiro (prima 3,5 + 42 punti vita). Scelta PO: un tiro ogni 20 s (`ConquerTrebuchets.RELOAD_S`) con `FORCE` 1,5; scenario con bombardamento di 160 s.
+- Scenario: tiratori nelle torri, fanti sulle mura, nebbia spenta; runner con due inquadrature ogni 15 s, FPS, secondi reali per secondo di gioco, diagnosi del ripiegamento e `<prova>-flipbook.html`.
+- ROADMAP e DECISIONS invariate (scenario di prova; la leva automatica in partita resta una decisione PO aperta; la soglia di ripiegamento è un parametro del motore, non una decisione di prodotto).
+
+### 2026-12-21 — FORMATION-MOVE · Controlli di segmento più leggeri in mischia e per i fanti (`perf/formation-movement`, NON MERGE)
+
 - Il controllo «stesso livello» della mischia usa l'istantanea `peasantObstacleSnapshot`, come rotte e formazioni: stesse risposte, da 593 a 30 µs per controllo sulla mappa del castello (TEST). In CAMPAL nessun guadagno misurabile. Interruttore `ConquerCombat.perf.meleeSnapshot`; sonda `qa/perf/formation-move-probe.cjs`.
 - `safeMilitarySegment` non ricontrolla più lo stesso segmento per l'impronta [0,0] di un soldato singolo: −20–25 ms/s a 1960 uomini in CAMPAL, stessa risposta. Interruttore `ConquerCombat.perf.sameSegmentOnce`.
 - Provati e scartati: indice dei piedi a array (più lento), campione di dirupo singolo in `world.blocked` (neutro), memoria per coppia del controllo di mischia (approvata, ma ~2–3 ms/s).

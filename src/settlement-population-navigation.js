@@ -326,6 +326,10 @@ function pointBlockedForPeasant(p,sourceHouseId,obstacleParts=null){
     if(s.type==='market'||s.type==='plaza')continue;
     if(s.type==='gate'){
       if(window.ConquerCrossings?.drawbridgeBlocks(p,s))return true;
+      // The passage runs out past the body's clearance band: with the plain .08 pad a walker's
+      // clearance left a 7 cm sealed strip at each mouth, and only a coarse sampling stepped over
+      // it (no grid route through any gate; ASSEDIO 22/12/2026).
+      {const m=toLocalPoint(s,p),info=gatePassageInfo(s);if(info&&Math.abs(m.x)<=info.halfLength+PEASANT_CLEARANCE+.02&&Math.abs(m.y)<=info.halfWidth+.08&&!gatePointInPassage(s,p,.08)){if(window.ConquerSiege?.gateClosed?.(s)||window.ConquerGates?.portcullisBlocks?.(s))return true;continue}}
       // A closed gate with its door still whole shuts the passage (settlement-siege.js).
       // So does a lowered portcullis (settlement-gate-fittings.js).
       if(gatePointInPassage(s,p,.08)){if(window.ConquerSiege?.gateClosed?.(s)||window.ConquerGates?.portcullisBlocks?.(s))return true;continue}

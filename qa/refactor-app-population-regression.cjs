@@ -15,6 +15,8 @@ const siegeHooks={'population-garrisons':[
   ["  if(window.ConquerSiege?.rubbleBlocks?.(p))return true;      // the high core of a collapse heap\n",''],
   ["'civicAnnex','ruin'].includes(s.type))continue;","'civicAnnex'].includes(s.type))continue;"],
   ["if((s.type==='tower'||s.type==='ruin')&&s.shape==='round')","if(s.type==='tower'&&s.shape==='round')"],
+  // ASSEDIO (22/12/2026): the gate passage reaches past the body's clearance band at each mouth.
+  ["      // The passage runs out past the body's clearance band: with the plain .08 pad a walker's\n      // clearance left a 7 cm sealed strip at each mouth, and only a coarse sampling stepped over\n      // it (no grid route through any gate; ASSEDIO 22/12/2026).\n      {const m=toLocalPoint(s,p),info=gatePassageInfo(s);if(info&&Math.abs(m.x)<=info.halfLength+PEASANT_CLEARANCE+.02&&Math.abs(m.y)<=info.halfWidth+.08&&!gatePointInPassage(s,p,.08)){if(window.ConquerSiege?.gateClosed?.(s)||window.ConquerGates?.portcullisBlocks?.(s))return true;continue}}\n",''],
   // A closed gate with its door still whole shuts the passage, and so does a lowered portcullis.
   ["      // A closed gate with its door still whole shuts the passage (settlement-siege.js).\n      // So does a lowered portcullis (settlement-gate-fittings.js).\n      if(gatePointInPassage(s,p,.08)){if(window.ConquerSiege?.gateClosed?.(s)||window.ConquerGates?.portcullisBlocks?.(s))return true;continue}",
    "      if(gatePointInPassage(s,p,.08))continue;"]
