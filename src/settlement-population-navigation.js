@@ -311,12 +311,18 @@ function peasantObstacleSnapshot(){
 // A quay built over the rocks is walkable.
 function quayAt(p){return(State.structures||[]).some(s=>s.type==='quay'&&window.ConquerQuay&&pointInPolygonSimple(p,window.ConquerQuay.footprint(s)))}
 function pointInPolygonSimple(p,poly){let k=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)k=!k}return k}
+// Soldiers climb over collapse rubble (difficult terrain: ConquerSiege.rubbleFactor halves their
+// pace); for everyone else its high core is a wall. Combat runs its checks and searches inside
+// withMilitaryNav. Before this, men caught under a falling tower, or facing a breach whose heap
+// mixed with a tower's, stood stuck ("Cliff or obstruction blocks unit footprint", ASSEDIO 22/12/2026).
+let militaryNavDepth=0;
+function withMilitaryNav(fn){militaryNavDepth++;try{return fn()}finally{militaryNavDepth--}}
 function pointBlockedForPeasant(p,sourceHouseId,obstacleParts=null){
   if(urbanFencePointBlocked(p,PEASANT_CLEARANCE))return true;
   if(window.ConquerCoast?.rockAt(p)&&!quayAt(p))return true;            // shore rocks (settlement-coast.js)
   if(terrainSlopeKind(p)==='steep'&&!window.ConquerCrossings?.onBridge(p))return true;
   if(window.ConquerSlopeways?.blocksPoint(p))return true;     // raised sides of a ramp/stairway
-  if(window.ConquerSiege?.rubbleBlocks?.(p))return true;      // the high core of a collapse heap
+  if(militaryNavDepth?window.ConquerFire?.blocks?.(p):window.ConquerSiege?.rubbleBlocks?.(p))return true;      // the high core of a collapse heap (burning rubble only, for soldiers)
   for(const s of (obstacleParts?.near?obstacleParts.near(p):State.structures)){
     if(s.id===sourceHouseId&&s.type!=='house')continue;
     if(!['house','tower','gate','wall','palisade','built','well','market','tavern','church','training','plaza','civicAnnex','ruin'].includes(s.type))continue;

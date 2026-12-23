@@ -890,7 +890,9 @@
   // `parts` is a peasantObstacleSnapshot(): without it every sample scans all
   // structures and rebuilds each house footprint, which made a single move
   // order freeze the game for seconds on a built-up map (MOVE-LAG-261116).
-  function cliffClearForFootprint(p,kind,parts=null){
+  const militaryNav=fn=>typeof withMilitaryNav==='function'?withMilitaryNav(fn):fn();   // soldiers climb rubble
+  function cliffClearForFootprint(p,kind,parts=null){return militaryNav(()=>cliffClearForFootprintRaw(p,kind,parts))}
+  function cliffClearForFootprintRaw(p,kind,parts){
     return militaryOffsets(kind).every(([ox,oy])=>{
       const q={x:p.x+ox,y:p.y+oy};
       return !pointBlockedForPeasant(q,undefined,parts)&&(!terrainSegmentCrossesCliff(q,q)||!!window.ConquerCrossings?.segmentCanCrossCliff(q,q));
@@ -899,11 +901,13 @@
   // perf.sameSegmentOnce (FORMATION-MOVE): a single soldier's footprint is the one offset [0,0], the
   // segment already tested; testing it again gave the same answer at half the cost (about half of the
   // ~4000 peasantSegmentClear calls a second in a 1960-man CAMPAL melee).
-  function safeMilitarySegment(a,b,id,kind,parts=null){
+  function safeMilitarySegment(a,b,id,kind,parts=null){return militaryNav(()=>safeMilitarySegmentRaw(a,b,id,kind,parts))}
+  function safeMilitarySegmentRaw(a,b,id,kind,parts){
     return peasantSegmentClear(a,b,id,parts)&&militaryOffsets(kind).every(([ox,oy])=>(perf.sameSegmentOnce&&!ox&&!oy)||
       peasantSegmentClear({x:a.x+ox,y:a.y+oy},{x:b.x+ox,y:b.y+oy},id,parts));
   }
-  function infantryRoute(start,goal,id,kind='knight'){
+  function infantryRoute(start,goal,id,kind='knight'){return militaryNav(()=>infantryRouteRaw(start,goal,id,kind))}
+  function infantryRouteRaw(start,goal,id,kind){
     // Walls or a closed gate between them: no route (each failed grid search costs up to a second).
     if(apartByCircuit(start,goal))return null;
     const parts=typeof peasantObstacleSnapshot==='function'?peasantObstacleSnapshot():null;
@@ -951,7 +955,7 @@
     const key=(x,y)=>x+','+y,pos=(x,y)=>({x:x*step,y:y*step}),blocked=new Map();
     const unavailable=(x,y)=>{
       const k=key(x,y);if(blocked.has(k))return blocked.get(k);
-      const q=pos(x,y),value=x<minX||x>maxX||y<minY||y>maxY||!areaState(q).allowed||pointBlockedForPeasant(q,id);
+      const q=pos(x,y),value=x<minX||x>maxX||y<minY||y>maxY||!areaState(q).allowed||(typeof withMilitaryNav==='function'?withMilitaryNav(()=>pointBlockedForPeasant(q,id)):pointBlockedForPeasant(q,id));
       blocked.set(k,value);return value;
     };
     function nearestFree(p){
@@ -1555,7 +1559,7 @@
     if((blocker.faction||'realm')!==(u.faction||'realm'))return false;
     // Men falling back press through a gate together (a crowd, not a file): one falling back does
     // not stop for a friend (nor for one already arrived and standing past the gate). A file of 77 men passed the inner gate at 0.4 a second (ASSEDIO 22/12/2026).
-    if(u.retreatTo){u.x=x;u.y=y;indexFoot(u);return true}
+    if(u.retreatTo||(u.retreatInside&&u.retreatInside===u.legs)){u.x=x;u.y=y;indexFoot(u);return true}
     const dx=x-u.x,dy=y-u.y;
     const cross=dx*(blocker.y-u.y)-dy*(blocker.x-u.x);
     const side=cross===0?(u.id<blocker.id?1:-1):Math.sign(cross);
@@ -1670,13 +1674,15 @@
         if(leg.kind==='ground'&&!moveFoot(u,next.x,next.y))break;
         u.x=next.x;u.y=next.y;leg.i++;continue;
       }
-      const step=Math.min(d,budget);
+      // Over rubble a man on foot climbs at half pace (ConquerSiege.rubbleFactor).
+      const slow=leg.kind==='ground'?Math.max(.25,window.ConquerSiege?.rubbleFactor?.(u)??1):1;
+      const step=Math.min(d,budget*slow);
       const x=u.x+(next.x-u.x)*step/d,y=u.y+(next.y-u.y)*step/d;
       if(leg.kind==='ground'){
         const oldX=u.x,oldY=u.y;
         if(!moveFoot(u,x,y)){moved=moved||u.x!==oldX||u.y!==oldY;break}
       }else{u.x=x;u.y=y}
-      budget-=step;moved=true;
+      budget-=step/slow;moved=true;
       if(leg.kind==='wall'){
         u.z=next.z;const loc=WW().locate(u,.8);if(loc)u.wall={wallId:loc.wallId,t:loc.t};
       }else{u.z=0;u.wall=null}
@@ -2307,7 +2313,7 @@
         if(!reaches(toFront,front)){
           // Last resort: a single-file route (a man walking, not the formation's footprint),
           // e.g. a patrol pressed against a wall.
-          const single=typeof findPeasantPath==='function'?findPeasantPath(u,front,u.id,14):null;
+          const single=typeof findPeasantPath==='function'?militaryNav(()=>findPeasantPath(u,front,u.id,14)):null;
           if(!single||single.length<2)return null;
           toFront={kind:'ground',points:[{x:u.x,y:u.y,z:0},...single.slice(1).map(p=>({x:p.x,y:p.y,z:0}))]};
           if(!reaches(toFront,front))toFront.points.push({...front,z:0});
@@ -2411,20 +2417,32 @@
     }
     return false;
   }
+  // Through the refuge gate: the fall back is over for him and, if he is the last, the gate shuts.
+  // He keeps walking to his anchor (still pressing through friends), but the gate no longer waits
+  // for him to get there: ASSEDIO t11 kept it open ~130 s, the men already inside counted as
+  // still falling back until they reached the far end of the inner bailey.
+  function retreatArrived(u,gate){
+    u.retreatTo=u.retreatGate=u.retreatFrom=null;
+    // Arrived in the gate's mouth (his last leg found no way on): a few steps further in, out
+    // of the way of the men still coming (t8: 18 men stuck behind those standing at the sill).
+    if(!u.legs?.length&&gate&&Math.hypot(u.x-gate.x,u.y-gate.y)<RETREAT_CLEAR_U)clearGateMouth(u,gate);
+    u.retreatInside=u.legs?.length?u.legs:null;
+    // The last one through shuts the gate (unless it is broken in).
+    const behind=combat.units.some(o=>livingUnit(o)&&o!==u&&!o.routing&&o.retreatGate===gate?.id);   // only men actually falling back (a straggler left on the outer wall kept it open for ever)
+    if(gate&&!behind&&!window.ConquerSiege?.gateBreached?.(gate)){window.ConquerSiege?.setGateClosed?.(gate.id,true);window.ConquerCircle?.invalidate?.('gate closed behind the retreat')}
+  }
   function fallbackThink(u,now,d){
     if(u.retreatTo){
-      if(u.legs?.length)return true;
-      const here=defenceSector(d,u);
-      if(!unitWall(u)&&here===u.retreatTo){
-        const gate=gateById(u.retreatGate),old=u.retreatFrom;u.retreatTo=u.retreatGate=u.retreatFrom=null;
-        // Arrived in the gate's mouth (his last leg found no way on): a few steps further in, out
-        // of the way of the men still coming (t8: 18 men stuck behind those standing at the sill).
-        if(gate&&Math.hypot(u.x-gate.x,u.y-gate.y)<RETREAT_CLEAR_U)clearGateMouth(u,gate);
-        // The last one through shuts the gate (unless it is broken in).
-        const behind=combat.units.some(o=>livingUnit(o)&&o!==u&&!o.routing&&o.retreatGate===gate?.id);   // only men actually falling back (a straggler left on the outer wall kept it open for ever)
-        if(gate&&!behind&&!window.ConquerSiege?.gateBreached?.(gate)){window.ConquerSiege?.setGateClosed?.(gate.id,true);window.ConquerCircle?.invalidate?.('gate closed behind the retreat')}
-        return false;
+      if(u.legs?.length){
+        // Past the gate on the refuge side (clear of its passage and of its mouth): arrived.
+        if(!unitWall(u)&&!u.climbing){
+          const gate=gateById(u.retreatGate);
+          if(gate&&Math.hypot(u.x-gate.x,u.y-gate.y)>=RETREAT_CLEAR_U&&!passageAt(u)&&defenceSector(d,u)===u.retreatTo)retreatArrived(u,gate);
+        }
+        return true;
       }
+      const here=defenceSector(d,u);
+      if(!unitWall(u)&&here===u.retreatTo){retreatArrived(u,gateById(u.retreatGate));return false}
       const gate=gateById(u.retreatGate);
       // Already in the refuge gate's passage: straight out on the refuge side.
       const inGate=passageAt(u);
@@ -2473,8 +2491,9 @@
     if(!inner)return false;                                             // last stand
     const gate=gateById(inner.p.id);if(!gate)return false;
     if(window.ConquerSiege?.gateClosed?.(gate)){
-      // Never open it with the enemy at the door: the men still outside make their last stand.
-      if(hostileAtGate(gate))return false;
+      // Never open it with the enemy at the door, nor once it was shut on the enemy (the
+      // ultimatum): the men still outside make their last stand.
+      if(hostileAtGate(gate)||combat.sealedGates?.has(gate.id))return false;
       window.ConquerSiege?.setGateClosed?.(gate.id,false);window.ConquerCircle?.invalidate?.('gate opened for the retreat')}
     (combat.retreatGates||(combat.retreatGates=new Set())).add(gate.id);
     u.retreatTo=inner.next;u.retreatGate=gate.id;u.retreatFrom=here;u.autoFoe=null;u.target=null;u.path=null;
@@ -2487,9 +2506,11 @@
       (Math.hypot(e.x-info.sideA.x,e.y-info.sideA.y)<RETREAT_DOOR_U||Math.hypot(e.x-info.sideB.x,e.y-info.sideB.y)<RETREAT_DOOR_U||Math.hypot(e.x-info.center.x,e.y-info.center.y)<RETREAT_DOOR_U));
   }
   // The gates opened for a fall back are watched every tick: shut once nobody is still falling
-  // back through them, or as soon as the enemy reaches the door with no friend about to pass
-  // (the stragglers then hold where they are). ASSEDIO 22/12/2026: the inner gate stayed open.
-  const RETREAT_DOOR_U=2.5,RETREAT_PASS_U=6;
+  // back through them, or as soon as an enemy comes within the ultimatum radius of the door
+  // (RETREAT_DOOR_U, PO 23/12/2026: 3-4 U). The gate shuts at once, whoever is still outside:
+  // only the men already in the passage get through; the stragglers hold where they are, and
+  // the gate stays sealed for the rest of the fight (they cannot have it opened again).
+  const RETREAT_DOOR_U=3.5;
   function retreatGateWatch(){
     const set=combat.retreatGates;if(!set?.size)return;
     const S=window.ConquerSiege;
@@ -2497,10 +2518,15 @@
       const gate=gateById(id);
       if(!gate||S?.gateClosed?.(gate)||S?.gateBreached?.(gate)){set.delete(id);continue}
       const coming=combat.units.filter(o=>livingUnit(o)&&!o.routing&&o.retreatGate===id);
-      const passing=coming.some(o=>Math.hypot(o.x-gate.x,o.y-gate.y)<RETREAT_PASS_U);
-      if(coming.length&&(passing||!hostileAtGate(gate)))continue;
+      const ultimatum=hostileAtGate(gate);
+      if(coming.length&&!ultimatum)continue;
       S?.setGateClosed?.(id,true);set.delete(id);
-      for(const o of coming){o.retreatTo=o.retreatGate=o.retreatFrom=null;o.legs=null;o.holdUntil=performance.now()+20000}
+      if(ultimatum)(combat.sealedGates||(combat.sealedGates=new Set())).add(id);
+      for(const o of coming){
+        o.retreatTo=o.retreatGate=o.retreatFrom=null;
+        if(passageAt(o)){o.retreatInside=o.legs?.length?o.legs:null;continue}   // already under the arch: through
+        o.legs=null;o.holdUntil=performance.now()+20000;
+      }
       window.ConquerCircle?.invalidate?.('gate closed behind the retreat');
     }
   }
@@ -2525,7 +2551,7 @@
     for(const u of combat.units){
       // Orders onto/along/off the walls run as legs (ground, climb, wall walk).
       if(u.legs?.length&&!u.defeated&&!u.routing){
-        if(stepLegs(u,dt,u.kind==='knight'?1.5:u.kind==='patrol'?1.15:.8))moved=true;
+        if(stepLegs(u,dt,u.kind==='knight'?1.5:u.kind==='patrol'||u.retreatTo||(u.retreatInside&&u.retreatInside===u.legs)?1.15:.8))moved=true;   // falling back at the double
         continue;
       }
       if(!u.target||u.defeated||u.routing||u.campState==='camped'||u.campState==='barracks')continue;

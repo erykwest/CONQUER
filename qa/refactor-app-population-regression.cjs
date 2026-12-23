@@ -12,7 +12,9 @@ const siegeHooks={'population-garrisons':[
   ["const p=guards[i],z=p.z??.08;","const p=guards[i],z=.08;"],
   ["    if(window.ConquerSiege?.gateClosed?.(gate))continue;   // closed: the guards are inside\n",'']
 ],'population-navigation':[
-  ["  if(window.ConquerSiege?.rubbleBlocks?.(p))return true;      // the high core of a collapse heap\n",''],
+  ["  if(militaryNavDepth?window.ConquerFire?.blocks?.(p):window.ConquerSiege?.rubbleBlocks?.(p))return true;      // the high core of a collapse heap (burning rubble only, for soldiers)\n",''],
+  // Soldiers climb rubble (23/12/2026): combat checks run inside withMilitaryNav.
+  ["// Soldiers climb over collapse rubble (difficult terrain: ConquerSiege.rubbleFactor halves their\n// pace); for everyone else its high core is a wall. Combat runs its checks and searches inside\n// withMilitaryNav. Before this, men caught under a falling tower, or facing a breach whose heap\n// mixed with a tower's, stood stuck (\"Cliff or obstruction blocks unit footprint\", ASSEDIO 22/12/2026).\nlet militaryNavDepth=0;\nfunction withMilitaryNav(fn){militaryNavDepth++;try{return fn()}finally{militaryNavDepth--}}\n",''],
   ["'civicAnnex','ruin'].includes(s.type))continue;","'civicAnnex'].includes(s.type))continue;"],
   ["if((s.type==='tower'||s.type==='ruin')&&s.shape==='round')","if(s.type==='tower'&&s.shape==='round')"],
   // ASSEDIO (22/12/2026): the gate passage reaches past the body's clearance band at each mouth.
