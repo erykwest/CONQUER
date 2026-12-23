@@ -67,12 +67,18 @@
   const state=t=>t.age<SETUP_S?{mode:'setup',t:1+t.age/SETUP_S*5}:t.crew>0?{mode:'fire',t:t.clock}:{mode:'idle'};
   // World meshes for the 3D front pass (settlement-world3d.js drawFront).
   function dynamicMeshes(){return SE()?list.map(t=>SE().triangles('trebuchet',place(t),state(t))):[]}
-  // The crew at the model's posts (depth-tested soldiers in 3D).
+  // The crew at the model's posts (depth-tested soldiers in 3D). Set up and shooting, they work it as the
+  // field engines' crews do (ConquerFieldArtillery.drawEngineCrew: winding, the loader with the stone,
+  // the master at the trigger), cards with the person capsule; while it is set up they stand at the posts.
   function draw(){
     if(!list.length)return;
-    const se=SE();
+    const se=SE(),FA=window.ConquerFieldArtillery;
     for(const t of list){
       const p=place(t);
+      if(FA?.drawEngineCrew&&t.age>=SETUP_S&&t.crew>0){
+        FA.drawEngineCrew('trebuchet',p,(t.clock%CYCLE())/CYCLE(),{crew:t.crew,ammo:'fire'},HOSTILE_LIVERY,'siege-trebuchet',t.id+':crew:');
+        continue;
+      }
       const posts=se?se.crew('trebuchet',p):[];
       for(let i=0;i<Math.min(t.crew,posts.length);i++){
         const q=posts[i];

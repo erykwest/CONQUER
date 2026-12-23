@@ -133,7 +133,7 @@ test('crew poses: winding, the loader carrying and laying in the stone (bolt), f
 });
 
 // ---------- the module in a VM ----------
-function battle({seed=9,engines=[],hostile=20,at={x:12,y:0},friends=[],crewDead=false}={}){
+function battle({seed=9,engines=[],hostile=20,at={x:12,y:0},friends=[],crewDead=false,mounts=null,loose=null,trebuchets=null}={}){
   const realm=[],enemy=[];
   const members=[];for(let i=0;i<hostile;i++)members.push({id:'h'+i,kind:'infantry',faction:'dev_hostile',regimentId:'H',x:at.x+(i%5-2)*.4,y:at.y+Math.floor(i/5)*.4});
   enemy.push(...members);
@@ -145,6 +145,10 @@ function battle({seed=9,engines=[],hostile=20,at={x:12,y:0},friends=[],crewDead=
   ctx.window.ConquerFormationGame={engine:()=>({regiments:[reg],get:id=>id==='H'?reg:null}),adoptCrew(){},releaseCrew:u=>{u.released=true},
     knockDown:(u,o)=>{if(u.knockT>0)return false;u.knockT=u.knockDur=o.down;return true},shakeMorale(){},moraleOf:u=>u.regimentId!=null?.8:null,world:{blocked:()=>false}};
   ctx.window.ConquerGore={hit(){},died(){},addArrow(){}};
+  if(mounts)ctx.window.ConquerTowerWeapons={mounts:()=>mounts.list};
+  if(trebuchets)ctx.window.ConquerTrebuchets={list:()=>trebuchets,crewHit:id=>{const t=trebuchets.find(x=>x.id===id);if(t&&t.crew>0)t.crew--;return t?.crew??0}};
+  // men outside regiments (a siege's attackers): replace the regiment
+  if(loose){enemy.length=0;members.length=0;enemy.push(...loose)}
   ctx.window.ConquerCombatAnim={hurt(){},knock(){},fall(){},dying:()=>false,TIMING:{IMPACT:.2}};
   siegeVM(ctx);
   vm.runInContext(SRC('settlement-combat-rules.js'),ctx);
@@ -193,6 +197,59 @@ test('a ballista bolt runs through the ranks; an incendiary stone leaves a fire 
   assert.ok(fires>=1,'a fire on the ground');
   const hurt=f.enemy.filter(u=>u.stats&&u.stats.hp<u.stats.maxHp).length;
   assert.ok(hurt>0,'men hurt by the shot and the fire: '+hurt);
+});
+
+// ---------- tower engines ----------
+// «verifichiamo adesso il comportamento di mangani e baliste posizionate sulle torri» (22/12/2026): before,
+// the tower weapon was a still model; now it is a realm engine read from the towers.
+const deck=(engine,o={})=>({list:[{s:{id:o.id||'tw'},engine,place:{x:0,y:0,z:o.z??5,heading:o.heading??0,scale:engine==='catapult'?.82:1}}]});
+const raiders=(x,y,n=6)=>Array.from({length:n},(_,i)=>({id:'r'+i,kind:'infantry',faction:'dev_hostile',x:x+(i%3)*.35,y:y+Math.floor(i/3)*.35}));
+test('tower mangonel: read from the towers, the deck adds reach, it shoots at a group of attackers',()=>{
+  const m=deck('catapult'),{A,enemy}=battle({mounts:m,loose:raiders(19,0)});
+  sim(A,30);
+  const s=A.state().engines;
+  assert.equal(s.length,1);assert.equal(s[0].mount,'tw');assert.equal(s[0].type,'mangonel');
+  assert.ok(s[0].stats.shots>=2,'19 U: beyond 16 on the ground, within reach from 5 U up: '+s[0].stats.shots);
+  assert.ok(enemy.some(u=>u.stats&&u.stats.hp<u.stats.maxHp||u.knockT>0||u.defeated),'the attackers are hit');
+  m.list.length=0;sim(A,1);
+  assert.equal(A.state().engines.length,0,'weapon taken off the tower: engine gone');
+});
+test('tower engines: the outward arc and the dead zone at the wall foot',()=>{
+  const behind=battle({mounts:deck('catapult'),loose:raiders(-12,0)});sim(behind.A,25);
+  assert.equal(behind.A.state().engines[0].stats.shots,0,'not over the castle (behind the outward arc)');
+  const foot=battle({mounts:deck('ballista'),loose:raiders(3,0)});sim(foot.A,25);
+  assert.equal(foot.A.state().engines[0].stats.shots,0,'a ballista cannot be laid down at the wall foot (5 U up)');
+  const far=battle({mounts:deck('ballista'),loose:raiders(14,0)});sim(far.A,25);
+  assert.ok(far.A.state().engines[0].stats.shots>=2,'it shoots further out');
+});
+test('tower ballista: the bolt flies over a friend below the tower and comes down on the target',()=>{
+  const b=battle({mounts:deck('ballista'),loose:raiders(14,0,3),friends:[{id:'wallman',x:2,y:0}]});
+  sim(b.A,25);
+  const st=b.A.state().engines[0].stats;
+  assert.ok(st.shots>=2,'not held by the man under the tower: '+st.shots);
+  const w=b.realm.find(u=>u.id==='wallman');assert.ok(!w.stats||w.stats.hp===w.stats.maxHp,'the man under the tower is not hit');
+  assert.equal(st.friendly,0);
+});
+
+test('siege: corner towers shoot along their curtains (±135°), not back over the castle',()=>{
+  // a tower facing NE (heading -45°): men along its north curtain (bearing ~ -170°) are within reach
+  const along=battle({mounts:deck('catapult',{heading:-Math.PI/4}),loose:raiders(-11,-1)});sim(along.A,25);
+  assert.ok(along.A.state().engines[0].stats.shots>=1,'flanking fire along the curtain');
+  const inside=battle({mounts:deck('catapult',{heading:-Math.PI/4}),loose:raiders(-8,8)});sim(inside.A,25);
+  assert.equal(inside.A.state().engines[0].stats.shots,0,'not into the castle (behind the tower, SW)');
+});
+test('counter-battery: tower engines shoot at a siege trebuchet and take its crew down',()=>{
+  const trebs=[{id:'tb',x:16,y:0,heading:Math.PI,crew:4}];
+  const m=battle({mounts:deck('catapult'),loose:[],trebuchets:trebs});sim(m.A,60);
+  const sm=m.A.state().engines[0];
+  assert.ok(sm.stats.shots>=3,'stones at the trebuchet: '+sm.stats.shots);assert.ok(sm.target==null||/^engine:/.test(sm.target));
+  assert.ok(trebs[0].crew<4,'crewmen down: '+trebs[0].crew);
+  const t2=[{id:'tb2',x:15,y:0,heading:Math.PI,crew:4}];
+  const b=battle({mounts:deck('ballista'),loose:[],trebuchets:t2});sim(b.A,60);
+  assert.ok(b.A.state().engines[0].stats.shots>=4&&t2[0].crew<4,'bolts into the trebuchet: crew '+t2[0].crew);
+  const gone=[{id:'tb3',x:15,y:0,heading:Math.PI,crew:0}];
+  const c=battle({mounts:deck('ballista'),loose:[],trebuchets:gone});sim(c.A,20);
+  assert.equal(c.A.state().engines[0].stats.shots,0,'an abandoned trebuchet is no target');
 });
 
 test('clear(): engines, shots and effects gone, the crews released',()=>{

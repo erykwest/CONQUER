@@ -15,7 +15,15 @@
 //     friend stands within its blast of the aim point, a bolt when a friend stands in its lane.
 //   - Time: game time (tick from the simulation, dt x speed), stepped at most STEP_S at a time, so
 //     the shots and landings are the same at x1 and x16; the dust and fires pause with the battle.
-// Not saved: a DEV feature of the campal scenarios (ARTIGLIERIA, dev-campal-battle.js).
+//   - Tower engines (22/12/2026, «verifichiamo adesso il comportamento di mangani e baliste posizionate
+//     sulle torri»): the mangonel or ballista mounted on a tower deck (structure variant topWeapon,
+//     settlement-tower-weapons.js) is a realm engine here, read from the towers (syncMounts): no
+//     wheels, the deck's height added to its reach, swung only within MOUNT.arc of the outward side,
+//     two men on the deck (drawn, out of reach behind the parapet). Without regiments to shoot at it
+//     shoots at the men outside regiments (a siege's attackers, raiders): the mangonel at the densest
+//     group, the ballista at the nearest man.
+// Not saved: the field engines are a DEV feature of the campal scenarios (ARTIGLIERIA,
+// dev-campal-battle.js); the tower engines come back from the towers.
 (function(){
   const SE=()=>window.ConquerSiegeEngines3D,CB=()=>window.ConquerCombat,R=()=>window.ConquerCombatRules,FG=()=>window.ConquerFormationGame;
   // period: seconds from shot to shot with the full crew (the model's shot plays at its own pace,
@@ -41,8 +49,15 @@
   const BURN_P=.2,BURN_MORALE=.008,FIRE_BOLT_BURN=2;
   const STEP_S=.1,THINK_S=.5,AIM_TOL=.06,SLIDE_S=.28,GRAVITY=2.8,RUN_U=2.2,SIGHT_S=.4;
   const HOSTILE_LIVERY={main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e'};
+  // Tower engines: men on the deck, the arc they can swing it through either side of the outward
+  // heading (rad: ±135°, so a corner tower shoots along its own curtains and before the gate, the
+  // flanking fire towers stand out for, never back over the castle), U of reach for every U of height
+  // above the target, how often the towers are read (s), and the ballista's least reach from a deck (it
+  // cannot be laid down at the wall foot: x height).
+  const MOUNT=Object.freeze({crew:2,arc:2.36,reachPerU:1,syncS:.5,boltDepress:1.1});
+  const ENGINE_TYPE=Object.freeze({catapult:'mangonel',ballista:'ballista'});
   const list=[],shots=[],dusts=[],debris=[],craters=[],fires=[],slides=[],sparks=[];
-  let serial=1,clock=0,burning=[];
+  let serial=1,clock=0,burning=[],syncAt=0;
   const sideOf=u=>u?.faction||'realm';
   const living=u=>!!u&&!u.defeated&&!(u.stats&&u.stats.hp<=0);
   const allUnits=()=>(CB()?.units?.()||[]).concat(CB()?.enemy?.()||[]);
@@ -72,12 +87,37 @@
   }
   function clear(){
     for(const e of list)for(const u of e.crew)FG()?.releaseCrew?.(u);
-    list.length=shots.length=dusts.length=debris.length=craters.length=fires.length=slides.length=sparks.length=frontCrew.length=0;
-    burning=[];clock=0;requestFrame();
+    list.length=shots.length=dusts.length=debris.length=craters.length=fires.length=slides.length=sparks.length=0;
+    burning=[];clock=0;syncAt=0;requestFrame();
   }
   const working=u=>living(u)&&!u.engaged&&!(u.knockT>0)&&!u.routing&&!u.fleeing&&!(window.ConquerCombatAnim?.dying?.(u));
-  const crewWorking=e=>e.crew.filter(working);
-  const place=e=>({x:e.x,y:e.y,z:ground(e),heading:e.heading,team:e.side==='realm'?(typeof REIGN_COLOR_1==='string'?REIGN_COLOR_1:'#b53636'):HOSTILE_LIVERY.main});
+  // a tower engine's men are the deck's (plain records, drawn here): they always work
+  const crewWorking=e=>e.mount?e.deckMen:e.crew.filter(working);
+  const place=e=>({x:e.x,y:e.y,z:e.mount?e.z:ground(e),heading:e.heading,scale:e.scale||1,team:e.side==='realm'?(typeof REIGN_COLOR_1==='string'?REIGN_COLOR_1:'#b53636'):HOSTILE_LIVERY.main});
+  // ---------- tower engines ----------
+  // One realm engine for each weapon mounted on a tower deck (ConquerTowerWeapons.mounts), kept in
+  // step with the towers: built, taken away with the weapon (or the tower), never saved.
+  function syncMounts(){
+    const W=window.ConquerTowerWeapons;if(!W?.mounts)return;
+    const seen=new Set();
+    for(const m of W.mounts()){
+      const id='tower:'+m.s.id,type=ENGINE_TYPE[m.engine];if(!type)continue;
+      seen.add(id);
+      let e=list.find(x=>x.id===id);
+      if(e&&e.type!==type){list.splice(list.indexOf(e),1);e=null}
+      if(!e){
+        const T=TYPES[type];
+        e={id,type,model:T.model,side:'realm',faction:undefined,x:m.place.x,y:m.place.y,heading:m.place.heading,ammo:T.ammo[0],state:'ready',t:0,period:T.period,
+          aim:null,target:null,targetUnit:null,want:null,nextThink:0,crew:[],deckMen:[],stats:{shots:0,killed:0,down:0,friendly:0,hits:0,held:0},seen:{at:-1,v:true},
+          mount:m.s.id,baseHeading:m.place.heading,z:m.place.z,scale:m.place.scale||1};
+        for(let i=0;i<MOUNT.crew;i++)e.deckMen.push({id:id+'-deck-'+i,x:m.place.x,y:m.place.y,deck:true});
+        e.agent={id,x:e.x,y:e.y,faction:undefined,kind:'artillery',engine:type};
+        list.push(e);placeCrew(e,0,true);
+      }else{e.x=m.place.x;e.y=m.place.y;e.z=m.place.z;e.baseHeading=m.place.heading;e.scale=m.place.scale||1}
+    }
+    for(let i=list.length-1;i>=0;i--)if(list[i].mount&&!seen.has(list[i].id))list.splice(i,1);
+  }
+  const mounted=structureId=>list.some(e=>e.mount===structureId);
   // The model's phase t seconds into a shot: the shot itself plays at the model's pace, the reload
   // (from the winding on) is stretched over the rest of the period. Loaded and cocked while ready.
   function kOf(e,t){
@@ -91,7 +131,7 @@
   function placeCrew(e,dt,snap=false){
     const se=SE();if(!se?.crewAt)return;
     const men=crewWorking(e),k=kOf(e,e.t);
-    const poses=se.crewAt(e.model,place(e),k,{reload:reloadSeconds(e),crew:men.length||1,ammo:e.ammo});
+    const poses=se.crewAt(e.model,place(e),k,{reload:reloadSeconds(e),crew:men.length||1,ammo:e.ammo,deck:!!e.mount});
     for(const u of e.crew)u.artilleryPose=null;
     men.forEach((u,i)=>{
       const p=poses[i];if(!p)return;
@@ -109,6 +149,15 @@
     if(!s.src||clock-s.at>SIGHT_S||clock<s.at){s.src=side==='realm'?C.observers():C.hostileObservers();s.at=clock}
     return C.spotted(p,s.src);
   }
+  // A tower engine's men see from the deck: the same line of sight and reach as a lookout at that height
+  // (VISION 16 U + 4 a level, a third at night, settlement-combat.js), even where the tower keeps no
+  // watch. Otherwise the engine shoots at what its side sees.
+  function seenBy(e,p){
+    if(sees(e.side,p))return true;
+    const C=CB();if(!e.mount||!C?.sourceSees)return!C?.spotted;
+    const h=Math.max(0,Math.min(8,Math.round(e.z))),night=typeof solarIsNight==='function'&&solarIsNight();
+    return C.sourceSees({x:e.x,y:e.y,h,visualZ:e.z,r:(16+4*h)*(night?1/3:1)},p);
+  }
   function regimentAim(r){
     let x=0,y=0,vx=0,vy=0,n=0;
     for(let i=0;i<r.members.length;i++){const m=r.members[i];if(!living(m)||m.detached)continue;x+=m.x;y+=m.y;vx+=r.vx?.[i]||0;vy+=r.vy?.[i]||0;n++}
@@ -118,10 +167,10 @@
     for(const u of allUnits())if(sideOf(u)===side&&living(u)&&!u.neutral&&(u.x-p.x)**2+(u.y-p.y)**2<radius*radius)return true;
     return false;
   }
-  function friendInLane(e,ux,uy,len){
+  function friendInLane(e,ux,uy,len,from=.3){
     for(const u of allUnits()){
       if(sideOf(u)!==e.side||!living(u)||u.artilleryCrew===e.id)continue;
-      const dx=u.x-e.x,dy=u.y-e.y,along=dx*ux+dy*uy;if(along<.3||along>len)continue;
+      const dx=u.x-e.x,dy=u.y-e.y,along=dx*ux+dy*uy;if(along<from||along>len)continue;
       if(Math.abs(dy*ux-dx*uy)<.6)return true;
     }
     return false;
@@ -133,7 +182,19 @@
   const safeRadius=(e,d)=>blastRadius(e)+FRIEND_MARGIN_U+FRIEND_WALK_U*flightTime(e,d);
   // How far a bolt aimed at d U flies on (it stops in a man or in the ground): its lane, also for
   // holding fire with a friend in it.
-  const boltLength=(e,d)=>Math.min(TYPES[e.type].range[1]+2,d+6);
+  const boltLength=(e,d)=>e.mount?d+2.5:Math.min(TYPES[e.type].range[1]+2,d+6);
+  // A bolt from a deck flies over the men near the tower and comes down on the target: it meets men
+  // only in the last BOLT_DROP_U of its way to the aim point.
+  const BOLT_DROP_U=3.5;
+  const laneFrom=(e,d)=>e.mount?Math.max(.3,d-BOLT_DROP_U):.3;
+  // Reach to a point: a tower engine adds the deck's height above it; a ballista on a deck cannot be
+  // laid down at the wall foot. Its arc: within MOUNT.arc of the outward heading.
+  function reachTo(e,p){
+    const T=TYPES[e.type];if(!e.mount)return T.range;
+    const lift=Math.max(0,e.z-ground(p));
+    return[e.type==='ballista'?Math.max(T.range[0],lift*MOUNT.boltDepress):T.range[0],T.range[1]+lift*MOUNT.reachPerU];
+  }
+  const inArc=(e,p)=>!e.mount||Math.abs(angDiff(Math.atan2(p.y-e.y,p.x-e.x),e.baseHeading))<=MOUNT.arc;
   function flightTime(e,d){const T=TYPES[e.type];return e.type==='ballista'?d/T.speed:Math.max(.9,Math.min(3,d/T.speed))}
   // Where the regiment will be when the shot lands (from a loaded engine: the release delay too).
   function leadPoint(e,a,d){
@@ -142,18 +203,86 @@
   }
   // The nearest enemy regiment in range that the side sees and that can be shot without friends in
   // the blast (lobbed) or in the lane (bolt). Returns {reg, aim, d} or null.
+  const clearShot=(e,p,d)=>{
+    if(e.type!=='ballista')return!friendNear(e.side,p,safeRadius(e,d));
+    const L=Math.hypot(p.x-e.x,p.y-e.y)||1;
+    return!friendInLane(e,(p.x-e.x)/L,(p.y-e.y)/L,boltLength(e,L),laneFrom(e,L));
+  };
   function pickTarget(e){
-    const T=TYPES[e.type],E=FG()?.engine?.();if(!E)return null;
+    const E=FG()?.engine?.();
     let best=null;
-    for(const r of E.regiments){
+    for(const r of E?.regiments||[]){
       if(r.side===e.side||r.routed||!(r.alive>0))continue;
       const a=regimentAim(r);if(!a)continue;
-      const d=Math.hypot(a.x-e.x,a.y-e.y);if(d<T.range[0]||d>T.range[1]||best&&d>=best.d)continue;
-      if(!sees(e.side,a))continue;
+      const d=Math.hypot(a.x-e.x,a.y-e.y),[lo,hi]=reachTo(e,a);if(d<lo||d>hi||best&&d>=best.d||!inArc(e,a))continue;
+      if(!seenBy(e,a))continue;
       const lead=leadPoint(e,a,d);
-      if(e.type==='ballista'){const L=Math.hypot(lead.x-e.x,lead.y-e.y)||1;if(friendInLane(e,(lead.x-e.x)/L,(lead.y-e.y)/L,boltLength(e,L)))continue}
-      else if(friendNear(e.side,lead,safeRadius(e,d)))continue;
+      if(!clearShot(e,lead,d))continue;
       best={reg:r,aim:lead,d};
+    }
+    if(best)return best;
+    // no regiment: the men outside regiments, or the enemy's siege engines (counter-battery)
+    const men=pickMen(e),eng=pickEngine(e);
+    if(!men||!eng)return men||eng;
+    if(e.type==='ballista')return eng.d<men.d?eng:men;
+    return ENGINE_SCORE-eng.d*.01>men.score?eng:men;
+  }
+  // ---------- counter-battery ----------
+  // The hostiles' siege trebuchets (settlement-trebuchets.js) are targets for the realm's engines: their
+  // crews are figures at the engine's posts; a stone landing among them or a bolt through them takes men
+  // down (ConquerTrebuchets.crewHit); with none left the trebuchet stops. For a lobbed shot a trebuchet is
+  // worth a group of ENGINE_SCORE men; a ballista takes the nearer of the two.
+  const ENGINE_SCORE=3,ENGINE_HALF_U=.6,BOLT_ENGINE_KILL=.6;
+  const enemyEngines=e=>e.side==='realm'?(window.ConquerTrebuchets?.list?.()||[]).filter(t=>t.crew>0):[];
+  const trebPlace=t=>({x:t.x,y:t.y,z:ground(t),heading:t.heading});
+  const crewPosts=t=>(SE()?.crew?.('trebuchet',trebPlace(t))||[]).slice(0,t.crew);
+  function pickEngine(e){
+    let best=null;
+    for(const t of enemyEngines(e)){
+      const d=Math.hypot(t.x-e.x,t.y-e.y),[lo,hi]=reachTo(e,t);if(d<lo||d>hi||!inArc(e,t)||best&&d>=best.d)continue;
+      const aim={x:t.x,y:t.y};
+      if(!seenBy(e,aim)||!clearShot(e,aim,d))continue;
+      best={engine:t,aim,d};
+    }
+    return best;
+  }
+  // A stone landing at p: the crewmen of an enemy engine within its blast (sure under the stone).
+  function hitEngineCrews(e,p,opt){
+    for(const t of enemyEngines(e)){
+      if(Math.hypot(t.x-p.x,t.y-p.y)>(opt.knock||.9)+2)continue;
+      for(const q of crewPosts(t)){
+        const d=Math.hypot(q.x-p.x,q.y-p.y);
+        if(d<=(opt.crush||.3)||d<=(opt.knock||.9)&&rnd()<.5){window.ConquerTrebuchets.crewHit(t.id);e.stats.killed++;e.stats.hits++}
+      }
+    }
+  }
+  // A bolt flying from a to b along (ux,uy): through an enemy engine on its way, where it strikes a
+  // crewman (BOLT_ENGINE_KILL) or the timbers, and stops. Returns how far along it stopped, or null.
+  function boltIntoEngine(e,from,ux,uy,len){
+    for(const t of enemyEngines(e)){
+      const dx=t.x-from.x,dy=t.y-from.y,along=dx*ux+dy*uy;
+      if(along<0||along>len||Math.abs(dy*ux-dx*uy)>ENGINE_HALF_U)continue;
+      if(rnd()<BOLT_ENGINE_KILL){window.ConquerTrebuchets.crewHit(t.id);e.stats.killed++}
+      e.stats.hits++;return along;
+    }
+    return null;
+  }
+  // Men outside regiments (a siege's attackers, raiders): for a lobbed shot the man with the most of his
+  // own within the blast round him (the group's middle is the aim), for a bolt the nearest man.
+  function pickMen(e){
+    const C=CB(),foes=(e.side==='realm'?C?.enemy?.():C?.units?.())||[];
+    const men=foes.filter(u=>living(u)&&u.regimentId==null&&!u.neutral&&!u.wall&&!u.climbing&&u.kind!=='wolf'&&u.faction!=='wildlife'&&!u.artilleryCrew);
+    if(!men.length)return null;
+    const R0=blastRadius(e);let best=null;
+    for(const u of men){
+      const d=Math.hypot(u.x-e.x,u.y-e.y),[lo,hi]=reachTo(e,u);if(d<lo||d>hi||!inArc(e,u))continue;
+      let n=1,cx=u.x,cy=u.y;
+      if(e.type!=='ballista')for(const o of men)if(o!==u&&(o.x-u.x)**2+(o.y-u.y)**2<R0*R0){n++;cx+=o.x;cy+=o.y}
+      const score=e.type==='ballista'?-d:n-d*.01;
+      if(best&&score<=best.score)continue;
+      const aim={x:cx/n,y:cy/n};
+      if(!seenBy(e,u)||!clearShot(e,aim,d))continue;
+      best={unit:u,aim,d,score};
     }
     return best;
   }
@@ -168,15 +297,18 @@
       else{const m=SE().triangles(e.model,{x:0,y:0,heading:0},{mode:'fire',t:(T.release-.008)*cycleOf(e),ammo:'fire'}),b=m.burning?.[0];
         launchLocal[e.model]=b?{x:b.x,y:b.y,z:b.z}:{x:-.5,y:0,z:1}}
     }
-    const L=launchLocal[e.model],c=Math.cos(e.heading),s=Math.sin(e.heading);
-    return{x:e.x+L.x*c-L.y*s,y:e.y+L.x*s+L.y*c,z:ground(e)+L.z};
+    const L=launchLocal[e.model],P=place(e),k=P.scale,c=Math.cos(e.heading)*k,s=Math.sin(e.heading)*k;
+    return{x:e.x+L.x*c-L.y*s,y:e.y+L.x*s+L.y*c,z:P.z+L.z*k};
   }
   function release(e){
     const T=TYPES[e.type],from=launchPoint(e);
     // aimed again at the moment of the shot (the target walked on), else where it was aimed
     let aim=e.aim;
-    const r=e.target?FG()?.engine?.()?.get?.(e.target):null,a=r&&!r.routed?regimentAim(r):null;
+    const r=e.target&&!e.targetUnit?FG()?.engine?.()?.get?.(e.target):null,a=r&&!r.routed?regimentAim(r):null;
     if(a){const tf=flightTime(e,Math.hypot(a.x-e.x,a.y-e.y));aim={x:a.x+a.vx*tf,y:a.y+a.vy*tf}}
+    // a man outside regiments: where he stands now (his group's middle moved with him)
+    else if(e.targetUnit&&living(e.targetUnit)&&e.aim){const u=e.targetUnit,o=e.aimFrom||u;aim={x:e.aim.x+u.x-o.x,y:e.aim.y+u.y-o.y}}
+    else if(e.targetEngine&&e.targetEngine.crew>0)aim={x:e.targetEngine.x,y:e.targetEngine.y};
     if(!aim)return;
     // friends walked in meanwhile: the point aimed at before, if it is still clear, else no shot
     if(e.type!=='ballista'){
@@ -187,7 +319,9 @@
     e.stats.shots++;
     if(e.type==='ballista'){
       const h=Math.atan2(uy,ux)+gauss()*T.spread[1];
-      shots.push({kind:'bolt',fire:e.ammo==='fire',e,from,ux:Math.cos(h),uy:Math.sin(h),len:boltLength(e,d),s:0,met:new Set(),run:{through:0},left:R()?.BOLT?.max||3});
+      // it comes down to a man's chest at the aim point (from a deck: steeply), then on to the ground
+      shots.push({kind:'bolt',fire:e.ammo==='fire',e,from,ux:Math.cos(h),uy:Math.sin(h),len:boltLength(e,d),s:0,met:new Set(),run:{through:0},left:R()?.BOLT?.max||3,
+        aimD:d,zt:ground(aim)+.45,skipTo:e.mount?Math.max(0,d-BOLT_DROP_U):0});
       return;
     }
     const along=gauss()*T.spread[0]*d,across=gauss()*T.spread[1]*d;
@@ -204,6 +338,7 @@
     const opt=BLASTS[e.type]?.[p.fire?'fire':'stone']||{},victims=near(p.to,(opt.knock||.9)+.05),before=new Set(victims);
     const out=rules.blast(e.agent,p.to,victims,opt);
     tally(e,victims,before);e.stats.down+=out.down;if(out.killed||out.wounded||out.down)e.stats.hits++;
+    hitEngineCrews(e,p.to,opt);
     for(const t of out.thrown)slides.push({u:t.u,dx:t.dx,dy:t.dy,left:SLIDE_S});
     const big=e.type==='trebuchet';
     dust(p.to,big?1.25:1,p.fire);crater(p.to,big?.55:.42,p.fire);
@@ -211,9 +346,12 @@
   }
   // A bolt stepped through its flight: it meets the men in its lane as it reaches them.
   function stepBolt(p,dt){
-    const e=p.e,T=TYPES[e.type],rules=R(),a=p.s,b=Math.min(p.len,p.s+T.speed*dt);
+    const e=p.e,T=TYPES[e.type],rules=R(),b=Math.min(p.len,p.s+T.speed*dt),a=Math.max(p.s,p.skipTo||0);
     p.s=b;
-    if(rules?.pierce&&p.left>0&&b>a){
+    // (from a deck the bolt is still in the air over the men near the tower until skipTo)
+    // an enemy engine on its way takes the bolt (a crewman or its timbers)
+    if(b>a){const hit=boltIntoEngine(e,{x:p.from.x+p.ux*a,y:p.from.y+p.uy*a},p.ux,p.uy,b-a);if(hit!=null){p.s=a+hit;p.done=true;p.stopIn=true}}
+    if(!p.done&&rules?.pierce&&p.left>0&&b>a){
       const from={x:p.from.x+p.ux*a,y:p.from.y+p.uy*a},victims=near({x:from.x+p.ux*(b-a)/2,y:from.y+p.uy*(b-a)/2},(b-a)/2+.8),before=new Set(victims);
       const out=rules.pierce(e.agent,from,p.ux,p.uy,victims,{len:b-a,max:p.left,exclude:p.met,state:p.run,skip:a<.01?.25:0});
       p.left-=out.tried||0;tally(e,victims,before);e.stats.down+=out.down;if(out.hit.length)e.stats.hits++;
@@ -254,7 +392,8 @@
   function think(e){
     if(e.state!=='ready')return;
     const pick=pickTarget(e);
-    e.target=pick?.reg?.id||null;e.aim=pick?.aim||null;
+    e.target=pick?.reg?.id||pick?.unit?.id||(pick?.engine?'engine:'+pick.engine.id:null);e.targetUnit=pick?.unit||null;e.targetEngine=pick?.engine||null;e.aim=pick?.aim||null;
+    e.aimFrom=pick?.unit?{x:pick.unit.x,y:pick.unit.y}:null;
     e.want=pick?Math.atan2(pick.aim.y-e.y,pick.aim.x-e.x):null;
   }
   function stepEngine(e,dt){
@@ -303,7 +442,9 @@
   }
   const busy=()=>!!(shots.length||dusts.length||debris.length||fires.length||sparks.length||slides.length);
   function tick(dt){
-    if(!(dt>0)||!list.length&&!busy()&&!craters.length)return;
+    if(!(dt>0))return;
+    syncAt-=dt;if(syncAt<=0){syncAt=MOUNT.syncS;syncMounts()}
+    if(!list.length&&!busy()&&!craters.length)return;
     let left=Math.min(dt,8);
     while(left>1e-6){const d=Math.min(STEP_S,left);step(d);left-=d}
     requestFrame();
@@ -315,7 +456,7 @@
     if(e.seen.at<0||clock-e.seen.at>SIGHT_S||clock<e.seen.at){e.seen.v=sees('realm',e);e.seen.at=clock}
     return e.seen.v;
   }
-  const modelState=e=>({mode:'fire',t:kOf(e,e.t)*cycleOf(e),ammo:e.ammo==='fire'?'fire':undefined,deploy:1});
+  const modelState=e=>({mode:'fire',t:kOf(e,e.t)*cycleOf(e),ammo:e.ammo==='fire'?'fire':undefined,deploy:1,mounted:!!e.mount});
   // Engines in the 3D front pass (settlement-world3d.js dynamicMeshes).
   function dynamicMeshes(){
     const se=SE();burning=[];if(!se||!list.length)return[];
@@ -325,7 +466,7 @@
       // the mesh is rebuilt only when the pose (phase in 1/400 steps), the heading or the ammo changed:
       // a loaded engine waiting, and most frames of a slow reload, reuse it (9 engines: ~2.6 ms a frame
       // rebuilding every frame, 22/12/2026)
-      const st=modelState(e),key=Math.round(st.t/cycleOf(e)*400)+'|'+e.heading.toFixed(3)+'|'+e.ammo+'|'+e.x+'|'+e.y;
+      const st=modelState(e),key=Math.round(st.t/cycleOf(e)*400)+'|'+e.heading.toFixed(3)+'|'+e.ammo+'|'+e.x+'|'+e.y+'|'+(e.z||0)+'|'+(e.scale||1);
       if(e.meshKey!==key){e.mesh=se.triangles(e.model,place(e),st);e.meshKey=key}
       const m=e.mesh;out.push(m);
       for(const b of m.burning||[])burning.push(b);
@@ -341,68 +482,101 @@
   const drawsCrew=u=>!!u?.artilleryPose&&working(u)&&!!list.find(e=>e.id===u.artilleryCrew&&visible(e));
   // A crewman at work (also the Asset Lab's): the unarmed soldier, his hands on the job and what he
   // carries, in screen space round the figure as the combat poses of settlement-combat-anim.js.
-  // pose: ConquerSiegeEngines3D.crewPose (with handle as a world point for the screen side), pose.ammo.
+  // pose: ConquerSiegeEngines3D.crewPose with its face (world vector), pose.ammo; or pose.view (a foot
+  // view) and pose.sx (the screen side the work is on) given ready, as for a tile painted at the feet.
+  function crewSide(p,pose){
+    if(Number.isFinite(pose.sx))return pose.sx;
+    if(pose.face&&typeof w2sRaw==='function'){const a=w2sRaw(p,0),b=w2sRaw({x:p.x+pose.face.x*.3,y:p.y+pose.face.y*.3},0);return b.x<a.x-.01?-1:1}
+    return 1;
+  }
   function drawCrewman(p,z,pose,id,livery){
     if(typeof drawSoldierFigureUnmasked!=='function')return;
     if(!pose||window.ConquerLOD?.militaryTier?.()==='dot')return drawSoldierFigure(p,z,'unarmed',id,0,livery);
-    const view=typeof footViewOf==='function'?footViewOf(p,pose.face):'S';
-    const paint=()=>{
-      const base=w2s(p,z),scale=militaryScale(),bodyW=5.4*scale,bodyH=8*scale,bodyY=base.y-bodyH*.16,top=bodyY-bodyH/2,chestY=bodyY-bodyH*.02;
-      // the side of the screen the work is on
-      let sx=1;
-      if(pose.face&&typeof w2sRaw==='function'){const a=w2sRaw(p,0),b=w2sRaw({x:p.x+pose.face.x*.3,y:p.y+pose.face.y*.3},0);sx=b.x<a.x-.01?-1:1}
-      const walking=pose.act==='carry'||pose.act==='back';
-      const bob=walking?-Math.abs(Math.sin((pose.step||0)*Math.PI))*.8*scale:0;
-      const lean=pose.act==='crank'?sx*(.1+.06*Math.sin(pose.a||0)):pose.act==='place'?sx*.32*Math.sin(Math.PI*Math.min(1,pose.place||0)):pose.act==='release'?-sx*.12:0;
-      ctx.save();
-      ctx.translate(0,bob);
-      if(lean){ctx.translate(base.x,base.y);ctx.rotate(lean);ctx.translate(-base.x,-base.y)}
-      drawSoldierFigureUnmasked(p,z,'unarmed',id,0,livery,true,view);
-      const arm=(side,h)=>{
-        ctx.strokeStyle='#76563b';ctx.lineWidth=Math.max(1,1.15*scale);
-        ctx.beginPath();ctx.moveTo(base.x+side*bodyW*.38,top+bodyH*.2);ctx.lineTo(h.x,h.y);ctx.stroke();drawFigureHand(h.x,h.y,scale);
-      };
-      const flame=(x,y,s)=>{const F=window.ConquerFire;if(!F?.flame)return;ctx.save();ctx.globalCompositeOperation='lighter';F.flame(ctx,{x,y},s,performance.now()/1000,String(id).length);ctx.restore()};
-      if(pose.act==='crank'||pose.act==='hold'){
-        // both hands on the handle of the windlass, turning round its axle
-        const cx=base.x+sx*bodyW*.82,cy=bodyY+bodyH*.02,r=1.6*scale,a=pose.a||0,h={x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r*.75};
-        ctx.strokeStyle='#5d4632';ctx.lineWidth=Math.max(1,1.1*scale);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(h.x,h.y);ctx.stroke();
-        arm(-sx,{x:h.x-sx*.6*scale,y:h.y+.3*scale});arm(sx,h);
-      }else if(pose.act==='release'){
-        // the trigger: one hand yanks the cord down, the other braces
-        const h={x:base.x+sx*bodyW*.75,y:bodyY+bodyH*.22};
-        ctx.strokeStyle='#8a7a5c';ctx.lineWidth=Math.max(.8,.6*scale);ctx.beginPath();ctx.moveTo(h.x,h.y);ctx.lineTo(base.x+sx*bodyW*1.7,bodyY-bodyH*.2);ctx.stroke();
-        arm(sx,h);arm(-sx,{x:base.x-sx*bodyW*.55,y:bodyY+bodyH*.18});
-      }else if(pose.load==='bolt'){
-        // the bolt on the shoulder, iron head forward; laid level into the trough
-        const placing=pose.act==='place';
-        const a=placing?{x:base.x-sx*bodyW*.4,y:chestY}:{x:base.x-sx*bodyW*1.05,y:top+bodyH*.16};
-        const b=placing?{x:base.x+sx*bodyW*1.9,y:chestY+bodyH*.06}:{x:base.x+sx*bodyW*1.45,y:top-bodyH*.1};
-        ctx.strokeStyle='#6e5034';ctx.lineWidth=Math.max(1,1.2*scale);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-        ctx.fillStyle='#9a9ea2';ctx.beginPath();ctx.moveTo(b.x+sx*1.6*scale,b.y);ctx.lineTo(b.x,b.y-.7*scale);ctx.lineTo(b.x,b.y+.7*scale);ctx.closePath();ctx.fill();
-        if(pose.ammo==='fire')flame(b.x+sx*1.2*scale,b.y,1.3*scale);
-        arm(sx,placing?{x:base.x+sx*bodyW*.2,y:chestY+bodyH*.03}:{x:base.x+sx*bodyW*.15,y:top+bodyH*.05});
-        arm(-sx,placing?{x:base.x-sx*bodyW*.3,y:chestY}:{x:base.x-sx*bodyW*.52,y:bodyY+bodyH*.2});
-      }else if(pose.load){
-        // the stone (the pitch ball) held at the chest; laid into the cup, held low and forward
-        const low=pose.act==='place',r=1.9*scale;
-        const c={x:base.x+(low?sx*bodyW*.75:0),y:low?bodyY+bodyH*.16:chestY-bodyH*.12};
-        arm(-1,{x:c.x-r*.9,y:c.y+r*.35});arm(1,{x:c.x+r*.9,y:c.y+r*.35});
-        ctx.fillStyle=pose.load==='fire'?'#2b1a10':'#8f8d88';ctx.strokeStyle='#4a4844';ctx.lineWidth=Math.max(.6,.4*scale);
-        ctx.beginPath();ctx.arc(c.x,c.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
-        if(pose.load==='fire')flame(c.x,c.y-r*.4,1.4*scale);
-      }else if(pose.act==='place'){
-        arm(sx,{x:base.x+sx*bodyW*.8,y:bodyY+bodyH*.18});arm(-sx,{x:base.x+sx*bodyW*.25,y:bodyY+bodyH*.22});
-      }else{
-        for(const side of[-1,1])drawFigureHand(base.x+side*(bodyW*.52+.1*scale),bodyY+bodyH*.2+(walking?Math.sin((pose.step||0)*Math.PI+side)*.6*scale:0),scale);
-      }
-      ctx.restore();
-    };
+    const q={...pose,view:pose.view||(typeof footViewOf==='function'?footViewOf(p,pose.face):'S'),sx:crewSide(p,pose)};
+    const paint=()=>crewBody(p,z,q,id,livery);
     return typeof withUrbanFigureOcclusion==='function'?withUrbanFigureOcclusion(p,z,paint):paint();
+  }
+  // In the 3D world (22/12/2026, «occhio all'occlusion dei serventi ... usa i capsuloidi come tutto il
+  // resto»): the pose is painted once into a figure tile and the man is a card of the front pass whose
+  // depth is the person capsule, as every soldier, worker and villager (ConquerWorld3D.figure): the
+  // engine's timbers, a tower's merlons, a wall in front hide him, and he hides what is behind him.
+  // The pose is quantized for the tile: the handle in 8 steps, the walk in 4, the laying-in in 3.
+  const TAU=Math.PI*2;
+  function queueCrewman(p,z,pose,livery,liveryKey,id){
+    const W=window.ConquerWorld3D;if(!W?.figure||window.ConquerLOD?.militaryTier?.()==='dot')return false;
+    const view=typeof footViewOf==='function'?footViewOf(p,pose.face):'S',sx=crewSide(p,pose);
+    const crank=pose.act==='crank'||pose.act==='hold',walk=pose.act==='carry'||pose.act==='back';
+    const a8=crank?((Math.round((pose.a||0)/TAU*8)%8)+8)%8:0,s4=walk?Math.floor((((pose.step||0)%2)+2)%2*2):0;
+    const p3=pose.act==='place'?Math.round(Math.min(1,Math.max(0,pose.place||0))*2):0,fire=pose.ammo==='fire'&&!!pose.load;
+    const q={...pose,view,sx,a:a8*TAU/8,step:s4/2,place:p3/2};
+    const key='art|'+pose.act+'|'+(pose.load||'-')+'|'+(fire?'f':'-')+'|'+a8+'|'+s4+'|'+p3+'|'+view+'|'+sx+'|'+liveryKey;
+    return!!W.figure(p,z,key,()=>crewBody({x:0,y:0},0,q,'artillery-crew',livery),id,false,{span:2,person:true,type:'unarmed',hires:1,livery});
+  }
+  function crewBody(p,z,pose,id,livery){
+    const view=pose.view||'S',sx=Number.isFinite(pose.sx)?pose.sx:1;
+    const base=w2s(p,z),scale=militaryScale(),bodyW=5.4*scale,bodyH=8*scale,bodyY=base.y-bodyH*.16,top=bodyY-bodyH/2,chestY=bodyY-bodyH*.02;
+    const walking=pose.act==='carry'||pose.act==='back';
+    const bob=walking?-Math.abs(Math.sin((pose.step||0)*Math.PI))*.8*scale:0;
+    const lean=pose.act==='crank'?sx*(.1+.06*Math.sin(pose.a||0)):pose.act==='place'?sx*.32*Math.sin(Math.PI*Math.min(1,pose.place||0)):pose.act==='release'?-sx*.12:0;
+    ctx.save();
+    ctx.translate(0,bob);
+    if(lean){ctx.translate(base.x,base.y);ctx.rotate(lean);ctx.translate(-base.x,-base.y)}
+    drawSoldierFigureUnmasked(p,z,'unarmed',id,0,livery,true,view);
+    const arm=(side,h)=>{
+      ctx.strokeStyle='#76563b';ctx.lineWidth=Math.max(1,1.15*scale);
+      ctx.beginPath();ctx.moveTo(base.x+side*bodyW*.38,top+bodyH*.2);ctx.lineTo(h.x,h.y);ctx.stroke();drawFigureHand(h.x,h.y,scale);
+    };
+    const flame=(x,y,s)=>{const F=window.ConquerFire;if(!F?.flame)return;ctx.save();ctx.globalCompositeOperation='lighter';F.flame(ctx,{x,y},s,performance.now()/1000,String(id).length);ctx.restore()};
+    if(pose.act==='crank'||pose.act==='hold'){
+      // both hands on the handle of the windlass, turning round its axle
+      const cx=base.x+sx*bodyW*.82,cy=bodyY+bodyH*.02,r=1.6*scale,a=pose.a||0,h={x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r*.75};
+      ctx.strokeStyle='#5d4632';ctx.lineWidth=Math.max(1,1.1*scale);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(h.x,h.y);ctx.stroke();
+      arm(-sx,{x:h.x-sx*.6*scale,y:h.y+.3*scale});arm(sx,h);
+    }else if(pose.act==='release'){
+      // the trigger: one hand yanks the cord down, the other braces
+      const h={x:base.x+sx*bodyW*.75,y:bodyY+bodyH*.22};
+      ctx.strokeStyle='#8a7a5c';ctx.lineWidth=Math.max(.8,.6*scale);ctx.beginPath();ctx.moveTo(h.x,h.y);ctx.lineTo(base.x+sx*bodyW*1.7,bodyY-bodyH*.2);ctx.stroke();
+      arm(sx,h);arm(-sx,{x:base.x-sx*bodyW*.55,y:bodyY+bodyH*.18});
+    }else if(pose.load==='bolt'){
+      // the bolt on the shoulder, iron head forward; laid level into the trough
+      const placing=pose.act==='place';
+      const a=placing?{x:base.x-sx*bodyW*.4,y:chestY}:{x:base.x-sx*bodyW*1.05,y:top+bodyH*.16};
+      const b=placing?{x:base.x+sx*bodyW*1.9,y:chestY+bodyH*.06}:{x:base.x+sx*bodyW*1.45,y:top-bodyH*.1};
+      ctx.strokeStyle='#6e5034';ctx.lineWidth=Math.max(1,1.2*scale);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      ctx.fillStyle='#9a9ea2';ctx.beginPath();ctx.moveTo(b.x+sx*1.6*scale,b.y);ctx.lineTo(b.x,b.y-.7*scale);ctx.lineTo(b.x,b.y+.7*scale);ctx.closePath();ctx.fill();
+      if(pose.ammo==='fire')flame(b.x+sx*1.2*scale,b.y,1.3*scale);
+      arm(sx,placing?{x:base.x+sx*bodyW*.2,y:chestY+bodyH*.03}:{x:base.x+sx*bodyW*.15,y:top+bodyH*.05});
+      arm(-sx,placing?{x:base.x-sx*bodyW*.3,y:chestY}:{x:base.x-sx*bodyW*.52,y:bodyY+bodyH*.2});
+    }else if(pose.load){
+      // the stone (the pitch ball) held at the chest; laid into the cup, held low and forward
+      const low=pose.act==='place',r=1.9*scale;
+      const c={x:base.x+(low?sx*bodyW*.75:0),y:low?bodyY+bodyH*.16:chestY-bodyH*.12};
+      arm(-1,{x:c.x-r*.9,y:c.y+r*.35});arm(1,{x:c.x+r*.9,y:c.y+r*.35});
+      ctx.fillStyle=pose.load==='fire'?'#2b1a10':'#8f8d88';ctx.strokeStyle='#4a4844';ctx.lineWidth=Math.max(.6,.4*scale);
+      ctx.beginPath();ctx.arc(c.x,c.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+      if(pose.load==='fire')flame(c.x,c.y-r*.4,1.4*scale);
+    }else if(pose.act==='place'){
+      arm(sx,{x:base.x+sx*bodyW*.8,y:bodyY+bodyH*.18});arm(-sx,{x:base.x+sx*bodyW*.25,y:bodyY+bodyH*.22});
+    }else{
+      for(const side of[-1,1])drawFigureHand(base.x+side*(bodyW*.52+.1*scale),bodyY+bodyH*.2+(walking?Math.sin((pose.step||0)*Math.PI+side)*.6*scale:0),scale);
+    }
+    ctx.restore();
+  }
+  // The crew of another module's engine at phase k (the siege trebuchet of settlement-trebuchets.js):
+  // ConquerSiegeEngines3D.crewAt for o.crew men, as World3D cards with the person capsule (2D without the
+  // 3D world). idPrefix + index names each man.
+  function drawEngineCrew(model,placeAt,k,o,livery,sideKey,idPrefix){
+    const se=SE();if(!se?.crewAt)return false;
+    se.crewAt(model,placeAt,k,o).forEach((m,i)=>{
+      const p={x:m.x,y:m.y},z=.08,pose={...m,ammo:o.ammo};
+      if(typeof worldPointVisible==='function'&&!worldPointVisible(p,z,48))return;
+      if(!queueCrewman(p,z,pose,livery,sideKey,idPrefix+i))drawCrewman(p,z,pose,idPrefix+i,livery);
+    });
+    return true;
   }
   // The loader's pile beside the engine: stones (pitch balls) in a heap, or bolts on a trestle.
   function drawPile(e){
-    const q=SE()?.pileAt?.(e.model,place(e));if(!q)return;
+    const q=SE()?.pileAt?.(e.model,place(e),!!e.mount);if(!q)return;
     const s=w2sRaw(q,q.z),u=Math.max(1.2,State.view.scale*.95);
     if(e.model==='ballista'){
       ctx.strokeStyle='#6e5034';ctx.lineWidth=Math.max(1,u*.5);
@@ -415,8 +589,8 @@
       ctx.beginPath();ctx.arc(s.x+dx*u,s.y+dy*u-u,r*u,0,Math.PI*2);ctx.fill();ctx.stroke();
     }
   }
-  // Main canvas, before the 3D front pass: the holes and the scorched ground, the piles and the
-  // crews at work.
+  // Main canvas, before the 3D front pass: the holes and the scorched ground and the piles; the crews
+  // at work are queued as World3D cards (queueCrewman).
   function draw(){
     if(!list.length&&!craters.length&&!fires.length)return;
     if(typeof ctx==='undefined'||typeof w2sRaw!=='function')return;
@@ -434,31 +608,20 @@
       ctx.fillStyle='rgba(30,22,16,'+(.5*Math.min(1,(f.dur-f.left)/1.5+.3)).toFixed(3)+')';
       ctx.beginPath();ctx.ellipse(s.x,s.y,R0,R0*.5,0,0,Math.PI*2);ctx.fill();
     }
-    frontCrew.length=0;
-    const depth=typeof viewDepthPoint==='function'?viewDepthPoint:null;
     for(const e of list){
       if(!visible(e))continue;
       drawPile(e);
-      const livery=e.side==='realm'?null:(R()?.liveryOf?.(e.faction)||HOSTILE_LIVERY),mid=depth?depth(e):0;
-      for(const u of e.crew){
-        if(!drawsCrew(u))continue;
-        if(typeof worldPointVisible==='function'&&!worldPointVisible(u,0,48))continue;
-        // the engine is a 3D mesh of the front pass, drawn over this canvas: a man nearer the camera
-        // than the engine's middle is drawn after it (drawFront), one beyond it here, under its timbers
-        const man={p:{x:u.x,y:u.y},pose:{...u.artilleryPose,ammo:e.ammo},id:u.id,livery};
-        if(depth&&depth(u)>mid)frontCrew.push(man);else drawCrewman(man.p,.08,man.pose,man.id,man.livery);
-        window.ConquerWorld3D?.registerPerson?.(man.p,.08,u.id,'unarmed');   // for picking, as the combat figures
+      const livery=e.side==='realm'?null:(R()?.liveryOf?.(e.faction)||HOSTILE_LIVERY);
+      // the field crew on the ground, a tower engine's two men on its deck
+      const men=e.mount?e.deckMen.filter(u=>u.artilleryPose):e.crew.filter(drawsCrew);
+      for(const u of men){
+        const p={x:u.x,y:u.y},z=e.mount?e.z-ground(u)+.02:.08,pose={...u.artilleryPose,ammo:e.ammo};
+        if(typeof worldPointVisible==='function'&&!worldPointVisible(p,z,48))continue;   // on screen, at his own height
+        // a card with the person capsule in the 3D world; painted in 2D only without it (plan view, 2.5D)
+        if(!queueCrewman(p,z,pose,livery,e.side,u.id))drawCrewman(p,z,pose,u.id,livery);
       }
     }
     ctx.restore();
-  }
-  // After the 3D front pass: the crewmen on the camera's side of their engines.
-  const frontCrew=[];
-  function drawFront(){
-    if(!frontCrew.length||typeof ctx==='undefined')return;
-    ctx.save();
-    for(const m of frontCrew)drawCrewman(m.p,.08,m.pose,m.id,m.livery);
-    ctx.restore();frontCrew.length=0;
   }
   // Combat overlay (over everything): shots in flight, flames in the cups, fires on the ground,
   // dust, clods and sparks.
@@ -469,8 +632,9 @@
     g.save();
     for(const p of shots){
       if(p.kind==='bolt'){
-        const a={x:p.from.x+p.ux*p.s,y:p.from.y+p.uy*p.s},h=p.from.z;
-        const A=project(a,h),B=project({x:a.x-p.ux*.55,y:a.y-p.uy*.55},h),T0=project({x:a.x-p.ux*2.2,y:a.y-p.uy*2.2},h);
+        const a={x:p.from.x+p.ux*p.s,y:p.from.y+p.uy*p.s};
+        const zAt=s=>{const f=p.aimD>0?s/p.aimD:0;return p.from.z+((p.zt??p.from.z)-p.from.z)*f};   // down to the aim, then on
+        const A=project(a,zAt(p.s)),B=project({x:a.x-p.ux*.55,y:a.y-p.uy*.55},zAt(p.s-.55)),T0=project({x:a.x-p.ux*2.2,y:a.y-p.uy*2.2},zAt(p.s-2.2));
         g.strokeStyle='rgba(255,255,255,.28)';g.lineWidth=1;g.beginPath();g.moveTo(T0.x,T0.y);g.lineTo(B.x,B.y);g.stroke();
         g.strokeStyle='#3b2a1a';g.lineWidth=Math.max(1.5,k*1.1);g.beginPath();g.moveTo(B.x,B.y);g.lineTo(A.x,A.y);g.stroke();
         if(p.fire&&F?.flame)lit(()=>F.flame(g,A,Math.max(2,k*1.6),t,p.s));
@@ -526,10 +690,10 @@
     g.restore();
   }
   function requestFrame(){if(typeof requestDraw==='function')requestDraw()}
-  window.ConquerFieldArtillery={TYPES,BLASTS,FIRE,add,clear,tick,dynamicMeshes,draw,drawFront,drawOverlay,drawsCrew,drawCrewman,busy,
+  window.ConquerFieldArtillery={TYPES,BLASTS,FIRE,MOUNT,add,clear,tick,dynamicMeshes,draw,drawOverlay,drawsCrew,drawCrewman,drawEngineCrew,busy,mounted,syncMounts,
     list:()=>list.slice(),
     // Read-only summary (QA, the DEV console): engines with their crews and tallies.
     state:()=>({clock:+clock.toFixed(2),shots:shots.length,fires:fires.length,dusts:dusts.length,craters:craters.length,
-      engines:list.map(e=>({id:e.id,type:e.type,side:e.side,ammo:e.ammo,state:e.state,t:+e.t.toFixed(2),heading:+e.heading.toFixed(3),
-        crew:e.crew.filter(living).length,working:crewWorking(e).length,target:e.target,stats:{...e.stats}}))})};
+      engines:list.map(e=>({id:e.id,type:e.type,side:e.side,ammo:e.ammo,state:e.state,t:+e.t.toFixed(2),heading:+e.heading.toFixed(3),mount:e.mount||null,
+        crew:e.mount?e.deckMen.length:e.crew.filter(living).length,working:crewWorking(e).length,target:e.target,stats:{...e.stats}}))})};
 })();

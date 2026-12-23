@@ -10,6 +10,9 @@
   - **Fuoco:** fuoco a terra di 1,1 U per 10 s (mangano), 1,4 U per 12 s (trabucco), 0,55 U per 6 s (dardo); chi ci sta dentro perde 1 punto ferita con il 20% al secondo, il reggimento 0,008 di morale al secondo.
   - **Tiro trattenuto:** nessun tiro a parabola se un amico è entro il raggio del colpo + 0,6 U + 0,8 U per ogni secondo di volo dal punto mirato (ricontrollato allo sgancio: altrimenti il punto mirato prima, o niente tiro); nessun dardo con un amico nella sua linea.
   - **Serventi:** unità di combattimento vere (frecce, mischia, morte), mosse e disegnate dal modulo mentre lavorano; ingaggiati, a terra, in fuga o morenti tornano al renderer del combattimento.
+  - **Torri** («verifichiamo adesso il comportamento di mangani e baliste posizionate sulle torri»; arco allargato in assedio, «adesso rivediamo il comportamento in assedio»): l'arma montata sul ponte (variante `topWeapon`) è una macchina del regno: gittata + 1 U per U d'altezza sul bersaglio, arco di ±135° dal lato esterno (tiro d'infilata lungo le cortine, mai dentro il castello), balista non sotto 1,1 × l'altezza, due serventi sul ponte che vedono come una vedetta a quell'altezza; senza reggimenti nemici tira agli uomini fuori dai reggimenti (mangano: il gruppo più fitto; balista: il più vicino). Munizioni: pietra e dardo.
+  - **Controbatteria:** mangani e baliste del regno tirano anche ai trabucchi d'assedio nemici; un masso nel raggio o un dardo che li attraversa uccide serventi (`ConquerTrebuchets.crewHit`); senza serventi il trabucco si ferma.
+  - **Serventi nel mondo 3D** («occhio all'occlusion dei serventi ... usa i capsuloidi come tutto il resto»): figure World3D con la profondità del capsuloide da persona, come soldati e lavoratori; mai disegnati in 2D sopra la scena 3D.
 
 ## D-CAV-UNHORSE-261222 — La carica come nella storia: panico, respinta dalle picche, cavalieri invischiati e disarcionati (22/12/2026)
 

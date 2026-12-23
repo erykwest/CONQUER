@@ -334,15 +334,20 @@
   // o.reload: real seconds of the reload part (from the arm's winding to k = 1), so the loader walks
   // and the handle turns at a man's pace however the cycle is stretched (default: the model cycle).
   // o.crew: how many men work it (roles in order: crank, loader, second crank, master). The crank
-  // men stand either side of the frame, one at each handle of the windlass. Pure.
+  // men stand either side of the frame, one at each handle of the windlass. o.deck: the engine stands
+  // on a tower's fighting deck (settlement-tower-weapons.js): the plan's `deck` places (closer in, the
+  // ammo by the parapet) instead of the field ones. Pure.
   const CREW_PLAN={
-    catapult:{wind:[.2,.9],load:.9,release:.12,handle:[-.62,0,.34],r:.07,cranks:[[-.6,.43],[-.6,-.43]],pile:[-1.5,.75],put:[-1.08,.3],face:[-.99,0]},
+    catapult:{wind:[.2,.9],load:.9,release:.12,handle:[-.62,0,.34],r:.07,cranks:[[-.6,.43],[-.6,-.43]],pile:[-1.5,.75],put:[-1.08,.3],face:[-.99,0],
+      deck:{cranks:[[-.6,.32],[-.6,-.32]],pile:[-.58,.46],put:[-.76,.18]}},
     trebuchet:{wind:[.3,.92],load:.94,release:.18,handle:[-.72,0,.3],r:.1,cranks:[[-.79,.67],[-.79,-.67]],pile:[-1.75,1.05],put:[-.98,.34],face:[-.86,0],master:[1.03,-.6]},
-    ballista:{wind:[.18,.85],load:.9,release:.085,handle:[-.52,0,.3],r:.06,cranks:[[-.5,.38],[-.5,-.38]],pile:[-1.15,.72],put:[-.08,.36],face:[0,0]}
+    ballista:{wind:[.18,.85],load:.9,release:.085,handle:[-.52,0,.3],r:.06,cranks:[[-.5,.38],[-.5,-.38]],pile:[-1.15,.72],put:[-.08,.36],face:[0,0],
+      deck:{cranks:[[-.5,.3],[-.5,-.3]],pile:[-.42,.48],put:[-.08,.36]}}
   };
   const WALK_U=.85,PLACE_S=.45,TURN_HZ=1.1;
+  const planOf=(engine,deck)=>{const P=CREW_PLAN[engine];return P&&deck&&P.deck?{...P,...P.deck}:P};
   function crewPose(engine,k,i,o={}){
-    const P=CREW_PLAN[engine];if(!P)return null;
+    const P=planOf(engine,o.deck);if(!P)return null;
     const n=Math.max(1,Math.min(4,o.crew??(P.master?4:3)));
     // roles in order of need: one crank, the loader, the second crank, the master (trebuchet)
     const roles=['crank0','loader','crank1','master'].slice(0,n).filter(r=>r!=='master'||P.master);
@@ -373,23 +378,24 @@
     else{q={x:P.pile[0],y:P.pile[1]};act='wait';face={x:P.put[0]-P.pile[0],y:P.put[1]-P.pile[1]}}
     return{x:q.x,y:q.y,z:0,act,a:0,face,load:carrying,step,place:act==='place'?Math.min(1,(k-arrive)/Math.max(1e-6,P.load-arrive)):0};
   }
-  // The crew of a placed engine at phase k, world points (x,y,z) with their pose (crewPose).
+  // The crew of a placed engine at phase k, world points (x,y,z) with their pose (crewPose); placeAt.scale
+  // (a smaller build, as the tower mangonel) brings the places in with the engine.
   function crewAt(engine,placeAt,k,o={}){
-    const c=Math.cos(placeAt.heading||0),s=Math.sin(placeAt.heading||0),out=[];
+    const sc=placeAt.scale||1,c=Math.cos(placeAt.heading||0)*sc,s=Math.sin(placeAt.heading||0)*sc,out=[];
     const n=Math.max(1,Math.min(4,o.crew??(CREW_PLAN[engine]?.master?4:3)));
     for(let i=0;i<n;i++){
       const p=crewPose(engine,k,i,o);if(!p)continue;
       const w=(x,y)=>({x:(placeAt.x||0)+x*c-y*s,y:(placeAt.y||0)+x*s+y*c});
       const at=w(p.x,p.y),f={x:p.face.x*c-p.face.y*s,y:p.face.x*s+p.face.y*c};
-      const h=p.handle?{...w(p.handle[0],p.handle[1]),z:(placeAt.z||0)+p.handle[2]}:null;
+      const h=p.handle?{...w(p.handle[0],p.handle[1]),z:(placeAt.z||0)+p.handle[2]*sc}:null;
       out.push({...p,x:at.x,y:at.y,z:(placeAt.z||0)+p.z,face:f,handle:h,heading:placeAt.heading||0});
     }
     return out;
   }
   // Where the ammo lies beside a placed engine (the loader's pile), world.
-  function pileAt(engine,placeAt){
-    const P=CREW_PLAN[engine];if(!P)return null;
-    const c=Math.cos(placeAt.heading||0),s=Math.sin(placeAt.heading||0),x=P.pile[0]-.18,y=P.pile[1]+.16;
+  function pileAt(engine,placeAt,deck=false){
+    const P=planOf(engine,deck);if(!P)return null;
+    const sc=placeAt.scale||1,c=Math.cos(placeAt.heading||0)*sc,s=Math.sin(placeAt.heading||0)*sc,x=P.pile[0]-(deck?0:.18),y=P.pile[1]+(deck?.12:.16);
     return{x:(placeAt.x||0)+x*c-y*s,y:(placeAt.y||0)+x*s+y*c,z:placeAt.z||0};
   }
   // Archers on a tower's fighting top (level 2), world positions.

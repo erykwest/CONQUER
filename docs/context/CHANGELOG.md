@@ -7,6 +7,9 @@
 - **Proiettili incendiari:** palla di pece per mangano e trabucco, dardo incendiario per la balista; fuoco a terra che brucia chi ci sta dentro e toglie morale.
 - **Serventi:** due all'argano che girano la manovella, il caricatore che porta il masso (o il dardo) dalla pila e lo mette nella cucchiaia, nella fionda o nella scanalatura, lo sgancio al tiro. Sono unità vere: frecce e mischia li uccidono. Anche nell'Asset Lab.
 - Nuovo layout di prova «ARTIGLIERIA»: il regno tiene una linea di picche con arcieri, mangani ai lati, trabucco dietro e baliste sulle ali; i nemici attendono 8 s sotto il tiro, poi avanzano. Test `qa/field-artillery-regression.cjs`.
+- **Mangani e baliste sulle torri** (stesso giorno, «verifichiamo adesso il comportamento di mangani e baliste posizionate sulle torri»): prima erano solo modelli fermi sul ponte e non tiravano mai. Ora tirano agli assalitori: l'altezza della torre allunga la gittata, girano solo verso l'esterno, ai piedi del muro c'è una zona morta, i due serventi sul ponte vedono da lassù anche se la torre non ha vedette. Il dardo dalla torre passa sopra i difensori vicini e scende sul bersaglio.
+- **In assedio** («adesso rivediamo il comportamento in assedio»): le torri d'angolo tirano anche d'infilata lungo le proprie mura e davanti alla porta (arco ±135°), mai dentro il castello; mangani e baliste del regno colpiscono il trabucco nemico e ne uccidono i serventi, finché si ferma; i serventi del trabucco d'assedio lavorano con le stesse animazioni di caricamento.
+- **Serventi nel mondo 3D** («occhio all'occlusion dei serventi ... usa i capsuloidi come tutto il resto»): disegnati come le altre figure, con la profondità del capsuloide: la macchina, i merli o un muro davanti li coprono.
 
 ### 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi (`feature/cavalry-unhorse`, PR 362, NON MERGE)
 
