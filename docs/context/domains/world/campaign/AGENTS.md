@@ -4,5 +4,6 @@ Own campaign entities, army movement between strategic locations and resolution/
 
 - [March / attack expedition](march/AGENTS.md)
 - Abstract campaign siege (blockade, surrender, assault, occupy/sack): [docs/campaign.md](../../../../campaign.md), «Assedio di campagna (P2-c, #336)».
+- Scripted opponent (`march/campaign-opponent.js`, one pure function, replaced by WORLD-07): [docs/campaign.md](../../../../campaign.md), «Avversario scriptato». Re-run its regression after any change to battle, siege or cost numbers.
 
 Consult the canonical campaign, multiplayer, feudal and roadmap decisions as applicable; use Military for combat and Engine/Persistence for durable state. Do not invent a second army identity or state ledger.

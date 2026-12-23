@@ -18,9 +18,24 @@
 - [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
 - [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
 
+## 2026-12-23 — CAMPAIGN-04 · Avversario scriptato (P2-d #337, PRD #333)
+
+Branch `feature/campaign-opponent`, PR #366. Specifica: [docs/campaign.md](../campaign.md) («Avversario scriptato (P2-d, #337)»), proposta tecnica `D-CAMPAIGN-OPPONENT-261223`.
+
+- [x] Funzione pura `opponentTurn(s, factionId)` in `march/campaign-opponent.js`: recluta, difende, attacca il più debole, assedia, conquista; nessun ordine rifiutato, nessuna memoria, `s.rng` mai toccato.
+- [x] Difende un insediamento minacciato (primo criterio di #337): assediato o solo invaso, per entrambe le fazioni, con controllo che senza difesa cade.
+- [x] Partita interamente simulata con un vincitore entro 120 giorni (secondo criterio): 120 partite contro 5 giocatori scriptati nella regressione.
+- [x] Correzioni dopo la revisione della branch: soccorso che combatte insieme ai difensori, reclute davanti alla città che non fanno più scappare l'assediante, assedio non lasciato alla vigilia della resa, eserciti esausti, attesa limitata a 20 reggimenti.
+- [x] Merge di PR #345 e PR #361 il 23/12; `main` riunita in questa branch e PR #366 portata su `main`.
+- [ ] **APERTO (product owner):** come finisce una partita quando le due parti sono sfinite: pareggio, resa di una fazione o produzione (vedi anche la produzione delle scorte in CAMPAIGN-01).
+- [ ] **APERTO (product owner):** ritmo di mobilitazione dell'avversario (un reggimento al giorno per insediamento in pace, attesa fino a 20 reggimenti) come prima difficoltà.
+- [ ] **APERTO (product owner):** l'avversario deve vedere tutto, o rispettare una nebbia di guerra?
+- [ ] Provare l'avversario contro una persona, con la vista di #339 e il protocollo giornaliero di docs/campaign.md.
+- [ ] Rimisurare vittorie e durata dopo ogni modifica ai numeri di battaglia, assedio o costi, e su una seconda mappa.
+
 ## 2026-12-22 — CAMPAIGN-03 · Assedio di campagna (P2-c #336, PRD #333)
 
-Branch `feature/campaign-siege`, PR #361. Specifica: [docs/campaign.md](../campaign.md) («Assedio di campagna (P2-c, #336)»), proposta tecnica `D-CAMPAIGN-SIEGE-261222`.
+In `main` dal 23/12/2026 (PR #361). Specifica: [docs/campaign.md](../campaign.md) («Assedio di campagna (P2-c, #336)»), proposta tecnica `D-CAMPAIGN-SIEGE-261222`.
 
 - [x] Stato v2 (`settlement.siege`, ordini `siege`) con migrazione `MIGRATIONS[1]` severa, provata su 7 stati v1 autentici generati prima delle modifiche (`qa/campaign-v1-states.cjs`).
 - [x] Blocco con consumo esplicito di guarnigione e popolazione, fame e resa oltre la soglia configurabile `surrenderHungerDays`; resa immediata di un insediamento senza guarnigione; granaio chiuso (`besieged` per `recruit`, `resupply`, `transferSettlement`).
@@ -207,8 +222,8 @@ Branch `feature/campaign-engine`, **MERGE PR #342 il 21/12/2026**. Specifica: [d
 - [x] Vittoria e sconfitta tramite il seam `transferSettlement`.
 - [x] `serialize`/`restore` versionati con continuazione identica; regressione e workflow CI `campaign-regression.yml`.
 - [x] #335 risoluzione automatica delle battaglie e applicazione degli esiti (in main, PR #345: vedi CAMPAIGN-02).
-- [x] #336 assedio astratto, resa, assalto e annessione volontaria (PR #361: vedi CAMPAIGN-03).
-- [ ] #337 avversario scriptato.
+- [x] #336 assedio astratto, resa, assalto e annessione volontaria (in main, PR #361: vedi CAMPAIGN-03).
+- [x] #337 avversario scriptato (PR #366: vedi CAMPAIGN-04).
 - [ ] #338 adattatore CAMPAL.
 - [ ] #339 vista della campagna e ponte con l'insediamento.
 - [ ] #340 aggancio al salvataggio (bloccata da #304).
