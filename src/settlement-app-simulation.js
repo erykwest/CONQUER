@@ -4,6 +4,10 @@ const SIM_LOGIC_FRAME_MS=100; // topology/growth/completion checks: 10 Hz is ple
 const VISUAL_FRAME_FAST_MS=1000/30;
 const VISUAL_FRAME_MEDIUM_MS=1000/24;
 const VISUAL_FRAME_HEAVY_MS=1000/15;
+// The loop runs on requestAnimationFrame: at 60 Hz two frames are 33.33 ms only on average, so a
+// strict "now-last>=1000/30" missed by a hair half the time and waited a third frame (measured:
+// 20-24 drawn frames per second at a 30 cap with 10 ms draws). A quarter of a 60 Hz frame of slack.
+const FRAME_SLACK_MS=4;
 let adaptiveVisualFrameMs=VISUAL_FRAME_FAST_MS,simDrawEmaMs=0;
 const WEATHER_FRAME_MS=1000/24;
 const MAINTENANCE_WATCHDOG_MS=2500;
@@ -12,6 +16,15 @@ let sceneDrawRequested=false;
 // Fire, damage and collapses mutate state immediately. The one simulation RAF
 // paints their combined result, including animated effects while paused.
 function requestSceneDraw(){sceneDrawRequested=true}
+// Camera moves (wheel zoom, pan and orbit drags, rotation) are drawn by the simulation frame, once
+// per frame and within the 30 FPS cadence. Drawn in the input handlers too, a camera gesture drew
+// the whole scene twice per frame, handler and simulation, and only one of the two was ever shown
+// (CAMPAL zoom analysis, 09/12: two draws in nearly every presented frame, the GPU saturated).
+// The Asset Lab has no simulation loop: there the camera draws at once.
+function cameraChanged(){
+  if(window.__CONQUER_ASSET_LAB__){draw();return}
+  sceneDrawRequested=true;
+}
 const COMPLETION_ROAD_BUDGET_MS=6;
 let completionRoadJob=null;
 function scheduleCompletionRoadMaintenance(completed){
@@ -30,7 +43,7 @@ function scheduleCompletionRoadMaintenance(completed){
     if(completedIds.has(s.id)&&s.type==='gate')add('gate',s);
     if((completedIds.has(s.id)||types.has('gate')||types.has('well'))&&s.type==='tower'&&!s.parentTowerId)add('tower',s);
   }
-  for(const s of completed)if(s.type==='house'||s.type==='field'||isCivic(s))add('access',s);
+  for(const s of completed)if(structureNeedsAccessRoad(s))add('access',s);
   function tick(){
     if(completionRoadJob!==job)return;
     if(State.village!==village){completionRoadJob=null;return}
@@ -153,11 +166,28 @@ function runSettlementMaintenance(reason='watchdog',completedStructures=[]){
 }
 function simulationFrame(now){
   try{
+  // Camera input still waiting for its own animation frame is applied first, so this frame
+  // draws it (the simulation frame runs before the input frames in the same batch).
+  if(typeof flushCameraInput==='function')flushCameraInput();
   const rawDtMs=now-simLast;
   window.__conquerAnalytics?.frame(now,rawDtMs);
   const dt=Math.min(.25,rawDtMs/1000);simLast=now;
   window.ConquerRoadSignTests?.tick?.(dt);
-  if(State.clock.speed>0){
+  // MATCH-REPLAY viewer (?replay=<id>, src/match-replay.js): nothing is simulated. The viewer writes the
+  // recorded state of this instant into the live objects (clock, men, structures, fire, engines) and
+  // the scene is drawn at the usual cadence; State.clock.speed is the playback speed, so the renderers
+  // that animate only "while the game runs" (gaits, walking views) do so.
+  const replay=window.__CONQUER_REPLAY__?window.ConquerReplay?.viewer:null;
+  if(replay?.ready){
+    try{replay.frame(rawDtMs)}catch(err){console.error(CONQUER_REPLAY_FRAME_ERROR,err)}
+    if(sceneDrawRequested||now-simDrawAt>=adaptiveVisualFrameMs-FRAME_SLACK_MS){
+      const t0=performance.now();sceneDrawRequested=false;draw();
+      const drawMs=performance.now()-t0;simDrawEmaMs=simDrawEmaMs?simDrawEmaMs*.82+drawMs*.18:drawMs;
+      adaptiveVisualFrameMs=simDrawEmaMs>34?VISUAL_FRAME_HEAVY_MS:simDrawEmaMs>20?VISUAL_FRAME_MEDIUM_MS:VISUAL_FRAME_FAST_MS;
+      if(window.__conquerPerf){window.__conquerPerf.lastDrawMs=drawMs;window.__conquerPerf.drawEmaMs=simDrawEmaMs}
+      simDrawAt=now;
+    }
+  }else if(State.clock.speed>0){
     const previousDay=State.clock.day;
     State.clock.day+=dt*BASE_DAYS_PER_SECOND*State.clock.speed;
     window.ConquerSiege?.tick(previousDay,State.clock.day);
@@ -192,6 +222,8 @@ function simulationFrame(now){
       // The controller requires sustained uncontested enemy ground presence.
       window.ConquerCircle?.tickOccupation?.(State.clock.day);
     }catch(err){console.warn('CONQUER_CIRCLE_TICK_ERROR',err)}
+    // MATCH-REPLAY: a sample of the match every quarter game second while recording (src/match-replay.js).
+    window.ConquerReplay?.tick?.();
     if(syncSeasonToCalendar())scheduleLocalSave(100);
 
     // Time itself remains frame-continuous, but expensive simulation decisions
@@ -239,7 +271,9 @@ function simulationFrame(now){
     // 3D content (~0.6 s on a 40000 U² map). Requests (waves, effects) wait, the flag stays set;
     // the job's onDone draws the finished network once. Player input calls draw() directly.
     const planningRoads=typeof foundingRoadJob!=='undefined'&&!!foundingRoadJob;
-    if(!planningRoads&&now-simDrawAt>=adaptiveVisualFrameMs){
+    // A camera move asks for a draw (cameraChanged): it is drawn at the 30 FPS cadence even when a
+    // heavy scene has slowed the steady cadence to 24 or 15.
+    if(!planningRoads&&((sceneDrawRequested&&now-simDrawAt>=VISUAL_FRAME_FAST_MS-FRAME_SLACK_MS)||now-simDrawAt>=adaptiveVisualFrameMs-FRAME_SLACK_MS)){
       const t0=performance.now();
       sceneDrawRequested=false;
       draw();
@@ -279,7 +313,7 @@ function simulationFrame(now){
     const animatedEffects=window.ConquerFire?.needsAnimation?.()||window.ConquerSiege?.needsAnimation?.()||window.ConquerCombatAnim?.active?.()||window.ConquerSoldiers?.needsAnimation?.();
     // Same pause as the running branch while the founding main roads are planned.
     const planningRoads=typeof foundingRoadJob!=='undefined'&&!!foundingRoadJob;
-    if(!planningRoads&&(sceneDrawRequested||((animatedCutaway||ambientTransition||animatedEffects)&&now-simDrawAt>=(ambientTransition?WEATHER_FRAME_MS:animatedEffects?VISUAL_FRAME_FAST_MS:84)))){
+    if(!planningRoads&&(sceneDrawRequested||((animatedCutaway||ambientTransition||animatedEffects)&&now-simDrawAt>=(ambientTransition?WEATHER_FRAME_MS:animatedEffects?VISUAL_FRAME_FAST_MS:84)-FRAME_SLACK_MS))){
       sceneDrawRequested=false;
       draw();
       simDrawAt=now;

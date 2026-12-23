@@ -4,24 +4,12 @@ const canvas=document.getElementById('c'),weatherCanvas=document.getElementById(
 let ctx=canvas.getContext('2d');
 const screenCtx=ctx;
 const weatherCtx=weatherCanvas?weatherCanvas.getContext('2d'):null;
-const sceneCache={
-  // Keep immutable world art completely separate from settlement topology.
-  // Terrain/environment is expensive (hundreds of rocks/relief bands) but only
-  // changes with landscape/season/projection, not when a house or road completes.
-  landscape:{canvas:document.createElement('canvas'),ctx:null,dirty:true,view:null,gpuDirty:true},
-  ground:{canvas:document.createElement('canvas'),ctx:null,dirty:true,view:null,gpuDirty:true},
-  shadow:{canvas:document.createElement('canvas'),ctx:null,dirty:true,view:null,gpuDirty:true},
-  base:{canvas:document.createElement('canvas'),ctx:null,dirty:true,view:null,gpuDirty:true},
-  castleBody:{canvas:document.createElement('canvas'),ctx:null,dirty:true,view:null,gpuDirty:true},
-  castleFront:{canvas:document.createElement('canvas'),ctx:null,dirty:true,view:null,gpuDirty:true}
-};
-for(const layer of Object.values(sceneCache))layer.ctx=layer.canvas.getContext('2d');
+// Scene change signal. World 3D (settlement-world3d.js) wraps this function and recomputes its
+// content signatures after a call; the layer names are kept as hints for callers. There is no Canvas
+// scene cache any more: the world renders only in WebGL2 (D-RENDER-3D-261111).
 function invalidateSceneCache(layer='all'){
   const perf=window.__conquerPerf||(window.__conquerPerf={});
   perf.cacheInvalidations=(perf.cacheInvalidations||0)+1;
-  const layers=Array.isArray(layer)?layer:[layer];
-  if(layers.includes('all')){for(const item of Object.values(sceneCache)){item.dirty=true;item.gpuDirty=true}return}
-  for(const name of layers)if(sceneCache[name]){sceneCache[name].dirty=true;sceneCache[name].gpuDirty=true}
 }
 function invalidateSettlementScene(includeCastle=true){
   invalidateSceneCache(includeCastle?['ground','shadow','base','castleBody','castleFront']:['ground','shadow','base']);
@@ -35,7 +23,6 @@ function structureSceneLayers(s){
   if(window.ConquerIndustries?.is(s))return['ground','shadow','base'];
   const shadow=['house','tower','gate','wall','palisade','built','market','tavern','church','townhall','guild','bargello','balivo'].includes(s.type)?['shadow']:[];
   if(isCastlePart(s)||isRaisedPlacementCastlePoint(s))return[...shadow,'castleBody','castleFront'];
-  // Palisades and timber fortifications are rendered in the non-union base layer.
   if(s.type==='palisade'||isWoodTower(s)||isWoodGate(s))return[...shadow,'base','castleFront'];
   return[...shadow,'base'];
 }
@@ -46,66 +33,10 @@ function withRenderContext(next,fn){
   const prev=ctx;ctx=next;
   try{return fn()}finally{ctx=prev}
 }
-const STATIC_CACHE_DPR_CAP=1.5;
+// Off-screen margin culled by the ground bake (settlement-landscape.js staticCullOverscan).
 const STATIC_CACHE_OVERSCAN=240;
-function staticCacheDpr(){return Math.min(devicePixelRatio||1,STATIC_CACHE_DPR_CAP)}
-function prepareSceneCache(layer){
-  const r=wrap.getBoundingClientRect(),d=staticCacheDpr(),entry=sceneCache[layer],m=STATIC_CACHE_OVERSCAN;
-  const logicalW=r.width+m*2,logicalH=r.height+m*2;
-  const w=Math.max(1,Math.round(logicalW*d)),h=Math.max(1,Math.round(logicalH*d));
-  if(entry.canvas.width!==w||entry.canvas.height!==h){
-    entry.canvas.width=w;entry.canvas.height=h;entry.dirty=true;
-  }
-  entry.ctx.setTransform(1,0,0,1,0,0);
-  entry.ctx.clearRect(0,0,entry.canvas.width,entry.canvas.height);
-  entry.gpuDirty=true;
-  entry.ctx.setTransform(d,0,0,d,m*d,m*d);
-  entry.view={
-    x:State.view.x,y:State.view.y,scale:State.view.scale,
-    rotation:State.view.rotation||0,width:r.width,height:r.height,dpr:d,overscan:m
-  };
-  return entry;
-}
 let sceneCacheZoomPreview=false;
 let sceneCachePanPreview=false;
-function sceneCacheProjectionCompatible(entry){
-  const v=entry?.view,r=wrap.getBoundingClientRect(),d=staticCacheDpr();
-  if(!v
-    ||Math.abs(v.scale-State.view.scale)>=1e-9
-    ||v.rotation!==(State.view.rotation||0)
-    ||Math.abs(v.width-r.width)>=.5
-    ||Math.abs(v.height-r.height)>=.5
-    ||Math.abs(v.dpr-d)>=1e-9)return false;
-  const m=Number(v.overscan)||0,limit=m*.78;
-  return Math.abs(State.view.x-v.x)<=limit&&Math.abs(State.view.y-v.y)<=limit;
-}
-function blitSceneCache(layer){
-  const r=wrap.getBoundingClientRect(),entry=sceneCache[layer],v=entry.view;
-  if(!v)return;
-  const m=Number(v.overscan)||0;
-
-  // Pan keeps the original 1:1 cache translation. This preserves the overscan
-  // envelope and avoids exposing/clipping the cached bitmap at the viewport edge.
-  if(!sceneCacheZoomPreview){
-    const dx=State.view.x-v.x,dy=State.view.y-v.y;
-    screenCtx.drawImage(
-      entry.canvas,
-      0,0,entry.canvas.width,entry.canvas.height,
-      dx-m,dy-m,r.width+m*2,r.height+m*2
-    );
-    return;
-  }
-
-  // Only an active wheel gesture may temporarily reproject a stale-scale cache.
-  const ratio=(Number(State.view.scale)||1)/(Number(v.scale)||1);
-  const dx=State.view.x+(-m-v.x)*ratio;
-  const dy=State.view.y+(-m-v.y)*ratio;
-  screenCtx.drawImage(
-    entry.canvas,
-    0,0,entry.canvas.width,entry.canvas.height,
-    dx,dy,(r.width+m*2)*ratio,(r.height+m*2)*ratio
-  );
-}
 // WORLD is the square canvas of the local map: 200U, or at least 360U for a hex territory
 // opened from the World Lab (its 40000 U² buildable cell plus the 50U border must fit).
 // BUILD_MIN/BUILD_MAX are the centred square that contains the buildable zone: the legacy
@@ -220,15 +151,19 @@ function withStructureVisualMaterial(s,paint){
   structureVisualMaterial=(typeof isTimberLeanTo==='function'&&isTimberLeanTo(s))?'timber':masonryMaterial(s);
   try{return paint()}finally{structureVisualMaterial=previous}
 }
-// Timber lean-to: the masonry greys become weathered planks (same light ramp, warm brown).
+// Timber lean-to: framed (graticcio). The masonry greys become lime plaster between the timber
+// frame (settlement-architecture.js leanToTimberFrame); same light ramp, warm off-white.
 const timberTintCache=new Map();
+const TIMBER_TINT_KEEP=new Set(['#3b302c','#493732','#332824','#6a5148']);   // castle3d PAL.chimney
 function timberTint(color){
   if(!/^#[0-9a-f]{6}$/i.test(color))return color;
   let out=timberTintCache.get(color);if(out)return out;
   const n=parseInt(color.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,l=(r+g+b)/3;
   if(Math.max(r,g,b)-Math.min(r,g,b)>40)return color;   // already coloured (doors, banners)
+  if(TIMBER_TINT_KEEP.has(color.toLowerCase()))return color; // chimneys stay masonry
   const h=v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0');
-  out='#'+h(l*1.08+14)+h(l*.80+6)+h(l*.52);timberTintCache.set(color,out);return out;
+  const k=Math.max(.72,Math.min(1.06,l/150));
+  out='#'+h(232*k)+h(220*k)+h(194*k);timberTintCache.set(color,out);return out;
 }
 function visualPaletteColor(color){
   if(typeof color!=='string')return color;
@@ -288,6 +223,7 @@ const COSTS={
   tower:[{gold:45,stone:55,wood:12},{gold:75,stone:95,wood:20},{gold:120,stone:155,wood:32},{gold:240,stone:330,wood:75}],
   woodTower:[{gold:18,wood:42},{gold:32,wood:78}],
   frameTower:{gold:55,wood:130},
+  frameTower3:{gold:80,wood:190},
   wallPerU:{gold:6,stone:18,wood:2},
   palisadePerU:{gold:3,wood:12},
   builtPerU:{gold:12,stone:16,wood:18},
@@ -307,7 +243,7 @@ const COSTS={
 // Stone towers of the same tier, against the square one: curved masonry costs more, the open-
 // backed semitower half.
 const TOWER_SHAPE_COST=Object.freeze({square:1,round:1.5,dee:1.25,half:.5});
-const BUILD_DAYS={tower:[4,7,11,18],woodTower:[2.5,4],frameTower:6.5,gate:9,woodGate:4,well:0,market:4,tavern:6,church:10,plaza:3,townhall:8,guild:6,bargello:5,balivo:6,training:3.5,wallBase:.7,wallPerU:.45,palisadeBase:.45,palisadePerU:.30,builtBase:2,builtPerU:1.5,longhouseBase:1.2,longhousePerU:.8,road:1,house:2.2,field:1.5};
+const BUILD_DAYS={tower:[4,7,11,18],woodTower:[2.5,4],frameTower:6.5,frameTower3:9,gate:9,woodGate:4,well:0,market:4,tavern:6,church:10,plaza:3,townhall:8,guild:6,bargello:5,balivo:6,training:3.5,wallBase:.7,wallPerU:.45,palisadeBase:.45,palisadePerU:.30,builtBase:2,builtPerU:1.5,longhouseBase:1.2,longhousePerU:.8,road:1,house:2.2,field:1.5};
 const GROWTH_INTERVAL_DAYS=2.5;
 // One simulated 24-hour day lasts 48 real seconds at 1×.
 // All time controls multiply this common rate (3× = 16 s/day; 10× = 4.8 s/day; 100× = 0.48 s/day).
@@ -412,7 +348,10 @@ const STRUCTURE_VARIANTS=Object.freeze({
     baseStyle:Object.freeze(['standard','buttress','splayed']),
     topWeapon:Object.freeze(['none','mangonel','ballista']),
     bartizan:Object.freeze(['none','battlement','pitched']),
+    // How many corner turrets the bartizan crown carries (corners filled opposite-first).
+    bartizanCount:Object.freeze(['1','2','3','4']),
     roofShape:Object.freeze(['pyramid','gable','hip']),
+    upper:Object.freeze(['stone','timber']),
     // Timber gallery mounted round the top in wartime and taken down after: the roof stays as built.
     hoarding:Object.freeze(['off','on']),
     // Alarm bell under a small belfry on the roof apex (rules: settlement-alarm-bells.js).
@@ -421,6 +360,9 @@ const STRUCTURE_VARIANTS=Object.freeze({
     signalFire:Object.freeze(['none','pyre']),
     // Inner roof: a pyramid/cone set back inside the merlons of a crenellated top (BC-251105-05).
     innerRoof:Object.freeze(['off','on']),
+    // Up inner tower: a one-storey turret (W-1 footprint, round or square) raised in the middle of
+    // the deck of a W2/W3 stone tower, under a pointed cap. Upgrade only, not in the build menu.
+    upInnerTower:Object.freeze(['off','round','square']),
     // Look of a machicolated top: 'standard' single corbels, or 'italian' — tall corbels of four
     // stepped courses (4x the standard height) joined by small arches, as on Italian communal towers.
     // Aesthetic only: hasMachicolation() and every rule read roofStyle alone.
@@ -431,18 +373,22 @@ const STRUCTURE_VARIANTS=Object.freeze({
     upper:Object.freeze(['stone','timber']),
     hoarding:Object.freeze(['off','on'])
   }),
+  // baseStyle on walls and built sections: a 10° talus or buttresses on the OUTER face only.
   wall:Object.freeze({
-    skin:Object.freeze(['standard','machicolation','hoarding'])
+    skin:Object.freeze(['standard','machicolation','hoarding']),
+    baseStyle:Object.freeze(['standard','buttress','splayed'])
   }),
   built:Object.freeze({
-    skin:Object.freeze(['standard','arcade'])
+    skin:Object.freeze(['standard','arcade']),
+    baseStyle:Object.freeze(['standard','buttress','splayed']),
+    upper:Object.freeze(['stone','timber'])
   })
 });
 const STRUCTURE_VARIANT_DEFAULTS=Object.freeze({
-  tower:Object.freeze({roofStyle:'battlement',baseStyle:'standard',topWeapon:'none',bartizan:'none',roofShape:'pyramid',hoarding:'off',bell:'none',signalFire:'none',innerRoof:'off',machicolationStyle:'standard'}),
+  tower:Object.freeze({roofStyle:'battlement',baseStyle:'standard',topWeapon:'none',bartizan:'none',bartizanCount:'4',roofShape:'pyramid',hoarding:'off',bell:'none',signalFire:'none',innerRoof:'off',upInnerTower:'off',machicolationStyle:'standard',upper:'stone'}),
   gate:Object.freeze({roofStyle:'battlement',upper:'stone',hoarding:'off'}),
-  wall:Object.freeze({skin:'standard'}),
-  built:Object.freeze({skin:'standard'})
+  wall:Object.freeze({skin:'standard',baseStyle:'standard'}),
+  built:Object.freeze({skin:'standard',baseStyle:'standard',upper:'stone'})
 });
 // Clothing by house level: L1 grey/beige, L2 green/brown, L3 muted primaries,
 // L4 bright primaries. Shared by tunics and the dyed pieces of the seasonal wardrobe.
@@ -525,24 +471,39 @@ function setStructureVariant(s,key,value){
 // A storey brought down from the top leaves a broken crown: no roof, merlons or deck.
 function towerRoofStyle(s){
   if(s?.type==='tower'&&s.brokenTop&&!isWoodTower(s))return'broken';
+  if((typeof towerTimberUpper==='function'&&towerTimberUpper(s)))return'pitched';         // the framed top always carries the pitched roof
   return s?.type==='tower'?structureVariant(s,'roofStyle'):undefined;
 }
 // Upgrade: a mangonel or a ballista on the deck of a medium (T2) stone tower without a roof,
 // at any height (drawn by settlement-tower-weapons.js). Not on a broken crown.
 // The inner roof takes the deck, so a tower carries one or the other.
-function towerTopWeaponAllowed(s){return !!s&&s.type==='tower'&&!isWoodTower(s)&&towerTier(s)===2&&!['pitched','broken'].includes(towerRoofStyle(s))&&!towerHoardingMounted(s)&&structureVariant(s,'innerRoof')!=='on'}
+function towerTopWeaponAllowed(s){return !!s&&s.type==='tower'&&!isWoodTower(s)&&towerTier(s)===2&&!['pitched','broken'].includes(towerRoofStyle(s))&&!towerHoardingMounted(s)&&structureVariant(s,'innerRoof')!=='on'&&!['round','square'].includes(structureVariant(s,'upInnerTower'))}
 // Inner roof (BC-251105-05): on a medium or large (T2+) stone tower with a crenellated or
 // machicolated top, a roof set back inside the merlons on a low kerb, the wall-walk left free
 // between them. Geometry: towerInnerRoofGeometry (settlement-population.js). It is not a pitched
 // roof: no room under it, so the Dovecote, the mews and the alarm bell keep asking for 'pitched'.
 function towerInnerRoofAllowed(s){
   return !!s&&s.type==='tower'&&!isWoodTower(s)&&s.shape!=='half'&&towerTier(s)>=2&&['battlement','machicolation'].includes(towerRoofStyle(s))
-    &&structureVariant(s,'topWeapon')==='none'&&structureVariant(s,'signalFire')!=='pyre'&&(typeof towerInnerRoofGeometry!=='function'||!!towerInnerRoofGeometry(s,true));
+    &&structureVariant(s,'topWeapon')==='none'&&structureVariant(s,'signalFire')!=='pyre'&&!['round','square'].includes(structureVariant(s,'upInnerTower'))&&(typeof towerInnerRoofGeometry!=='function'||!!towerInnerRoofGeometry(s,true));
 }
 function towerInnerRoofMounted(s){return towerInnerRoofAllowed(s)&&structureVariant(s,'innerRoof')==='on'}
+// Up inner tower (torretta centrale): W2/W3 stone towers with a crenellated or machicolated deck,
+// round or square whatever the tower's own shape. It takes the deck like the inner roof, so it
+// excludes the inner roof, the deck weapon and the signal pyre. Geometry: upInnerTowerGeometry.
+function towerUpInnerTowerAllowed(s){
+  const t=s?.type==='tower'&&!isWoodTower(s)?towerTier(s):0;
+  const roof=towerRoofStyle(s);
+  // Under a pitched roof (pyramid or cone; not on a D tower) the turret rises through a truncated
+  // roof, as on the Sinwell tower; the roof's apex fittings (bell, dovecote lantern) give way to it.
+  const pitched=roof==='pitched'&&s.shape!=='dee'&&structureVariant(s,'roofShape')!=='gable'&&structureVariant(s,'roofShape')!=='hip'
+    &&structureVariant(s,'bell')!=='bell'&&!(s.functions||[]).some(f=>f==='dovecote'||f==='mews');
+  return (t===2||t===3)&&s.shape!=='half'&&(['battlement','machicolation'].includes(roof)||pitched)
+    &&structureVariant(s,'topWeapon')==='none'&&structureVariant(s,'signalFire')!=='pyre'&&structureVariant(s,'innerRoof')!=='on';
+}
+function towerUpInnerTower(s){const v=structureVariant(s,'upInnerTower');return v&&v!=='off'&&towerUpInnerTowerAllowed(s)?v:null}
 // Hoarding (ballatoio): not with machicolations (they do its job in stone) nor on a broken crown.
 // Nor with bartizans: their corbelled corners take the perimeter the gallery runs round.
-function towerHoardingAllowed(s){return !!s&&s.type==='tower'&&!isWoodTower(s)&&s.shape!=='half'&&['battlement','pitched'].includes(towerRoofStyle(s))&&towerBartizan(s)==='none'}
+function towerHoardingAllowed(s){return !!s&&s.type==='tower'&&!isWoodTower(s)&&s.shape!=='half'&&!(typeof towerTimberUpper==='function'&&towerTimberUpper(s))&&['battlement','pitched'].includes(towerRoofStyle(s))&&towerBartizan(s)==='none'}
 function towerHoardingMounted(s){return towerHoardingAllowed(s)&&structureVariant(s,'hoarding')==='on'}
 // Stone gates (large and small) take it too, not over a timber-framed storey.
 function gateHoardingAllowed(s){return !!s&&s.type==='gate'&&!isWoodGate(s)&&!gateTimberUpper(s)&&['battlement','pitched'].includes(gateRoofStyle(s))}
@@ -552,7 +513,8 @@ function hoardingMounted(s){return s?.type==='gate'?gateHoardingMounted(s):tower
 function towerTopWeapon(s){const w=s?.type==='tower'?structureVariant(s,'topWeapon'):'none';return towerTopWeaponAllowed(s)&&w?w:'none'}
 // Bartizans: four corbelled corner turrets on a large (T3) square or round stone tower, crowned
 // with merlons or with a pitched (conical) roof (geometry: towerBartizans in settlement-castle-structures.js).
-function towerBartizanAllowed(s){return !!s&&s.type==='tower'&&!isWoodTower(s)&&towerTier(s)>=3&&['square','round'].includes(s.shape||'square')&&towerRoofStyle(s)!=='broken'}
+function towerBartizanAllowed(s){return !!s&&s.type==='tower'&&!isWoodTower(s)&&!(typeof towerTimberUpper==='function'&&towerTimberUpper(s))&&towerTier(s)>=3&&['square','round'].includes(s.shape||'square')&&towerRoofStyle(s)!=='broken'}
+function towerBartizanCount(s){return Number(structureVariant(s,'bartizanCount'))||4}
 function towerBartizan(s){const b=s?.type==='tower'?structureVariant(s,'bartizan'):'none';return towerBartizanAllowed(s)&&b?b:'none'}
 // Dovecote (Colombaia): the room under the pitched roof of a medium or large (T2/T3) stone tower,
 // on its top floor at L2+. It takes the one room under the roof, so the falconry and the alarm bell
@@ -569,10 +531,12 @@ function towerBaseStyle(s){
 function isWoodTower(s){return !!s&&s.type==='tower'&&s.material==='wood'}
 // Timber tower styles: watchtower (1 U, H1), palisade tower (1.5 U, H1) and the two-storey
 // frame tower (1.5 U, H2, BC-251105-06: braced post-and-beam frame, always roofed).
-const WOOD_TOWER_STYLES=Object.freeze(['watchtower','palisadeTower','frameTower']);
+// frameTower3 (BC-261124): the frame tower with a third, framed-top storey (plastered and
+// jettied, pitched roof, no parapet gallery).
+const WOOD_TOWER_STYLES=Object.freeze(['watchtower','palisadeTower','frameTower','frameTower3']);
 function woodTowerStyle(s){return isWoodTower(s)?(WOOD_TOWER_STYLES.includes(s.woodStyle)?s.woodStyle:'palisadeTower'):undefined}
 function woodTowerSize(style){return style==='watchtower'?1:1.5}
-function woodTowerLevel(style){return style==='frameTower'?2:1}
+function woodTowerLevel(style){return style==='frameTower3'?3:style==='frameTower'?2:1}
 function woodTowerRoof(s){
   if(!isWoodTower(s))return undefined;
   if(woodTowerStyle(s)!=='palisadeTower')return'pitched';
@@ -589,6 +553,11 @@ function gateRoofStyle(s){
 function wallSkin(s){
   if(s?.type!=='wall')return undefined;
   return typeof wallSlopeSections==='function'&&wallSlopeSections(s)?'standard':structureVariant(s,'skin');
+}
+// Outer-face base of a masonry wall or built section (timber longhouses and lean-tos have none).
+function linearBaseStyle(s){
+  if(!s||!((s.type==='wall'&&masonryMaterial(s))||(s.type==='built'&&!isLonghouse(s)&&!(typeof isLeanTo==='function'&&isLeanTo(s)))))return undefined;
+  return structureVariant(s,'baseStyle')||'standard';
 }
 function builtSkin(s){return s?.type==='built'?(isLonghouse(s)?'standard':structureVariant(s,'skin')):undefined}
 // Wide built section (hall): same 'built' type, double width, one free-height
@@ -608,6 +577,12 @@ function isLeanTo(s){return s?.type==='built'&&s.leanTo===true&&!isLonghouse(s)&
 // Lean-to material: timber frame + thatch (default), or stone / brick masonry with the slate/tile roof.
 function leanToMaterial(s){return !isLeanTo(s)?null:s.leanMaterial==='stone'||s.leanMaterial==='brick'?s.leanMaterial:'wood'}
 function isTimberLeanTo(s){return leanToMaterial(s)==='wood'}
+// A timber lean-to is thatched, or one in three (30%, fixed by its id) carries a shingle roof.
+function timberLeanToShingled(s){
+  if(!isTimberLeanTo(s))return false;
+  let h=2166136261;for(const c of String(s.id||''))h=Math.imul(h^c.charCodeAt(0),16777619);
+  return ((h>>>0)%100)<30;
+}
 // W1 section with the portico skin: its ground floor is the open arcade (the W2 hall keeps its hall).
 function isBuiltPortico(s){return s?.type==='built'&&!isWideBuilt(s)&&builtSkin(s)==='arcade'}
 // Semantic gameplay hook: combat can query this later without depending on renderer details.
@@ -690,6 +665,20 @@ const GATE_TIMBER_COST=Object.freeze({gold:8,wood:18}),GATE_JETTY=.07;
 // slopes over the front and the rear (gables on the flanks), so the whole gate stays low.
 const GATE_TIMBER_FLOOR=1.4,GATE_TIMBER_EAVES=2.6,GATE_TIMBER_RIDGE=GATE_TIMBER_EAVES+.84;
 function gateTimberUpper(s){return isSmallGate(s)&&!s.brokenTop&&structureLevel(s)===2&&structureVariant(s,'upper')==='timber'}
+// Framed top (BC-261124): the top storey of a large (W3) square stone tower, L2+, built as a
+// timber frame with plaster, slightly jettied on all four faces and always under a pitched roof.
+// The masonry storeys below keep the stone strength; the frame burns (settlement-fire.js 'upper').
+// It costs the stone tower one level lower plus TOWER_TIMBER_COST in wood for the top storey.
+const TOWER_TIMBER_COST=Object.freeze({wood:45}),TOWER_JETTY=.1;
+function towerTimberUpperAllowed(s){return !!s&&s.type==='tower'&&!isWoodTower(s)&&(s.shape||'square')==='square'&&towerTier(s)===3&&structureLevel(s)>=2&&!s.brokenTop}
+function towerTimberUpper(s){return towerTimberUpperAllowed(s)&&s.upper==='timber'}
+// Built section with a timber P1 (BC-261124): a W1 stone section at L2 whose upper storey is a
+// jettied timber frame with plaster (BUILT_JETTY over both long faces, flush at the ends where
+// towers and gates stand). The ground floor keeps the stone strength; the frame burns
+// (settlement-fire.js 'upper'). Cost: the L1 section plus BUILT_TIMBER_WOOD_PER_U wood per U.
+const BUILT_TIMBER_WOOD_PER_U=14,BUILT_JETTY=.1;
+function builtTimberUpperAllowed(s){return !!s&&s.type==='built'&&!isLonghouse(s)&&!isWideBuilt(s)&&!(typeof isLeanTo==='function'&&isLeanTo(s))&&structureLevel(s)===2&&!s.brokenTop}
+function builtTimberUpper(s){return builtTimberUpperAllowed(s)&&s.upper==='timber'}
 // BC-251105-07: only the free-standing square stone W2 tower may rise to a fourth storey (H4),
 // a slender watch tower; wider towers stop at H3 and the W4 keep stays the only great tower.
 const TOWER_H4_LEVEL=4;
@@ -935,15 +924,23 @@ function scaleCost(cost,factor){return roundCost(Object.fromEntries(Object.entri
 function baseConstructionCost(s){
   if(!s||s.auto)return{};
   if(s.type==='tower'){
-    if(isWoodTower(s)&&s.woodStyle==='frameTower')return {...COSTS.frameTower};
+    if(isWoodTower(s)&&['frameTower','frameTower3'].includes(s.woodStyle))return {...COSTS[s.woodStyle]};
     if(isWoodTower(s))return {...COSTS.woodTower[Math.min(1,Math.max(0,towerTier(s)-1))]};
+    if((typeof towerTimberUpper==='function'&&towerTimberUpper(s))){
+      const c=scaleCost(COSTS.tower[towerTier(s)-1],levelCostFactor({...s,level:structureLevel(s)-1})*(TOWER_SHAPE_COST[s.shape]??1));
+      for(const [k,v] of Object.entries(TOWER_TIMBER_COST))c[k]=(c[k]||0)+v;
+      return c;
+    }
     return scaleCost(COSTS.tower[towerTier(s)-1],levelCostFactor(s)*(TOWER_SHAPE_COST[s.shape]??1));
   }
   if(s.type==='gate'){
-    if(isWoodGate(s))return{...COSTS.woodGate};
-    // Timber upper storey: the stone L1 small gate plus a little timber.
-    if(gateTimberUpper(s)){const c=scaleCost(COSTS.gate,SMALL_GATE_COST);for(const [k,v] of Object.entries(GATE_TIMBER_COST))c[k]=(c[k]||0)+v;return c}
-    return scaleCost(COSTS.gate,levelCostFactor(s)*(isSmallGate(s)?SMALL_GATE_COST:1));
+    const c=isWoodGate(s)?{...COSTS.woodGate}:
+      // Timber upper storey: the stone L1 small gate plus a little timber.
+      gateTimberUpper(s)?(()=>{const c=scaleCost(COSTS.gate,SMALL_GATE_COST);for(const [k,v] of Object.entries(GATE_TIMBER_COST))c[k]=(c[k]||0)+v;return c})():
+      scaleCost(COSTS.gate,levelCostFactor(s)*(isSmallGate(s)?SMALL_GATE_COST:1));
+    // A drawbridge built together with the gate (a road across the moat) is part of the site.
+    if(s.drawbridge?.withGate)for(const [k,v] of Object.entries(window.ConquerCrossings?.DRAWBRIDGE_COST||{}))c[k]=(c[k]||0)+v;
+    return c;
   }
   if(s.type==='moat')return roundCost({gold:(s.variant==='water'?12:7)*(s.length||1)*(s.width||1.5)});
   if(s.type==='bridge'){
@@ -965,6 +962,10 @@ function baseConstructionCost(s){
   if(s.type==='palisade')return roundCost(Object.fromEntries(Object.entries(COSTS.palisadePerU).map(([k,v])=>[k,v*s.length])));
   if((typeof isTimberLeanTo==='function'&&isTimberLeanTo(s)))return roundCost(Object.fromEntries(Object.entries(COSTS.longhousePerU).map(([k,v])=>[k,v*.7*s.length])));
   if(isLonghouse(s))return roundCost(Object.fromEntries(Object.entries(COSTS.longhousePerU).map(([k,v])=>[k,v*s.length*builtWidth(s)])));
+  if(s.type==='built'&&(typeof builtTimberUpper==='function'&&builtTimberUpper(s))){
+    const c=scaleCost(Object.fromEntries(Object.entries(COSTS.builtPerU).map(([k,v])=>[k,v*s.length*builtWidth(s)])),1);
+    c.wood=(c.wood||0)+Math.ceil(BUILT_TIMBER_WOOD_PER_U*s.length);return c;
+  }
   if(s.type==='built')return scaleCost(Object.fromEntries(Object.entries(COSTS.builtPerU).map(([k,v])=>[k,v*s.length*builtWidth(s)])),levelCostFactor(s));
   return{};
 }
@@ -973,6 +974,10 @@ function constructionCost(s){
   if(s?.masonryMaterial==='brick'&&cost.stone>0){cost.clay=(cost.clay||0)+cost.stone;delete cost.stone}
   return cost;
 }
+// Resource glyph with its Italian name as tooltip: the inspector shows icons, not resource words.
+const RES_ICONS={gold:'🪙',food:'🌾',wood:'🪵',stone:'🪨',clay:'🧱',metal:'⛓',equipment:'⚔',horses:'🐎',population:'👥',materials:'📦'};
+const RES_NAMES_IT={gold:'Oro',food:'Cibo',wood:'Legno',stone:'Pietra',clay:'Argilla',metal:'Metallo',equipment:'Equipaggiamento',horses:'Cavalli',population:'Popolazione',materials:'Materiali'};
+function resIcon(k){return RES_ICONS[k]?'<span class="res-ic" title="'+RES_NAMES_IT[k]+'" aria-label="'+RES_NAMES_IT[k]+'">'+RES_ICONS[k]+'</span>':String(k)}
 function costText(cost){const icons={gold:'🪙',stone:'🪨',clay:'🧱',wood:'🪵',metal:'⛓'};const parts=RES_ORDER.filter(k=>(cost?.[k]||0)>0).map(k=>`${icons[k]} ${cost[k]}`);return parts.length?parts.join(' · '):'free'}
 // Before founding, the sandbox only permits placement of the founding well.
 // Once founded, the economic treasury and castle store own all construction assets.
@@ -999,7 +1004,7 @@ function refundCost(cost){
 }
 function buildDuration(s){
   if(s.type==='tower'){
-    if(isWoodTower(s)&&s.woodStyle==='frameTower')return BUILD_DAYS.frameTower;
+    if(isWoodTower(s)&&['frameTower','frameTower3'].includes(s.woodStyle))return BUILD_DAYS[s.woodStyle];
     if(isWoodTower(s))return BUILD_DAYS.woodTower[Math.min(1,Math.max(0,towerTier(s)-1))];
     return BUILD_DAYS.tower[towerTier(s)-1]*(.7+.3*structureLevel(s));
   }
@@ -1391,14 +1396,8 @@ function pointRadius(s){
       maintenance:{lastMs:+finite(p.lastMaintenanceMs).toFixed(2),runs:finite(p.maintenanceRuns),deltaRuns:delta('maintenanceRuns',p)},
       save:{lastMs:+finite(p.lastSaveMs).toFixed(2)},
       renderer:{
-        mode:p.webgpuActive?'webgpu':'canvas2d',
-        webgpuSupported:!!p.webgpuSupported,
-        webgpuActive:!!p.webgpuActive,
-        webgpuFrames:finite(p.webgpuFrames),
-        webgpuUploads:finite(p.webgpuUploads),
-        webgpuLastFrameMs:+finite(p.webgpuLastFrameMs).toFixed(3),
-        webgpuLastUploadMs:+finite(p.webgpuLastUploadMs).toFixed(3),
-        fallbackReason:p.webgpuFallbackReason||null
+        mode:window.ConquerWorld3D?.active?.()?'world3d':'none',
+        failed:window.ConquerWorld3D?.status?.().failed||null
       },
       navigation:{
         graphBuilds:finite(p.graphBuilds),deltaGraphBuilds:delta('graphBuilds',p),
@@ -1497,3 +1496,54 @@ function pointRadius(s){
   window.__conquerAnalytics={frame,measure,event,sample,diagnose,snapshot,exportJson,clear,samples,events,sessionId};
   event('ANALYTICS_READY',{sampleMs:SAMPLE_MS,maxSamples:MAX_SAMPLES});
 })();
+
+// ---------- Winter look ----------
+// Winter (1 Dec - 28 Feb) is split in quarters: bare woods with brown undergrowth, then snow on the
+// ground for two quarters, then bare woods with green undergrowth and no snow. Snow weather on any
+// winter day is a blizzard: snow on the ground and snow-laden branches.
+const WINTER_PHASES=['bare','snow','snow','thaw'];
+function winterPhase(){
+  if(typeof State==='undefined'||State.season!=='winter')return null;
+  if(State.winterPhaseOverride)return State.winterPhaseOverride;
+  if(typeof currentWeather==='function'&&currentWeather().kind==='snow')return'blizzard';
+  if(typeof calendarDateFromDay!=='function')return'snow';
+  const d=calendarDateFromDay(),m=d.month;
+  if(m!==11&&m>1)return'snow'; // DEV-forced winter outside Dec-Feb keeps the classic look.
+  // February: snow until the 21st, then the bare thaw for the last week of the month.
+  if(m===1)return d.day>=22?'thaw':'snow';
+  const day=(m===11?0:m===0?31:62)+d.day-1;
+  return WINTER_PHASES[Math.min(3,Math.floor(day/22.5))];
+}
+function isSnowGround(){const p=winterPhase();return p==='snow'||p==='blizzard'}
+// Foliage sprite set: summer | autumn | winter (snowy bushes) | bare (winter without snow) | blizzard.
+function foliageLook(){
+  const s=typeof State!=='undefined'?State.season:'summer';
+  if(s==='autumn')return'autumn';if(s!=='winter')return'summer';
+  const p=winterPhase();return p==='blizzard'?'blizzard':p==='snow'?'winter':'bare';
+}
+// Undergrowth of the woods: snowy, brown (early winter) or green.
+function undergrowthLook(){return isSnowGround()?'winter':(winterPhase()==='bare'||winterPhase()==='thaw')?'brown':'green'}
+// Blizzard sprites: a hatched snow screen-tone (retino) laid only on the upward-facing (zenithal) band
+// of every branch/twig shape; the shapes keep their own colour elsewhere. Returns a canvas.
+function snowCapSprite(img,band=.12){
+  const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d');g.drawImage(img,0,0,w,h);
+  // The hatch period scales with the sprite, so it still reads once the sprite is drawn small.
+  const id=g.getImageData(0,0,w,h),d=id.data,depth=Math.max(3,Math.round(h*band)),period=Math.max(5,Math.round(h/40));
+  // Each vertical run of a shape (a branch seen in section) gets snow on its upper ~45%; the cap
+  // keeps an upright trunk from turning white along its whole length.
+  const paint=(x,y)=>{const i=(y*w+x)*4,on=((x+y)%period)<period*.6;
+    d[i]=on?248:196;d[i+1]=on?251:208;d[i+2]=on?252:216;d[i+3]=255};
+  for(let x=0;x<w;x++){
+    let y=0;
+    while(y<h){
+      if(d[(y*w+x)*4+3]<96){y++;continue}
+      let end=y;while(end<h&&d[(end*w+x)*4+3]>=96)end++;
+      const snow=Math.min(depth,Math.ceil((end-y)*.45));
+      for(let k=y;k<y+snow;k++)paint(x,k);
+      y=end;
+    }
+  }
+  g.putImageData(id,0,0);return c;
+}

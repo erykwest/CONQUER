@@ -75,7 +75,7 @@ window.ConquerMinimap=(()=>{
     const layers=State.relief?.hills||[];
     for(const hill of layers){
       for(const level of hill.levels||[]){
-        if(level.top?.length>2)fillPoly(level.top,State.season==='winter'?'#cbd5cb':'#707d53');
+        if(level.top?.length>2)fillPoly(level.top,(typeof isSnowGround==='function'?isSnowGround():State.season==='winter')?'#cbd5cb':'#707d53');
       }
     }
   }
@@ -89,9 +89,9 @@ window.ConquerMinimap=(()=>{
       }else if(f.type==='sea'||f.type==='pond'){
         fillPoly(f.points?.length>2?f.points:oval(f),f.waterBodyKind==='marsh'?f.fill:'#476b77',f.waterBodyKind==='marsh'?f.edge:'#8eafb2',f.holes||[]);
       }else if(f.type==='forest'){
-        fillPoly(f.points?.length>2?f.points:oval(f),State.season==='winter'?'#8b9c89':'#355e39',null,f.holes||[]);
+        fillPoly(f.points?.length>2?f.points:oval(f),(typeof isSnowGround==='function'?isSnowGround():State.season==='winter')?'#8b9c89':'#355e39',null,f.holes||[]);
       }else if(f.type==='mountain'){
-        fillPoly(f.points?.length>2?f.points:oval(f),State.season==='winter'?'#a8afa6':'#726d5d');
+        fillPoly(f.points?.length>2?f.points:oval(f),(typeof isSnowGround==='function'?isSnowGround():State.season==='winter')?'#a8afa6':'#726d5d');
       }else if(f.type==='hill'||f.type==='rough'){
         fillPoly(f.points?.length>2?f.points:oval(f),'#75825c');
       }
@@ -108,8 +108,16 @@ window.ConquerMinimap=(()=>{
     g.fillRect(-w/2,-h/2,w,h);g.strokeRect(-w/2,-h/2,w,h);
     g.restore();
   }
+  // Dots of the same size and colours share one path (one fill and one stroke per group): a battle
+  // of 490 men was ~1.5k canvas calls per minimap paint (CAMPAL-BATTLE profile).
   function drawMilitaryMap(){
     const contacts=window.ConquerCombat?.mapContacts?.()||[];
+    const groups=new Map();
+    const add=(unit,radius,fill,stroke)=>{
+      const key=radius+'|'+fill+'|'+stroke;let list=groups.get(key);
+      if(!list){list={radius,fill,stroke,points:[]};groups.set(key,list)}
+      list.points.push(toMap(unit));
+    };
     for(const unit of contacts){
       if(!valid(unit))continue;
       const isEnemy=unit.side==='enemy';
@@ -117,8 +125,13 @@ window.ConquerMinimap=(()=>{
         unit.kind==='knight'||unit.kind==='captain'?'#ffd27a':
         unit.kind==='patrol'?'#a7dadd':'#a8d3fc';
       const radius=unit.kind==='squad'?3.25:unit.kind==='knight'||unit.kind==='captain'?3:2.45;
-      if(unit.selected)dot(unit,radius+2.2,'#f8df93','#22251c');
-      dot(unit,radius,color,isEnemy?'#4d211e':'#233947');
+      if(unit.selected)add(unit,radius+2.2,'#f8df93','#22251c');
+      add(unit,radius,color,isEnemy?'#4d211e':'#233947');
+    }
+    for(const {radius,fill,stroke,points} of groups.values()){
+      g.beginPath();
+      for(const p of points){g.moveTo(p.x+radius,p.y);g.arc(p.x,p.y,radius,0,Math.PI*2)}
+      g.fillStyle=fill;g.fill();g.strokeStyle=stroke;g.lineWidth=1;g.stroke();
     }
   }
   function footprint(s){
@@ -129,7 +142,7 @@ window.ConquerMinimap=(()=>{
     // Agricultural land below roads and buildings.
     for(const s of structures)if(s.type==='field'){
       g.globalAlpha=underConstruction(s)?.48:1;
-      fillPoly(footprint(s),State.season==='winter'?'#b6c29f':'#9c9955');
+      fillPoly(footprint(s),(typeof isSnowGround==='function'?isSnowGround():State.season==='winter')?'#b6c29f':'#9c9955');
     }
     g.globalAlpha=1;
     for(const s of structures)if(s.type==='road'&&valid(s.a)&&valid(s.b)){
@@ -182,7 +195,7 @@ window.ConquerMinimap=(()=>{
   // exploring a 40000 U² map. Rebuilt only when its signature changes.
   let staticLayer=null,staticSig=null,staticRefs=null;
   function staticSignature(){
-    const parts=[mini.width,drawSize,State.season,State.biome,State.view.rotation||0,WORLD,
+    const parts=[mini.width,drawSize,State.season,typeof isSnowGround==='function'&&isSnowGround(),State.biome,State.view.rotation||0,WORLD,
       typeof environmentRevision!=='undefined'?environmentRevision:0,
       typeof reliefBandRevision!=='undefined'?reliefBandRevision:0];
     for(const f of State.environment||[]){
@@ -192,7 +205,7 @@ window.ConquerMinimap=(()=>{
     return parts.join('|');
   }
   function paintStatic(){
-    g.fillStyle=State.season==='winter'?'#dce2dc':
+    g.fillStyle=(typeof isSnowGround==='function'?isSnowGround():State.season==='winter')?'#dce2dc':
       ({forest:'#33482e',mountains:'#646550',sea:'#536f75',hills:'#6c7950',valley:'#6c7950',river:'#59744f'}[State.biome]||'#607448');
     g.fillRect(0,0,drawSize,drawSize);
     g.save();

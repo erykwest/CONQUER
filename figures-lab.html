@@ -101,6 +101,7 @@ body.asset-catalog-static #labLegacyControls{display:none}
 @media(max-width:900px){.asset-layout{grid-template-columns:minmax(0,1fr)}.asset-inspector{position:static}#assetGallery{height:min(53vh,660px)}#assetDetailPreview{height:220px}}
 @media(max-width:500px){.asset-layout{padding:8px;gap:8px}#assetGallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px}.asset-tools select{max-width:125px}}
 
+.builder-icon-preview-host{background:#e8ddc6!important}
 </style>
 </head>
 <body>
@@ -116,14 +117,14 @@ body.asset-catalog-static #labLegacyControls{display:none}
     <button data-subject="wolf">Lupo</button><button data-subject="bear">Orso</button><button data-subject="boar">Cinghiale</button>
   </div>
   <div class="group" role="group" aria-label="Persone"><span>Persone</span>
-    <button data-subject="villager">Popolano</button><button data-subject="spearman">Guerriero</button>
+    <button data-subject="villager">Popolano</button><button data-subject="spearman">Guerriero</button><button data-subject="pikeman">Picchiere</button><button data-subject="herald">Araldo</button><button data-subject="manAtArms">Uomo d'arme</button>
     <button data-subject="archer">Arciere</button><button data-subject="knight">Cavaliere</button>
   </div>
   <div class="group" role="group" aria-label="A cavallo"><span>A cavallo</span>
     <button data-subject="mounted">Cavaliere a cavallo</button><button data-subject="messenger">Messaggero</button>
   </div>
   <div class="group" role="group" aria-label="Assedio"><span>Assedio</span>
-    <button data-subject="siege:ram">Ariete</button><button data-subject="siege:catapult">Mangano</button><button data-subject="siege:trebuchet">Trabucco</button><button data-subject="siege:tower">Torre</button><button data-subject="siege:ladder">Scala</button><button data-subject="siege:mantlet">Mantelletto</button><button data-subject="siege:ballista">Balista</button>
+    <button data-subject="siege:ram">Ariete coperto</button><button data-subject="siege:ramLight">Ariete leggero</button><button data-subject="siege:catapult">Mangano</button><button data-subject="siege:trebuchet">Trabucco</button><button data-subject="siege:tower">Torre</button><button data-subject="siege:ladder">Scala</button><button data-subject="siege:mantlet">Mantelletto</button><button data-subject="siege:ballista">Balista</button>
   </div>
   <div class="group" role="group" aria-label="Assalto"><span>Assalto nel gioco (muro H1 vero)</span>
     <a class="btnlink" target="_blank" href="./index.html?world3d=1&siege=ram">Ariete</a><a class="btnlink" target="_blank" href="./index.html?world3d=1&siege=mantlet">Mantelletto</a><a class="btnlink" target="_blank" href="./index.html?world3d=1&siege=ladder">Scala</a><a class="btnlink" target="_blank" href="./index.html?world3d=1&siege=tower">Torre</a><a class="btnlink" target="_blank" href="./index.html?world3d=1&siege=moat">Fossato</a>
@@ -159,7 +160,12 @@ body.asset-catalog-static #labLegacyControls{display:none}
   </div>
   <div class="group" id="equipBox"><span>Equipaggiamento</span>
     <label>Elmo <select id="sHelmet"><option value="">Originale</option><option value="cap">Cervelliera</option><option value="kettle">Cappello d'arme</option><option value="nasal">Elmo a nasale</option><option value="barbuta">Barbuta</option><option value="greathelm">Elmo a staio</option></select></label>
+    <label>Cimiero <select id="sCrest"><option value="">Casuale (per cavaliere)</option><option value="wings">Ali</option><option value="antlers">Corna di cervo</option><option value="horns">Corna</option><option value="eagle">Aquila</option><option value="crown">Corona</option></select></label>
     <label>Scudo <select id="sShield"><option value="">Originale</option><option value="oval">Ovale</option><option value="round">Rotella</option><option value="heater">Triangolare</option><option value="kite">A mandorla</option><option value="pavise">Pavese</option></select></label>
+  </div>
+  <div class="group" id="maaBox" hidden><span>Uomo d'arme (L3)</span>
+    <label>Arma <select id="maaWeapon"><option value="random">Casuale (per persona)</option><option value="halberd">Alabarda</option><option value="twoHandAxe">Ascia a due mani</option><option value="twoHandHammer">Martello a due mani</option><option value="greatsword">Spada a due mani</option></select></label>
+    <label>Elmo <select id="maaHelmet"><option value="random">Casuale (elmi dei cavalieri)</option><option value="greathelm">Elmo a staio</option><option value="barbuta">Barbuta</option><option value="kettle">Cappello d'arme</option><option value="nasal">Elmo a nasale</option><option value="cap">Cervelliera</option></select></label>
   </div>
   <label id="wardrobeBox">Stagione/meteo <select id="wardrobe">
     <option value="summer|clear">Estate serena</option><option value="spring|wind">Primavera ventosa</option>
@@ -246,28 +252,37 @@ function peasantHash(s){let h=2166136261;for(const ch of String(s)){h^=ch.charCo
 function villagerHair(id){return['blonde','brown','black','gray','red'][peasantHash(id)%5]}
 </script>
 <script src="./src/settlement-util.js?v=util-1-a261113"></script>
-<script src="./src/settlement-wardrobe.js?v=lab-1-a261113"></script>
-<script src="./src/settlement-population-figures.js?v=lab-2-outlaws3"></script>
-<script src="./src/settlement-combat-anim.js?v=lab-1-outlaws3"></script>
-<script src="./src/settlement-work-anim.js?v=lab-1-a261113"></script>
-<script src="./src/settlement-animals.js?v=lab-3-legcap1-a261113"></script>
-<script src="./src/settlement-mounted2d.js?v=lab-1"></script>
-<script src="./src/settlement-wagons.js?v=lab-1"></script>
+<script src="./src/settlement-wardrobe.js?v=lab-1-a261113-ladies2-civil1"></script>
+<script src="./src/settlement-population-figures.js?v=lab-2-outlaws3-hands3-footviews1-civil1-work1-perf30-heraldic2-wind1-xb1-lt1-2-3"></script>
+<script src="./src/settlement-combat-appearance.js?v=troop-roles-1-perf30-xb1-lt1"></script>
+<!-- Faction liveries and arms (ConquerCombatRules.liveryOf) for the regiment standards sheet. -->
+<script src="./src/spatial-grid.js?v=mtl1"></script>
+<script src="./src/settlement-combat-rules.js?v=heraldic1-mtl1-xb1-regmorale1-charge1-break1-unhorse1-horsekill1-clash1-fatigue2-lt1-2-rng1-prj1"></script>
+<script src="./src/settlement-combat-anim.js?v=lab-1-outlaws3-gore1-hands1-footviews1-perf30d-zr3-rot1-maakit1-prefetch2-hicards1-fallcards1-tier2-review2-archer1-rollfall1-mtl1-wk0-wk1-xb1-break1-unhorse1-horsekill1-lt1-2"></script>
+<script src="./src/settlement-gore.js?v=lab-gore-1-perf30-blackblue-zr3-decals1-corpse3d1-movebudget1-review2-xb1-lt1"></script>
+<script src="./src/settlement-work-anim.js?v=lab-1-a261113-hands1-work1"></script>
+<script src="./src/assets/animal-views.js?v=animal-views-1"></script>
+<script src="./src/settlement-animals.js?v=lab-3-legcap1-a261113-msgcard1-animalviews1-horsekill1-cargoart1"></script>
+<script src="./src/assets/mounted-views.js?v=mounted-views-7"></script>
+<script src="./src/settlement-mounted2d.js?v=lab-1-hands1-msgcard2-wagon2-drv1-break1-horsekill1-cargoart1-lt1"></script>
+<script src="./src/settlement-wagons.js?v=lab-1-cargoart1"></script>
+<!-- The vehicles painter (ConquerVehicles.paintVehicle): the means of transport as the game composes them. -->
+<script src="./src/settlement-vehicles.js?v=lab-cargoart1"></script>
 <script src="./src/assets/wagon-model.js?v=lab-1"></script>
 <script src="./src/settlement-wagons3d.js?v=lab-2"></script>
 <script src="./src/assets/animal-models.js?v=lab-1"></script>
 <script src="./src/settlement-animals3d.js?v=lab-1-a261113"></script>
-<script src="./src/assets/siege-engines-model.js?v=lab-5"></script>
-<script src="./src/settlement-siege-engines3d.js?v=lab-5-a261113"></script>
+<script src="./src/assets/siege-engines-model.js?v=lab-8-landings"></script>
+<script src="./src/settlement-siege-engines3d.js?v=lab-6-h2grid"></script>
 <script>
 (function(){
   const A=window.ConquerAnimals,CA=window.ConquerCombatAnim,WA=window.ConquerWorkAnim,W2=window.ConquerWagons,c=document.getElementById('c'),g=c.getContext('2d');
   const $=id=>document.getElementById(id);
-  const ANIMALS=['sheep','goat','cow','horse','deer','stag','wolf','bear','boar'],DOMESTIC=['sheep','goat','cow','horse'],SOLDIERS=['spearman','archer','knight'],RIDERS=['mounted','messenger'];
+  const ANIMALS=['sheep','goat','cow','horse','deer','stag','wolf','bear','boar'],DOMESTIC=['sheep','goat','cow','horse'],SOLDIERS=['spearman','pikeman','herald','manAtArms','archer','knight'],RIDERS=['mounted','messenger'];
   const ACTIONS={ship:[['cycle','Alza e abbassa'],['set','Vele spiegate'],['furl','Vele alzate']],rider:[['idle','Fermo'],['walk','Passo'],['run','Carica'],['attack','Attacco'],['die','Caduta']],siege:[['idle','Fermo'],['move','In marcia'],['fire','Tiro']],animal3d:[['walk','Walking'],['browse','Browse'],['run','Corsa']],vehicle:[['move','In marcia'],['stop','Fermo']],animal:[['walk','Walking'],['browse','Browse']],soldier:[['guard','Guardia'],['attack','Attacco'],['die','Morte']],villager:[['idle','Fermo'],['dig','Pala'],['chop','Ascia'],['pick','Piccone'],['build','Martello'],['plough','Zappa'],['sow','Semina'],['harvest','Falce']]};
   // Siege actions per engine: what 'fire' means, and the trebuchet's set-up.
   function siegeActions(e){
-    const fire={ram:'Colpo',catapult:'Tiro',trebuchet:'Tiro',tower:'Ponte',ladder:'Scalata',mantlet:'Tiro balista',ballista:'Tiro'}[e];
+    const fire={ram:'Colpo',ramLight:'Colpo',catapult:'Tiro',trebuchet:'Tiro',tower:'Ponte',ladder:'Scalata',mantlet:'Tiro balista',ballista:'Tiro'}[e];
     return[['idle',e==='ladder'?'Trasporto':'Fermo'],['move','In marcia']].concat(fire?[['fire',fire]]:[],e==='trebuchet'?[['setup','Allestimento']]:[]);
   }
   // Upgrades: incendiary shots for the trebuchet, scatter shot for the mangonel,
@@ -286,7 +301,8 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
     $('wagonBox').hidden=!['wagon','wagon3d'].includes(subject);
     $('wagon3dBox').hidden=!(subject==='wagon3d'||['animal','siege','ship'].includes(kindOf(subject)));
     $('flipBox').hidden=subject!=='wagon';
-    $('equipBox').hidden=kindOf(subject)!=='soldier'&&subject!=='mounted';
+    $('equipBox').hidden=kindOf(subject)!=='soldier'&&subject!=='mounted'||subject==='manAtArms';
+    $('maaBox').hidden=subject!=='manAtArms';
     const eng=kindOf(subject)==='siege'?subject.split(':')[1]:'',ammo=AMMO[eng];
     $('siegeUpBox').hidden=!ammo&&eng!=='mantlet';$('ammoBox').hidden=!ammo;$('balBox').hidden=eng!=='mantlet';
     if(ammo){const was=$('sAmmo').value;$('sAmmo').innerHTML=ammo.map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('');if(ammo.some(([k])=>k===was))$('sAmmo').value=was}
@@ -296,8 +312,9 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
   function setWardrobe(){const [season,weather]=$('wardrobe').value.split('|');window.ConquerWardrobe.preview={season,weather}}
   $('wardrobe').onchange=setWardrobe;setWardrobe();
   // Feudal unit equipment (State.policies.unitHelmet/unitShield), as chosen in Militare › Equipaggiamento.
-  function setEquip(){const p=State.policies||(State.policies={});p.unitHelmet=$('sHelmet').value;p.unitShield=$('sShield').value}
-  $('sHelmet').onchange=$('sShield').onchange=setEquip;setEquip();
+  function setEquip(){const p=State.policies||(State.policies={});p.unitHelmet=$('sHelmet').value;p.unitShield=$('sShield').value;p.knightCrest=$('sCrest').value;
+    p.manAtArms={weapon:$('maaWeapon').value,helmet:$('maaHelmet').value}}
+  $('sHelmet').onchange=$('sShield').onchange=$('sCrest').onchange=$('maaWeapon').onchange=$('maaHelmet').onchange=setEquip;setEquip();
   document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{subject=b.dataset.subject;fromAction=action='walk';trans=1;renderButtons()});
   $('actions').onclick=e=>{const k=e.target.dataset?.action;if(k&&k!==action){fromAction=action;action=k;trans=0;renderButtons()}};
 
@@ -340,6 +357,8 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
     for(const [x,y,s] of sizes){
       const hp={x,y},fp={x:x+(subject==='archer'?16:13)*s,y};
       drawPerson(subject,hp,s*2,hero,fp,null);
+      // The regiment's herald holds the standard in place of the spear.
+      if(subject==='herald'&&!CA.dying(hero)){State.view.scale=s*2;ctx=g;withStandardWind(g,null,hp,hp,0,()=>drawHeraldStandard(g,hp,'lab-herald',clock*3,null,false,null,'infantry'))}
       drawPerson('spearman',fp,s*2,foe,hp,HOSTILE);
     }
     drawArrows();
@@ -457,7 +476,7 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
     const place={x:0,y:0,heading},sprites=[];
     SE.crew(engine,place,state).forEach((p,i)=>sprites.push({...p,draw:()=>{
       const s=view.project(p.x,p.y,p.z),lean=action==='move'?Math.sin(clock*6+i)*.6:0;
-      State.view.scale=zoom;ctx=g;CA.drawFigure({x:s.x+lean,y:s.y},0,'spearman','crew'+i,0,null,CA.pose({engaged:false},i));
+      State.view.scale=zoom;ctx=g;CA.drawFigure({x:s.x+lean,y:s.y},0,engine==='ram'||engine==='ramLight'?'unarmed':'spearman','crew'+i,0,null,CA.pose({engaged:false},i));
     }}));
     // A 0.4 m stone: sizes follow the world scale, not the figure zoom.
     const r=Math.max(2,pxPerU*.06);
@@ -588,7 +607,7 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
     fighters.forEach((f,i)=>{
       const ap={x:(860+i*30)*k,y:(730+i*8)*k},ep={x:ap.x+2.6*z,y:ap.y+.6*z};
       if(clock>=f.next){CA.strike(f.ally,f.enemy);CA.strike(f.enemy,f.ally);if(Math.random()<.5)CA.hurt(Math.random()<.5?f.ally:f.enemy,CA.TIMING.IMPACT);f.next=clock+1+Math.random()*.3}
-      drawPerson('spearman',ap,z,f.ally,ep,null,i);
+      drawPerson('pikeman',ap,z,f.ally,ep,null,i);
       drawPerson('spearman',ep,z,f.enemy,ap,HOSTILE,i);
     });
     const arP={x:830*k,y:770*k},target={x:964*k,y:748*k};
@@ -648,8 +667,8 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
 <script src="./src/assets/waterside-models.js?v=waterside2"></script>
 <script src="./src/settlement-ships.js?v=boats1-a261113"></script>
 <script src="./src/settlement-ship-crew.js?v=crew-1-a261113"></script>
-<script src="./src/assets/event-models.js?v=asset-lab-6"></script>
-<script src="./src/settlement-events3d.js?v=asset-lab-8-a261113-outlaws2"></script>
+<script src="./src/assets/event-models.js?v=asset-lab-6-spikes1"></script>
+<script src="./src/settlement-events3d.js?v=asset-lab-8-a261113-outlaws2-spikes1-wind1"></script>
 <script src="./src/assets/house-models.js?v=house3d-4"></script>
 <script src="./src/assets/belfry-models.js?v=bell1"></script>
 <script src="./src/assets/mews-models.js?v=mews1"></script>
@@ -664,9 +683,9 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
 
 <script src="./src/settlement-slopeways.js?v=slopeways-2"></script>
 <script src="./src/heraldry-symbols.js?v=asset-lab-1"></script>
-<script src="./src/heraldry-shapes.js?v=ships-1"></script>
-<script src="./src/asset-manifest.js?v=asset-lab-3"></script>
-<script src="./src/asset-catalog.js?v=asset-lab-13-stonecolor-milres1-arte2-barg1"></script>
-<script src="./src/asset-audit.js?v=asset-lab-8-stonecolor"></script>
+<script src="./src/heraldry-shapes.js?v=ships-1-wk1"></script>
+<script src="./src/asset-manifest.js?v=buildericon-1"></script>
+<script src="./src/asset-catalog.js?v=buildericon-1-views8b-wagon1-footviews1-civil1-work1-animalviews1-fallcards1-heraldic1-wind1-break1-horsekill1-cargoart1-lt1"></script>
+<script src="./src/asset-audit.js?v=asset-lab-8-stonecolor-crollat1"></script>
 </body>
 </html>

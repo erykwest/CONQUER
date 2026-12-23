@@ -191,3 +191,52 @@ console.log('PASS wind: cloth on the dynamic layer, anchored, waves only while t
   assert.ok(moved>total*.6,'most tents, scatter and gear still move ('+moved+' / '+total+')');
   console.log('PASS jittered layouts never clash and stay on the lot (25 seeds, '+moved+' / '+total+' items moved)');
 }
+// D-WIND-261216: one wind for every flag. Free-flying pennants (tents, stands, the arena's poles) are
+// turned about their hoist to fly downwind (ConquerShips.windHeading), whatever way their model
+// faces; hanging drapes and strung bunting stay as modelled; the Lab's camp scenes match the game.
+{
+  const setWind=w=>{window.ConquerShips={windHeading:()=>w}};
+  const angleDiff=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+  let pennants=0;
+  for(const W of [.4,2.2,-2.6])for(const ref of Object.keys(M.models))for(const a of [0,1.1,Math.PI,-2.3]){
+    setWind(W);
+    const ps=E.parts(ref)||[],m=E.triangles(ref,{x:3,y:-2,angle:a,scale:1},0,null,{only:'cloth'});
+    if(!m)continue;
+    // The cloth parts come out in parts() order; group each pennant's corners by its pin.
+    let o=0;
+    for(const part of ps.filter(p=>p.cloth)){
+      const groups=new Map();
+      for(let k=0;k<part.v.length/3;k++){const pin=part.pin?.[k];if(pin){if(!groups.has(pin))groups.set(pin,[]);groups.get(pin).push(o+k)}}
+      for(const [pin,ks] of groups){
+        const c=Math.cos(a),s=Math.sin(a),hx=3+pin.x*c-pin.y*s,hy=-2+pin.x*s+pin.y*c;
+        const mx=ks.reduce((t,k)=>t+m.pos[k*3],0)/ks.length,my=ks.reduce((t,k)=>t+m.pos[k*3+1],0)/ks.length;
+        assert.ok(angleDiff(Math.atan2(my-hy,mx-hx),W)<.12,`${ref} at ${a.toFixed(2)}: its pennant flies downwind (${W})`);
+        pennants++;
+      }
+      o+=part.v.length/3;
+    }
+  }
+  assert.ok(pennants>=3*4*(1+1+6+13+1+1),'every free pennant was checked ('+pennants+')');
+  for(const ref of ['tentSquare','tentOctagon','circusTent','circusBooth','standCovered'])
+    assert.ok(E.parts(ref).some(p=>p.pin?.some(Boolean)),ref+' has a free pennant');
+  for(const ref of ['propBunting','stageHerald','stagePlayers','podiumStreet']){
+    assert.ok(!E.parts(ref).some(p=>p.pin?.some(Boolean)),ref+': hanging or strung cloth is not a pennant');
+    setWind(.3);const one=E.triangles(ref,{x:0,y:0,angle:.7},0,null).pos;
+    setWind(2.9);const two=E.triangles(ref,{x:0,y:0,angle:.7},0,null).pos;
+    assert.deepEqual(two,one,ref+': the wind leaves it as modelled');
+  }
+  // Two tents facing different ways: their pennants fly the same way.
+  setWind(1.9);
+  // Measured from the hoist (the pole), turned with the tent.
+  const pin=E.parts('tentSquare').find(p=>p.cloth).pin.find(Boolean);
+  const fly=a=>{const m=E.triangles('tentSquare',{x:0,y:0,angle:a},0,null,{only:'cloth'});let x=0,y=0;const n=m.pos.length/3;for(let k=0;k<n;k++){x+=m.pos[k*3];y+=m.pos[k*3+1]}
+    const hx=pin.x*Math.cos(a)-pin.y*Math.sin(a),hy=pin.x*Math.sin(a)+pin.y*Math.cos(a);return Math.atan2(y/n-hy,x/n-hx)};
+  assert.ok(angleDiff(fly(0),fly(2.4))<.05,'tents facing different ways fly their pennants the same way');
+  // Lab camp scenes (bivouacModel) turn the pennants as the game does.
+  const camp={x:0,y:0,items:[{m:'tentSquare',x:0,y:0,a:1.3}]},lab=E.bivouacModel(camp,[...M.palette]).parts.camp.p;
+  const game=E.triangles('tentSquare',{x:0,y:0,angle:1.3,scale:1},0,null).pos;
+  assert.equal(lab.length,game.length);
+  assert.ok(lab.every((v,k)=>Math.abs(v-game[k])<1e-6),'the Lab scene lays the pennant as the game');
+  delete window.ConquerShips;
+  console.log('PASS pennants fly downwind on every model and heading ('+pennants+'); drapes and bunting untouched');
+}

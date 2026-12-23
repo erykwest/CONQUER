@@ -112,6 +112,14 @@
     return total;
   }
   // The lord's gift: castle gold into the treasury, +1 Favour every 10 gold.
+  // D-VISIT-261221: pilgrims from outside leave an offering at the church (new coins).
+  function pilgrims(amount){
+    const c=state(),gift=round(Math.max(0,finite(amount)));
+    if(!c||!(gift>0)||!churches().length)return 0;
+    c.gold=round(c.gold+gift);
+    c.month.in.offerings=round(c.month.in.offerings+gift);
+    return gift;
+  }
   function donate(amount){
     const gold=Math.floor(finite(amount));
     const c=state(),e=econ()?.state?.();
@@ -168,6 +176,6 @@
     });
   }
   window.ConquerChurch=Object.freeze({OFFERING_PER_HEAD,CAPACITY,BEQUEST_SHARE,BEQUEST_MIN_HAPPINESS,GIFTS,
-    state,churches,seat,capacity,worshipYield,servedShare,offerings,daily,monthly,annual,donate,snapshot,
+    state,churches,seat,capacity,worshipYield,servedShare,offerings,pilgrims,daily,monthly,annual,donate,snapshot,
     panelHtml,bindPanel});
 })();

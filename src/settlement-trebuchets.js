@@ -10,7 +10,7 @@
   const SE=()=>window.ConquerSiegeEngines3D;
   const RANGE=()=>SE()?.RANGE?.trebuchet||28,CYCLE=()=>SE()?.CYCLE?.trebuchet||6;
   const SETUP_S=6,RELEASE=.18,FORCE=.5,CREW=4;
-  const HOSTILE='#171716',HOSTILE_LIVERY={main:'#171716',alt:'#e3bd31',mainDark:'#090909',altDark:'#95781a'};
+  const HOSTILE='#171716',HOSTILE_LIVERY={main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e'};
   const list=[];
   const centre=s=>s.a&&s.b?{x:(s.a.x+s.b.x)/2,y:(s.a.y+s.b.y)/2}:{x:s.x,y:s.y};
   const standing=s=>s&&!s.destroyed&&!(typeof underConstruction==='function'&&underConstruction(s))&&
@@ -36,13 +36,20 @@
   function remove(id){const i=list.findIndex(t=>t.id===id);if(i>=0)list.splice(i,1);requestFrame()}
   function clear(){list.length=0;requestFrame()}
   function crewHit(id){const t=list.find(x=>x.id===id);if(t&&t.crew>0)t.crew--;return t?.crew??0}
+  // World point of the stone in the sling just before the release of the current cycle (the
+  // model's burning ball: ammo 'fire' marks it), or null without the 3D engine model.
+  function slingPoint(t){
+    const se=SE();if(!se)return null;
+    const n=CYCLE(),at=Math.floor(t.clock/n)*n+(RELEASE-.01)*n;
+    return se.triangles('trebuchet',place(t),{mode:'fire',t:at,ammo:'fire'}).burning?.[0]||null;
+  }
   function shoot(t){
     let s=State.structures.find(x=>x.id===t.target);
     if(!standing(s)){s=pickTarget(t);t.target=s?.id||null;if(s){const c=centre(s);t.heading=Math.atan2(c.y-t.y,c.x-t.x)}}
     if(!s)return;
     const c=centre(s);
-    // volley() throws from the far side of `origin`: mirror the engine through the target.
-    window.ConquerFire?.volley?.(s,'stone',{x:2*c.x-t.x,y:2*c.y-t.y});
+    // The burning stone leaves from the sling, where the model holds it at the release.
+    window.ConquerFire?.volley?.(s,'stone',{x:2*c.x-t.x,y:2*c.y-t.y},{from:slingPoint(t)});
     const out=window.ConquerSiege?.attackStructure?.(s.id,'trebuchet',FORCE);
     t.shots++;t.last={target:s.id,ok:!!out?.ok,damage:out?.damage||0};
   }
@@ -60,16 +67,12 @@
   const state=t=>t.age<SETUP_S?{mode:'setup',t:1+t.age/SETUP_S*5}:t.crew>0?{mode:'fire',t:t.clock}:{mode:'idle'};
   // World meshes for the 3D front pass (settlement-world3d.js drawFront).
   function dynamicMeshes(){return SE()?list.map(t=>SE().triangles('trebuchet',place(t),state(t))):[]}
-  // The crew at the model's posts (depth-tested soldiers in 3D); 2.5D also gets a timber outline.
+  // The crew at the model's posts (depth-tested soldiers in 3D).
   function draw(){
     if(!list.length)return;
     const se=SE();
     for(const t of list){
       const p=place(t);
-      if(!window.ConquerWorld3D?.active?.()){
-        const a=w2s({x:t.x-Math.cos(t.heading)*1.2,y:t.y-Math.sin(t.heading)*1.2},.2),b=w2s({x:t.x+Math.cos(t.heading)*1.2,y:t.y+Math.sin(t.heading)*1.2},1.6);
-        ctx.save();ctx.strokeStyle='#6b4a2c';ctx.lineWidth=Math.max(3,State.view.scale*5);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();
-      }
       const posts=se?se.crew('trebuchet',p):[];
       for(let i=0;i<Math.min(t.crew,posts.length);i++){
         const q=posts[i];
@@ -79,5 +82,7 @@
     }
   }
   function requestFrame(){if(typeof requestDraw==='function')requestDraw()}
-  window.ConquerTrebuchets={add,remove,clear,crewHit,tick,dynamicMeshes,draw,list:()=>list.slice(),RANGE,FORCE};
+  // MATCH-REPLAY: the viewer sets the recorded engines (copies of list() items) each frame.
+  function replace(items){list.length=0;for(const t of items||[])list.push({...t});requestFrame()}
+  window.ConquerTrebuchets={add,remove,clear,replace,crewHit,tick,dynamicMeshes,draw,list:()=>list.slice(),RANGE,FORCE};
 })();

@@ -69,6 +69,7 @@ export const T = {
     terrain: 'Terreno',
     well: 'Pozzo · fonda il villaggio, poi nuovi quartieri',
     justice: 'Giustizia · gogna, forca e patibolo',
+    fieldworks: 'Opere campali · pali anti-carica, cavalli di Frisia, accampamento',
     delete: 'Demolisci'
   },
   options: {
@@ -86,7 +87,7 @@ export const T = {
     radius: 'Raggio'
   },
   values: {
-    square: 'Quadrata', round: 'Rotonda', half: 'Semitorre', dee: 'A D', watchtower: 'Guardia', woodTower: 'Lignea', frameTower: 'Telaio H2',
+    square: 'Quadrata', round: 'Rotonda', half: 'Semitorre', dee: 'A D', watchtower: 'Guardia', woodTower: 'Lignea', frameTower: 'Telaio H2', frameTower3: 'Telaio H3',
     small: 'Piccola', medium: 'Media', large: 'Grande',
     wall: 'Mura', palisade: 'Palizzata', built: 'Sezione', builtWide: 'Sala larga', longhouse: 'Long house', longhouseWide: 'Long house larga', leanTo: 'Addossato alle mura', leanWood: 'Legno · paglia', leanStone: 'Pietra', leanBrick: 'Mattoni',
     stone: 'Pietra', wood: 'Legno',
@@ -94,6 +95,7 @@ export const T = {
     market: 'Mercato', tavern: 'Taverna', church: 'Chiesa', training: 'Addestramento',
     loggingCamp: 'Taglialegna', quarry: 'Cava', mine: 'Miniera', clayPit: 'Argilla', windmill: 'Mulino a vento', watermill: 'Mulino ad acqua',
     pillory: 'Gogna', gallows: 'Forca', scaffold: 'Patibolo',
+    stakeRow: 'Pali anti-carica', chevalFrise: 'Cavallo di Frisia', armyCamp: 'Accampamento',
     plaza: 'Piazza', townhall: 'Municipio', guild: 'Gilda', bargello: 'Bargello', balivo: 'Palazzo del Balivo', brick: 'Mattoni', sloped: 'Pendio', walled: 'Terrazza murata', flat: 'Piano H0', dig: 'Scava 1U', raise: 'Alza 1U'
   },
   hints: {
@@ -105,7 +107,7 @@ export const T = {
     delete: 'Clic su un edificio per demolirlo'
   },
   structures: {
-    towerSquare: 'Torre quadrata', towerRound: 'Torre rotonda', watchtower: 'Torre di guardia', palisadeTower: 'Torre lignea', frameTower: 'Torre lignea a telaio',
+    towerSquare: 'Torre quadrata', towerRound: 'Torre rotonda', watchtower: 'Torre di guardia', palisadeTower: 'Torre lignea', frameTower: 'Torre lignea a telaio', frameTower3: 'Torre lignea a telaio H3',
     gate: 'Porta in pietra', woodGate: 'Porta lignea', wall: 'Mura', palisade: 'Palizzata', built: 'Sezione costruita',
     house: 'Casa', civicAnnex: 'Annesso', market: 'Mercato', tavern: 'Taverna', church: 'Chiesa', training: 'Campo di addestramento', plaza: 'Piazza', townhall: 'Municipio', guild: 'Gilda', bargello: 'Bargello', balivo: 'Palazzo del Balivo', windmill: 'Mulino a vento', watermill: 'Mulino ad acqua',
     loggingCamp: 'Campo taglialegna', quarry: 'Cava', mine: 'Miniera', moat: 'Fossato', bridge: 'Ponte', well: 'Pozzo'
@@ -118,25 +120,26 @@ export const T = {
     controls: {
       tier: 'Impronta', height: 'Livelli', rotation: 'Angolo', roof: 'Tetto', woodRoof: 'Tetto', roofCover: 'Copertura',
       base: 'Base', skin: 'Rivestimento', side: 'Lato esterno', cutaway: 'Spaccato',
-      weapon: 'Arma', bartizan: 'Garitte', roofShape: 'Falde', civicLevel: 'Sviluppo', plaza: 'Variante', upper: 'Piano alto', hoarding: 'Ballatoio', bell: 'Campana', lookout: 'Vedetta', outpost: 'Avamposto', signalFire: 'Fuoco di segnalazione', innerRoof: 'Tetto interno',
-      wallStair: 'Scala al camminamento', wallStairPos: 'Posizione scala', wallPatrols: 'Pattuglie del giro'
+      weapon: 'Arma', bartizan: 'Garitte', bartizanCount: 'N. garitte', roofShape: 'Falde', civicLevel: 'Sviluppo', plaza: 'Variante', upper: 'Piano alto', hoarding: 'Ballatoio', bell: 'Campana', lookout: 'Vedetta', outpost: 'Avamposto', signalFire: 'Fuoco di segnalazione', innerRoof: 'Tetto interno', upInnerTower: 'Torretta centrale',
+      wallStair: 'Scala al camminamento', leanTo: 'Addossato', wallStairPos: 'Posizione scala', wallPatrols: 'Pattuglie del giro', moat: 'Fossato'
     },
     words: {
       battlement: 'Merlato', machicolation: 'Caditoie', machicolationItalian: 'Caditoie all\'italiana', pitched: 'Falde', open: 'Piattaforma', pitched4: 'Falde · 4 pali', cover_shingle: 'Scandole', cover_thatch: 'Paglia', cover_turf: 'Zolle erbose',
       masonry: 'Pietra', timber: 'Graticcio',
-      standard: 'Standard', buttress: 'Contrafforti', splayed: 'A scarpa', arcade: 'Porticato', hoarding: 'Ballatoio', hoardingOff: 'Smontato', hoardingOn: 'Montato', innerRoofOff: 'Nessuno', innerRoofOn: 'Dentro i merli',
+      standard: 'Standard', buttress: 'Contrafforti', splayed: 'A scarpa', arcade: 'Porticato', hoarding: 'Ballatoio', hoardingOff: 'Smontato', hoardingOn: 'Montato', innerRoofOff: 'Nessuno', innerRoofOn: 'Dentro i merli', upInnerTowerOff: 'Nessuna', upInnerTowerRound: 'Rotonda', upInnerTowerSquare: 'Quadrata',
       none: 'Nessuna', mangonel: 'Mangano', ballista: 'Balista', spire: 'Guglia', pyramid: 'Piramide · 4 falde', gable: '2 falde', hip: '4 falde con colmo', paved: 'Lastricata', fountain: 'Fontana', garden: 'Giardino', bell: 'Campana d\'allarme',
       lookoutOff: 'Nessuna vedetta', lookoutOn: 'Vedetta · 1 soldato', outpost: 'Avamposto · 60 oro, 40 pietra, 20 legno · 4 giorni', pyre: 'Pira · 30 legno', pyreRebuild: 'Ricostruisci la pira · 30 legno',
-      stairWood: 'Scala lignea · 4 oro, 14 legno', stairStone: 'Scala lapidea · 8 oro, 22 pietra', stairPos_start: 'Inizio muro', stairPos_middle: 'Centro', stairPos_end: 'Fine muro'
+      stairWood: 'Scala lignea · 4 oro, 14 legno', stairStone: 'Scala lapidea · 8 oro, 22 pietra', stairPos_start: 'Inizio muro', stairPos_middle: 'Centro', stairPos_end: 'Fine muro', lean_wood: 'Addossato in legno e paglia', lean_stone: 'Addossato in pietra', lean_brick: 'Addossato in mattoni',
+      moatDry: 'Fossato secco sul lato esterno', moatWater: 'Fossato d\'acqua sul lato esterno · solo a quota 0'
     },
     // Short labels shown on option buttons; the full word goes to the tooltip.
-    short: { masonry: 'Pietra', timber: 'Graticcio', battlement: 'Merli', machicolation: 'Caditoie', machicolationItalian: 'Italiane', pitched: 'Falde', open: 'Aperta', pitched4: 'Falde', standard: 'Dritta', buttress: 'Rinforzi', splayed: 'Scarpa', arcade: 'Portico', hoarding: 'Ballatoio', hoardingOff: 'Smontato', hoardingOn: 'Montato', innerRoofOff: '—', innerRoofOn: 'Interno', none: '—', mangonel: 'Mangano', ballista: 'Balista', spire: 'Guglia', pyramid: 'Piramide', gable: '2 falde', hip: 'Colmo', paved: 'Lastre', fountain: 'Fontana', garden: 'Giardino', bell: 'Campana', lookoutOff: '—', lookoutOn: 'Vedetta', outpost: 'Avamposto', pyre: 'Pira', pyreRebuild: 'Ricostruisci', stairWood: 'Lignea', stairStone: 'Lapidea', stairPos_start: 'Inizio', stairPos_middle: 'Centro', stairPos_end: 'Fine' },
+    short: { masonry: 'Pietra', timber: 'Graticcio', battlement: 'Merli', machicolation: 'Caditoie', machicolationItalian: 'Italiane', pitched: 'Falde', open: 'Aperta', pitched4: 'Falde', standard: 'Dritta', buttress: 'Rinforzi', splayed: 'Scarpa', arcade: 'Portico', hoarding: 'Ballatoio', hoardingOff: 'Smontato', hoardingOn: 'Montato', innerRoofOff: '—', innerRoofOn: 'Interno', upInnerTowerOff: '—', upInnerTowerRound: 'Rotonda', upInnerTowerSquare: 'Quadrata', none: '—', mangonel: 'Mangano', ballista: 'Balista', spire: 'Guglia', pyramid: 'Piramide', gable: '2 falde', hip: 'Colmo', paved: 'Lastre', fountain: 'Fontana', garden: 'Giardino', bell: 'Campana', lookoutOff: '—', lookoutOn: 'Vedetta', outpost: 'Avamposto', pyre: 'Pira', pyreRebuild: 'Ricostruisci', stairWood: 'Lignea', stairStone: 'Lapidea', stairPos_start: 'Inizio', stairPos_middle: 'Centro', stairPos_end: 'Fine', lean_wood: 'Legno', lean_stone: 'Pietra', lean_brick: 'Mattoni', moatDry: 'Secco', moatWater: 'Acqua' },
     flip: 'Inverti', on: 'Attivo', off: 'Spento', toggles: 'Opzioni',
     rotateLeft: 'Ruota −15°', rotateRight: 'Ruota +15°', rotateFlip: 'Gira di 180°',
     facts: {
       household: 'Capienza', residents: 'Uomini · donne · bambini', rooms: 'Stanze · capacità',
       variant: 'Variante', length: 'Lunghezza', subtower: 'Agganciata a', masonry: 'Muratura', square: 'Piazza del pozzo', bellRange: 'Campana · udito',
-      lookout: 'Vedetta', outpost: 'Avamposto', signalFire: 'Fuoco di segnalazione', wallRing: 'Giro di mura', wallPatrolNeed: 'Pattuglie',
+      lookout: 'Vedetta', outpost: 'Avamposto', signalFire: 'Fuoco di segnalazione', wallRing: 'Giro di mura', moat: 'Fossato', wallPatrolNeed: 'Pattuglie',
       size: 'Dimensione', storageCapacity: 'Capienza', storedGoods: 'In deposito',
       food: 'Cibo', wood: 'Legno', stone: 'Pietra', clay: 'Argilla', metal: 'Metallo', equipment: 'Equipaggiamento', luxury: 'Lusso'
     },
@@ -146,7 +149,11 @@ export const T = {
     reasons: {
       'under construction': 'Non disponibile durante il cantiere.',
       'needs an isolated tower (no walls, gates or attached towers)': 'Serve una torre isolata: senza mura, porte o torri agganciate.',
-      'must stand outside the White Zone': 'La torre deve trovarsi fuori dalla White Zone.'
+      'must stand outside the White Zone': 'La torre deve trovarsi fuori dalla White Zone.',
+      'Water-filled moats require ground level 0': 'Il fossato d\'acqua si scava solo a quota 0.',
+      'Moat must follow one flat terrace': 'Il fossato deve correre su un unico terrazzo piano, senza pendii.',
+      'Both endpoints must be inside the build area': 'Il fossato uscirebbe dall\'area edificabile.',
+      'A lean-to stands inside the walls: dig the moat along its curtain wall': 'La tettoia sta dentro le mura: scava il fossato lungo il muro.'
     },
     disabledHint: 'Non disponibile ora',
     demolishConfirm: name => 'Demolire «' + name + '»? L\'operazione non si può annullare.',
@@ -184,7 +191,17 @@ export const T = {
     gateOpen: 'Aperto', gateClosed: 'Chiuso', nightClose: 'Chiusura notturna',
     gateHelp: 'Chiuso e integro blocca il passaggio; l\'ariete lo sfonda. Di notte si chiude da solo se la chiusura notturna è attiva.',
     portcullis: 'Grata', bays: n => 'Campate · ' + n, bay: i => 'Campata ' + i,
-    annex: 'Annesso', annexParent: '← Edificio principale', annexHelp: 'Struttura in abbozzo: nessun lavoratore, posto letto o effetto economico.'
+    annex: 'Annesso', annexParent: '← Edificio principale', annexHelp: 'Struttura in abbozzo: nessun lavoratore, posto letto o effetto economico.',
+    upgrades: {
+      title: 'Ampliamenti', build: 'Costruisci', select: '↳ Seleziona',
+      wellHelp: 'Edifici della piazza di questo pozzo: uno per tipo, entro 9U dal pozzo.',
+      annexHelp: 'Annessi dell\'edificio: si piazzano accanto al suo lotto.',
+      names: { herbGarden: 'Orto dei semplici', scriptorium: 'Scriptorium', almshouse: 'Ospizio', monastery: 'Monastero', cloister: 'Chiostro',
+        square: 'Sagrato', storage: 'Deposito', courtyard: 'Cortile di servizio', stables: 'Stalle', brewery: 'Birrificio', inn: 'Locanda',
+        stall: 'Bancarella', loggia: 'Loggia coperta', warehouse: 'Magazzino', shop: 'Bottega', kitchenGarden: 'Orto di corte' },
+      reasons: { notFounded: 'Serve un villaggio fondato.', taken: 'Questo pozzo ne ha già uno.', guildOne: 'Una sola gilda per villaggio.',
+        full: 'Numero massimo raggiunto.', level: n => 'Richiede l\'edificio a L' + n + '.' }
+    }
   },
   functions: {
     guard: 'Corpo di guardia', barracks: 'Caserma', armory: 'Armeria', storage: 'Magazzino materiali', granary: 'Granaio',
@@ -202,7 +219,7 @@ export const T = {
     events: 'Registro',
     policies: { tax: 'Tasse', rations: 'Razioni', levy: 'Leva militare' },
     rationModes: { market: 'Mercato', half: 'Mezze', full: 'Piene' },
-    happiness: 'Felicità L1 · L2 · L3 · L4', jobs: 'Lavoro L1', workshops: 'Botteghe L3', l3Goods: 'beni',
+    happiness: 'Felicità L1 · L2 · L3 · L4', jobs: 'Lavoro L1', workshops: 'Botteghe L2', l3Goods: 'beni',
     jobsValue: j => j.building + ' cantieri · ' + j.herding + ' pascolo · ' + j.logging + ' legna · ' + j.idle + ' liberi',
     privateMasonry: 'Muratura delle nuove case',
     privateMasonryHelp: 'Materiale delle case private che il villaggio costruisce da solo.',
@@ -227,6 +244,9 @@ export const T = {
     capacity: 'Cucina · caserme · cavalieri', shortfall: d => 'Scorte insufficienti da ' + d.toFixed(1).replace('.', ',') + ' giorni',
     water: 'Acqua', waterSource: { wells: 'Pozzi', cistern: 'Cisterne', none: 'Nessuna' },
     thirst: d => 'Acqua insufficiente da ' + d.toFixed(1).replace('.', ',') + ' giorni',
+    shelter: 'Rifugio',
+    shelterShort: (n, halls) => (halls ? 'Rifugio insufficiente: ' + n + ' persone senza posto nelle sale comuni. Serve nuovo spazio: costruisci un\'altra sala comune o ingrandiscine una.'
+      : 'Nessuna sala comune: ' + n + ' persone senza rifugio. Costruisci una sala comune (mastio, torre, sezione costruita o long house).'),
     storeHelp: 'Ogni clic sposta fino a 50 unità dalle risorse del villaggio. La capienza dipende dalle stanze.',
     caravans: n => 'Carovane (' + n + ')',
     store: 'Deposita', seed: 'Seme della mappa', biome: 'Bioma', save: 'Salva sul cloud',
@@ -243,10 +263,12 @@ export const T = {
     roofCover: 'Manto della long house: scandole, paglia o zolle erbose; il fumo del focolare esce dallo sfiatatoio nel colmo.',
     base: 'A scarpa: alta 0,5. Contrafforti: da quota 0 a H1. Le fondamenta seguono l\'impronta.',
     skin: { wall: 'Caditoie non disponibili sui muri T1. Ballatoio: galleria lignea al posto del coronamento.', built: 'Porticato: il piano terra interno si apre sotto gli archi e il piano alto resta sopraelevato. Sotto il portico solo stalle, officina degli armaioli e magazzino.' },
+    moat: 'Scava un fossato largo 1,5U attaccato al lato esterno del tratto (quello scelto con «Lato esterno»). Se il tratto vicino ha già un fossato, i due si uniscono all\'angolo; davanti alle porte resta il varco. Secco su qualsiasi terrazzo piano, d\'acqua solo a quota 0; un fossato secco già scavato si allaga da qui.',
     side: { wall: 'Decide da che parte stanno merlatura o ballatoio.', palisade: 'Camminamento e terrapieno vengono generati verso l\'interno.', built: 'Finestre esterne solo al piano alto; il portico segue il lato opposto.' },
     cutaway: 'Apre la facciata verso la camera e mostra le stanze.',
     weapon: 'Solo su torri T2 senza tetto a falde né ballatoio.',
     roofShape: 'Solo estetica, stesso costo; con il tetto a falde. 2 falde: timpani in pietra. Colmo: 4 falde su un colmo lungo metà del tetto. Con il colmo, due bandiere.',
+    upInnerTower: 'Torretta di un piano al centro della piazza merlata, larga quanto una torre di un taglio più piccola (W3 → W2, W2 → W1), rotonda o quadrata qualunque sia la forma della torre, con tetto a punta. Solo torri in pietra W2/W3 con merli o caditoie; esclude tetto interno, arma e fuoco di segnalazione, e toglie il bracere.',
     innerRoof: 'Tetto a piramide o cono arretrato dentro i merli su un cordolo: il cammino di ronda resta libero tra tetto e merli. Torri in pietra T2+ con merli o caditoie, senza arma né fuoco di segnalazione in cima. Toglie il bracere della piazza. Nessuna stanza sotto (Colombaia, Falconiera e Campana restano sul tetto a falde).',
     bartizan: 'Quattro garitte d\'angolo su mensole, solo torri grandi (T3) quadrate o rotonde. 3 tiratori per garitta, che colpiscono anche il piede della torre fino a 1U.',
     hoarding: 'Galleria di legno montata in guerra attorno alla cima, sotto la gronda se c\'è il tetto; il tetto resta. Non con le caditoie né con le garitte.',
@@ -275,7 +297,7 @@ export const T = {
     sloped: 'Pendio graduale.', walled: 'Terrazza con muro di contenimento.', flat: 'Sottrae terreno fino a quota 0.',
     crossingWidth: 'Larghezza di fossati e ponti.',
     welfare: 'Media della felicità delle quattro classi, pesata sugli abitanti.',
-    workshops: 'Botteghe che le case L3 aprono da sole nei giorni feriali (una per casa). Producono Beni L3 venduti il sabato alle famiglie, con i prezzi della settimana precedente.',
+    workshops: 'Botteghe che le case L2 (artigiani) aprono da sole nei giorni feriali (una per casa); le case L3 dei mercanti aprono botteghe avanzate con due artigiani L2 assunti (produzione ×2,5, salari agli artigiani, margine al mercante). Producono Beni L3 venduti il sabato alle famiglie, con i prezzi della settimana precedente.',
     happiness: 'Ogni classe ha la sua felicità: sale se mangia, scende con la fame e con le mezze razioni; le razioni piene la alzano.',
     jobs: 'Un solo allocatore L1: industrie, poi pastori a guardia del cibo (copertura 14 giorni), cantieri pagati dal signore, taglio legna, il resto libero.',
     capital: 'Denaro del settore privato (case L4): paga salari e materiali delle attività private.',
@@ -290,6 +312,7 @@ export const T = {
     store: 'Sposta fino a 50 unità dalle risorse del villaggio. La capienza dipende dalle stanze.',
     autonomy: 'Giorni di cibo per la guarnigione con le scorte attuali.',
     capacity: 'Pasti al giorno, posti in caserma e cavalieri, dalle stanze del castello.',
+    shelter: 'Posti nelle sale comuni / persone da proteggere (donne, bambini, uomini L3–L4). Ogni sala comune accoglie 3 volte i posti del suo banchetto; all\'allarme rosso ognuno va alla sala più vicina con posto, prima il mastio.',
     water: 'Fonte d\'acqua attuale · persone servite dalle cisterne. Con i nemici in campo i pozzi fuori dalle mura o in un settore invaso sono irraggiungibili: si beve dalle cisterne (sempre piene, 60 persone per stanza, 120 nelle torri grandi).',
     caravans: 'Carovane verso le province vicine: nascono accettando le richieste del messaggero a cavallo. Carico, scorta e partenza si pianificano qui.',
     save: 'Il salvataggio locale è automatico. Il cloud si attiva con un account.'
@@ -307,7 +330,7 @@ export const T = {
     brush: 'Pennello', radius: 'Raggio',
     brushes: { allow: 'Bianca +', deny: 'Bianca −', yellow: 'Gialla', green: 'Verde', eraseYellow: '− Gialla', eraseGreen: '− Verde' },
     patrolAdd: '+ 2 picchieri', patrolRemove: '− Pattuglia',
-    bell: 'Campana', alarmModes: { off: 'Spenta', green: 'Zone verdi', hall: 'Mastio' }, release: 'Rilascia',
+    bell: 'Campana', alarmModes: { off: 'Spenta', green: 'Zone verdi', hall: 'Sale comuni' }, release: 'Rilascia',
     buckets: 'Secchi',
     tests: { intruder: 'Intruso', torch: 'Torcia', arrows: 'Frecce', stone: 'Pietra', ladder: 'Scala', tower: 'Torre', ram: 'Ariete', fill: 'Colmata', clear: 'Rimuovi' },
     testGroups: { place: 'Attaccanti', fire: 'Fuoco', assault: 'Assalto' },
@@ -322,7 +345,7 @@ export const T = {
     radius: 'Raggio del pennello in unità.',
     patrols: 'Ogni pattuglia sono 2 picchieri che percorrono il bordo della zona bianca.',
     knights: 'Ogni cavaliere richiede una stanza nobile e un posto in scuderia (5 cavalli per scuderia). Il capitano, a piedi, comanda i picchieri entro 16U.',
-    bell: 'Zone verdi: i civili si radunano nelle zone sicure. Mastio: donne e bambini nella sala comune. Rilascia li rimanda al lavoro.',
+    bell: 'Zone verdi: i civili si radunano nelle zone sicure. Sale comuni: donne e bambini nella sala comune più vicina con posto (prima il mastio). Rilascia li rimanda al lavoro.',
     buckets: 'Le donne portano acqua dal pozzo più vicino agli incendi.',
     tests: 'Strumenti di prova: piazzano attaccanti, fuoco o macchine d\'assalto per verificare la difesa.',
     intruder: 'Clic sul terreno per piazzare un nemico di prova.', torch: 'Attaccante con torcia: incendia la cosa più vicina che brucia.',

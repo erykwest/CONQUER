@@ -162,6 +162,46 @@
     return State.structures.find(s=>s.type==='tower'&&s.isMastio&&!s.destroyed&&!underConstruction(s)
       &&s.functions?.includes('commonHall'))||null;
   }
+  // Red alarm shelters: every standing, finished structure with a Common Hall (Mastio, towers, built
+  // sections, longhouses), the Mastio first. A hall shelters 3x its banquet: the banquet seats one
+  // diner per bench (settlement-staff-people.js commonHallScene), the shelter three people per bench
+  // place. Without the furniture layout the banquet is estimated from the floor: one table with two
+  // benches per ~9 m² (settlement-cutaway-furniture.js hallTableCount).
+  const SHELTER_PER_SEAT=3,BANQUET_M2_PER_TABLE=9;
+  function shelters(){
+    const keep=mastio();
+    const list=State.structures.filter(s=>eligibleRoom(s)&&!s.destroyed&&!underConstruction(s)
+      &&s.functions?.some((fn,i)=>fn==='commonHall'&&allowed(s,i,fn)));
+    return keep?[keep,...list.filter(s=>s!==keep)]:list;
+  }
+  function banquetSeats(s){
+    const slots=typeof cutawayRoomSlots==='function'?cutawayRoomSlots(s).filter(x=>x.role==='commonHall'):[];
+    if(!slots.length)return 0;
+    const CF=window.ConquerCutawayFurniture;
+    // A 1.6 m bench seats one diner, the 3.2 m bench of a long banquet table two.
+    const benches=CF?.roomPieces?slots.reduce((n,x)=>n+(CF.roomPieces(s,x,'bench')||[]).length+2*(CF.roomPieces(s,x,'benchLong')||[]).length,0):0;
+    if(benches>0)return benches;
+    const m2=slots.reduce((n,x)=>n+(x.basis?.w||0)*(x.basis?.h||0)*12.25,0);
+    return 2*Math.max(1,Math.round(m2/BANQUET_M2_PER_TABLE));
+  }
+  function shelterCapacity(s){return SHELTER_PER_SEAT*banquetSeats(s)}
+  // Who must shelter at the red alarm: women, children and L3/L4 men (L1/L2 men are the levy,
+  // settlement-combat.js combatRole), from the households of the finished houses.
+  function shelterNeed(){
+    if(typeof completedSettlement!=='function'||typeof houseResidents!=='function')return 0;
+    let n=0;
+    for(const house of completedSettlement('house')){
+      const level=Math.round(Number(house?.houseLevel)||1);
+      for(const r of houseResidents(house))if(r.age!=='adult'||r.sex!=='male'||level>=3)n++;
+    }
+    return n;
+  }
+  // The shelter as a castle parameter: places in all the Common Halls against the people to shelter;
+  // missing > 0 tells the player a new Common Hall is needed.
+  function shelterStatus(){
+    const halls=shelters(),capacity=halls.reduce((n,s)=>n+shelterCapacity(s),0),need=shelterNeed();
+    return{halls:halls.length,capacity,need,missing:Math.max(0,need-capacity)};
+  }
   function armories(){
     return State.structures.filter(s=>eligibleRoom(s)&&!s.destroyed
       &&s.functions?.some((fn,i)=>fn==='armory'&&allowed(s,i,fn)));
@@ -399,12 +439,17 @@
     const id=C.sectorAt({x:w.x,y:w.y});
     return !!id&&C.controlState?.(id)?.safe!==false;
   }
+  // Why the wells are cut off: 'open' when they lie outside every enclosed sector (the settlement
+  // is not closed or protected), 'breach' when their sector is no longer safe, 'nowell' with none.
   function water(){
     const cap=capacity(),people=civilians()+cap.soldiers+cap.knights;
     const wells=State.structures.filter(s=>s.type==='well'&&!underConstruction(s));
-    if(!hostilesInField()||wells.some(wellReachable))return{people,source:'wells',served:people,short:0};
+    if(!hostilesInField()||wells.some(wellReachable))return{people,source:'wells',served:people,short:0,cause:null};
     const served=Math.min(people,cap.water);
-    return{people,source:served>0?'cistern':'none',served,short:people>0?(people-served)/people:0};
+    const short=people>0?(people-served)/people:0;
+    const sectorless=wells.every(w=>!window.ConquerCircle?.sectorAt?.({x:w.x,y:w.y}));
+    const cause=!wells.length?'nowell':sectorless?'open':'breach';
+    return{people,source:served>0?'cistern':'none',served,short,cause:short>0?cause:null};
   }
   // Where the bucket brigade draws water from a cistern: just outside its tower's ground door.
   function cisternTaps(){
@@ -479,6 +524,7 @@
   // structures several times per face and floor: keep the result per tower while the tower and
   // the walls/towers attached to it are unchanged (one pass over the structures per call).
   const slotCache=new WeakMap();
+  const WATCHTOWER_DECK_Z=1.46,WATCHTOWER_DECK_SPOTS=Object.freeze([[0,.03],[.2,-.2]]);
   function slotKey(tower){
     const own=JSON.stringify(tower,(k,v)=>k==='siegeIntegrity'||k==='archerCount'?undefined:v);
     let near='';
@@ -504,6 +550,16 @@
       :['battlement','machicolation'].includes(towerRoofStyle(tower));
     const top=wood?1:structureLevel(tower);
     const ground=placementGroundZ(tower);
+    if(wood&&woodTowerStyle(tower)==='watchtower'){
+      // The watchtower is a guard deck (build_wood_fort.py: planks to 1.46 U, rail to 1.72,
+      // open sides under the hip roof): two archers, the first mid-deck (the lookout's spot),
+      // the second in a free corner: clear of the ladder hatch (-.22,-.22) and of the lookout's
+      // corner (+,+, settlement-soldiers.js lookoutPose).
+      const z=WATCHTOWER_DECK_Z;
+      WATCHTOWER_DECK_SPOTS.forEach(([x,y],i)=>result.push({id:tower.id+':roof'+(i?':'+i:''),kind:'roof',floor:top,
+        p:woodTowerLocal(tower,x,y),z,h:ground+top,visualZ:ground+z}));
+      return result;
+    }
     if(openDeck){
       const p=wood?woodTowerLocal(tower,0,.03):{...center};
       const z=wood?1.82:structureHeight(tower)+.08;
@@ -851,7 +907,7 @@
     const keep=H*(.34+.16*((seed%1000)/1000));             // a third to a half stays standing
     startCollapse(s,g+keep,g+H+.35,{cause:'ruin',lean:from?{x:s.x-from.x,y:s.y-from.y}:null});
     const stump={id:s.id,type:'ruin',ruinOf:s.type,shape:s.shape,size:s.size,r:s.r,w:s.w,h:s.h,x:s.x,y:s.y,
-      angle:s.angle||0,rotationStep:s.rotationStep,material:s.material,ruinHeight:+keep.toFixed(3),
+      angle:s.angle||0,rotationStep:s.rotationStep,material:s.material,masonryMaterial:s.masonryMaterial,ruinHeight:+keep.toFixed(3),
       wallConnections:s.wallConnections,ruinDay:State.clock.day};
     for(const k of Object.keys(s))delete s[k];
     for(const [k,v] of Object.entries(stump))if(v!==undefined)s[k]=v;   // same object: selection and links hold
@@ -865,12 +921,15 @@
   }
   const stumpCache=new Map();
   function stumpMesh(s){
-    const key=s.id+':'+s.ruinHeight;let m=stumpCache.get(key);if(m)return m;
+    const key=s.id+':'+s.ruinHeight,ck=key+':'+(stumpClay(s)?'c':'s');let m=stumpCache.get(ck);if(m)return m;
     const pos=[],col=[];
     masonryPieces(s).forEach((base,i)=>stumpPiece(s,i?key+':'+i:key,base,pos,col));
-    m={pos,col,static:true};stumpCache.set(key,m);return m;
+    m={pos,col,static:true};stumpCache.set(ck,m);return m;
   }
+  // Brick masonry (and the DEV clay palette) leaves a brick stump, as its falling blocks.
+  function stumpClay(s){return State.visualPalette==='clay'||typeof masonryMaterial==='function'&&masonryMaterial(s)==='brick'}
   function stumpPiece(s,key,base,pos,col){
+    const clay=stumpClay(s),sideA=clay?'#8a4e36':'#6f665d',sideB=clay?'#a25d40':'#7d736b',topC=clay?'#a25d40':'#8a7f74';
     const g=groundOf(s),H=Number(s.ruinHeight)||.8;
     let seed=0;for(const ch of key)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
     const rnd=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
@@ -885,12 +944,12 @@
     const tri=(a,b,c,colr)=>{pos.push(...a,...b,...c);col.push(colr)};
     for(let i=0;i<ring.length;i++){
       const j=(i+1)%ring.length,a=ring[i],b=ring[j],ha=g+tops[i],hb=g+tops[j];
-      const sideCol=i%3===0?'#6f665d':'#7d736b';
+      const sideCol=i%3===0?sideA:sideB;
       tri([a.x,a.y,g],[b.x,b.y,g],[b.x,b.y,hb],sideCol);tri([a.x,a.y,g],[b.x,b.y,hb],[a.x,a.y,ha],sideCol);
       // Broken top: rubble-filled, sloping in from the ragged rim (faces up).
       const c=[cx,cy,g+H*.72],p=[a.x,a.y,ha],q=[b.x,b.y,hb];
       const up=(q[0]-c[0])*(p[1]-c[1])-(q[1]-c[1])*(p[0]-c[0]);
-      if(up>0)tri(c,q,p,'#8a7f74');else tri(c,p,q,'#8a7f74');
+      if(up>0)tri(c,q,p,topC);else tri(c,p,q,topC);
     }
   }
   // ---------- rubble on the ground ----------
@@ -919,7 +978,8 @@
     }
     return rubbleGrid;
   }
-  function rubbleAt(p){return rubbleIndex().get(Math.floor(p.x/RUBBLE_CELL)+','+Math.floor(p.y/RUBBLE_CELL))||null}
+  // No rubble (most of the time): no key to build (pointBlockedForPeasant asks it for every sample).
+  function rubbleAt(p){const g=rubbleIndex();if(!g.size)return null;return g.get(Math.floor(p.x/RUBBLE_CELL)+','+Math.floor(p.y/RUBBLE_CELL))||null}
   // Burning rubble blocks everyone while it burns, even in a breach (ConquerFire).
   function rubbleBlocks(p){if(window.ConquerFire?.blocks(p))return true;const r=rubbleAt(p);return !!r&&r.h>=RUBBLE_WALL&&!r.breach}
   function rubbleFactor(p,heavy=false){const r=rubbleAt(p);return !r?1:heavy?0:.5}
@@ -928,13 +988,14 @@
   // the rim, rubble filling the top (towerRoofStyle/gateRoofStyle report 'broken').
   const crownCache=new Map();
   function crownMesh(s){
-    const g=groundOf(s),H=structureHeight(s),key=s.id+':'+H.toFixed(3)+':'+g.toFixed(3);
-    let m=crownCache.get(key);if(m)return m;
+    const g=groundOf(s),H=structureHeight(s),key=s.id+':'+H.toFixed(3)+':'+g.toFixed(3),ck=key+':'+(stumpClay(s)?'c':'s');   // seed: key; cache: + material
+    let m=crownCache.get(ck);if(m)return m;
     const pos=[],col=[];
-    masonryPieces(s).forEach((base,i)=>crownPiece(i?key+':'+i:key,base,g,H,pos,col));
-    m={pos,col,static:true};crownCache.set(key,m);return m;
+    masonryPieces(s).forEach((base,i)=>crownPiece(i?key+':'+i:key,base,g,H,pos,col,stumpClay(s)));
+    m={pos,col,static:true};crownCache.set(ck,m);return m;
   }
-  function crownPiece(key,base,g,H,pos,col){
+  function crownPiece(key,base,g,H,pos,col,clay=false){
+    const sideA=clay?'#8a4e36':'#6f665d',sideB=clay?'#a25d40':'#7d736b',topC=clay?'#a25d40':'#8a7f74';
     let seed=0;for(const ch of key)seed=(Math.imul(seed,31)+ch.charCodeAt(0))>>>0;
     const rnd=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
     const ring=[];
@@ -948,22 +1009,22 @@
     const tri=(a,b,c,colr)=>{pos.push(...a,...b,...c);col.push(colr)};
     for(let i=0;i<ring.length;i++){
       const j=(i+1)%ring.length,a=ring[i],b=ring[j],z0=g+H-.02,ha=g+H+tops[i],hb=g+H+tops[j];
-      const sideCol=i%3===0?'#6f665d':'#7d736b';
+      const sideCol=i%3===0?sideA:sideB;
       tri([a.x,a.y,z0],[b.x,b.y,z0],[b.x,b.y,hb],sideCol);tri([a.x,a.y,z0],[b.x,b.y,hb],[a.x,a.y,ha],sideCol);
       const c=[cx,cy,g+H+.1],p=[a.x,a.y,ha],q=[b.x,b.y,hb];
       const up=(q[0]-c[0])*(p[1]-c[1])-(q[1]-c[1])*(p[0]-c[0]);
-      if(up>0)tri(c,q,p,'#8a7f74');else tri(c,p,q,'#8a7f74');
+      if(up>0)tri(c,q,p,topC);else tri(c,p,q,topC);
     }
   }
   function dynamicMeshes(){
     const out=state().ruins.map(ruinMesh).filter(Boolean);
     for(const s of State.structures)if(s.type==='ruin')out.push(['windmill','watermill'].includes(s.ruinOf)&&window.ConquerIndustries3D?.has(s)
       ?window.ConquerIndustries3D.triangles(s,Number(s.groundZ)||groundOf(s)):stumpMesh(s));
-    if(window.ConquerWorld3D?.active?.())for(const s of State.structures){
+    for(const s of State.structures){
       const m=s.type==='gate'?window.ConquerCrossings?.drawbridgeMesh?.(s):s.type==='bridge'?window.ConquerCrossings?.bridgeMesh?.(s):null;
       if(m)out.push(m);
     }
-    if(window.ConquerWorld3D?.active?.())out.push(...(window.ConquerEarthworks?.meshes?.()||[]));
+    out.push(...(window.ConquerEarthworks?.meshes?.()||[]));
     for(const s of State.structures)if(s.brokenTop&&['tower','gate'].includes(s.type)&&!underConstruction(s))out.push(crownMesh(s));
     return out;
   }
@@ -1046,8 +1107,7 @@
     invalidateStructureScene(g);invalidateSceneCache();markDirty(true,true,true);renderFunctionPanel();redraw();
     status('The gate is broken in');
   }
-  // 2.5D portals follow the door's state. architecture's drawGatePortals is wrapped once
-  // every script has run.
+  // World 3D gate decals follow the door's state (DECAL_KEYS in settlement-world3d.js).
   const DOOR_ASSETS={gatePortalDamaged:'./src/assets/architecture/gate_portal_damaged.png',
     gatePortalBroken:'./src/assets/architecture/gate_portal_broken.png'};
   function doorAsset(g){const st=doorStage(g);return st==='broken'?'gatePortalBroken':st==='damaged'?'gatePortalDamaged':'gatePortal'}
@@ -1062,22 +1122,7 @@
       img.src=path+'?v=prepared-1';
     }
   }
-  window.addEventListener?.('DOMContentLoaded',()=>{
-    loadDoorAssets();
-    if(typeof drawGatePortals!=='function')return;
-    drawGatePortals=function(){
-      for(const s of State.structures){
-        if(s.type!=='gate'||isWoodGate(s)||underConstruction(s))continue;
-        const key=doorAsset(s);
-        withStructureGroundPlane(s,()=>withStructureDetailOcclusion(s,1.38,()=>{
-          for(const edge of gateFacadeEdges(s)){
-            if(edge.role!=='front'&&edge.role!=='rear')continue;
-            drawGatePortalOnEdge(edge,s,key);
-          }
-        }));
-      }
-    };
-  });
+  window.addEventListener?.('DOMContentLoaded',loadDoorAssets);
   function attackStructure(id,weapon,force=1,part='core'){
     const s=State.structures.find(x=>x.id===id);
     if(!s||underConstruction(s)||!BASE_HEALTH[s.type])return{ok:false,damage:0,reason:'Invalid or unfinished fortification'};
@@ -1222,51 +1267,6 @@
     ctx.beginPath();ctx.moveTo(p.x-5*s,p.y-5*s);ctx.lineTo(p.x+2*s,p.y+s);
     ctx.lineTo(p.x-2*s,p.y+7*s);ctx.lineTo(p.x+6*s,p.y+12*s);ctx.stroke();
   }
-  // 2.5D: painter-sorted flat-shaded triangles. Cache the entire settled layer so
-  // overlapping heaps retain the same painter order as the moving geometry.
-  let rubbleBitmap=null,rubbleBitmapRevision=0;
-  function drawRubble2D(meshes){
-    const api=window.__conquerAssetCompiler;
-    if(!meshes.length){rubbleBitmap=null;return}
-    if(!api?.renderComposite||meshes.some(m=>!m.static)){drawMeshes2D(meshes);return}
-    const projection=[State.view.scale,State.view.rotation||0,isPlanView(),staticCacheDpr()].join('|');
-    if(!rubbleBitmap||rubbleBitmap.projection!==projection||meshes.length!==rubbleBitmap.meshes.length||meshes.some((m,i)=>m!==rubbleBitmap.meshes[i])){
-      let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
-      for(const m of meshes)for(let i=0;i<m.pos.length;i+=3){const p=w2sRaw({x:m.pos[i],y:m.pos[i+1]},m.pos[i+2]);minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y)}
-      rubbleBitmap={meshes:meshes.slice(),projection,key:'rubble|'+(++rubbleBitmapRevision),x:State.view.x,y:State.view.y,bounds:{minX:minX-2,minY:minY-2,maxX:maxX+2,maxY:maxY+2}};
-    }
-    const r=rubbleBitmap,dx=State.view.x-r.x,dy=State.view.y-r.y,b=r.bounds;
-    const result=api.renderComposite('rubble',r.key,{minX:b.minX+dx,minY:b.minY+dy,maxX:b.maxX+dx,maxY:b.maxY+dy},()=>drawMeshes2D(meshes));
-    if(!result.ok)drawMeshes2D(meshes);
-  }
-  function drawMeshes2D(meshes){
-    const items=[],batch=meshes.every(m=>m.static);
-    for(const m of meshes){
-      const p=m.pos;
-      for(let t=0;t<m.col.length;t++){
-        const i=t*9,ux=p[i+3]-p[i],uy=p[i+4]-p[i+1],uz=p[i+5]-p[i+2],vx=p[i+6]-p[i],vy=p[i+7]-p[i+1],vz=p[i+8]-p[i+2];
-        const nz=ux*vy-uy*vx,len=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,nz)||1;
-        const c={x:(p[i]+p[i+3]+p[i+6])/3,y:(p[i+1]+p[i+4]+p[i+7])/3},q=rotateViewPoint(c);
-        items.push({m,i,d:q.x+q.y+ISO_Z*(p[i+2]+p[i+5]+p[i+8])/3,f:nz/len>.5?1:nz/len<-.5?.5:.76,col:m.col[t]});
-      }
-    }
-    items.sort((a,b)=>a.d-b.d);
-    let color=null;
-    const flush=()=>{if(color!==null){ctx.fill();ctx.stroke()}};
-    ctx.lineWidth=.6;
-    for(const it of items){
-      const p=it.m.pos,i=it.i,a=w2sRaw({x:p[i],y:p[i+1]},p[i+2]);let b=w2sRaw({x:p[i+3],y:p[i+4]},p[i+5]),c=w2sRaw({x:p[i+6],y:p[i+7]},p[i+8]);
-      const h=it.col.replace('#',''),r=parseInt(h.slice(0,2),16)*it.f|0,g=parseInt(h.slice(2,4),16)*it.f|0,bl=parseInt(h.slice(4,6),16)*it.f|0;
-      const next='rgb('+r+','+g+','+bl+')';
-      if(!batch){ctx.fillStyle=ctx.strokeStyle=next;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.closePath();ctx.fill();ctx.stroke();continue}
-      // Same-colour static triangles can share one fill/stroke, in painter
-      // order. Uniform winding prevents overlapping subpaths cancelling out.
-      if((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)<0)[b,c]=[c,b];
-      if(next!==color){flush();color=next;ctx.fillStyle=ctx.strokeStyle=color;ctx.beginPath()}
-      ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.closePath();
-    }
-    flush();
-  }
   function drawOverlay(){
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
     for(const s of State.structures){
@@ -1282,8 +1282,7 @@
       }
       crack(s.x!==undefined?s:{x:(s.a.x+s.b.x)/2,y:(s.a.y+s.b.y)/2},structureHeight(s)*.55,.4);
     }
-    const world3d=window.ConquerWorld3D?.active?.();
-    // Collapses: dust over the falling blocks (both renderers); in 2.5D the blocks and heaps too.
+    // Collapses: dust over the falling blocks (the blocks and heaps are World 3D meshes).
     if(C()){
       for(const r of playing()){
         for(const d of C().dust(r.spec,now()-started.get(r.id))){
@@ -1291,19 +1290,10 @@
           ctx.fillStyle='rgba(190,176,152,'+d.a.toFixed(3)+')';ctx.beginPath();ctx.ellipse(p.x,p.y,rad,rad*.72,0,0,Math.PI*2);ctx.fill();
         }
       }
-      if(!world3d)drawRubble2D([...dynamicMeshes(),...(window.ConquerIndustries3D?.dynamicMeshes?.()||[]),...(window.ConquerEvents3D?.dynamicMeshes?.()||[]),
-        ...(window.ConquerKeepEntrance?.dynamicMeshes?.()||[])]);
     }
     for(const r of state().ruins){
       if(r.spec)continue;
-      if(r.type==='breach'&&r.a&&r.b){
-        if(world3d)continue;                  // drawn as 3D rubble (dynamicMeshes)
-        const L=Math.hypot(r.b.x-r.a.x,r.b.y-r.a.y)||1,nx=-(r.b.y-r.a.y)/L,ny=(r.b.x-r.a.x)/L,w=(r.width||.5)/2+.3;
-        const q=[[r.a,w],[r.b,w],[r.b,-w],[r.a,-w]].map(([p,o])=>w2s({x:p.x+nx*o,y:p.y+ny*o},0));
-        ctx.fillStyle='#857867';ctx.strokeStyle='#4f4337';ctx.lineWidth=1;
-        ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();ctx.stroke();
-        continue;
-      }
+      if(r.type==='breach'&&r.a&&r.b)continue;   // drawn as 3D rubble (dynamicMeshes)
       const p=w2s(r,0),z=State.view.scale;
       ctx.fillStyle='#796653';ctx.strokeStyle='#49372c';ctx.lineWidth=1;
       ctx.beginPath();ctx.ellipse(p.x,p.y,Math.max(3,8*z),Math.max(2,4*z),0,0,Math.PI*2);ctx.fill();ctx.stroke();
@@ -1315,15 +1305,16 @@
     const c=capacity(),x=state(),f=x.stock.food,d=dailyFoodDemand();
     const days=d>0?Math.floor(f/d):null,material=used('materials');
     const fmtDays=days===null?'∞':days+' d';
+    const R=k=>typeof resIcon==='function'?resIcon(k):k;
     const buttons=['food','wood','stone','metal','equipment','gold','horses'].map(key=>{
       const group=MATERIAL_KEYS.includes(key)?'materials':key;
       const disabled=(c[group]||0)<=used(group)||(State.resources[key]||0)<=0;
-      return '<button data-siege-transfer="'+key+'" '+(disabled?'disabled':'')+'>+'+key+'</button>';
+      return '<button data-siege-transfer="'+key+'" '+(disabled?'disabled':'')+' title="Trasferisci al castello">+'+R(key)+'</button>';
     }).join('');
     return '<div class="slot"><div class="slot-label">Castle logistics · allocated stores</div>'+
-      '<div class="legend">Food '+fmt(f)+'/'+fmt(c.food)+' · '+fmtDays+' autonomy · Daily '+d.toFixed(1)+
-      '<br>Materials '+fmt(material)+'/'+fmt(c.materials)+' · Arms '+fmt(x.stock.equipment)+'/'+fmt(c.equipment)+
-      '<br>Horses '+fmt(x.stock.horses)+'/'+fmt(c.horses)+' · Gold '+fmt(x.stock.gold)+'/'+fmt(c.gold)+
+      '<div class="legend live">'+R('food')+' '+fmt(f)+'/'+fmt(c.food)+' · '+fmtDays+' autonomy · Daily '+d.toFixed(1)+
+      '<br>'+R('materials')+' '+fmt(material)+'/'+fmt(c.materials)+' · '+R('equipment')+' '+fmt(x.stock.equipment)+'/'+fmt(c.equipment)+
+      '<br>'+R('horses')+' '+fmt(x.stock.horses)+'/'+fmt(c.horses)+' · '+R('gold')+' '+fmt(x.stock.gold)+'/'+fmt(c.gold)+
       '<br>Kitchen '+fmt(c.meals)+' meals/d · Barracks '+fmt(c.soldiers)+' · Knights '+fmt(c.knights)+
       '<br>Cisterns '+fmt(c.water)+' people'+
       (()=>{const p=prestige(),m=mewsCount();return'<br>Prestige '+fmt(p.total)+(m?' · Falconry hunts '+fmt(m*MEWS_FOOD)+' food/d':'')})()+
@@ -1378,7 +1369,17 @@
       renderFunctionPanel();
     });
   }
-  window.ConquerSiege={restore,state,initial,assignMastio,normalizeMastio,syncAutoMastio,ensureMastioHall,mastio,armories,allowed,sanitizeRooms,
+  // DEV › Assedio: damage tests on the selected structure (moved out of the inspector).
+  function siegeTest(tool){
+    const s=selectedStructure();if(!s){status('Seleziona una struttura');return}
+    const out=attackStructure(s.id,tool,10,s.type==='gate'&&tool!=='trebuchet'?'door':'core');
+    status(out.ok?(out.destroyed?'Difesa sfondata · ':'Danno · ')+(out.damage||0).toFixed(1):out.reason);
+    renderFunctionPanel();
+  }
+  if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('click',ev=>{
+    const b=ev.target?.closest?.('#devPanel [data-siege-test]');if(b)siegeTest(b.dataset.siegeTest);
+  });
+  window.ConquerSiege={siegeTest,restore,state,initial,assignMastio,normalizeMastio,syncAutoMastio,ensureMastioHall,mastio,shelters,shelterCapacity,banquetSeats,shelterNeed,shelterStatus,armories,allowed,sanitizeRooms,
     capacity,used,transfer,civilians,dailyFoodDemand,water,wellReachable,cisternTaps,tick,stableUnits,spareHorses,slaughterHorses,HORSE_FOOD,mewsCount,prestige,PRESTIGE,MEWS_FOOD,integrity,effectiveness,attackStructure,
     drawOverlay,summaryHtml,bindPanel,WEAPONS,healthMaximum,
     circleCaptureRecords,circleDepots,circleStoreInventory,captureCircleSector,activeRooms,

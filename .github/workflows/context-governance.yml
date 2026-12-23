@@ -8,6 +8,7 @@ concurrency:
 on:
   pull_request:
     types: [opened, reopened, synchronize, edited, ready_for_review]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,17 +20,19 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout PR head including base history
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Test governance logic
         run: node qa/context-guard-regression.cjs
+      - name: Check pyramid structure and links
+        run: node qa/context-pyramid-regression.cjs
       - name: Check context updates in PR diff
         env:
           CONTEXT_BASE_SHA: ${{ github.event.pull_request.base.sha }}

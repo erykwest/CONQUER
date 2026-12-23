@@ -51,8 +51,11 @@ function changeHouseDensity(target,level){
   if(!urbanLotFor(candidate,houses,primaryRoadList())){
     status('Level change would exceed the lot or violate terrain zoning');return;
   }
+  const tierBefore=window.ConquerSocialClasses?.tierOfHouse?.(target)??houseLevel(target);
   target.houseLevel=level;
   if(!target.auto)target.urbanRedeveloped=level>=3;
+  // D-MIGR-261221: classes are fixed identities: the family moves out, a family of the new class comes.
+  window.ConquerMigration?.onHouseLevelChanged?.(target,tierBefore,window.ConquerSocialClasses?.tierOfHouse?.(target)??level);
   invalidateUrbanGeometry();
   const count=urbanDenseBuildingCount(target);
   // Only clear obsolete access spurs when there is a real street-facing
@@ -110,7 +113,7 @@ function addStructure(s){
       s.za=way.za;s.zb=way.zb;s.length=way.length;s.groundZ=Math.min(way.za,way.zb);
     }else{
       const groundZ=linearBuildGroundZ(s);
-      if(groundZ==null){status(s.type==='wall'?wallTerrainVerdict(s).reason:'Build only on a single flat terrace — slopes and mixed elevations are not buildable for this structure');return false}
+      if(groundZ==null){status(['wall','palisade'].includes(s.type)?wallTerrainVerdict(s).reason:'Build only on a single flat terrace — slopes and mixed elevations are not buildable for this structure');return false}
       s.groundZ=groundZ;
     }
     const cost=constructionCost(s);
@@ -123,7 +126,7 @@ function addStructure(s){
   let reactive=0;
   if(!s.auto){
     reactive+=repairDisplacedRoads(displaced.roads,s);
-    if(isCivic(s))reactive+=ensureSettlementRoadAccess(s);
+    if(structureNeedsAccessRoad(s))reactive+=ensureSettlementRoadAccess(s);
     // A later well joins the founding well's network with one main road (no border roads).
     if(s.type==='well'&&State.village.founded){reactive+=buildWellMainConnection(s);window.ConquerCombat?.invalidateRoutes?.()}
     if(s.type==='well')reactive+=reconcileTowerSecondaryBranches(Infinity,true);
@@ -181,7 +184,7 @@ function commitStructuralLinearRoute(route,endSnapId,spec){
     const verdict=window.ConquerPlacement?.check(s);
     if(verdict&&!verdict.ok){status('Route blocked: '+verdict.reason);return false}
     if(linearBuildGroundZ(s)==null){
-      status(s.type==='wall'?'Route blocked: '+wallTerrainVerdict(s).reason:'Route crosses incompatible terrain — choose another joint or endpoint');
+      status(['wall','palisade'].includes(s.type)?'Route blocked: '+wallTerrainVerdict(s).reason:'Route crosses incompatible terrain — choose another joint or endpoint');
       return false;
     }
   }
@@ -214,6 +217,9 @@ function deleteStructure(id){
   }
   if(target.type==='tower')restoreTowerWallConnections(target);
   const removedChildren=civicAnnexChildren(id);
+  // A lean-to is an upgrade of its wall: it goes with it (refunded like a child).
+  const leanTos=target.type==='wall'?State.structures.filter(s=>s.leanTo&&s.leanWallId===id):[];
+  for(const lt of leanTos)if(lt.buildCost)refundCost(refundableConstructionCost(lt));
   for(const child of removedChildren)if(child.buildCost)refundCost(refundableConstructionCost(child));
   if(['tower','gate'].includes(target.type))detachSubtowerChildren(target.id);
   if(!target.auto&&target.buildCost&&(target.construction?.materialsDelivered||!(target.type==='bridge'&&target.variant==='wood')))refundCost(refundableConstructionCost(target));
@@ -227,7 +233,7 @@ function deleteStructure(id){
     window.ConquerEconomy?.reset?.();State.resources={...PROVISIONAL_RESOURCES};
     State.village={name:null,wellId:null,founded:false,growthVersion:3,accessRoadVersion:0,growthStep:0,nextGrowthDay:null,roadPlan:null,roadPlanVersion:0,borderEntries,baseRoadAngle:null};
   }else{
-    State.structures=State.structures.filter(s=>s.id!==id&&s.accessFor!==id&&s.repairFor!==id&&s.gateFor!==id&&s.wellFor!==id&&s.branchTargetId!==id&&s.parentId!==id);
+    State.structures=State.structures.filter(s=>s.id!==id&&s.accessFor!==id&&s.repairFor!==id&&s.gateFor!==id&&s.wellFor!==id&&s.branchTargetId!==id&&s.parentId!==id&&s.leanWallId!==id);
     if(target.type==='well'){
       // A later well: its main road goes with it; the centre role falls back to the founding well.
       if(State.village.centerWellId===id)delete State.village.centerWellId;

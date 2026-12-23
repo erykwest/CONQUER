@@ -31,9 +31,10 @@ const ctx=vm.createContext({window:{},Math,Number,Object,Array,JSON,Infinity,
   interiorFacadeEdgeIndex:()=>3,
   rectDims:s=>({w:s.size,h:s.size}),
   deeSideSlit:()=>null,
+  towerWindowGivesWayToDoor:()=>false,
   winterSnowColor:c=>c,WINTER_SNOW_A:'#fff',WINTER_SNOW_B:'#eee',
 });
-vm.runInContext([pick(src('settlement-world.js'),'pointInPolygon'),'const TOWER_OPENING_EYE_Z=.44;',
+vm.runInContext([pick(src('settlement-world.js'),'pointInPolygon'),'const TOWER_OPENING_EYE_Z=.44,TOWER_SLIT_HALF_H=.30;',
   ...['towerFloorZ','towerOpeningZ','towerFaceDirections','towerFaceBlocked','towerFaceOnDivider','towerSlitFace'].map(n=>pick(arch,n))].join('\n'),ctx);
 vm.runInContext(src('assets/garderobe-models.js'),ctx);
 vm.runInContext(src('settlement-room-exterior.js'),ctx);
@@ -164,7 +165,7 @@ console.log('PASS hygiene: free for a small garrison, floored at 40, at most 10%
 // ---- renderers and collapse all read the same triangles
 assert.match(src('settlement-castle3d.js'),/for\(const t of window\.ConquerRoomExterior\?\.triangles\(s\)\|\|\[\]\)m\.face/);
 assert.match(src('settlement-world3d.js'),/for\(const t of window\.ConquerRoomExterior\?\.triangles\(s\)\|\|\[\]\)sh\.face/);
-assert.match(src('settlement-render.js'),/drawGateRoofs\(\);\n  window\.ConquerRoomExterior\?\.drawAll\(\);/);
+assert.doesNotMatch(src('settlement-render.js'),/ConquerRoomExterior\?\.drawAll\(\)/,'room exteriors are 3D only');
 assert.match(pick(siege,'destroyStructure'),/ConquerRoomExterior\?\.elements\(s\)/);
 for(const page of ['index.html','camp/index.html'])
   assert.match(fs.readFileSync(__dirname+'/../'+page,'utf8'),/garderobe-models\.js[^\n]*\n<script src="\.\/src\/settlement-room-exterior\.js/);

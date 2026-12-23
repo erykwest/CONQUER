@@ -79,6 +79,13 @@ test('no mastio, no gift: goods and/or coins required, each good once (own wagon
     {good:'food',qty:3},{good:'food',qty:2}]}),false);
   assert.equal(h.convoys.planLordConvoy({...p,id:'two',cargo:[
     {good:'food',qty:3},{good:'stone',qty:2}]}),true);
+  // By land the scale picks one mean for the convoy: 3 food fit one mule, 2 stone (weight 20)
+  // need two; goods are never mixed, so three mules.
+  assert.equal(h.convoys.state().lordConvoys.two.transport.mode,'mule');
+  assert.equal(h.convoys.state().lordConvoys.two.transport.wagons,3,'each good on its own beasts');
+  h.convoys.cancelLordConvoy('two');
+  assert.equal(h.convoys.planLordConvoy({...p,id:'two',vehicle:'wagon',cargo:[
+    {good:'food',qty:3},{good:'stone',qty:2}]}),true);
   assert.equal(h.convoys.state().lordConvoys.two.transport.wagons,2,'one wagon per good');
   h.convoys.cancelLordConvoy('two');
   assert.equal(h.convoys.planLordConvoy({...p,cargo:[{good:'gold',qty:1}]}),false);
@@ -237,7 +244,9 @@ test('lifecycle snapshot and script order',()=>{
   const html=src('index.html'),rooms=src('src/settlement-app-rooms.js');
   assert.ok(html.indexOf('settlement-commerce.js')<html.indexOf('settlement-convoys.js'));
   assert.ok(html.indexOf('settlement-convoys.js')<html.indexOf('settlement-app.js'));
-  assert.ok(rooms.includes('window.ConquerConvoys?.panelHtml?.(s)'));
-  assert.ok(rooms.includes('window.ConquerConvoys?.bindPanel?.(slots)'));
+  // The Mastio convoy form lives in Profilo › Diplomazia, not in the building inspector.
+  const panels=src('src/settlement-panels.js');
+  assert.ok(!rooms.includes('ConquerConvoys?.panelHtml'),'no convoy form in the inspector');
+  assert.ok(panels.includes('window.ConquerConvoys?.panelHtml?.(k)')&&panels.includes('window.ConquerConvoys.bindPanel(convoys)'),'convoy form in the menu');
 });
 console.log('Convoys contracts regression: all checks passed.');

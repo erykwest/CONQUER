@@ -18,7 +18,7 @@
   // Timber buildings that a fire left to burn out brings down (mills stand gutted instead).
   const BURNS_DOWN=new Set(['house','tavern','market']);
   // Seconds of full fire each fuel lasts.
-  const BURN={whole:55,roof:30,hoarding:26,door:22,stair:28,leaf:18};
+  const BURN={whole:55,upper:50,roof:30,hoarding:26,door:22,stair:28,leaf:18};
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function store(){
     if(!State.fire||typeof State.fire!=='object')State.fire={burning:[],embers:[]};
@@ -42,7 +42,10 @@
     if(['windmill','watermill'].includes(s.type))return s.burnt?[]:[{part:'whole',flam:.85}];
     // The Mastio's wooden stair and drawbridge leaf come first: torches at its foot take them.
     const out=s.type==='tower'?[...(window.ConquerKeepEntrance?.fireParts?.(s)||[])]:[];
-    if(s.type==='tower'&&typeof towerRoofStyle==='function'&&towerRoofStyle(s)==='pitched'&&!s.roofBurnt)out.push({part:'roof',flam:.6});
+    // Framed top of a W3 stone tower: the whole timber storey and its roof burn as one.
+    const framed=s.type==='tower'&&typeof towerTimberUpper==='function'&&towerTimberUpper(s);
+    if(framed||(s.type==='built'&&typeof builtTimberUpper==='function'&&builtTimberUpper(s)))out.push({part:'upper',flam:.85});
+    else if(s.type==='tower'&&typeof towerRoofStyle==='function'&&towerRoofStyle(s)==='pitched'&&!s.roofBurnt)out.push({part:'roof',flam:.6});
     if(s.type==='gate'&&typeof gateRoofStyle==='function'&&gateRoofStyle(s)==='pitched'&&!s.roofBurnt)out.push({part:'roof',flam:.6});
     if(s.type==='church'&&!s.roofBurnt)out.push({part:'roof',flam:.4});
     if(s.type==='wall'&&typeof wallSkin==='function'&&wallSkin(s)==='hoarding')out.push({part:'hoarding',flam:.8});
@@ -101,7 +104,12 @@
   }
   // A wooden part burnt out on a stone structure: the roof or gallery is gone, charred.
   function burnout(s,f){
-    if(f.part==='roof'){
+    if(f.part==='upper'){
+      // The frame is gone: the stone storeys below stand with a broken, charred crown.
+      s.level=Math.max(1,structureLevel(s)-1);s.upper='stone';
+      if(s.type==='tower')s.brokenTop=true,s.roofBurnt=true;
+      if(typeof normalizeFunctions==='function')normalizeFunctions(s);
+    }else if(f.part==='roof'){
       s.roofBurnt=true;
       if(s.type==='tower'||s.type==='gate')s.roofStyle='battlement';
     }else if(f.part==='hoarding'){
@@ -131,13 +139,19 @@
     if(s.a&&s.b){const k=rnd();return{x:s.a.x+(s.b.x-s.a.x)*k,y:s.a.y+(s.b.y-s.a.y)*k,z:g+H*(.6+rnd()*.4)}}
     const r=radius(s)*.6,a=rnd()*Math.PI*2;return{x:c.x+Math.cos(a)*r*rnd(),y:c.y+Math.sin(a)*r*rnd(),z:g+H*(.6+rnd()*.4)};
   }
-  function volley(s,kind='arrows',origin=null){
+  // opts.from: the real 3D launch point (a trebuchet's sling at release); the stone then flies
+  // from there, its time of flight from the distance (about 12 U/s, 1.2..3 s).
+  function volley(s,kind='arrows',origin=null,opts={}){
     if(!s)return 0;
     const c=centre(s),rnd=Math.random;
     let dx=origin?c.x-origin.x:-1,dy=origin?c.y-origin.y:0;const dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
-    const from={x:c.x+dx*9,y:c.y+dy*9};from.z=groundAt(from)+.6;
+    const launch=opts.from&&Number.isFinite(opts.from.z)?{x:opts.from.x,y:opts.from.y,z:opts.from.z}:null;
+    const from=launch||{x:c.x+dx*9,y:c.y+dy*9};if(!launch)from.z=groundAt(from)+.6;
     const shots=store().shots;
-    if(kind==='stone'){shots.push({kind,id:s.id,from,to:aimPoint(s,rnd),t:0,delay:0,dur:2.2});loop();return 1}
+    if(kind==='stone'){
+      const to=aimPoint(s,rnd),dur=launch?Math.max(1.2,Math.min(3,Math.hypot(to.x-from.x,to.y-from.y)/12)):2.2;
+      shots.push({kind,id:s.id,from,to,t:0,delay:0,dur});loop();return 1;
+    }
     for(let i=0;i<8;i++)shots.push({kind:'arrow',id:s.id,from:{x:from.x+(rnd()-.5)*1.5,y:from.y+(rnd()-.5)*1.5,z:from.z},to:aimPoint(s,rnd),t:0,delay:i*.12,dur:.9+rnd()*.2});
     loop();return 8;
   }

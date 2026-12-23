@@ -12,19 +12,19 @@ header{height:58px;display:flex;align-items:center;gap:18px;padding:0 16px;backg
 #newMapBtn{flex:0 0 auto;padding:8px 11px;border-color:#7d5b3d;background:#3a281d;font-size:12px;font-weight:800;white-space:nowrap}
 #newMapBtn:hover{background:#4a3222}
 #wrap{position:relative;flex:1;min-height:0;background:#202419}
-#gpuCanvas,#c,#weatherCanvas,#weatherCloudLayer{position:absolute;inset:0;width:100%;height:100%;display:block}
-#gpuCanvas{pointer-events:none;background:#202419;z-index:0;visibility:hidden}
-#wrap.webgpu-active #gpuCanvas{visibility:visible}
+#c,#weatherCanvas,#weatherCloudLayer{position:absolute;inset:0;width:100%;height:100%;display:block}
 #c{cursor:crosshair;touch-action:none;background:transparent;z-index:1}
 #weatherCloudLayer{pointer-events:none;overflow:visible;z-index:2}
 #weatherCanvas{pointer-events:none;background:transparent;z-index:3}
 .panel{position:absolute;top:10px;bottom:10px;width:var(--sidebar);background:rgba(38,27,21,.96);border:1px solid var(--line-strong);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.32);overflow:auto;z-index:5}
-#builder{left:10px;padding:12px}#policy{right:10px;padding:12px}
+#builder{left:10px;padding:12px}
+/* The legacy markup is the data source for the icon rail: keep it invisible until settlement-builder-ux.js converts it (prevents the old-menu flash on load). */
+#builder:not(.ux-builder){visibility:hidden}
 #functionPanel{display:none;right:330px;top:76px;bottom:auto;width:280px;max-height:calc(100% - 96px);padding:12px;z-index:8}
 #functionPanel.open{display:block}
 .panel-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}.panel-head h2{margin:0;flex:1}.icon-btn{width:30px;height:30px;padding:0;flex:0 0 auto}
 h2{margin:0 0 10px;font-size:15px}h3{font-size:12px;margin:14px 0 7px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 button,select,input{font:inherit}button{border:1px solid var(--line-strong);background:var(--btn);color:var(--text);padding:8px;border-radius:8px;cursor:pointer}button:hover{background:var(--btn-hover)}button.active{background:var(--accent);color:#1b130f;border-color:var(--accent)}
 select{width:100%;border:1px solid var(--line-strong);background:var(--sunken);color:var(--text);padding:8px;border-radius:8px}
 .small{font-size:11px}.full{width:100%}.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}
@@ -41,9 +41,11 @@ select{width:100%;border:1px solid var(--line-strong);background:var(--sunken);c
 #devToggle{flex:0 0 34px;min-width:74px;height:34px;padding:0 10px;border-radius:9px;font-size:12px;font-weight:900;letter-spacing:.08em;background:rgba(23,15,12,.94)}
 #devPanel{flex:0 1 auto;min-height:0;width:100%;padding:10px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;background:rgba(23,15,12,.96);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.32);backdrop-filter:blur(8px)}
 #devPanel[hidden]{display:none}
-.dev-section+.dev-section{margin-top:10px;padding-top:9px;border-top:1px solid var(--line-strong)}
-.dev-label{display:block;margin-bottom:6px;font-size:10px;font-weight:900;letter-spacing:.12em;color:var(--text-2)}
+.dev-group+.dev-group{border-top:1px solid var(--line-strong)}.dev-group>summary{display:flex;justify-content:space-between;align-items:center;padding:8px 2px;cursor:pointer;list-style:none;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--text-1,#f1e4c8);user-select:none}.dev-group>summary::-webkit-details-marker{display:none}.dev-group>summary::after{content:"▸";color:var(--text-2);transition:transform .15s}.dev-group[open]>summary::after{transform:rotate(90deg)}.dev-group[open]{padding-bottom:10px}.dev-group>.dev-row+.dev-row,.dev-group>.dev-row+.dev-label{margin-top:6px}.dev-group .dev-label{margin-top:4px}
+.dev-label{display:block;text-transform:uppercase;margin-bottom:6px;font-size:10px;font-weight:900;letter-spacing:.12em;color:var(--text-2)}
 .dev-row{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.dev-row>.full,.dev-row>:only-child{grid-column:1/-1}
+.dev-row-pick{grid-template-columns:2fr 1fr}
 .dev-row-4{grid-template-columns:repeat(4,1fr)}
 .dev-row-weather{grid-template-columns:repeat(6,1fr)}
 #devPanel button{min-width:0;height:34px;padding:0 6px;border-radius:8px;font-size:12px;background:var(--btn)}
@@ -63,7 +65,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .modal-card input{width:100%;border:1px solid var(--line-strong);background:var(--sunken);color:var(--text);padding:11px 12px;border-radius:9px;margin:8px 0 12px}
 .cost-line{margin-top:8px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--sunken);font-size:11px;color:var(--text-2)}
 .village-name{font-weight:800;color:var(--accent)}
-@media(max-width:1180px){#functionPanel{right:10px;top:76px;width:300px;z-index:9}#policy{display:none}}
+@media(max-width:1180px){#functionPanel{right:10px;top:76px;width:300px;z-index:9}}
 @media(max-width:980px){:root{--sidebar:240px}#resources{display:none}#functionPanel{width:260px}}
 
 /* Campaign profile / universal rectangular heraldry */
@@ -102,9 +104,14 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .ux-builder .ux-rail{width:58px;height:100%;max-height:100%;padding:7px 5px;display:flex;flex-direction:column;gap:7px;background:rgba(32,23,18,.96);border:1px solid var(--line-strong);border-radius:13px;box-shadow:0 10px 30px #0006}
 .ux-builder .ux-rail-bottom{margin-top:auto;display:flex;flex-direction:column;gap:7px}
 .ux-builder .ux-separator{height:1px;background:var(--line-strong);margin:4px 2px}
-.ux-builder button.ux-icon-btn,.ux-builder button.ux-close{display:flex;align-items:center;justify-content:center;width:46px;height:46px;min-width:46px;padding:8px;border-radius:9px;position:relative;flex:0 0 auto}
-.ux-builder .ux-svg{display:block;width:25px;height:25px;pointer-events:none}
-.ux-builder .ux-icon-btn.active{color:#23160d;background:var(--accent);border-color:var(--accent)}
+.ux-builder button.ux-icon-btn,.ux-builder button.ux-close{display:flex;align-items:center;justify-content:center;width:46px;height:46px;min-width:46px;padding:6px;border-radius:9px;position:relative;flex:0 0 auto}
+/* Legacy look: brown button surface, beige icon. The architectural SVGs are black <img>, so a filter
+   tints them to the text beige; on the orange selected tile they go back to dark ink. */
+.ux-builder .ux-svg{filter:invert(92%) sepia(12%) saturate(420%) hue-rotate(345deg) brightness(97%)}
+.ux-builder button.ux-icon-btn.active .ux-svg{filter:brightness(0) sepia(1) saturate(2) brightness(.16)}
+.ux-builder button.ux-icon-btn:focus-visible,.ux-builder button.ux-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ux-builder .ux-svg{display:block;width:32px;height:32px;max-width:100%;object-fit:contain;pointer-events:none;flex:0 0 auto}
+.ux-builder button.ux-icon-btn.active{color:#23160d;background:var(--accent);border-color:var(--accent)}
 .ux-builder .ux-flyout{position:absolute;left:66px;top:0;width:270px;max-height:calc(100vh - 86px);overflow-y:auto;padding:12px;background:rgba(35,25,19,.97);border:1px solid var(--line-strong);border-radius:13px;box-shadow:0 12px 38px #0008}
 .ux-builder .ux-flyout[hidden],.ux-builder .ux-options[hidden]{display:none}
 .ux-builder .ux-flyout-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
@@ -118,8 +125,8 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .ux-builder .ux-options{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
 .ux-builder .ux-options>strong{display:block;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
 .ux-builder .ux-option-line{display:flex;align-items:center;gap:8px;margin:7px 0}
-.ux-builder .ux-option-glyph{width:24px;flex:0 0 24px;color:var(--muted)}
-.ux-builder .ux-option-glyph .ux-svg{width:21px;height:21px}
+.ux-builder .ux-option-glyph{display:flex;align-items:center;justify-content:center;width:28px;height:28px;flex:0 0 28px;border-radius:4px}
+.ux-builder .ux-option-glyph .ux-svg{width:28px;height:28px}
 .ux-builder .ux-option-values{display:flex;min-width:0;flex:1;gap:5px}
 .ux-builder .ux-value-btn{flex:1;min-width:0;padding:7px 3px;font-size:11px;font-weight:700}
 .ux-builder .ux-icon-btn[data-tip]:hover::after,.ux-builder .ux-icon-btn[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;top:50%;left:calc(100% + 12px);transform:translateY(-50%);width:max-content;max-width:220px;padding:7px 10px;border-radius:6px;background:#17100cf5;border:1px solid #805c3d;box-shadow:0 5px 20px #000a;color:var(--text);font:600 12px/1.3 system-ui;z-index:40;pointer-events:none}
@@ -188,3 +195,75 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .construction-inspector .site-material-grid{margin-top:8px}
 .construction-inspector .site-material-grid .kv{font-size:11px}
 .construction-priority select{margin-top:5px}
+/* Stone / clay selector: resource icon only, name in the tooltip. */
+.ux-builder button[data-build-masonry]{font-size:19px;line-height:1}
+
+/* Compact inspector (legacy UI): small buttons, tight slots, title in the header. Explanatory legends
+   show only with the header (i) button; `.legend.live` carries current state and always shows. */
+#functionPanel{width:256px;padding:8px 9px}
+#functionPanel .panel-head{margin-bottom:4px;gap:4px}
+#functionPanel .panel-head h2{font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#functionPanel .icon-btn{width:24px;height:24px;font-size:13px;border-radius:6px}
+#functionPanel [data-inspector-help]{font-style:italic;font-family:Georgia,serif;font-weight:700}
+#functionPanel.show-help [data-inspector-help]{background:var(--accent);color:#1b130f;border-color:var(--accent)}
+#functionPanel:not(.show-help) .legend:not(.live){display:none}
+#functionPanel .legend{font-size:10.5px;line-height:1.35}
+#functionPanel .slot{padding:5px 6px;margin-top:4px;border-radius:7px}
+#functionPanel .slot-label{font-size:9.5px;margin-bottom:3px;letter-spacing:.06em}
+#functionPanel .kv{margin:2px 0;font-size:11.5px}
+#functionPanel button{padding:2px 6px;min-height:24px;font-size:12px;line-height:1.15;border-radius:5px}
+#functionPanel .slot>button{width:100%;margin-top:2px}
+#functionPanel .slot>button:first-of-type{margin-top:0}
+#functionPanel .grid,#functionPanel .grid3{gap:3px}
+#functionPanel .gridn{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+#functionPanel .grid+.grid,#functionPanel .grid+.slot-label{margin-top:4px}
+#functionPanel select,#functionPanel input[type=text]{width:100%;padding:2px 5px;font-size:12px;min-height:24px;border-radius:5px}
+#functionPanel .room-slot{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:4px}
+#functionPanel .room-slot .slot-label{margin:0}
+#functionPanel .room-slot>.legend{grid-column:1/-1}
+#functionPanel .progress{margin:3px 0}
+/* Resource glyphs (resIcon) in the inspector in place of resource names. */
+#functionPanel .res-ic{display:inline-block;min-width:1.2em;text-align:center;cursor:help;font-style:normal}
+#functionPanel .slot>button[data-siege-transfer]{width:auto;min-width:30px;display:inline-block;margin:2px 2px 0 0}
+#profileControl .cp-transfer{display:flex;flex-wrap:wrap;gap:4px}#profileControl .cp-transfer button{padding:3px 8px;min-height:26px}
+/* Profilo › Diplomazia: Mastio tributes / gifts form (ConquerConvoys.panelHtml) in a two-column grid. */
+#profileControl [data-cp-convoys] .slot{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;align-items:end;margin:0;padding:0;background:none;border:0}
+#profileControl [data-cp-convoys] .slot-label{display:none}
+#profileControl [data-cp-convoys] .legend{grid-column:1/-1}
+#profileControl [data-cp-convoys] label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+#profileControl [data-cp-convoys] input,#profileControl [data-cp-convoys] select{width:100%;min-height:28px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--sunken);color:var(--text);font-size:13px}
+#profileControl [data-cp-convoys] button{grid-column:1/-1;justify-self:start;padding:5px 14px}
+/* Inspector rows: label on the left, its buttons on the same row. A label beside two rows of
+   buttons stays vertically centred. Hover shows names in a small overlay (.insp-tip). */
+#functionPanel .slot{display:grid;grid-template-columns:70px minmax(0,1fr);column-gap:6px;row-gap:3px;align-items:center}
+#functionPanel .slot>*{grid-column:2}
+#functionPanel .slot>.slot-label{grid-column:1;margin:0;text-align:center;font-size:10px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;cursor:default}
+#functionPanel .slot>.legend,#functionPanel .slot>.legend.live{grid-column:1/-1}
+#functionPanel .slot>.legend.live{grid-column:2}
+#functionPanel .slot>button{margin-top:0}
+#functionPanel .slot>.slot-label:only-child{grid-column:1/-1}
+#functionPanel .room-slot{grid-template-columns:70px minmax(0,1fr)}
+.insp-tip{position:fixed;z-index:60;max-width:220px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:6px;background:rgba(20,14,10,.96);color:var(--text);font-size:11px;line-height:1.3;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.insp-tip[hidden]{display:none}
+#functionPanel{width:300px;overflow-x:hidden}
+#functionPanel .slot{grid-template-columns:78px minmax(0,1fr)}
+#functionPanel .slot>.slot-label{font-size:9px;letter-spacing:.02em;overflow-wrap:normal;word-break:normal;hyphens:auto}
+#functionPanel .grid>*,#functionPanel .grid3>*,#functionPanel .gridn>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Builder palette and inspector: thin scrollbar in the game's colours, not the browser's white one. */
+.ux-flyout,#functionPanel{scrollbar-width:thin;scrollbar-color:rgba(214,186,140,.35) transparent;scrollbar-gutter:stable}
+.ux-flyout::-webkit-scrollbar,#functionPanel::-webkit-scrollbar{width:6px}
+.ux-flyout::-webkit-scrollbar-track,#functionPanel::-webkit-scrollbar-track{background:transparent}
+.ux-flyout::-webkit-scrollbar-thumb,#functionPanel::-webkit-scrollbar-thumb{background:rgba(214,186,140,.35);border-radius:3px}
+.ux-flyout::-webkit-scrollbar-button,#functionPanel::-webkit-scrollbar-button{display:none}
+/* MATCH-REPLAY: the viewer's bar (index.html?replay=<id>) and the DEV panel's archive (src/match-replay.js) */
+#replayBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(24,19,14,.92);border:1px solid var(--line-strong,#6b5636);border-radius:8px;color:var(--text-1,#f1e4c8);font-size:12px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+#replayBar button,#replayBar select{background:#3a2e20;color:inherit;border:1px solid #6b5636;border-radius:5px;padding:3px 8px;font:inherit;cursor:pointer}
+#replayBar input[type=range]{width:min(42vw,520px)}
+#replayBar [data-r=time]{font-variant-numeric:tabular-nums;min-width:88px;text-align:center}
+#replayBar [data-r=title]{opacity:.7;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.replay-list{display:flex;flex-direction:column;gap:4px;margin-top:6px;font-size:11px;color:var(--text-2,#cdbb98)}
+.replay-row{grid-template-columns:1fr auto auto auto!important;align-items:center}
+.replay-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.replay-import{cursor:pointer;text-align:center;padding:5px;border:1px dashed var(--line-strong,#6b5636);border-radius:5px;font-size:11px}
+/* In the replay the game clock is the recording's: its speed buttons are hidden (the bar has its own). */
+body.replay-mode #timePanel [data-speed]{display:none}

@@ -122,6 +122,9 @@
     if(item.kind==='castle'&&state!=='3d'){
       const cap=L().engineCapture(item,state,Math.round(rotation/90)%4);
       res.structure=cap?.structure||null;
+      // Fortifications have no 2.5D path (D-RENDER-3D-261111): every engine capture is a World 3D frame.
+      res.renderer=cap?.renderer||null;
+      res.checks.push(check('renderer-3d',cap?.renderer==='webgl2','fail','renderer '+(cap?.renderer||'—')));
       const intact=state==='intact'?res.structure:L().engineCapture(item,'intact',0)?.structure;
       res.checks.push(...stateChecks(item,state,res.structure,intact));
     }
@@ -174,9 +177,15 @@
           'solo '+d.changed+' pixel diversi dalla struttura intatta ('+(d.share*100).toFixed(2)+'%)')});
       }
       // A structure still standing (not collapsed, not destroyed) keeps most of its silhouette.
+      // A fallen exterior element ("elemento esterno crollato") is a collapse too: its rubble widens
+      // the framing, so the standing structure covers less of the picture without losing anything.
       for(const r of rs){
-        if(!/^damage-/.test(r.state)||!s.intact?.coverage||/crollo|distrutt|breccia|brecce/.test(r.state))continue;
-        const kept=r.coverage/s.intact.coverage;
+        if(!/^damage-/.test(r.state)||!s.intact?.coverage||/crollo|crollat|distrutt|breccia|brecce/.test(r.state))continue;
+        // Compare drawn areas, not densities: captures share one scale and are cropped to what is
+        // drawn, so rubble or debris thrown wide of a structure that is still whole widens the box
+        // and dilutes its density (ASSET-AUDIT-261116).
+        const area=x=>x.width&&x.height?x.coverage*x.width*x.height:x.coverage;
+        const kept=area(r)/area(s.intact);
         out.push({id,state:r.state,check:check('sagoma-conservata',kept>.6,'fail',
           'copertura '+(kept*100).toFixed(0)+'% della struttura intatta'+(r.structure?.present?' (struttura presente, hp '+r.structure.hp+')':''))});
       }

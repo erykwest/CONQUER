@@ -41,6 +41,8 @@ function harness({founders=4,houses=0,reachable=true,industry=0}={}){
     peasantSegmentClear:()=>reachable,
     findPeasantPath:()=>null,
     syncPeasantPathCache:()=>{},peasantPathCache,
+    // The re-routing frame budget (CIVIL-ROUTES): never defers here, nothing to spend.
+    peasantRouteDeferred:()=>false,peasantRouteSpent:()=>{},peasantPathStale:new Map(),performance,
     routineSmooth:t=>clamp(t,0,1)**2*(3-2*clamp(t,0,1)),
     pointAlongPath:(points,t)=>{
       if(!points?.length)return null;

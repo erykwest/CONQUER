@@ -16,7 +16,7 @@ assert.match(html,/settlement-animals\.js/);
 assert.match(html,/settlement-wolves\.js/);
 assert.ok(html.indexOf('settlement-animals.js')<html.indexOf('settlement-wolves.js'));
 assert.match(combatSrc,/ConquerWolves\?\.tick\(dt\)/);
-assert.match(combatSrc,/ConquerWolves\?\.draw\(g,e\)/);
+assert.match(combatSrc,/ConquerWolves\?\.draw\(g,soldier\.p\)/);
 // The game itself, not only /camp, loads the fauna after the combat module.
 const game=read('index.html');
 assert.ok(game.indexOf('settlement-combat.js')>0&&game.indexOf('settlement-combat.js')<game.indexOf('settlement-wolves.js'),
@@ -117,14 +117,14 @@ for(const cameraScale of [.18,.72,1.5,3]){
 state.view.scale=1;
 assert.match(combatSrc,/if\(intruder\.neutral\|\|intruder\.defeated/,'neutral wolves never trigger settlement alert');
 assert.match(combatSrc,/if\(e\.neutral\|\|e\.defeated/,'neutral wolves do not appear as enemy contacts');
-assert.match(rulesSrc,/if\(!living\(b\)\|\|b\.routing\|\|b\.neutral/,'melee ignores neutral creatures');
+assert.match(rulesSrc,/if\(!living\(b\)\|\|(?:b\.routing|isFleeing\(b\))\|\|b\.neutral/,'melee ignores neutral creatures');
 assert.match(rulesSrc,/if\(!living\(e\)\|\|e\.routing\|\|e\.neutral/,'archers ignore neutral creatures');
 // Exercise the real combat rules so a wolf is inert by day, a melee target
 // at night. These checks don't depend on random dice damage.
 const ctx=vm.createContext({window:{},Math});
 vm.runInContext(rulesSrc,ctx,{filename:'settlement-combat-rules.js'});
 const rules=ctx.window.ConquerCombatRules;
-assert.equal(rules.PROFILES.wolf.hp,12,'wolves have their own combat profile');
+assert.equal(rules.PROFILES.wolf.hp,5,'wolves have their own combat profile (D-060 scale: less than a footman)');
 const trooper={id:'guard',kind:'patrol',x:0,y:0,target:{x:1,y:1}};
 const beast={id:'test-wolf',kind:'wolf',combatKind:'wolf',x:.6,y:0,neutral:true};
 rules.update(.25,[trooper],[beast],[],()=>true);
@@ -235,3 +235,33 @@ assert.ok(cub,'a new bear once the old one is dead');
 assert.ok(!fauna.includes(bear),'the dead are cleared when a newcomer arrives');
 assert.equal(api.census().bears,1);
 console.log('PASS fauna on demand: new packs, a new bear only when none lives, census');
+
+// ---- Obstacle snapshot (2026-12-22 loop profile) ----
+// Wolf and bear collision checks share one peasantObstacleSnapshot instead of scanning every
+// structure per sample; it is rebuilt when the structure list, its length or the navigation
+// topology change, and every 200 wildlife ticks. Without one (these stubs above) they get null.
+{
+  let builds=0;const seen=[];
+  context.navPerf={navInvalidations:0};
+  context.peasantObstacleSnapshot=()=>({build:++builds});
+  context.peasantSegmentClear=(a,b,id,parts)=>{seen.push(parts);return true};
+  night=true;
+  const roam=()=>{for(const w of wolves){w.wolfDecisionIn=0;w.wolfPath=null}api.tick(.05)};
+  roam();roam();roam();
+  assert.equal(builds,1,'one snapshot serves every wildlife check across ticks');
+  assert.ok(seen.length>0&&seen.every(p=>p&&p.build===1),'every segment check gets the snapshot');
+  context.navPerf.navInvalidations++;roam();
+  assert.equal(builds,2,'a navigation change rebuilds it');
+  state.structures.push({id:'qa-hut',type:'house',x:150,y:150});roam();
+  assert.equal(builds,3,'a structure added rebuilds it');
+  state.structures.pop();roam();
+  assert.equal(builds,4,'a structure removed rebuilds it');
+  state.structures=state.structures.slice();roam();
+  assert.equal(builds,5,'a new structure list (a load) rebuilds it');
+  for(let i=0;i<201;i++)api.tick(.05);
+  seen.length=0;roam();
+  assert.equal(builds,6,'it is refreshed after 200 wildlife ticks');
+  assert.ok(seen.length>0&&seen.every(p=>p&&p.build===6),'later checks use the newest snapshot');
+  delete context.peasantObstacleSnapshot;delete context.navPerf;context.peasantSegmentClear=()=>true;night=false;
+}
+console.log('PASS wildlife collision checks share the obstacle snapshot, rebuilt on topology changes');
