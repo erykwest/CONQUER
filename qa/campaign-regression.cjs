@@ -847,7 +847,7 @@ for(const [label,a] of checkpoints){
 }
 const baseState=()=>C.serialize(fresh());
 const corruptions=[
-  ['version 2',x=>{x.version=2;}],
+  ['version 3',x=>{x.version=3;}],
   ['version 0',x=>{x.version=0;}],
   ['schema',x=>{x.schema='x';}],
   ['morale 101',x=>{x.armies[0].morale=101;}],
@@ -879,7 +879,7 @@ const corruptions=[
   ['unknown order type',x=>{x.armies[0].order={type:'raid',path:['pratolungo'],progress:0};}],
   ['capital not boolean',x=>{x.settlements[0].capital='yes';}],
   ['outcome day in the future',x=>{for(const st of x.settlements)st.factionId='azure';x.outcome={winnerFactionId:'azure',day:x.day+1};}],
-  ['reserved event type',x=>{x.events[0].type='siege-started';}],
+  ['unknown event type',x=>{x.events[0].type='dragon-sighted';}],
   ['unknown player faction',x=>{x.playerFactionId='viridian';}],
   ['bad scenario id',x=>{x.scenarioId='bad id!';}],
   ['nextId 0',x=>{x.nextId=0;}],

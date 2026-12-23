@@ -130,7 +130,7 @@ function square(d,settlements,reversedRoads){
 assertDeepFrozen(B,'CONFIG.battle');
 for(const k of ['resolveBattle','validateBattleInput','validateBattleOutcome','retreatDestination','applyBattle'])
   assert.equal(typeof C[k],'function',k+' exported');
-assert.equal(C.VERSION,1,'#335 adds no state field: VERSION stays 1');
+assert.equal(C.VERSION,2,'#335 adds no state field; #336 bumps VERSION to 2 (siege)');
 assert.deepEqual(Object.keys(B.power),ROLES,'power for every role');
 assert.deepEqual(Object.keys(B.exposurePct),ROLES,'exposure for every role');
 assert.deepEqual(Object.keys(B.terrainPct).sort(),[...new Set(ROLES.map(r=>C.CONFIG.roles[r].combatKind))].sort(),'terrainPct per combatKind');
@@ -161,10 +161,12 @@ assert.ok(B.luckPct>=0&&B.luckPct<100&&B.moraleFloorPct>0&&B.moraleFloorPct<=100
 assert.ok(B.loserLossMinPct<=B.loserLossMaxPct&&B.loserLossMaxPct*Math.max(...exposures)<=10000*1.2);
 assert.ok(C.MAX_MEN*Math.max(...Object.values(P))*Math.max(...Object.values(T).flatMap(Object.values))<=1.3e7,'raw per regiment <= 1.3e7');
 assert.deepEqual(copy(C.OVERRIDE_RANGE),{startMorale:[0,100],minMoraleToMarch:[0,100],provisionDays:[1,365],hungerMoraleLoss:[0,100],
-  hungerLossPerMille:[0,1000],fedMoraleGain:[0,100],restMoraleGain:[0,100],maxAdvanceDays:[1,1000],eventLimit:[1,10000]},'no battle override');
+  hungerLossPerMille:[0,1000],fedMoraleGain:[0,100],restMoraleGain:[0,100],maxAdvanceDays:[1,1000],eventLimit:[1,10000],
+  surrenderHungerDays:[1,365]},'no battle override (#336 adds only surrenderHungerDays)');
 assert.equal(C.newCampaign(D(),{seed:1,config:{battle:{}}}),null,'the battle table is never overridden per campaign');
 for(const t of ['battle-resolved','army-retreated'])assert.ok(C.EVENT_TYPES.includes(t),t+' is emitted');
-assert.deepEqual([...C.RESERVED_EVENT_TYPES],['raid-resolved','siege-started','assault-resolved','operation-withdrawn','fief-annexed']);
+assert.deepEqual([...C.RESERVED_EVENT_TYPES],[],'#336 emits every reserved name');
+for(const t of ['raid-resolved','siege-started','assault-resolved','operation-withdrawn','fief-annexed'])assert.ok(C.EVENT_TYPES.includes(t),t+' is emitted (#336)');
 for(const r of ['invalid-hooks','no-battle','stale-battle','invalid-outcome'])assert.ok(C.REASONS.includes(r),r+' in REASONS');
 assert.doesNotMatch(engineSrc,/campaign-battle/,'the resolver lives in the engine, which still has no dependencies');
 
