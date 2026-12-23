@@ -11,5 +11,5 @@ ConquerCombat.restore({version:2,units:team('D-','realm',1),enemy:team('A-','dev
 ConquerCombat.threatState().lastDay=1e9;ConquerWallWalk.invalidate();invalidateNavigation();invalidateSceneCache();
 };
 window.frameView=(x,y,z,s,a)=>{S.view.scale=s;S.view.rotation=a;let pt=w2s({x,y},z);S.view.x+=960-pt.x;S.view.y+=539-pt.y;draw()};
-muster(2.2,0);resetArt();return [S.combat.units.length,S.combat.enemy.length,BIOMES.sea.field,S.combat.units[0].x,S.combat.units[0].y,visualCycleFrac()]
+muster(2.2,0);resetArt();return [S.combat.units.length,S.combat.enemy.length,BIOMES.sea.field,S.combat.units[0]?.x ?? null,S.combat.units[0]?.y ?? null,visualCycleFrac()]
 })()
