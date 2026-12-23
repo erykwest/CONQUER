@@ -114,3 +114,5 @@ States: `idle`, `turning`, `wheeling`, `marching`, `dressing`, `reforming`, `cha
 4. `issueGroupMove`: a selection made only of regiment members becomes formation orders.
 
 Without the two scripts, every hook is a no-op.
+
+Other client: the campaign adapter `march/campaign-campal.js` (#338) forms and commands regiments through `formRegiment`, `ai().setDoctrine`/`setObjective`/`setStance`/`manualMove`, `engine().orderMove`/`rout`, and writes `regiment.morale` (docs/campaign.md, «Battaglia CAMPAL»).
