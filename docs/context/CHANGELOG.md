@@ -1,4 +1,9 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — ASSET-AUDIT-BALANCE · Audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`)
+
+- Solo CI, nessun cambio nel gioco: i 6 job dell'audit completo hanno durate vicine; le famiglie Torri e Mura si dividono tra job vicini, con stati e livelli di una variante sempre insieme. Nessun controllo tolto, limite invariato.
+- Il report dell'audit elenca i tempi per famiglia. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-23 — WEATHER-FX · Fango e neve rallentano mezzi e truppe (`feature/weather-mud`, PR 376)
 
 - Pioggia, temporale e neve rallentano carri, carrozze, muli e portatori, i convogli via terra (meteo del giorno di partenza) e la marcia dei reggimenti; la carica e le navi no. Valori provvisori, mai sotto 0,6.
