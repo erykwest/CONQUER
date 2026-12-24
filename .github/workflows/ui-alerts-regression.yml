@@ -16,6 +16,12 @@ on:
       - src/ui/smalti.js
       - src/ui/smalti.css
       - src/ui/smalti-icons.js
+      - src/ui/smalti-entry.js
+      - src/ui/smalti-entry.css
+      - src/ui/smalti-land.js
+      - src/settlement-app-persistence.js
+      - src/settlement-app-bootstrap.js
+      - qa/saved-games-regression.cjs
       - .github/workflows/ui-alerts-regression.yml
   workflow_dispatch:
 permissions:
@@ -37,3 +43,5 @@ jobs:
         run: node qa/ui-alerts-regression.mjs
       - name: Smalti frame contracts
         run: node qa/ui-smalti-regression.mjs
+      - name: Saved games and entry
+        run: node qa/saved-games-regression.cjs
