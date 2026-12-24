@@ -35,19 +35,14 @@
   const band=(pts,D,toSea,toLand)=>[...pts.map(p=>({x:p.x+(p.nx??D.x)*toSea,y:p.y+(p.ny??D.y)*toSea})),...pts.slice().reverse().map(p=>({x:p.x-(p.nx??D.x)*toLand,y:p.y-(p.ny??D.y)*toLand}))];
   const bounds=poly=>{let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(const p of poly){a=Math.min(a,p.x);b=Math.min(b,p.y);c=Math.max(c,p.x);d=Math.max(d,p.y)}return{minX:a,minY:b,maxX:c,maxY:d}};
   function shore(){
-    // Same environment list, length and revision: only every 512th query re-checks the coastline
-    // arrays (a road search asks this for every sampled point).
-    const env=typeof State!=='undefined'&&State.environment||[],rev=typeof environmentRevision!=='undefined'?environmentRevision:0;
-    if(cache.data&&cache.seas&&((cache.calls=(cache.calls||0)+1)&511)&&cache.seas===seasMemo.seas&&
-      seasMemo.list===env&&seasMemo.length===env.length&&seasMemo.rev===rev)return cache.data;
     const seas=seasOf();if(!seas.length)return null;
     // Asked for every point a route samples: writing the whole coast out as JSON each time was 45% of a
     // grid search (SIEGE-STALL-261223). Same seas with the same coastline arrays: same shore. The text
     // is compared only when one of them is another object (a map loaded again).
     const lines=seas.map(sea=>sea.coastlines||sea.coastline);
     const same=cache.lines&&cache.lines.length===lines.length&&lines.every((l,i)=>l===cache.lines[i]&&l.length===cache.sizes[i]&&seas[i].side===cache.sides[i]);
-    if(same){cache.seas=seas;return cache.data}
-    const memo={seas,lines,sizes:lines.map(l=>l.length),sides:seas.map(sea=>sea.side)};
+    if(same)return cache.data;
+    const memo={lines,sizes:lines.map(l=>l.length),sides:seas.map(sea=>sea.side)};
     const key=JSON.stringify(seas.map(sea=>[sea.side,sea.coastlines||[sea.coastline]]));
     if(cache.key===key){Object.assign(cache,memo);return cache.data}
     const all=[];
