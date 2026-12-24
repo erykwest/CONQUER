@@ -1132,40 +1132,10 @@ function forestEdgeBushLayout(){
   }
   forestEdgeBushCache={key,list};return list;
 }
-// Many holes: a clip per hole costs seconds on a wood crossed by main roads (hundreds of groove
-// pieces). Such a wood is painted whole on a layer of the same resolution, all its holes are erased
-// in one fill, and the layer goes onto the ground.
-const FOREST_LAYER_HOLES=24;
-let forestLayer=null;
-function forestLayerContext(){
-  const w=ctx.canvas?.width,h=ctx.canvas?.height;
-  if(!w||!h||typeof ctx.getTransform!=='function')return null;
-  if(!forestLayer)forestLayer=document.createElement('canvas');
-  if(forestLayer.width!==w||forestLayer.height!==h){forestLayer.width=w;forestLayer.height=h}
-  const g=forestLayer.getContext('2d');if(!g)return null;
-  g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(0,0,w,h);
-  g.setTransform(ctx.getTransform());
-  return g;
-}
-function releaseForestLayer(){if(forestLayer){forestLayer.width=forestLayer.height=0;forestLayer=null}}
-// Union of the holes: every ring wound the same way, so overlapping pieces never cancel out.
-function eraseForestHoles(g,holes){
-  g.globalCompositeOperation='destination-out';g.fillStyle='#000';g.beginPath();
-  for(const hole of holes){
-    let area=0;for(let i=0,j=hole.length-1;i<hole.length;j=i++)area+=hole[j].x*hole[i].y-hole[i].x*hole[j].y;
-    (area<0?hole.slice().reverse():hole).forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();
-  }
-  g.fill('nonzero');
-}
 // `hulls`: forestReliefHulls() for this view, shared by every forest of one drawEnvironment().
 function drawForestGround(f,hulls=null){
   const layout=forestGroundLayout(f),pts=layout.map(p=>w2sRaw(p,p.z));
   if(!pts.length||!screenPolygonVisible(pts,72))return;
-  // Holes (clearings, banks, grooves), those in view.
-  const holes=(f.holes||[]).map(h=>h.map(p=>w2sRaw(p,0))),open=holes.filter(h=>screenPolygonVisible(h,8));
-  const target=ctx,layer=open.length>=FOREST_LAYER_HOLES?forestLayerContext():null;
-  if(layer)ctx=layer;
-  try{
   ctx.save();
   const world=[
     w2sRaw({x:0,y:0},terrainElevation({x:0,y:0})),
@@ -1177,10 +1147,17 @@ function drawForestGround(f,hulls=null){
   world.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
   ctx.closePath();
   ctx.clip();
+  // Holes (clearings, banks, grooves): each one is cut out with an even-odd clip against a
+  // covering rectangle; successive clips intersect, so overlapping holes stay open.
+  const holes=(f.holes||[]).map(h=>h.map(p=>w2sRaw(p,0)));
   for(const hull of hulls||forestReliefHulls()){ctx.beginPath();ctx.rect(-1e5,-1e5,2e5,2e5);hull.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.clip('evenodd')}
-  // A few holes: each one is cut out with an even-odd clip against a covering rectangle;
-  // successive clips intersect, so overlapping holes stay open.
-  if(!layer)for(const hole of open){
+  // Every wood carries the grooves of all the main roads (hundreds of pieces), and each clip costs
+  // the whole canvas: only the holes that reach this wood's painted outline can change it.
+  const area=environmentPolygonBounds(pts);
+  for(const hole of holes){
+    const b=environmentPolygonBounds(hole);
+    if(b.maxX<area.minX-2||b.minX>area.maxX+2||b.maxY<area.minY-2||b.minY>area.maxY+2)continue;
+    if(!screenPolygonVisible(hole,8))continue;
     ctx.beginPath();ctx.rect(-1e5,-1e5,2e5,2e5);
     hole.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
     ctx.clip('evenodd');
@@ -1198,9 +1175,6 @@ function drawForestGround(f,hulls=null){
     ctx.beginPath();hole.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.stroke();
   }
   ctx.restore();
-  if(layer)eraseForestHoles(layer,open);
-  }finally{ctx=target}
-  if(layer){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(forestLayer,0,0);ctx.restore()}
   drawForestEdgeScatter(f);
 }
 // Holes (clearings, grooves) change the layout: key it by their count, not just the id.
@@ -1399,7 +1373,6 @@ function drawEnvironment(){
     }
     ctx.restore();
   }
-  releaseForestLayer();
   drawWaterLayer(State.environment.filter(f=>['river','stream','sea','pond'].includes(f.type)));
   if(forestTreeSpritesReady)for(const f of State.environment.filter(f=>f.type==='forest'))drawForestMask(f,occluders||=forestTreeOccluders());
   for(const f of mountains){pathPolygon(projectPath(f.points),f.fill,f.edge,1.2);drawRaisedFan(f,f.height||3.6);}

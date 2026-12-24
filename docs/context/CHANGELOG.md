@@ -1,7 +1,7 @@
 # Livello 5 — Diario delle variazioni del contesto
-### 2026-12-24 — FOREST-LAYER · Bosco con i varchi dipinto in una passata (`3dworldvoronoi`)
+### 2026-12-24 — FOREST-HOLES · Ogni bosco ritaglia solo i varchi che lo toccano (`3dworldvoronoi`)
 
-- Un bosco attraversato da strade ritagliava ogni pezzo di varco uno per uno (centinaia di ritagli). Ora si dipinge intero su un livello alla stessa risoluzione e tutti i varchi si cancellano insieme. Aspetto invariato.
+- Ogni bosco ritagliava i varchi di tutte le strade maestre della mappa (centinaia), anche lontani. Ora solo quelli che raggiungono il suo contorno: pittura dei boschi circa 4-5 volte più rapida, texture del terreno identica.
 - Integrato main fino al PR 386; i lotti uniti restano dentro la zona edificabile esagonale.
 
 ### 2026-12-24 — LOT-MERGE · Due lotti vicini diventano uno (`feature/lot-merge`, PR 386, NON MERGE)
