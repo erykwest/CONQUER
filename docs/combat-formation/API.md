@@ -103,8 +103,33 @@ States: `idle`, `turning`, `wheeling`, `marching`, `dressing`, `reforming`, `cha
 | `owns(unit)` | Used by the hooks. |
 | `tick(dt)` | Returns `true` only if a soldier moved (drives the fog refresh). Drops regiments whose men are all dead or whose units were replaced by a restore. |
 | `handleGroupMove(units, target)` | Input hook. Returns `null` unless every selected unit is a regiment member. |
+| `handleGroupAttack(units, foe)` | Input hook. One regiment locks on the enemy regiment; two or more attack it as a commanded group. |
 | `move/face/wheel/charge/retreat/stop/setFormation/setFrontage/drag/deploy/group/preview` | Thin wrappers over the engine. |
 | `world` | The adapter (`blocked` = `pointBlockedForPeasant` + cliff; `route` = `ConquerCombat.groundLegs` → `infantryRoute`; foes = `ConquerCombat.enemy()`). |
+
+## The battle AI: three levels
+
+Decision D-BATTLE-AI-3-261223. Each level orders only through the one below it, and the player's own orders win over all of them.
+
+| Level | File | Global | What it decides |
+|---|---|---|---|
+| 1 · unit | `formation-ai.js` | `ConquerBattleAI` | One regiment: which target is worth attacking, turning to a threat, bracing pikes against cavalry, taking a pinned enemy in the flank. Only a regiment of an army the AI commands also rests before a charge and gives ground when outmatched. |
+| 2 · commanded group | `formation-group.js` | `ConquerBattleGroups` | A set of regiments with one mission, led as one body: the foot pins, the bows follow, the horse strikes the flank of what is pinned. |
+| 3 · strategist | `formation-strategist.js` | `ConquerBattleStrategist` | The general with the doctrine `'auto'`: writes plans on what its side sees, plays each forward, gives the best one to its groups. |
+
+`formation-commander.js` is the general. With a fixed doctrine it turns its wings into group missions (level 2 and up); with `'auto'` at level 3 it hands the field battle to the strategist. General withdrawal at 50% lost and the siege defence sector by sector are the same for every doctrine.
+
+- `ai.setLevel(side, 0..3)` / `ai.level(side)`: 0 is the AI as it was before the levels (checked battle by battle), 3 the default.
+- `ai.command(ids, {stance, post, mark, flank, run, standFast, release}, player)`: orders from a group or a general. `mark` is the enemy to attack, `flank` asks for its exposed side, `run` allows chasing it in its rout, `standFast` forbids giving ground. Skipped on a regiment with a stance, a move or a target of the player; `player:true` is for the player's own groups.
+- `ai.touch(id)`: how many orders the player gave that regiment; a group compares it to know that he took it back.
+- `ConquerFormationGame.groups()`:
+  - `assign(id, {side, ids, mission})`, `dissolve(id)`, `get(id)`, `list(side)`. Missions: `{type:'assault', at, target?, hand?, fire?, front?, now?}`, `{type:'hold', at, axis}`, `{type:'reserve', at, axis}`. States of an assault: `march`, `dress`, `advance`, `clash`, and `receive` when the enemy comes first.
+  - `attack(ids, targetId)`: the player sends several regiments at one enemy. `handleGroupAttack` calls it for two regiments or more. They attack only that enemy and whoever charges them; when it breaks, each regiment has its own stance again.
+  - `intel.known(side)`: what the side has seen, remembered for 30 s. Groups and strategist read enemies only from here.
+- `commander().configure(side, {doctrine:'auto', options:{patience, only}})`: `patience` is how many seconds it stands with nothing happening before it wants an attack (`Infinity`: a force that only defends); `only` holds it to one plan, for tests.
+- `commander().info(side).strategy`: the plan, its value and the ones it was compared with.
+
+Measure: `node qa/battle-ai-arena.cjs --a 3:auto --b 0:center_wings` fights AI against AI in the real engine and rules, mirrored armies, both sides of the field.
 
 ### Hooks in `settlement-combat.js` (guarded by `window.ConquerFormationGame?.`)
 

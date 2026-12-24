@@ -1,5 +1,20 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-BATTLE-AI-3-261223 — IA di battaglia a tre livelli (23/12/2026)
+
+- **RICHIESTA del product owner (23/12/2026):** «vera ia di combattimento SMART / 3 livelli livelli / unità / gruppo comandato / avversario strtega».
+- **INTERPRETAZIONE** (da confermare giocando): i tre livelli sono una gerarchia di comando in battaglia, non tre difficoltà. L'avversario di campagna (`march/campaign-opponent.js`) resta com'è.
+- **CONTRATTO:**
+  - Ogni livello comanda solo attraverso quello sotto: stratega → gruppi → unità → motore.
+  - **Gli ordini del giocatore vincono sempre.** Un reparto con una sua posizione, marcia o bersaglio esce dai gruppi, e il generale non gli tiene il posto. Finito un ordine di gruppo, ogni reparto ha di nuovo la posizione scelta dal giocatore.
+  - Un gruppo del giocatore attacca solo il nemico indicato e chi lo carica nel frattempo.
+  - Cedere terreno e riprendere fiato di propria iniziativa: solo i reparti di un esercito comandato dall'IA. Mai il mastio, né in assedio.
+  - **Nebbia di guerra:** gruppi e stratega leggono solo i nemici visti dal proprio esercito, ricordati per 30 s.
+  - Nessun `Math.random` e nessun orologio reale: stessa battaglia, stesse decisioni.
+  - Restano: ritirata generale al 50% di perdite, difesa per settori in assedio, generale del giocatore spento se non lo chiede.
+- **PROPOSTA TECNICA (numeri provvisori):** tutti i `CFG` e i `RATE` dei tre file, tarati con `qa/battle-ai-arena.cjs`.
+- **SCARTATO:** dare all'avversario bonus nascosti o la vista dell'intera mappa per renderlo più difficile.
+
 ## D-REPLAY-261223 — Registrazione e replay della partita: si registra lo stato, non i comandi (23/12/2026)
 
 - **RICHIESTA del product owner (23/12/2026):** «possiamo creare un motore di registrazione della partita, ad esempio age of empires ce l'ha», «con la modalità camera libera sarebbe figo», «con la possibilità di vedere solo giocatore A, solo giocatore B, spegnere la nebbia di guerra e vedere liberamente tutto»; poi «ora il motore di registrazione partita».

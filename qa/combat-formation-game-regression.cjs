@@ -8,6 +8,8 @@ new Function('require','__dirname',harness+`
 run(fs.readFileSync(__dirname+'/../src/settlement-architecture.js','utf8'));
 run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-core.js','utf8'));
 run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-ai.js','utf8'));
+run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-group.js','utf8'));
+run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-strategist.js','utf8'));
 run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-commander.js','utf8'));
 run(fs.readFileSync(__dirname+'/../src/combat-formation/formation-game.js','utf8'));
 let passed=0,failed=0;
@@ -145,6 +147,20 @@ test('battle AI in game: attack vs defend doctrines fight with the real rules; o
   // saves never keep the transient flight flag (regiments are not saved)
   const saved=C().serialize();
   assert.ok(saved.enemy.every(u=>!('fleeing' in u))&&saved.units.every(u=>!('fleeing' in u)),'fleeing is not saved');
+});
+test('a click on an enemy regiment: two regiments attack it as a commanded group, one alone locks on it',()=>{
+  const foes=block('e',12,150,120).map(u=>({...u,faction:'dev_hostile',facing:Math.PI}));
+  reset(block('a',12,120,116).concat(block('b',12,120,124)),foes);
+  for(const [p,id] of [['a','RA'],['b','RB'],['e','RE']]){const r=FG().formRegiment(block(p,12,0,0).map(u=>u.id),{id,frontage:6,heading:p==='e'?Math.PI:0});assert.ok(r.ok,JSON.stringify(r))}
+  const ai=FG().ai(),own=C().units(),foe=C().enemy()[0];
+  ai.setStance(['RA','RB','RE'],'hold');
+  assert.equal(FG().handleGroupAttack(own,foe).ordered,2);
+  const g=FG().groups().list('realm');assert.equal(g.length,1);assert.equal(g[0].target,'RE');assert.deepEqual([...g[0].ids].sort(),['RA','RB']);
+  const x=FG().engine().get('RA').centreX();tick(60);
+  assert.ok(FG().engine().get('RA').centreX()>x+2,'they go');assert.equal(ai.info('RA').stance,'hold','the stance the player chose is still his');
+  // one of them alone on the same enemy: the lock as before, and it leaves the group
+  assert.equal(FG().handleGroupAttack(own.filter(u=>u.regimentId==='RA'),foe).ordered,1);
+  assert.equal(ai.info('RA').lockId,'RE');tick(8);assert.deepEqual([...FG().groups().list('realm')[0].ids],['RB']);
 });
 test('army commander in game: two AI generals fight with the real rules',()=>{
   const a=block('D',12,120,120),b=block('A',12,132,120).map(u=>({...u,faction:'dev_hostile',facing:Math.PI}));

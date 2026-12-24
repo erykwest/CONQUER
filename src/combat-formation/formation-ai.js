@@ -19,6 +19,13 @@
 //   through what it breaks (ConquerFormation.BREAK), breaks off a melee after CAV_STATIC_S, rides a
 //   loop round the enemy and charges again (cavalryCycle); thrown back by a pike front it trots
 //   back to its own lines, regroups and charges again (decision 22/12/2026).
+//
+// The three levels (D-BATTLE-AI-3-261223): 1 the unit (this file), 2 the commanded group
+// (formation-group.js), 3 the strategist (formation-commander.js, doctrine 'auto'). setLevel(side,n)
+// caps a side: 0 is the AI as it was before them. The unit judges its targets instead of taking the
+// nearest, turns to what is about to hit it, keeps its pikes standing against cavalry, takes a pinned
+// enemy in the flank. Only a regiment of an army the AI commands also gets its breath back before a
+// charge and gives ground when it is outmatched: a player's regiment never does either on its own.
 (function(root){
   const CFG=Object.freeze({
     THINK_S:.5,
@@ -61,6 +68,17 @@
     // target within WEDGE_U (not a pike front), archers in line, foot in column on a march of
     // COLUMN_MARCH_U or more with no enemy within COLUMN_FAR_U (back to block within COLUMN_NEAR_U)
     WEDGE_U:18,WEDGE_OFF_U:23,COLUMN_MARCH_U:10,COLUMN_FAR_U:16,COLUMN_NEAR_U:12,
+    // level 1, the unit (provisional, tuned in qa/battle-ai-arena.cjs)
+    LEVEL:3,               // level of a side nobody set
+    STICK:1.35,            // the present target is kept unless another is worth this much more
+    ODDS_U:11,             // friends and foes this close count in a local fight
+    SCREEN_U:3,SCREENED:.35, // a target behind a fresh enemy this close to the way there is worth this much
+    THREAT_S:4.5,THREAT_U:20, // an enemy this many seconds (or this far, cavalry) from hitting us is a threat
+    THREAT_ARC:.6,         // turn to a threat this far off the front (radians)
+    YIELD_ODDS:.5,         // out of melee: give ground under this strength against the foes in front…
+    YIELD_MELEE:.7,YIELD_MORALE:.42, // …in melee: under this strength and morale, a fresh friend behind
+    YIELD_U:6,YIELD_GAP_S:8,
+    FEINTS:2,              // rides round a pike front that keeps facing us, before leaving it alone
     LOG:40
   });
   const STANCES=Object.freeze(['hold','defensive','aggressive','elusive']);
@@ -82,7 +100,7 @@
     function rec(r){
       let a=recs.get(r.id);
       if(!a){a={id:r.id,stance:shooting(r.unitClass)?'defensive':'hold',fireAtWill:true,lockId:null,chargeOverride:null,
-        manual:false,pinned:false,wasRouted:false,moraleState:'steady',targetId:null,pursuit:null,phase:null,
+        manual:false,pinned:false,touch:0,wasRouted:false,moraleState:'steady',targetId:null,pursuit:null,phase:null,
         lastAim:null,lastAimT:-1e9,nextThink:(serial++%7)*CFG.THINK_S/7};recs.set(r.id,a)}
       return a;
     }
@@ -94,9 +112,19 @@
     const usable=o=>!!o&&o.alive>0;
     // what the regiment itself can see: enemy regiments within SIGHT_U of its centre (fog of war).
     // A target given by the player or the general (lockId) is followed even beyond it.
-    function enemies(r){const x=cx(r),y=cy(r),R=CFG.SIGHT_U;return engine.regiments.filter(o=>o.side!==r.side&&usable(o)&&Math.hypot(cx(o)-x,cy(o)-y)<=R)}
+    // One decision asks for it several times: kept for the regiment that is thinking (nobody moves meanwhile).
+    let seenBy=null,seenAt=-1,seen=[];
+    function enemies(r){
+      if(seenBy===r&&seenAt===time)return seen;
+      const x=cx(r),y=cy(r),R=CFG.SIGHT_U;seenBy=r;seenAt=time;
+      return seen=engine.regiments.filter(o=>o.side!==r.side&&usable(o)&&Math.hypot(cx(o)-x,cy(o)-y)<=R);
+    }
     const sees=(r,o)=>Math.hypot(cx(o)-cx(r),cy(o)-cy(r))<=CFG.SIGHT_U;
     const objective={};   // side -> {x,y}: where the enemy is believed to be (general / army AI)
+    const levels={};      // side -> 0..3 (setLevel), CFG.LEVEL when absent
+    const level=side=>levels[side]??CFG.LEVEL;
+    // the AI commands this regiment (never the player's own orders): it may decide to rest or yield
+    const autonomous=(r,a)=>!!doctrine[r.side]&&!a.pinned&&!a.held&&!a.manual&&a.lockId==null&&level(r.side)>=1;
     function nearest(r,list,pred){
       let best=null,bd=Infinity;
       for(const o of list){if(pred&&!pred(o))continue;const d=gap(r,o);if(d<bd){bd=d;best=o}}
@@ -128,7 +156,7 @@
         say('vede fuggire '+r.id+' (morale −'+loss.toFixed(2)+')',o.id);
       }
     }
-    function onRally(r){const a=rec(r);a.lockId=null;a.targetId=null;a.moraleState=moraleState(r,a);say('si raduna',r.id)}
+    function onRally(r){const a=rec(r);a.lockId=null;a.targetId=null;a.markId=null;a.markFlank=false;a.markRun=false;a.moraleState=moraleState(r,a);say('si raduna',r.id)}
     // a routed regiment rallies only when no enemy is pursuing it (Coffee Battles safeToRally)
     function canRally(r){for(const a of recs.values())if(a.pursuit&&a.pursuit.id===r.id)return false;return true}
 
@@ -247,6 +275,8 @@
     function recharge(r,a,t){
       const F=FAT();
       if(F&&r.energy<=F.SPENT*F.MAX){a.phase='breath';a.rideId=t.id;say('cavalli sfiniti: riprende fiato',r.id);return}
+      // level 1: the pikes turned to face the ride: no charge on their points (the player's target excepted)
+      if(level(r.side)>=1&&a.lockId!==t.id&&pikes(t)&&!t.engagedCount&&hitSide(t,cx(r),cy(r))==='front'){a.phase='hold';a.targetId=null;return}
       charge(r,a,t);
     }
     function cavalryCycle(r,a){
@@ -303,12 +333,165 @@
       a.staticT=0;return false;
     }
 
+    // ---- level 1: judgement ---------------------------------------------------------------------
+    // Fighting strength of a regiment in melee, in infantrymen: men x quality (the engine's: combat
+    // and armour, 1 = infantry) x morale x breath; a horseman counts more (20 hp, two wounds a blow).
+    function worth(r){
+      const F=FAT(),e=F?r.energy/F.MAX:1;
+      return r.alive*(r.quality||1)*(r.unitClass==='cavalry'?1.6:1)*(.4+.6*effMorale(r))*(F&&e<=F.SPENT?.65:F&&e<=F.TIRED?.85:1)*(r.disorderT>0?.7:1);
+    }
+    // the side of t an attack from (x,y) falls on (the engine's incomingSide)
+    function hitSide(t,x,y){
+      const dx=x-cx(t),dy=y-cy(t),c=Math.cos(t.h),s=Math.sin(t.h),vx=dx*c+dy*s,vy=-dx*s+dy*c;
+      const nx=Math.abs(vx)/(t.slots.depth/2+t.radius),ny=Math.abs(vy)/(t.slots.width/2+t.radius);
+      return nx>=ny?(vx>=0?'front':'rear'):'flank';
+    }
+    const pikes=t=>t.brace>=.5&&!(t.disorderT>0)&&effMorale(t)>.35;
+    const AT_IT=new Set(['charge','approach','melee','flank','ride','break','clash']);
+    // the other regiments of our side already on t are stronger than `limit`
+    function crowded(r,t,limit){let n=0;for(const o of engine.regiments)if(o!==r&&o.side===r.side&&!o.routed&&o.alive){const b=recs.get(o.id);if((b&&b.targetId===t.id&&AT_IT.has(b.phase)||o.cnt.has(t))&&(n+=worth(o))>limit)return true}return false}
+    // strength of our side against theirs around the fight for t, as far as r sees
+    function odds(r,t){
+      const R=CFG.ODDS_U;let own=0,foe=0;
+      for(const o of engine.regiments){
+        if(!usable(o)||o.routed)continue;
+        if(o.side===r.side){if(o===r||Math.hypot(cx(o)-cx(r),cy(o)-cy(r))<=R)own+=worth(o)}
+        else if(o===t||Math.hypot(cx(o)-cx(t),cy(o)-cy(t))<=R&&sees(r,o))foe+=worth(o);
+      }
+      return foe>0?own/foe:Infinity;
+    }
+    // how good a target t is for r: who it is, which side it shows, how shaken it is, how far it is
+    // (best() also counts who is on it already and who stands in the way: dearer to know)
+    function appeal(r,a,t,d){
+      const cav=r.unitClass==='cavalry',side=hitSide(t,cx(r),cy(r)),onMe=t.charging===r.id||r.cnt.has(t),pinned=t.engagedCount>0&&!r.cnt.has(t);
+      let s=1.5-.7*effMorale(t);
+      if(cav){
+        if(pikes(t))s*=side==='front'&&!pinned?.12:pinned?1.5:.5;
+        else if(t.levy||effMorale(t)<=.5)s*=1.9;
+        else if(shooting(t.unitClass))s*=t.unitClass==='archer'?1.8:.9;
+      }else{
+        if(t.unitClass==='horseArcher')s*=.3;            // on foot nobody catches them
+        else if(t.unitClass==='archer')s*=1.25;
+        else if(t.unitClass==='cavalry')s*=r.brace>=.5?1.2:.7;
+      }
+      if(pinned&&side!=='front')s*=side==='rear'?1.8:1.5;
+      if(onMe)s*=2;
+      if((a.feints||0)>=CFG.FEINTS&&a.feintId===t.id&&!pinned)s*=.2;
+      if(a.targetId===t.id)s*=CFG.STICK;
+      return s/(1+d/8);
+    }
+    // t stands behind a fresh enemy regiment that is nearer: going for it means showing him the flank
+    function screened(r,t,d,list){
+      const x=cx(r),y=cy(r),dx=cx(t)-x,dy=cy(t)-y,L=dx*dx+dy*dy||1;
+      for(const o of list){
+        if(o===t||o.routed||shooting(o.unitClass)||o.engagedCount>0&&!r.cnt.has(o)||gap(r,o)>d-1)continue;
+        const u=Math.max(0,Math.min(1,((cx(o)-x)*dx+(cy(o)-y)*dy)/L));
+        if(Math.hypot(x+dx*u-cx(o),y+dy*u-cy(o))<size(o)+size(r)+CFG.SCREEN_U)return true;
+      }
+      return false;
+    }
+    function best(r,a){
+      const list=enemies(r);let b=null,bs=-1,bd=0;
+      for(const o of list){if(o.routed)continue;const d=gap(r,o);let s=appeal(r,a,o,d);
+        // both only make a target worse: looked at when it would be the best without them
+        if(s>bs){const w=worth(o);if(w>0&&crowded(r,o,w*1.3))s*=.5}
+        if(s>bs&&!shooting(r.unitClass)&&screened(r,o,d,list))s*=CFG.SCREENED;
+        if(s>bs){bs=s;b=o;bd=d}}
+      return b?{reg:b,d:bd}:null;
+    }
+    // The enemy about to hit us: charging at us, or cavalry riding our way. The soonest one.
+    function threat(r){
+      let b=null,bt=Infinity;
+      for(const o of enemies(r)){
+        if(o.routed||o.engagedCount&&!o.breaking||shooting(o.unitClass))continue;
+        const cav=o.unitClass==='cavalry',g=gap(r,o),at=o.charging===r.id;
+        if(!at){
+          if(!cav||g>CFG.THREAT_U)continue;
+          const dx=cx(r)-cx(o),dy=cy(r)-cy(o),d=Math.hypot(dx,dy)||1;
+          if(o.v>.3?(dx*Math.cos(o.h)+dy*Math.sin(o.h))/d<.5:g>12)continue;   // riding elsewhere, or standing far off
+        }
+        const t=g/Math.max(at?o.chargeSpeed:o.run,.5)+(at?0:1.5);
+        if(t<bt){bt=t;b=o}
+      }
+      return b&&bt<=CFG.THREAT_S+(b.unitClass==='cavalry'?3:0)?{reg:b,t:bt}:null;
+    }
+    const offFront=(r,t)=>Math.abs(angDiff(r.h,Math.atan2(cy(t)-cy(r),cx(t)-cx(r))));
+    // true: it is meeting a threat this turn. Pikes stand still against cavalry (marching or
+    // charging they do not stop it) and everyone turns to the enemy who would take him in the flank.
+    function meetThreat(r,a){
+      if(r.engagedCount||r.charging||r.unitClass==='cavalry'||shooting(r.unitClass))return false;
+      const th=threat(r);if(!th)return false;
+      const t=th.reg,stand=r.brace>=.5&&t.unitClass==='cavalry',off=offFront(r,t);
+      if(off>CFG.THREAT_ARC){
+        if(a.phase!=='brace'||!r.phaseCount){engine.orderFace(r.id,Math.atan2(cy(t)-cy(r),cx(t)-cx(r)));if(a.phase!=='brace')say('fa fronte a '+t.id,r.id)}
+        a.phase='brace';a.lastAim=null;return true;
+      }
+      if(!stand)return false;
+      if(r.phaseCount&&a.phase!=='brace')engine.orderStop(r.id);
+      if(a.phase!=='brace')say('picche ferme contro '+t.id,r.id);
+      a.phase='brace';a.lastAim=null;return true;
+    }
+    // Give ground: step back facing the enemy (engine.orderRetreat) towards its own people. Out of
+    // melee when it would be swamped before help comes; in melee when it is losing and a fresh
+    // friend stands behind to take its place. Never the keep, nor a regiment told to stand fast.
+    function giveGround(r,a){
+      if(a.standFast||r.unitClass==='cavalry'||r.charging||!(r.energy>0))return false;
+      if(a.phase==='yield'){if(r.phaseCount&&r.retreating)return true;a.phase='hold'}
+      if(time-(a.yieldAt??-1e9)<CFG.YIELD_GAP_S)return false;
+      const foe=r.engagedCount?meleeFoe(r):nearest(r,enemies(r),o=>!o.routed&&!shooting(o.unitClass))?.reg;
+      if(!foe||foe.unitClass==='cavalry')return false;   // nobody walks away from horsemen
+      const bx=cx(r)-cx(foe),by=cy(r)-cy(foe),bd=Math.hypot(bx,by)||1;
+      let mate=null,md=22;
+      for(const o of engine.regiments){
+        if(o===r||o.side!==r.side||o.routed||!usable(o)||shooting(o.unitClass))continue;
+        const dx=cx(o)-cx(r),dy=cy(o)-cy(r),d=Math.hypot(dx,dy);
+        if(d<md&&(dx*bx+dy*by)/(bd*(d||1))>.35&&(!r.engagedCount||!o.engagedCount&&effMorale(o)>.6)){md=d;mate=o}
+      }
+      if(!mate)return false;
+      if(r.engagedCount){if(effMorale(r)>CFG.YIELD_MORALE||(r.pushBal||0)>-.1||odds(r,foe)>=CFG.YIELD_MELEE)return false}
+      else if(gap(r,foe)>9||odds(r,foe)>=CFG.YIELD_ODDS)return false;
+      const u=Math.min(CFG.YIELD_U,md),p={x:r.ax+bx/bd*u,y:r.ay+by/bd*u};
+      a.yieldAt=time;
+      if(!engine.orderRetreat(r.id,p)?.ok)return false;
+      a.phase='yield';a.lastAim=null;a.targetId=null;say('cede terreno davanti a '+foe.id+' verso '+mate.id,r.id);return true;
+    }
+    // Out of breath before a charge: wait for it, unless the enemy is upon us.
+    function catchBreath(r,a){
+      const F=FAT();if(!F||r.engagedCount||r.charging)return false;
+      const near=nearest(r,enemies(r),o=>!o.routed&&!shooting(o.unitClass));
+      if(near&&near.d<5)return false;
+      const low=a.phase==='breath'?F.TIRED*1.4:F.SPENT;
+      if(r.energy>low*F.MAX){if(a.phase==='breath')a.phase='hold';return false}
+      if(a.phase!=='breath'){engine.orderStop(r.id);a.phase='breath';a.lastAim=null;say('riprende fiato prima di attaccare',r.id)}
+      return true;
+    }
+    // Strike a pinned enemy in the flank or rear: ride or march to the exposed side, then charge.
+    function strikeFlank(r,a,t){
+      const side=hitSide(t,cx(r),cy(r)),g=gap(r,t);
+      if(side!=='front'&&g<=(CFG.CHARGE_U[r.unitClass]??6)+2){charge(r,a,t);return}
+      const f=flankPoint(r,t);
+      if(f.d<=2.5){charge(r,a,t);return}
+      if(aimChanged(a,f.p)||!r.phaseCount){
+        markAim(a,f.p);if(a.phase!=='flank'||a.targetId!==t.id)say('aggira '+t.id,r.id);
+        a.phase='flank';a.targetId=t.id;
+        engine.orderMove(r.id,f.p,{run:true,heading:Math.atan2(cy(t)-f.p.y,cx(t)-f.p.x)});
+      }
+    }
+
     // ---- target choice (sticky, Coffee Battles issueAttackNearest) ---------------------------
+    // The player's target first, then the one the commanded group gave it (level 2: markId), then its
+    // own choice: the best target (level 1) or, at level 0, the nearest, kept until it is gone.
     function target(r,a){
       const lock=a.lockId!=null?engine.get(a.lockId):null;
       if(lock&&usable(lock)&&lock.side!==r.side)return{reg:lock,d:gap(r,lock),locked:true};
       if(a.lockId!=null){say('bersaglio perso',r.id);a.lockId=null}
+      if(a.markId!=null){
+        const m=engine.get(a.markId);
+        if(m&&usable(m)&&(!m.routed||a.markRun)&&m.side!==r.side)return{reg:m,d:gap(r,m),marked:true};
+        a.markId=null;a.markFlank=false;
+      }
       const cur=a.targetId!=null?engine.get(a.targetId):null;
+      if(level(r.side)>=1&&!(cur&&r.charging===cur.id&&!cur.routed)){const b=best(r,a);if(b)return b}
       if(cur&&usable(cur)&&!cur.routed&&cur.side!==r.side&&sees(r,cur))return{reg:cur,d:gap(r,cur)};
       return nearest(r,enemies(r),o=>!o.routed)||nearest(r,enemies(r));
     }
@@ -319,7 +502,7 @@
       const p=a.pursuit;p.run+=Math.hypot(cx(r)-p.x,cy(r)-p.y);p.x=cx(r);p.y=cy(r);
       if(p.run>CFG.PURSUIT_U||time-p.t0>CFG.PURSUIT_S||!t.routed||!sees(r,t)){
         say(t.routed?'smette di inseguire':'il nemico si è radunato',r.id);
-        a.pursuit=null;a.targetId=null;if(a.lockId===t.id)a.lockId=null;engine.orderStop(r.id);a.phase='hold';return;
+        a.pursuit=null;a.targetId=null;if(a.lockId===t.id)a.lockId=null;if(a.markId===t.id)a.markId=null;engine.orderStop(r.id);a.phase='hold';return;
       }
       // the engine refuses to charge a routed regiment: run after its centre instead
       const aim={x:cx(t),y:cy(t)};
@@ -354,11 +537,16 @@
       // a player's move order runs to its end before the stance takes over again
       if(a.manual){if(r.phaseCount)return;a.manual=false;a.phase='hold'}
       formUp(r,a);
+      const smart=level(r.side)>=1,auto=smart&&autonomous(r,a);
+      if(auto&&giveGround(r,a))return;
       if(a.pursuit){const t=engine.get(a.pursuit.id);if(t&&usable(t)){pursue(r,a,t);return}a.pursuit=null}
       // out of breath (ConquerFormation.FATIGUE): it cannot move, it stands and recovers
       if(!(r.energy>0)&&!r.engagedCount){if(a.phase!=='rest')say('esausto, riprende fiato',r.id);a.phase='rest';return}
       if(r.unitClass==='cavalry'&&cavalryCycle(r,a))return;
-      if(r.engagedCount&&!r.retreating){a.phase='melee';return}
+      if(r.engagedCount&&!r.retreating){a.phase='melee';if(smart){const f=meleeFoe(r);if(f)a.targetId=f.id}return}
+      if(smart&&meetThreat(r,a))return;
+      if(a.phase==='brace')a.phase='hold';
+      if(auto&&a.markId==null&&a.stance==='aggressive'&&catchBreath(r,a))return;
       // a commander's post (reserve line, fallback, withdraw): march there, then the stance acts
       if(a.post){
         const p=a.post,d=Math.hypot(p.x-cx(r),p.y-cy(r));
@@ -382,8 +570,9 @@
       }
       const t=found.reg,d=found.d,cls=r.unitClass;
       const voluntary=st==='steady'||st==='shaken';   // wavering men do not go looking for a fight
+      const ordered=!!(found.locked||found.marked);   // a target given by the player or by its group
       if(t.routed){
-        if((a.stance==='aggressive'||found.locked)&&voluntary&&!shooting(cls)){pursue(r,a,t);return}
+        if((a.stance==='aggressive'||ordered)&&voluntary&&!shooting(cls)){pursue(r,a,t);return}
         a.targetId=null;halt(r,a);return;
       }
       if(shooting(cls)){
@@ -399,12 +588,12 @@
         const shoot=nearest(r,enemies(r),o=>!o.routed);
         // in reach: centre to centre (bows, crossbows), or front rank to front rank for short weapons
         const inRange=x=>!!x&&(Math.hypot(cx(x)-cx(r),cy(x)-cy(r))<=range(r)-.5||range(r)<=7&&gap(r,x)<=range(r)-1.5);
-        const aimAt=found.locked?t:shoot?.reg;
-        if(inRange(aimAt)&&(a.fireAtWill||found.locked)){
+        const aimAt=ordered?t:shoot?.reg;
+        if(inRange(aimAt)&&(a.fireAtWill||ordered)){
           if(r.phaseCount&&a.phase==='approach')engine.orderStop(r.id);
           a.phase='shoot';a.targetId=aimAt.id;face(r,aimAt);return;
         }
-        if((a.stance==='aggressive'||found.locked)&&voluntary){
+        if((a.stance==='aggressive'||ordered)&&voluntary){
           const to=aimAt||t,stand=horse?range(r)*CFG.HA_STAND-size(r)-size(to):range(r)-size(r)-size(to)-3;
           approach(r,a,to,Math.max(1,stand));return;
         }
@@ -415,14 +604,28 @@
         if(d<CFG.ELUSIVE_U){fallBack(r,a,t);return}
         halt(r,a);return;
       }
-      if(a.stance==='hold'&&!found.locked){halt(r,a);face(r,t);return}
-      if(a.stance==='defensive'&&!found.locked){
+      if(a.stance==='hold'&&!ordered){halt(r,a);face(r,t);return}
+      if(a.stance==='defensive'&&!ordered){
         if(d<=CFG.COUNTER_U&&voluntary&&reach>=0){charge(r,a,t);return}
         halt(r,a);face(r,t);return;
       }
-      if(!voluntary&&!found.locked){halt(r,a);return}
+      if(!voluntary&&!ordered){halt(r,a);return}
+      if(smart){
+        // a pinned enemy is taken in the flank, by horse and by foot that is not in front of it already
+        // (horsemen in a melee wheel about: riding round them only wastes the moment)
+        const pinned=t.engagedCount>0&&!r.cnt.has(t)&&t.unitClass!=='cavalry';
+        if(a.phase!=='charge'&&a.chargeOverride!==false&&!found.locked&&pinned&&(cls==='cavalry'||a.markFlank||hitSide(t,cx(r),cy(r))!=='front')){strikeFlank(r,a,t);return}
+        // cavalry does not charge a pike front (the player's own order excepted): it rides round it a
+        // few times, then waits for the foot to pin it
+        if(cls==='cavalry'&&!found.locked&&a.phase!=='charge'&&pikes(t)&&hitSide(t,cx(r),cy(r))==='front'){
+          if(a.feintId!==t.id){a.feintId=t.id;a.feints=0}
+          if(a.feints<CFG.FEINTS&&d<CFG.WEDGE_U){a.feints++;ride(r,a,t,false);return}
+          if(d<CFG.CHARGE_U.cavalry){fallBack(r,a,t);return}
+          halt(r,a);face(r,t);return;
+        }
+      }
       // aggressive (or locked): cavalry goes round an enemy that is already fighting
-      if(cls==='cavalry'&&t.engagedCount&&!found.locked&&a.phase!=='charge'){
+      if(cls==='cavalry'&&t.engagedCount&&!ordered&&a.phase!=='charge'){
         const f=flankPoint(r,t);
         if(f.d>3){
           if(aimChanged(a,f.p)||!r.phaseCount){markAim(a,f.p);a.phase='flank';a.targetId=t.id;
@@ -475,10 +678,12 @@
 
     // ---- commands (player / DEV / panel) --------------------------------------------------------
     const ids=x=>(Array.isArray(x)?x:[x]).filter(id=>engine.get(id));
+    // an order of the player: his groups let the regiment go (touch) and it takes its own stance again
+    const own=a=>{a.touch++;a.held=false;if(a.kept!=null){a.stance=a.kept;a.kept=null}};
     const api={
       CFG,STANCES,log,records:recs,
       tick,canRally,
-      setStance(list,stance){if(!STANCES.includes(stance))return 0;let n=0;for(const id of ids(list)){const a=rec(engine.get(id));a.stance=stance;a.pinned=true;a.manual=false;a.post=null;a.targetId=null;a.nextThink=time;n++}return n},
+      setStance(list,stance){if(!STANCES.includes(stance))return 0;let n=0;for(const id of ids(list)){const a=rec(engine.get(id));own(a);a.stance=stance;a.pinned=true;a.manual=false;a.post=null;a.markId=null;a.markFlank=false;a.targetId=null;a.nextThink=time;n++}return n},
       setFireAtWill(list,on){let n=0;for(const id of ids(list)){rec(engine.get(id)).fireAtWill=!!on;n++}return n},
       // chargeOverride: true = always run in, false = never charge (walk into contact), null = auto
       setChargeMode(list,mode){let n=0;for(const id of ids(list)){rec(engine.get(id)).chargeOverride=mode===true||mode===false?mode:null;n++}return n},
@@ -486,27 +691,38 @@
         const t=engine.get(targetId);if(!t)return 0;let n=0;
         for(const id of ids(list)){
           const r=engine.get(id);if(r.side===t.side)continue;
-          const a=rec(r);a.lockId=targetId;a.targetId=targetId;a.manual=false;a.pursuit=null;a.post=null;a.lastAim=null;
+          const a=rec(r);own(a);a.lockId=targetId;a.targetId=targetId;a.markId=null;a.markFlank=false;a.manual=false;a.pursuit=null;a.post=null;a.lastAim=null;
           if(o.charge)a.chargeOverride=true;
           a.nextThink=time;n++;
         }
         return n;
       },
-      clearTarget(list){for(const id of ids(list)){const a=rec(engine.get(id));a.lockId=null;a.targetId=null}},
+      clearTarget(list){for(const id of ids(list)){const a=rec(engine.get(id));own(a);a.lockId=null;a.markId=null;a.markFlank=false;a.targetId=null}},
       // the player moved the regiment by hand: the stance waits until it arrives
-      manualMove(list){for(const id of ids(list)){const a=rec(engine.get(id));a.manual=true;a.lockId=null;a.pursuit=null;a.post=null;a.phase='manual'}},
-      setDoctrine(side,d){for(const r of engine.regiments)if(r.side===side){const a=rec(r);a.pinned=false;a.post=null}if(d==='attack'||d==='defend'||d==='commander')doctrine[side]=d;else delete doctrine[side];
+      manualMove(list){for(const id of ids(list)){const a=rec(engine.get(id));own(a);a.manual=true;a.lockId=null;a.markId=null;a.markFlank=false;a.pursuit=null;a.post=null;a.phase='manual'}},
+      setDoctrine(side,d){for(const r of engine.regiments)if(r.side===side){const a=rec(r);a.pinned=false;a.post=null;a.markId=null;a.markFlank=false;a.standFast=false}if(d==='attack'||d==='defend'||d==='commander')doctrine[side]=d;else delete doctrine[side];
         // initial intelligence (the enemy camp): where an attacking army without a general marches
         if(d==='attack'&&!objective[side]){let n=0,x=0,y=0;for(const o of engine.regiments)if(o.side!==side&&usable(o)){x+=cx(o)*o.alive;y+=cy(o)*o.alive;n+=o.alive}if(n)objective[side]={x:x/n,y:y/n}}armyT=time},
       // orders from the army commander: the player's own stance, move or target still wins
       // where the side believes the enemy to be (null clears): target of a blind advance
       setObjective(side,p){if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))objective[side]={x:p.x,y:p.y};else delete objective[side]},
+      objective:side=>objective[side]||null,
       sees,
-      command(list,o={}){
+      // `player`: the group is the player's own (formation-group.js attack): a stance he gave earlier
+      // does not keep the regiment out of it, and it is the regiment's again afterwards (o.release)
+      command(list,o={},player=false){
         let n=0;
         for(const id of ids(list)){
-          const r=engine.get(id),a=rec(r);if(a.manual||a.pinned||a.lockId!=null||r.routed)continue;
+          const r=engine.get(id),a=rec(r);
+          // let go by the player's group: also in rout, or it would rally with the group's stance
+          if(player&&o.release){a.held=false;a.markId=null;a.markFlank=false;a.markRun=false;a.post=null;if(a.kept!=null){a.stance=a.kept;a.kept=null;a.targetId=null;a.nextThink=time}}
+          if(a.manual||!player&&(a.pinned||a.held)||a.lockId!=null||r.routed)continue;
+          if(player&&o.stance&&a.kept==null)a.kept=a.stance;
           if(o.stance&&STANCES.includes(o.stance)&&a.stance!==o.stance){a.stance=o.stance;a.targetId=null;a.nextThink=time}
+          // the group's target (null clears it) and how to take it (flank; run: chase it in its rout); it
+          // never outranks the player's
+          if('mark' in o&&(a.markId!==(o.mark??null)||a.markFlank!==!!o.flank||!!a.markRun!==!!o.run)){a.markId=o.mark??null;a.markFlank=!!o.flank;a.markRun=!!o.run;a.lastAim=null;a.nextThink=time}
+          if('standFast' in o)a.standFast=!!o.standFast;
           if('post' in o){
             const p=o.post;
             if(!p)a.post=null;
@@ -517,14 +733,23 @@
         }
         return n;
       },
+      // Orders the player gave this regiment so far: a group compares it to know that he took it back.
+      touch:id=>recs.get(id)?.touch||0,
+      // the player puts it in a group: its own earlier target, move and post are over, and no general
+      // commands it meanwhile
+      enlist(list){for(const id of ids(list)){const r=engine.get(id),a=rec(r);if(a.manual&&r.phaseCount)engine.orderStop(id);a.held=true;a.lockId=null;a.markId=null;a.markFlank=false;a.manual=false;a.pursuit=null;a.post=null;a.targetId=null;a.lastAim=null;a.nextThink=time}},
       // the player chose this formation: the AI leaves it alone
       pinForm(list){for(const id of ids(list))rec(engine.get(id)).formPinned=true},
       // regiments outside a commanded army whose formation the AI may choose (DEV scenarios)
       autoForm(list,on=true){for(const id of ids(list))rec(engine.get(id)).autoForm=!!on},
       doctrine:()=>({...doctrine}),
+      // 0 = the AI before the three levels, 1 = unit, 2 = and commanded groups, 3 = and strategist
+      setLevel(side,n){levels[side]=Math.max(0,Math.min(3,Math.round(Number(n)||0)))},level,
+      // judgements shared with the group and the strategist (regiments they can see)
+      worth,hitSide,range,
       info(id){
         const r=engine.get(id);if(!r)return null;const a=rec(r);
-        return{id,stance:a.stance,fireAtWill:a.fireAtWill,chargeMode:a.chargeOverride,lockId:a.lockId,targetId:a.targetId,
+        return{id,stance:a.kept??a.stance,fireAtWill:a.fireAtWill,chargeMode:a.chargeOverride,lockId:a.lockId,targetId:a.targetId,
           phase:a.phase,post:a.post?{x:a.post.x,y:a.post.y}:null,moraleState:a.moraleState,morale:effMorale(r),pressure:r.pushBal||0,pursuing:a.pursuit?.id||null,
           unitClass:r.unitClass,side:r.side,alive:r.alive,state:r.state,routed:r.routed};
       }
@@ -532,7 +757,7 @@
     return api;
   }
 
-  const ConquerBattleAI={createBattleAI,CFG,STANCES,version:1};
+  const ConquerBattleAI={createBattleAI,CFG,STANCES,version:2};
   if(typeof module!=='undefined'&&module.exports)module.exports=ConquerBattleAI;
   if(root){root.ConquerBattleAI=ConquerBattleAI;if(root.window&&root.window!==root)root.window.ConquerBattleAI=ConquerBattleAI}
 })(typeof globalThis!=='undefined'?globalThis:this);

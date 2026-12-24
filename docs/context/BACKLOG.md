@@ -1,4 +1,15 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-24 — BATTLE-AI-3 · IA di battaglia a tre livelli
+
+- [x] Livello 1, unità: bersagli per valore, minacce, picche ferme, fianchi.
+- [x] Livello 2, gruppo comandato: per le ali del generale IA e per gli ordini del giocatore a più reparti.
+- [x] Livello 3, avversario stratega (dottrina `auto`), attivo in CAMPAL · IA.
+- [x] Arena IA contro IA per misurare ogni livello (`qa/battle-ai-arena.cjs`).
+- [ ] Prova giocata del product owner: difficoltà e leggibilità dello stratega.
+- [ ] Stratega nella battaglia di campagna (`march/campaign-campal.js`): oggi usa `attack`/`defend`. Cambia gli esiti già validati con la #370, da rimisurare.
+- [ ] Sola fanteria contro una difesa, e molta cavalleria contro un livello 2 che attacca: i casi in cui lo stratega rende meno.
+- [ ] Assedio: l'attaccante e il difensore non hanno ancora piani dello stratega.
+
 ## 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco
 
 - [x] `fisherIds` una volta per frame di simulazione (~7% del thread principale nel villaggio TEST).
@@ -35,7 +46,7 @@
 - [x] Profili, classe di movimento a cavallo, comportamento da schermagliatori, figure, scenario LEGGERI.
 - [ ] Arco dell'arciere a cavallo anche nelle 6 viste non di profilo (pipeline Blender dall'arte approvata).
 - [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
-- [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
+- [x] Il generale IA teneva gli arcieri sempre difensivi: un esercito di soli arcieri non attaccava da solo. Con lo stratega (BATTLE-AI-3) va a tiro e tira; lo scenario LEGGERI continua a metterli aggressivi.
 
 ## 2026-12-23 — CAMPAIGN-05 · Battaglia CAMPAL come risolutore (P2-e #338, PRD #333)
 

@@ -1,4 +1,11 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — BATTLE-AI-3 · IA di battaglia a tre livelli (`feature/battle-ai-3-levels`)
+
+- Tre livelli: l'unità giudica il bersaglio, il gruppo comandato muove più reparti con una missione, lo stratega sceglie e cambia piano. Il nemico di CAMPAL · IA è lo stratega.
+- Il giocatore che manda due o più reparti contro un nemico li muove come gruppo: la fanteria inchioda, la cavalleria va sul fianco. Ogni ordine successivo riprende il reparto, che ritrova la posizione scelta da lui.
+- In attacco contro la vecchia difesa si passa da 1 a 16 battaglie vinte su 20 (2 pari), a parità di esercito.
+- Nuovi: `formation-group.js`, `formation-strategist.js`, `qa/battle-ai-arena.cjs`, `qa/combat-formation-strategist-regression.cjs` (quarto test con limite di tempo, da solo in CI). DECISIONS aggiornato, ROADMAP invariata.
+
 ### 2026-12-23 — FRAMED-TOP-STOREY · Graticcio delle torri W3 a un solo piano (`fix/framed-top-one-storey`)
 
 - Scelta del product owner sul confronto per immagini («La proposta»): il piano alto in legno copre solo l'ultimo piano; sotto torna la pietra con le sue aperture e le porte sul camminamento. ROADMAP e DECISIONS invariate.

@@ -11,6 +11,7 @@ const SOLO=[
   'qa/founding-regression.cjs', // 100 ms per planning slice
   'qa/combat-formation-ai-regression.cjs', // 1 ms of AI per tick
   'qa/combat-formation-commander-regression.cjs', // 1 ms per commander think
+  'qa/combat-formation-strategist-regression.cjs', // 1.5 ms of processor per tick for two strategists
 ];
 // Slowest first, so that no long test starts when the pool is about to finish. Only a hint on
 // the order: a missing or outdated entry costs time, never coverage.

@@ -5,17 +5,21 @@
 const path=require('node:path');
 const {F,makeWorld,spawnRegiment,harness,assert}=require('./combat-formation-fixture.cjs');
 const A=require(path.join(__dirname,'..','src','combat-formation','formation-ai.js'));
+const G=require(path.join(__dirname,'..','src','combat-formation','formation-group.js'));
 const K=require(path.join(__dirname,'..','src','combat-formation','formation-commander.js'));
 const {test,done}=harness('combat-formation-commander');
 
-function setup(){
+// The doctrines as stances of the single regiments are the general of level 1 (ai.setLevel); from level
+// 2 the same doctrines are missions of commanded groups: qa/combat-formation-strategist-regression.cjs.
+function setup(level=3,shared=false){
   const world=makeWorld();
   const e=F.createEngine({world,seed:5});
   const ai=A.createBattleAI(e,{archerRange:()=>15});
-  const k=K.createCommander(e,ai);
+  const groups=shared?G.createGroups(e,ai):null,k=K.createCommander(e,ai,shared?{groups}:{});
+  ai.setLevel('blue',level);ai.setLevel('red',level);
   world.canRally=r=>ai.canRally(r);world.canRout=r=>k.canRout(r);
-  const step=(s,until)=>{for(let t=0,n=Math.round(s/.05);t<n;t++){e.tick(.05);ai.tick(.05);k.tick(.05);if(until&&until())return t*.05}return s};
-  return{e,ai,k,step};
+  const step=(s,until)=>{for(let t=0,n=Math.round(s/.05);t<n;t++){e.tick(.05);ai.tick(.05);groups?.tick(.05);k.tick(.05);if(until&&until())return t*.05}return s};
+  return{e,ai,k,groups,step};
 }
 const cx=r=>r.centreX(),cy=r=>r.centreY();
 function kill(r,share){let n=Math.round(r.members.length*share);for(const m of r.members){if(n<=0)break;if(!m.defeated){m.defeated=true;n--}}}
@@ -41,7 +45,7 @@ test('fog of war: knows only enemies its regiments see, remembers them a while, 
 });
 
 test('groups: rearmost regiments are the reserve and trail the line; the rest are wings and centre',()=>{
-  const {e,ai,k,step}=setup();
+  const {e,ai,k,step}=setup(1);
   line(e,'blue',8,0);
   spawnRegiment(e,{id:'RES0',n:16,x:-20,y:-6,frontage:8,side:'blue'});
   spawnRegiment(e,{id:'RES1',n:16,x:-20,y:6,frontage:8,side:'blue'});
@@ -61,7 +65,7 @@ test('groups: rearmost regiments are the reserve and trail the line; the rest ar
 });
 
 test('reserve: committed when the line is in contact and its morale drops',()=>{
-  const {e,ai,k,step}=setup();
+  const {e,ai,k,step}=setup(1);
   const own=line(e,'blue',6,0);
   spawnRegiment(e,{id:'RES',n:16,x:-20,y:0,frontage:8,side:'blue'});
   line(e,'red',6,30,{heading:Math.PI});
@@ -140,8 +144,8 @@ test('siege defender: never a general withdraw; a lost sector falls back inward;
   assert.equal(ai.info('K').stance,'defensive');
 });
 
-test('player wins: a regiment the player commands is left alone; no commander unless asked',()=>{
-  const {e,ai,k,step}=setup();
+for(const level of [1,3])test('player wins: a regiment the player commands is left alone; no commander unless asked (level '+level+')',()=>{
+  const {e,ai,k,step}=setup(level);
   line(e,'blue',4,0);line(e,'red',4,30,{heading:Math.PI});
   step(3);
   assert.equal(k.info('blue').plan,'','no commander on a side the AI was not given');
@@ -149,17 +153,20 @@ test('player wins: a regiment the player commands is left alone; no commander un
   ai.setStance('blue1','hold');
   step(3);
   assert.equal(ai.info('blue1').stance,'hold','player stance kept');
-  assert.equal(ai.info('blue0').stance,'aggressive','others follow the general');
+  if(level===1)assert.equal(ai.info('blue0').stance,'aggressive','others follow the general');
+  else assert.ok(k.groups.list('blue').some(g=>g.mission==='assault'&&g.ids.includes('blue0')),'others follow the general');
+  const x=cx(e.get('blue1'));step(4);assert.ok(Math.abs(cx(e.get('blue1'))-x)<.3,'the player\'s regiment stays where he put it');
 });
 
 test('cost: two generals over 28 regiments stay well under 1 ms per commander think',()=>{
-  const {e,ai,k,step}=setup();
+  // wired as in the game: the groups tick on their own (their cost: combat-formation-strategist-regression)
+  const {e,ai,k,groups,step}=setup(3,true);
   const cls=i=>i%5===0?'cavalry':i%4===0?'archer':'infantry';
   line(e,'blue',14,0,{cls});line(e,'red',14,40,{heading:Math.PI,cls});
   ai.setDoctrine('blue','commander');ai.setDoctrine('red','commander');k.configure('red',{doctrine:'defense_depth'});
   step(1);
   let ms=0;
-  for(let i=0;i<200;i++){e.tick(.05);ai.tick(.05);const t=process.hrtime.bigint();k.tick(.05);ms+=Number(process.hrtime.bigint()-t)/1e6}
+  for(let i=0;i<200;i++){e.tick(.05);ai.tick(.05);groups.tick(.05);const t=process.hrtime.bigint();k.tick(.05);ms+=Number(process.hrtime.bigint()-t)/1e6}
   const perThink=ms/(200*.05/K.CFG.THINK_S);
   assert.ok(perThink<1,'commander think '+perThink.toFixed(3)+' ms');
 });
