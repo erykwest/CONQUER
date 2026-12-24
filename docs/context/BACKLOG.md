@@ -27,7 +27,7 @@
 - [ ] Ariete contro una porta aperta: con la porta interna aperta per il ripiegamento l'ariete la batte lo stesso; gli assalitori dovrebbero entrare (o l'ariete aspettare la chiusura).
 - [x] Blocco della pagina all'inizio dell'assalto (23/12, SIEGE-STALL): percorso condiviso per punto d'assalto, ricerca a fette nel tempo di gioco (`stormLeg`, `stormSearchStep`).
 - [x] Chi prende il muro non esce più dalla porta aperta per inseguire una squadra fuori dal castello (23/12, SIEGE-STALL).
-- [ ] Tiratore fantasma sul tetto della porta: sotto la porta gli assalitori prendono frecce anche senza difensori (verifica macchine d'assedio 23/12).
+- [x] Tiratore fantasma (24/12, GATE-GHOST): porte merlate e sezioni edificate avevano un arciere fisso senza uomo; ora tira solo chi occupa una torre o sta davvero sulle mura o a terra.
 - [ ] Il fossato non ostacola scale, torri mobili e ariete: gli uomini lo attraversano camminando (verifica 23/12, regola da decidere con il PO).
 - [ ] Mantelletto: solo modello e coreografia, nessun effetto in partita (verifica 23/12, regola da decidere con il PO).
 - [ ] Macchine d'assedio costruite al campo e spinte fino alle mura (oggi ariete, torri e scale compaiono già al muro).

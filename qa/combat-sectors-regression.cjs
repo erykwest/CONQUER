@@ -88,6 +88,28 @@ test('a man on the wall ignores a squad out in the village, gate open',()=>{
   let out=0;for(let i=0;i<450;i++){tick(1);const e=E('climber');if(!e.wall&&!e.climbing&&!inR(e,79,121))out++}
   assert.equal(out,0,'never outside the castle');
 });
+// GATE-GHOST: a battlemented gate and every castle section had an archer of their own, nobody's man, who could not be hit.
+run('var qaShooters=new Set();const qaUpdate=window.ConquerCombatRules.update;window.ConquerCombatRules.update=function(dt,f,e,shooters){for(const s of shooters)qaShooters.add(s.id);return qaUpdate.apply(this,arguments)}');
+const underGate=(units=[],extra=[],roof='battlement')=>{
+  reset(units,[0,1,2,3].map(i=>({...A('g'+i,'infantry',99+i*.7,76),hold:true})),['go','gi']);sandbox.qaExtra=extra;sandbox.qaRoof=roof;
+  run("State.structures.push(...qaExtra);State.structures.find(s=>s.id==='go').roofStyle=qaRoof;window.ConquerCombat.invalidateArchers();window.ConquerWallWalk.invalidate();qaShooters.clear()");
+};
+const hall=(id,x,y)=>({id,type:'built',a:{x:x-2,y},b:{x:x+2,y},width:1,length:4,level:2,tier:2,material:'stone',functions:[null,null]});
+test('nobody shoots from an empty gate or an empty castle section',()=>{
+  underGate([],[hall('hall',90,79),{...hall('barn',110,79),material:'wood',level:1}]);
+  tick(100);
+  assert.equal([...run('qaShooters')].join(),'','no man, no arrows');
+  assert.equal(run("State.combat.enemy.reduce((n,e)=>n+(e.stats?e.stats.maxHp-e.stats.hp:0),0)"),0,'nobody is hurt under the gate');
+});
+test('the archers who are really there still shoot: on the wall by the gate, in a tower',()=>{
+  underGate([{...A('bow','archer',98,80),faction:undefined,wall:{wallId:'on1',t:17/18},z:2}]);
+  tick(30);
+  assert.ok(run('qaShooters').has('bow'),'the man on the wall walk: '+[...run('qaShooters')]);
+  underGate();run("State.structures.find(s=>s.id==='o0').archerCount=2;window.ConquerCombat.invalidateArchers()");
+  tick(30);
+  const posts=[...run('qaShooters')];
+  assert.ok(posts.length===2&&posts.every(id=>id.startsWith('o0:')),'the two men of the tower, no others: '+posts);
+});
 test('a breach joins the lost outer sector to the approach of the inner gate',()=>{
   reset([],[A('breacher','infantry',100,85)]);
   sandbox.qaBreach=true;

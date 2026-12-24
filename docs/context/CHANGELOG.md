@@ -1,4 +1,9 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — GATE-GHOST · Le porte e le sezioni vuote non tirano più frecce (`fix/siege-gate-ghost-shooter`)
+
+- Tolti i tiratori fissi, senza uomo e non colpibili, da porte merlate e sezioni edificate: tira solo chi c'è davvero. Un castello senza arcieri non ha più frecce gratis; l'ariete leggero riesce contro una porta indifesa.
+- BACKLOG: chiuso il tiratore fantasma. Profilo di dominio `military/siege` aggiornato. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-23 — WEATHER-FX · Fango e neve rallentano mezzi e truppe (`feature/weather-mud`, PR 376)
 
 - Pioggia, temporale e neve rallentano carri, carrozze, muli e portatori, i convogli via terra (meteo del giorno di partenza) e la marcia dei reggimenti; la carica e le navi no. Valori provvisori, mai sotto 0,6.

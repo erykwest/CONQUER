@@ -1,4 +1,11 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-24 — GATE-GHOST: le porte e le sezioni vuote non tirano più frecce (`fix/siege-gate-ghost-shooter`, NON MERGE)
+
+- **CAUSA:** `archers()` in `settlement-combat.js` dava un tiratore fisso a ogni porta merlata (`<id>:gate-roof`) e a ogni sezione edificata del castello (`<id>:arrow-slit`, comprese long house e annessi in legno): nessun uomo assegnato, nessuna figura disegnata, non colpibile. Residuo dell'8/10: il 9/10 la regola «tira solo chi occupa una postazione» era stata applicata alle sole torri.
+- **CODICE (su branch):** `archers()` raccoglie solo le postazioni occupate delle torri. Porte e sezioni le difende chi c'è davvero: gli arcieri sulle mura o a terra (`mobileArchers`) e gli uomini sotto ballatoi e caditoie, invariati.
+- **MISURE (pagina reale, passi fissi):** 8 uomini fermi 60 s davanti alla porta esterna dell'ASSEDIO: senza difensori 13–17 colpi → 0; con 6 arcieri nelle due torri accanto 33–43 → 21–25. Ariete leggero (6 uomini) contro la porta senza difensori: equipaggio perso in 3 prove su 3 → porta sfondata in 166 s, 6 vivi su 6.
+- **Prove:** 2 casi nuovi in `qa/combat-sectors-regression.cjs` (porta e sezioni vuote; arciere sulle mura e torre presidiata), falliscono sul codice precedente.
+
 ### 2026-12-23 — WEATHER-FX, secondo blocco: fango e neve rallentano (`feature/weather-mud`, PR 376, impilata sulla 375)
 
 - **CODICE (su branch):** `weatherGroundFactor(heavy)` in `settlement-weather.js`, letto dalla velocità dei mezzi (`settlement-vehicles.js`), dai giorni di viaggio via terra (`settlement-convoys.js`, meteo del giorno di partenza) e dalla marcia dei reggimenti (`formation-core.js`; la carica non rallenta). `weatherGroundLabel()` è pronto ma nessun pannello lo mostra ancora.

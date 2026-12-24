@@ -1466,31 +1466,23 @@
       shooter.nx=face?.nx??null;shooter.ny=face?.ny??null;shooter.foot=foot;
       shooter.terrainAt=terrainElevation;out.push(shooter);
     }
+    // Only the men stationed in the towers. Gates and castle sections have no posts of their own:
+    // whoever defends them is a man on the walls or on the ground (mobileArchers).
     for(const s of State.structures){
-      if(!['tower','built','gate'].includes(s.type)||underConstruction(s))continue;
-      const ground=terrainElevation({x:s.x??s.a?.x,y:s.y??s.a?.y});
-      if(s.type==='tower'){
-        // Combat shooters are exactly the staffed slots shown by the Builder.
-        // No unassigned tower fires and slits have outward firing arcs.
-        for(const slot of window.ConquerSiege?.occupiedArcherSlots(s)||[]){
-          put(slot.id,slot.p,slot.visualZ,slot.h,['slit','bartizan'].includes(slot.kind)?slot:null,slot.foot||null);
-          // The staffed post can be shot at; a hit that beats the cover kills that archer.
-          const sh=archerCache.get(slot.id),tower=s;
-          // A slit (or a bartizan's loops) covers 90% of the arrows, the merlons of a battlemented roof 70%.
-          sh.post={cover:slot.kind==='roof'?.7:.9,hit(){tower.archerCount=Math.max(0,(window.ConquerSiege?.stationedArchers(tower)||0)-1);nextArcherRosterAt=0}};
-          // From the roof the arrows are incendiary: they can set the wooden siege engines alight.
-          sh.onLoose=slot.kind==='roof'?fireArrowAt:null;
-          // A tower garrisoned with crossbowmen (tower.archerProfile 'crossbow') looses bolts:
-          // ConquerCombatRules.rangedProfile reads the shooter's own profile.
-          sh.profile=tower.archerProfile==='crossbow'?'crossbow':undefined;
-        }
-      }else if(s.type==='gate'){
-        if(gateRoofStyle(s)==='battlement')put(s.id+':gate-roof',{x:s.x,y:s.y},ground+structureHeight(s)+.08,ground+structureLevel(s));
-      }else if(s.type==='built'){
-        const center={x:(s.a.x+s.b.x)/2,y:(s.a.y+s.b.y)/2};
-        const level=structureLevel(s);
-        const base=terrainElevation(center);
-        put(s.id+':arrow-slit',center,base+Math.min(structureHeight(s)-.22,level>=2?2.36:1.3),base+level);
+      if(s.type!=='tower'||underConstruction(s))continue;
+      // Combat shooters are exactly the staffed slots shown by the Builder.
+      // No unassigned tower fires and slits have outward firing arcs.
+      for(const slot of window.ConquerSiege?.occupiedArcherSlots(s)||[]){
+        put(slot.id,slot.p,slot.visualZ,slot.h,['slit','bartizan'].includes(slot.kind)?slot:null,slot.foot||null);
+        // The staffed post can be shot at; a hit that beats the cover kills that archer.
+        const sh=archerCache.get(slot.id),tower=s;
+        // A slit (or a bartizan's loops) covers 90% of the arrows, the merlons of a battlemented roof 70%.
+        sh.post={cover:slot.kind==='roof'?.7:.9,hit(){tower.archerCount=Math.max(0,(window.ConquerSiege?.stationedArchers(tower)||0)-1);nextArcherRosterAt=0}};
+        // From the roof the arrows are incendiary: they can set the wooden siege engines alight.
+        sh.onLoose=slot.kind==='roof'?fireArrowAt:null;
+        // A tower garrisoned with crossbowmen (tower.archerProfile 'crossbow') looses bolts:
+        // ConquerCombatRules.rangedProfile reads the shooter's own profile.
+        sh.profile=tower.archerProfile==='crossbow'?'crossbow':undefined;
       }
     }
     for(const key of archerCache.keys())if(!active.has(key))archerCache.delete(key);
