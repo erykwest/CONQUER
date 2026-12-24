@@ -1,5 +1,473 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-UI-SMALTI-261224 — Interfaccia «Smalti»: dal titolo al gioco (24/12/2026)
+
+- **RICHIESTA del product owner (23–24/12/2026):** interfaccia completa «da t0 appena apro il sito», anche passando da Steam; unire l'ingresso al restyle in gioco; «una schermata di selezione del tipo di partita»; poi «commit push e poi si parte: portalo nel gioco vero».
+- **Riferimento visivo:** [docs/mockups/smalti-completo.html](../mockups/smalti-completo.html), file unico da aprire nel browser. È un mockup: numeri, mondi online e scontro sono di esempio.
+- **DECISO dal product owner (24/12/2026):**
+  - il bordo del muro in basso segue lo stile dei merli del feudo (`State.policies.crenelStyle`), con i merli piatti come predefinito;
+  - lo stemma in alto a sinistra apre il **menu**, non l'araldica;
+  - due palette distinte: **Difendi** (icona della torre) ed **Esercito** (icona dell'elmo).
+- **SCELTE DELL'AGENTE, DA CONFERMARE:** l'araldica diventa la voce «Stemma» del menu; niente pulsante «Menu» nella barra; il tipo di partita si sceglie dopo «Nuova partita» e «Continua» lo salta; nel gioco Smalti si attiva con `?ui=3` e l'interfaccia classica resta quella predefinita finché non è completa.
+  - ingresso (24/12): al primo rilascio si vedono solo Villaggio e Battaglia; ogni partita ha il suo posto e il villaggio di sempre non cambia chiave; aprire un'altra partita ricarica la pagina, perché `generateNewMap` non azzera tutto (politiche, incendi, convogli); la terra si sceglie su un modellino dei dati veri, non sulla scena completa, che su certe colline è lenta.
+- **APERTO:**
+  - lingua: WEB-D02 vuole il sito in inglese, Smalti è in italiano;
+  - mostrare anche Campagna e Multigiocatore «in arrivo» (WEBSITE-SRS §2 vieta di promettere funzioni solo progettate);
+  - la battaglia per l'ospite senza account: WEB-D05 prevede solo il villaggio;
+  - l'ingresso della bozza PR #292 (`gamesite`): di là sono stati ripresi i posti separati e la partenza di giorno, non il codice. Resta da decidere se ridurre la bozza a sito e newsletter.
+
+## D-LOT-MERGE-261224 — Fusione di due lotti adiacenti e recupero della terra di risulta (24/12/2026)
+
+- **RICHIESTA del product owner (24/12/2026):** «una dinamica precisa: se ci sono le caratteristiche (che definiamo assieme) per cui 2 lotti adiacenti si possono fondere e anche riempire spazi residuali che prima erano di risulta». Condizioni proposte e approvate lo stesso giorno («Sì, procedi»).
+- **DECISO — quando:**
+  - la fusione parte **da sola**, dopo **tre impulsi di crescita** che hanno cercato e non trovato posto per una casa nuova;
+  - valgono le condizioni di una casa nuova (`ConquerMigration.welcome` del ceto: cibo, felicità, nessun pericolo);
+  - un cantiere di fusione alla volta.
+- **DECISO — quali lotti:**
+  - stessa strada principale e almeno **4U** di confine in comune;
+  - due case dello **stesso ceto, da L1 a L3**, abitate, integre, senza famiglie in viaggio;
+  - le case **piazzate a mano** seguono le stesse regole delle altre (product owner, 24/12/2026, in un secondo momento: «anche le case manulamente posizionate seguono le stesse regole»), con lo stesso cantiere privato;
+  - i **nobili** (L4) non dividono una schiera, ma non sono esclusi dall'espansione: «comprano sfrattano e possibilmente si espandono il più possibile» (stesso giorno). Acquisto e sfratto appartengono all'auto-upgrade delle case (`feature/house-density`); qui c'è solo la geometria del lotto che si allarga (`annex`);
+  - non entrambe con una bottega, un incarico o un lavorante assunto; se ne ha una sola, quella casa conserva il suo id (lo stesso per un gregge o una barca);
+  - due famiglie si uniscono **una volta sola**; una famiglia sola può allargarsi più volte.
+- **DECISO — la forma:** il lotto unito è convesso e non tocca altri lotti, strade o edifici. **Terra di risulta** è la terra libera ed edificabile a contatto, dove una casa nuova non entra: al massimo **2U** in profondità, mai campi, acqua, bosco o pendii ripidi. Un varco lungo la strada largo almeno un lotto (2U) resta a una casa nuova.
+- **DECISO — cosa diventa:** una **casa a schiera** con due abitazioni, orto o cortile dietro. Le due famiglie restano: nessun cambio di ceto, nessuno sfratto, nessun abitante in più.
+- **DECISO — cantiere:** dura quanto una casa nuova, non costa nulla al tesoro, le famiglie restano nel conto e al lavoro. Annullabile durante i lavori (tornano entrambe le case e il villaggio non ripropone quella coppia), poi definitivo.
+- **DECISO — il signore:** un suo edificio sulla fascia di risulta la fa arretrare e la casa resta. Sul resto del lotto vale la regola di sempre: la casa sgombera.
+- **SUPERA** il punto «preservare i confini Voronoi» di [URBAN-HEATMAP-SKELETON](../URBAN-HEATMAP-SKELETON.md) (D-URB-HEAT-261112) solo per i lotti che si uniscono o si allargano. I confini dei **vicini** non si spostano: il catasto conserva i centri originali.
+- **CONTRATTO:**
+  - `house.mergedLot = {version, families, sites:[le case di prima, due o più: id, x, y, w, h, angle], row?:{w:[sinistra,destra],h}}`. Schiera: `families:2`, `row`, `householdResidents` = somma dei residenti. Lotto allargato di una famiglia: `families:1`, senza `row`, la casa del proprietario resta dov'è.
+  - `ConquerLotMerge.familiesOf(casa)` è l'unico punto che dice per quante famiglie è una casa.
+  - `ConquerLotMerge.annex(proprietario, vicino)` → `{ok, lot, area, gain, mergedLot}` oppure `{ok:false, reason}`: stesse regole di forma, confine comune di 4U e terra di risulta, per ogni ceto e più volte. Non cambia nulla: salvare `mergedLot`, togliere l'altra casa, cantiere e sfratto spettano a chi chiama. Nessuno la usa ancora in partita.
+  - Salvati con la struttura; dati rovinati tornano a una casa normale (`ConquerLotMerge.normalize`).
+  - `construction.upgrade = {before, merge:true, absorbed}` durante i lavori; `houseInhabited(s)` dice se una casa in cantiere è abitata.
+  - `lot.core` = lotto senza la fascia di risulta (quello che vale contro gli edifici del signore), `lot.points` = lotto intero.
+  - `mergedLot.herds = 2` quando entrambe le famiglie avevano un gregge: due pastori.
+  - `State.village.houseMisses` (impulsi senza posto) e `State.village.refusedMerges` (coppie annullate).
+  - Cambio di livello di una schiera: due famiglie traslocano e ne arrivano due del ceto nuovo, insieme.
+- **PROVVISORIO:** 3 impulsi, 4U, 2U.
+- **NON DECISO:** una terza famiglia nella schiera (D1–D3 di D-URB-HEAT-261112), il comando del giocatore, le regole generali di auto-upgrade delle case.
+- **CODICE:** `src/settlement-lot-merge.js`, `src/settlement-urban.js` (`urbanMergedLotFor`), `houseRow` in `src/settlement-core.js`; branch `feature/lot-merge`, non in main. Test `qa/lot-merge-regression.cjs`.
+
+## D-ATTACK-261117 — Assedio al contrario (17/11/2026)
+
+- **DECISO (product owner, 17/11/2026):** scenario in cui il giocatore arriva in un territorio nemico (per ora IA) e lo assedia. Scelte: pagina `/assedio/` collegata a MARCH; **comando diretto RTS** dell'esercito; castello **Portoreale** (`layouts/TEST.json`); **solo assalto** in questa iterazione (niente blocco, fame o resa).
+- **CONTRATTO TECNICO:** nessun secondo motore. Gli assedianti sono il lato `enemy` di `ConquerCombat` con fazione `player_army` e stance (`hold`, `assault`, `free`); la guarnigione è il lato `units`, guidata dall'IA. Tutto è dietro `window.__CONQUER_ATTACK_MODE__`; fuori dalla pagina il motore cambia solo nel posto d'attesa davanti a una porta chiusa (24/12: dal lato dell'uomo, vedi STATUS). Il castello vive in uno slot `conquer.assedio.schema2.<feudo>`, mai nel salvataggio del Builder né nel cloud.
+- **CONTRATTO CON MARCH:** l'esito `{fief, result: victory|defeat|withdrawn, survivors, start, garrisonLeft}` passa da `localStorage['conquer.march.assaultOutcome']`; la vittoria apre la breccia ma **non annette** (la conquista resta un comando separato, come da `docs/march.md`). Il bottone di TEST di MARCH resta per lo sviluppo.
+- **APERTO:** castello diverso per feudo, bilanciamento, difese IA più ricche (sortite, rinforzo alla porta), integrazione con la campagna P2 (`march/campaign-engine.js`, D-CAMPAIGN-SIEGE-261222): lì l'assedio è astratto (blocco, fame, resa, assalto automatico), qui l'assalto si gioca a mano e oggi parla solo con lo skeleton MARCH V0. Nessuno dei due sostituisce l'altro.
+
+## D-WEATHER-FX-261223 — Meteo con effetti di gioco: cantieri, movimento, combattimento e abitanti (23/12/2026)
+
+- **DECISO dal product owner (23/12/2026):** sulle cinque proposte di effetti reali del meteo: «1 si, 2 no, 3 si assolutamente, 4 no, 5 si soprattutto».
+  - **SÌ — Cantieri e lavoro all'aperto:** moltiplicatori meteo × tipo di lavoro (muratura, scavi, tetti/quota); i lavori al coperto non vengono toccati; il pannello del cantiere mostra causa e peso del rallentamento e la data di fine ricalcolata (nota vocale del backlog).
+  - **SÌ, assolutamente — Movimento e logistica:** fango sulle strade sterrate con la pioggia (le lastricate resistono), neve che rallenta di più i carri pesanti, barche in porto con temporale/vento forte, piccioni fermi con nebbia/temporale. Sono i modificatori di tratta lasciati aperti in D-CARGO-261221.
+  - **SÌ, soprattutto — Combattimento e abitanti:** la nebbia riduce visibilità e gittata e permette agguati, la pioggia riduce il tiro e il fuoco, il vento spinge gli incendi (S-17); freddo senza legna porta malattie e calo d'umore, feste rimandate con la pioggia, meno visitatori/arrivi in inverno.
+  - **NO:** previsioni del meteo nel calendario; effetti sull'economia stagionale (raccolti, siccità, pesca, mulini, consumo di legna).
+- **DECISO (23/12/2026), fango:** per ora **tutte le strade sono sterrate** (niente lastricato); fango e neve rallentano **carri e convogli** e **truppe in marcia**, non abitanti a piedi né migranti/visitatori. Pioggia ×0,8, temporale ×0,7, neve ×0,85 (portatori, muli, fanteria) e ×0,65 (carri, carrozze, cavalleria). Il convoglio prende il meteo del giorno di partenza; la carica non rallenta.
+- **VINCOLO:** penalità moderate, nessun blocco totale oltre un giorno; il clima non deve rendere impossibile la progressione.
+- **NON DECISO:** tutti i valori; l'intensità del meteo (pioggia intensa, gelo); ordine di implementazione.
+- **CODICE:** su branch: battaglia (PR 375), fango e neve (PR 376). Cantieri e abitanti: nessuno.
+
+## D-FIELD-ART-261222 — Artiglieria campale: massi che schiacciano e buttano a terra, dardi che trafiggono, fuoco, serventi al lavoro (22/12/2026)
+
+- **Regola di bersaglio in difesa** (PO 23/12/2026, «le macchine d'assedio in difesa cercano per primi invece proprio i macchinari d'assedio come regola di targeting»): le macchine del regno (sulle torri o in campo) scelgono prima una macchina d'assedio nemica a tiro e in vista (trabucco 4, torre d'assalto, ariete, macchina da campo 3, scala 1; a parità la più vicina), poi i reggimenti, poi gli uomini fuori dai reggimenti. Un colpo rompe il legname (`WRECK`, provvisorio: masso 0,25 ariete, 0,5 ariete leggero, 0,2 torre, 1 scala; dardo 0,06 / 0,15 / 0,05 / 0,5); a 1 la macchina è persa (`ConquerCombat.hitStorm`, come una bruciata); l'incendiario la incendia. I serventi dei trabucchi muoiono sotto i colpi (`crewHit`).
+- **Valori condivisi** (PO 23/12/2026, «va però definita bene la gittata delle macchine d'assedio il fire rate e la velocità di rotazione e di mira ... altre sessioni stanno già modificando quei valori ... non sovrascriviamo»): questo modulo legge la gittata massima da `ConquerSiegeEngines3D.RANGE` e la ricarica del trabucco da `ConquerTrebuchets.RELOAD_S`, senza copiarle né cambiarle; i suoi valori propri (gittata minima, periodo di mangano e balista, rotazione, mira) sono provvisori finché le sessioni che definiscono quei valori non li fissano.
+- **Scenario ASSEDIO** (PO 23/12/2026, «allora nello scenario mettiamo i muri h1»; scelto di modificare lo scenario dell'altra sessione invece di farne un altro): cortine esterne H1, torri esterne T2 armate.
+- **Il trabucco supera la balista su torre H3** (PO 23/12/2026, «il trabucco dovrebbe avere una gittata maggiore di una balista su torre h3 in modo da essere una seria minaccia per le mura in un bombardamento di logoramento»): gittata del trabucco = max(gittata del modello, portata della balista dal ponte di una torre di livello 3 + 4 U). Regola di relazione: vale con qualunque gittata della balista o altezza della torre fissata altrove.
+
+- **DECISO dal product owner (22/12/2026):** «artiglieria: mangani, trabucchi, baliste, vorrei vederle in game se funzionano in campal»; «sarebbe figo se la caduta dei massi spiaccicasse la gente o facesse una sorta di piccola esplosione che butta a terra e fa nuvole di polvere»; «che le baliste trafiggano e buttino a terra»; «mancano le animazioni dei serventi che caricano i proiettili»; «proiettili incendiari».
+- **CONTRATTO** (`settlement-field-artillery.js`, `settlement-combat-rules.js` `blast`/`pierce`/`burn`, `formation-core.js` `knockDown`). Valori provvisori, da bilanciare:
+  - **Macchine:** mangano (gittata 5–16 U, un tiro ogni 11 s, 3 serventi), trabucco (8–28 U, 18 s, 4 serventi), balista (2–22 U, 8 s, 3 serventi). Mirano al reggimento nemico più vicino visto dal proprio schieramento (stesse linee di vista degli arcieri), anticipando la sua marcia; errore di tiro in proporzione alla distanza. Meno serventi, ricarica più lenta; nessuno, nessun tiro.
+  - **Masso:** morto chi è entro 0,28 U dal punto (0,36 il trabucco: in un blocco fitto, in media 1–2 uomini e 2–3), schiacciato; entro 0,85 U (1 il trabucco) un dado per uomo: ferito se dado + forza ≥ 5 + armatura; i vivi vanno a terra 1,8–3,2 s, sbalzati lontano dal punto; il cavallo di un cavaliere muore con il 35%; ogni reggimento colpito perde 0,03 di morale (0,05 il trabucco).
+  - **Dardo:** vola dritto, trapassa al massimo 3 uomini in fila: colpisce con dado + 3 ≥ 6 + armatura − 3; 12 punti ferita, ×0,6 per ogni uomo già trapassato; chi non muore lo ferma e va a terra.
+  - **Fuoco:** fuoco a terra di 1,1 U per 10 s (mangano), 1,4 U per 12 s (trabucco), 0,55 U per 6 s (dardo); chi ci sta dentro perde 1 punto ferita con il 20% al secondo, il reggimento 0,008 di morale al secondo.
+  - **Tiro trattenuto:** nessun tiro a parabola se un amico è entro il raggio del colpo + 0,6 U + 0,8 U per ogni secondo di volo dal punto mirato (ricontrollato allo sgancio: altrimenti il punto mirato prima, o niente tiro); nessun dardo con un amico nella sua linea.
+  - **Serventi:** unità di combattimento vere (frecce, mischia, morte), mosse e disegnate dal modulo mentre lavorano; ingaggiati, a terra, in fuga o morenti tornano al renderer del combattimento.
+  - **Torri** («verifichiamo adesso il comportamento di mangani e baliste posizionate sulle torri»; arco allargato in assedio, «adesso rivediamo il comportamento in assedio»): l'arma montata sul ponte (variante `topWeapon`) è una macchina del regno: gittata + 1 U per U d'altezza sul bersaglio, arco di ±135° dal lato esterno (tiro d'infilata lungo le cortine, mai dentro il castello), balista non sotto 1,1 × l'altezza, due serventi sul ponte che vedono come una vedetta a quell'altezza; senza reggimenti nemici tira agli uomini fuori dai reggimenti (mangano: il gruppo più fitto; balista: il più vicino). Munizioni: pietra e dardo.
+  - **Controbatteria:** mangani e baliste del regno tirano anche ai trabucchi d'assedio nemici; un masso nel raggio o un dardo che li attraversa uccide serventi (`ConquerTrebuchets.crewHit`); senza serventi il trabucco si ferma.
+  - **Serventi nel mondo 3D** («occhio all'occlusion dei serventi ... usa i capsuloidi come tutto il resto»): figure World3D con la profondità del capsuloide da persona, come soldati e lavoratori; mai disegnati in 2D sopra la scena 3D.
+
+## D-REPLAY-261223 — Registrazione e replay della partita: si registra lo stato, non i comandi (23/12/2026)
+
+- **RICHIESTA del product owner (23/12/2026):** «possiamo creare un motore di registrazione della partita, ad esempio age of empires ce l'ha», «con la modalità camera libera sarebbe figo», «con la possibilità di vedere solo giocatore A, solo giocatore B, spegnere la nebbia di guerra e vedere liberamente tutto»; poi «ora il motore di registrazione partita».
+- **DECISO (architettura):** si registra lo **stato**, non i comandi.
+  - Il gioco non è deterministico (`Math.random`, timer su `performance.now`, passi di simulazione variabili): rigiocare i comandi non riprodurrebbe la partita.
+  - Scartato il lockstep alla Age of Empires, che richiederebbe una simulazione deterministica.
+- **CONTRATTO** (`src/match-replay.js`, `ConquerReplay`):
+  - **Base:** il salvataggio locale all'inizio (`localSavePayload()`, lo stesso testo di `saveLocal`), più la camera e le impostazioni di sessione che il salvataggio non tiene (luce, meteo, stagione). Il visore rimette il paesaggio della base: il caricamento rigenera quello che giudica incompleto (il campo piatto di uno scenario).
+  - **Campioni:** uno ogni 0,25 s di **tempo di gioco**, con:
+    - le posizioni, in Float32 base64;
+    - i campi cambiati di ogni uomo, tutti i campi ogni 20 campioni (punto di ripresa, 5 s);
+    - il roster;
+    - una foto della topologia quando cambiano mura e torri, e i danni delle strutture;
+    - il fuoco senza scintille, le macchine d'assalto e i trabucchi;
+    - i civili in fuga;
+    - le frecce, le pietre, i lampi di mischia e i segni del sangue nuovi.
+  - **Eventi di animazione** (colpo, ferita, caduta, atterramento, disarcionamento), registrati sull'orologio delle animazioni.
+  - **Archivio** in IndexedDB (`conquer-replays`), compresso in gzip. Esportazione e importazione come file `.conquer-replay` (pannello DEV, gruppo Replay).
+  - **Visore** `index.html?replay=<id>` (nuova scheda):
+    - ha uno **slot di salvataggio proprio** (`conquer.replay.sandbox`) e non salva mai, né in locale né sul cloud;
+    - non simula nulla (ramo replay di `simulationFrame`): scrive l'istante registrato negli oggetti vivi che i renderer già disegnano, con le posizioni interpolate tra due campioni;
+    - gli uomini restano gli stessi oggetti finché si va avanti, così lo stato di animazione legato a ogni oggetto resta valido. Un salto indietro, o molto avanti, li ricostruisce dal punto di ripresa;
+    - `State.clock.speed` vale la velocità di riproduzione: le andature che si animano «solo a gioco in corso» si muovono.
+  - **Camera libera:** quella del gioco, che parte dall'inquadratura della registrazione.
+  - **Punti di vista:**
+    - **Tutto:** nessuna nebbia, tutte le figure.
+    - **Difensore:** la nebbia del gioco.
+    - **Attaccante:** vedono gli ostili; i difensori compaiono solo dove un ostile li vede.
+- **PROVVISORIO:** passo di 0,25 s, punto di ripresa ogni 5 s, registrazione avviata solo dal pannello DEV.
+- **NON DECISO:**
+  - registrazione automatica di ogni battaglia;
+  - condivisione dei replay (oggi solo il file);
+  - un punto di vista per ciascuna di più di due fazioni;
+  - le animazioni che dipendono dall'orologio reale (polvere e caduta dei crolli, girata dei civili) non seguono la velocità di riproduzione.
+- **CODICE:** `feature/match-replay` (PR #377).
+
+## D-CAMPAIGN-VIEW-261224 — Vista della campagna e ponte con l'insediamento (24/12/2026)
+
+- **Già nel PRD #333 e nell'issue #339 (nessuna decisione nuova del product owner):** una pagina dove il giocatore gioca il ciclo strategico contro l'avversario di #337, combatte le campali nel gioco vero e sincronizza le scorte con l'insediamento tramite un contratto esplicito; il motore non legge mai lo stato del Builder. Il salvataggio vero è #340.
+- **PROPOSTA TECNICA #339, da confermare:**
+  1. **Ingresso:** link «Campagna» nell'intestazione del gioco, quindi solo nell'interfaccia classica: con `?ui=2` l'intestazione è nascosta.
+  2. **Capitale:** l'insediamento della campagna è una **copia** di quello del giocatore e fa da capitale (Roccalta). Il salvataggio abituale non cambia mai.
+  3. **Scambio:** lo sceglie il giocatore quando esce dalla visita, 1:1; cibo, legno e oro nei due versi, gli uomini solo verso la campagna; può mandare anche le scorte che aveva già. Un villaggio fondato durante la campagna tiene sempre le sue scorte di fondazione.
+  4. **Tempo:** un giorno di campagna chiuso = un giorno d'insediamento; nessun giorno sotto assedio.
+  5. **Uomini:** sono i soldati liberi della Caserma e non tornano.
+  6. **Porte chiuse:** nella capitale assediata o persa non si entra.
+  7. **Nessuna nebbia di guerra,** né sulla mappa né in battaglia; di una marcia nemica si vede solo la prossima regione.
+  8. **Terreno e meteo** non contano in CAMPAL; il meteo della battaglia è sempre neutro.
+  9. **«Abbandona la campagna»** è l'unica uscita dalle partite che non finiscono.
+  10. **Partenza e difficoltà** invariate; in battaglia la velocità 100× è nascosta.
+- **Scelte di architettura, stessa proposta:** il gioco gira in una cornice (iframe della stessa origine) nuova a ogni ingresso, invece di salvare e ripristinare la sessione; `src/campaign-mode.js` sostituisce `localStorage` con una vista che copia alla scrittura, così la protezione dei salvataggi sta in un punto solo; la partita vive in `sessionStorage`, quindi finisce con la scheda; gli assalti li decide sempre l'automatico.
+- **APERTO (product owner):** le undici domande sono in CAMPAIGN-06 di [BACKLOG](BACKLOG.md).
+- **STATO:** codice sulla branch `feature/campaign-view`, PR #385 non unita (24/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Vista e ponte (P2-f, #339)».
+
+## D-CAMPAIGN-CAMPAL-261223 — Battaglia CAMPAL come risolutore di campagna (23/12/2026)
+
+- **Già nel PRD #333 e nell'issue #338 (nessuna decisione nuova del product owner):** un'unica interfaccia di risoluzione con due implementazioni intercambiabili; quella CAMPAL costruisce lo scenario per Formation Engine e Battle AI dagli eserciti di campagna, lo esegue senza interfaccia e traduce lo stato finale nell'esito standard. Criteri d'accettazione: gira in Node con seme fissato; stessa suite di scenari di #335; superstiti e morale tornano sulla mappa.
+- **PROPOSTA TECNICA #338, da confermare:**
+  - **File e nome:** `march/campaign-campal.js`, `ConquerCampaignCampal = {TUNING, buildScene, startBattle, headlessHost, resolver}`. Motore di campagna, suite condivisa e tutto `src/` invariati.
+  - **Fine della battaglia:** è battuto chi ha nei ranghi al massimo il 50% degli uomini di partenza **e** una quota minore del nemico; poi va tutto in rotta e la cavalleria del vincitore insegue per 10 s. Nella battaglia locale invece si combatte fino all'annientamento, perché i reggimenti in rotta si riprendono: nessuno sconfitto tornerebbe a casa (user story 16).
+  - **Pareggio** dopo 300 s (notte) o se nei ranghi non resta nessuno: nessuno si muove, si ricombatte il giorno dopo.
+  - **Perdite:** solo i morti. Fuggiti, feriti e disarcionati tornano al reggimento.
+  - **Blocchi per ruolo, non per reggimento:** gli uomini di un lato si mettono insieme per ruolo e si dividono in blocchi di al massimo 24 (12 cavalieri); un ruolo con meno di 8 uomini si unisce a quello vicino della stessa specie. Nel motore di formazione urto, morale e rotta sono del blocco: con un blocco per reggimento un esercito logorato in tanti reggimenti minimi batteva il doppio dei suoi uomini (60 fanti in 20 reggimenti contro 120 in 6: 12 su 12; ora 0). In campo, quindi, un reggimento della campagna può essere diviso o stare con un altro.
+  - **Morale:** all'inizio `(50 + morale/2)/100` sul **reggimento in campo** (il blocco; la media, se ha uomini di due eserciti), che è anche il suo massimo; alla fine la scala e le costanti dell'automatico, contando chi è morto o era in fuga alla decisione. Non passa dal `brain` dei soldati (morale unico per reggimento, D-REG-MORALE-261216) e quello del motore di formazione non si esporta.
+  - **Ruoli:** leve, fanti e uomini d'arme hanno lo stesso profilo nelle regole, e così arcieri e arcieri di leva; li distinguono i **valori di partenza** della figura: armatura 0 / 1 / 2, e vita 4 agli arcieri di leva contro 6. Le regole di combattimento non cambiano.
+  - **Chi tiene la regione** resta sulla difensiva finché ha fanteria in linea; tutti gli altri attaccano.
+  - **Grandezza:** una figura per uomo fino a 1000 in tutto, poi un campione con lo stesso fattore sui due lati; oltre 160 reggimenti la battaglia è rifiutata. Con meno figure la battaglia da 390 contro 390 cambia vincitore (su 6 semi: 6 volte con 300 figure, 3 con 500, 1 con 600).
+  - **Rifiuti:** gli assalti (`settlementId`, `fortificationPct`) e gli ingressi non validi tornano `undefined`: decide l'automatico. Un errore interno lancia, non passa all'automatico.
+  - **Passo 0,1 s e corredo privato:** script di combattimento caricati senza modifiche, con dadi propri e un corredo nuovo per battaglia.
+  - **Contratto con il gioco:** l'ospite senza pagina ricopia una parte di `ConquerCombat.tick`; il test di equivalenza confronta ogni uomo a ogni secondo con la sessione vera, e fallisce se il tick cambia.
+- **APERTO (product owner):**
+  - la cavalleria così forte è accettabile? In CAMPAL un solo cavaliere batte quasi sempre 20 uomini a piedi di qualunque specie: 80 leve 20 volte su 20, 20 uomini d'arme 20, 20 arcieri 18, e anche 30 fanti 18 (automatico: sempre 0). E 2 o 3 cavalieri possono perdere contro uno solo (12 e 4 volte su 20), perché il blocco va in rotta tutto insieme;
+  - gli arcieri così forti sono accettabili? 45 arcieri battono 45 fanti 20 volte su 20, anche in pianura (automatico: alla pari su terreno neutro);
+  - il terreno deve contare? Oggi in CAMPAL palude, bosco e colline non esistono: 20 cavalieri battono 80 leve anche in palude (automatico: mai);
+  - il pareggio al calare della notte è giusto?
+  - il vantaggio di chi tiene la regione è giusto? Con un'oste per lato vince 20 volte su 20 (automatico: 12), ma dipende dalla grandezza: con tre osti per lato vince sempre l'attaccante, come nella battaglia vera da 390 contro 390 (6 semi su 6).
+- **STATO:** codice in `main` (PR #370, 23/12/2026). Specifica e misure: [docs/campaign.md](../campaign.md), sezione «Battaglia CAMPAL (P2-e, #338)».
+
+## D-CAMPAIGN-OPPONENT-261223 — Avversario scriptato minimo della campagna (23/12/2026)
+
+- **Già nel PRD #333 e nell'issue #337 (nessuna decisione nuova del product owner):** funzione pura `turnoAvversario(stato) → ordini`; recluta se può, difende gli insediamenti minacciati, attacca la regione nemica adiacente più debole, assedia; **non è WORLD-07**. Criteri d'accettazione: difende un insediamento minacciato; una partita interamente simulata finisce con un vincitore entro N giorni.
+- **PROPOSTA TECNICA #337, da confermare:**
+  - **File e nome:** `march/campaign-opponent.js`, separato dal motore, `ConquerCampaignOpponent = {opponentTurn(s, factionId), TUNING}`. Motore, scenari e stato invariati (`VERSION` resta 2).
+  - **Pianifica su una copia** dello stato con i comandi del motore e restituisce solo gli ordini accettati: nessun ordine rifiutato se applicati subito.
+  - **Niente `s.rng`:** estrarne muterebbe lo stato. Le probabilità usano `resolveBattle` su semi locali costanti. **SUPERA** la nota del seam di #334 «ogni casualità passa da `random(s)`».
+  - **Nessuna memoria:** bastano gli ordini di marcia e d'assedio già nello stato.
+  - **Bersaglio:** prima una capitale che può prendere d'assalto, poi l'insediamento nemico **raggiungibile** più debole (nessun altro insediamento o esercito nemico sul percorso), non solo quello adiacente: **deviazione dal testo** di PRD e issue, che dicono «la regione nemica adiacente più debole». Attacca solo la colonna principale.
+  - **Difesa:** gli eserciti fermi in terra propria vanno a ogni minaccia; una marcia fra insediamenti propri è richiamata solo da uno assediato o già invaso; da terra nemica, e da una marcia verso di essa, si torna solo per un insediamento assediato, non per una semplice incursione. Un assedio che sta per finire, per assalto o con il granaio nemico vuoto, non si lascia. Soccorso e difensori contano insieme solo se combattono la stessa battaglia.
+  - **Terra contesa:** davanti a un esercito nemico in terra nemica si resta e si combatte se si vince almeno 50 volte su 100; prima bastava un pugno di reclute per far andare via l'avversario, e la partita non finiva.
+  - **Attesa limitata:** una colonna con 20 reggimenti non aspetta più reclute (`musterRegiments`), così anche con molte scorte il primo attacco arriva entro il giorno 20.
+  - **Marce ordinate oggi** dal nemico (progresso 0): non note. Per il resto informazione completa.
+  - **Numeri** in `TUNING`, nel file dell'avversario e non in `CONFIG`: descrivono il suo comportamento, non le regole del gioco.
+  - **Protocollo dell'ospite (#339):** una volta al giorno, dopo gli ordini del giocatore; ordini applicati subito, poi `advance` di un giorno.
+  - **N = 120 giorni** nella regressione (partita più lunga misurata sui semi della suite: 88).
+- **APERTO:** come finisce una partita quando le due parti sono sfinite (pareggio, resa di una fazione o produzione); ritmo di mobilitazione (oggi un reggimento al giorno per insediamento in pace, attesa fino a 20 reggimenti) e livelli di difficoltà; nebbia di guerra per l'avversario; taratura su una seconda mappa.
+- **STATO:** codice in `main` (PR #366, 23/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Avversario scriptato (P2-d, #337)».
+
+
+## D-CAMPAIGN-SIEGE-261222 — Assedio di campagna: blocco, resa, assalto, conquista volontaria (22/12/2026)
+
+- **Già DECISO (march.md, D-MARCH-01, PRD #333; nessuna decisione nuova del product owner):** invasione (INVASO) distinta dall'assedio effettivo (SOTTO ASSEDIO); un assalto vinto non cambia mai il proprietario; la conquista è una scelta esplicita e successiva, **occupare o saccheggiare**; ritirata possibile in ogni fase, con effetti (danni, bottino) che restano; un insediamento assediato si arrende quando **fame/sete/morale superano una soglia** (user story 19 del PRD), con soglie di resa configurabili (le decisioni d'implementazione del PRD le fanno leggere `starvationDays`/`thirstDays`/morale quando l'assedio è giocato nell'insediamento); il criterio d'accettazione di #336 chiede la resa per fame/sete oltre una **soglia configurabile**. Gli altri criteri dell'issue #336 (esito dell'assalto via `risolviBattaglia`, assedio tolto da un soccorso, stato d'assedio che sopravvive a salva/carica, partita completa senza UI) sono requisiti da soddisfare, non scelte di questa proposta.
+- **PROPOSTA TECNICA #336, da confermare:**
+  - **Stato v2:** `settlement.siege = null | {factionId, startedDay, stage, hungryDays, garrisonMorale, assaultOrdered, assaultSeed}` con `stage` ∈ `blockade` / `surrendered` / `stormed`; l'unico cambiamento sugli eserciti è l'ordine `{type:'siege', settlementId}` (nessun `s.operations`, bottino trasportato o campo nuovo). `VERSION 2` con `MIGRATIONS[1]` pura e severa (lancia su chiavi `siege`, ordini non `march`, override `surrenderHungerDays` o eventi v2 in uno stato v1), provata su stati v1 autentici generati prima delle modifiche (`qa/campaign-v1-states.cjs`). `RESERVED_EVENT_TYPES` resta, vuoto.
+  - **Comandi:** `besiege`, `assault`, `withdraw`, `conquer` (`occupy` | `sack`), con `factionId` facoltativo come gli altri (gli stessi per l'avversario #337); 11 nuovi codici di rifiuto (`besieged`, `no-target`, `contested`, `already-besieging`, `not-besieging`, `siege-not-ready`, `assault-pending`, `already-fallen`, `not-fallen`, `invalid-mode`, `insufficient-men`); query `besiegers`, `siegeFood`, `assaultInput`. `march` e `halt` di un assediante lasciano l'assedio come `withdraw`. `transferSettlement` rifiuta un insediamento assediato (`besieged`).
+  - **Consumo delle guarnigioni** (punto aperto di D-CAMPAIGN-261215): solo sotto blocco, ogni giorno, dal granaio dell'insediamento: `ceil((Σ uomini × foodPerManHundredths + popolazione × civilFoodHundredths 200) / 100)`; fuori dal blocco nessun consumo (scorte statiche come prima di #336). Senza cibo: `hungryDays + 1` e morale della guarnigione − `hungerMoraleLoss`; nessun logoramento, nessuna morte civile, nessuna estrazione dall'RNG. **Granaio chiuso** a ogni stadio dell'assedio, anche per l'esercito del proprietario; `recruit` e `resupply` rifiutati.
+  - **Resa:** `surrenderHungerDays` = 5 (override per partita 1…365, anche nel descrittore); resa immediata `undefended` se la guarnigione è vuota. Proprietario e guarnigione invariati. Valle: resa al giorno d'assedio 10 (Torre), 11 (Castagneto), 12 (le altre).
+  - **Sete rinviata:** nessun dato sull'acqua nello stato astratto (i `thirstDays` di ConquerSiege dipendono da pozzi e cisterne, geometria che il motore non ha); seam documentato.
+  - **Resa per morale rinviata:** nello stato astratto `garrisonMorale` non ha una fonte propria (sotto blocco il granaio non si riempie mai, quindi senza assalti il morale è `max(0, startMorale − hungerMoraleLoss × hungryDays)`, e un assalto respinto dal risolutore automatico non lo abbassa mai): una soglia di morale ripeterebbe quella di fame. Va aggiunta con il collegamento all'assedio locale, che porterà fonti di morale indipendenti; `garrisonMorale` resta nello stato e pesa nell'assalto.
+  - **Assalto:** ordinabile da `startedDay + assaultPrepDays` (2), risolto nella fase assedi del giorno dopo, dopo le battaglie, da tutti gli assedianti, al massimo uno al giorno; seme `randomSeed(s)` estratto sempre (anche se rinviato), hook a tre stati come le battaglie. Mura: chiave `fortificationPct` dell'ingresso (città 200, capitale 300; 100…1000), moltiplicata nel punteggio del difensore dopo `defenderPct` e prima della fortuna; con `settlementId` la guarnigione è l'unica `Force` difensiva; chiavi validate, identità esatta se assenti (campali invariate), comprese nel confronto canonico di `applyBattle`. **Percorso esterno solo su offerta:** un assalto rinviato dall'hook registra il suo seme in `siege.assaultSeed`; `applyBattle` applica solo quell'offerta (`no-battle` senza, `stale-battle` con un altro seme), così anche l'esterno rispetta «il giorno dopo, dopo la razione, al massimo uno al giorno», e il seme degli assalti esterni è verificato. Morale della guarnigione = `startMorale` all'apertura dell'assedio, poi `finalMorale` dopo ogni assalto. **`retreat` ignorato** negli assalti (eccezione alla semantica di #335): assalitori alle loro linee, guarnigione dentro le mura. Vittoria dell'attaccante = `stormed`; altrimenti respinto.
+  - **Assedio tolto** quando non resta alcun assediante: cause `withdraw`, `relief` (dopo una battaglia: soccorso = semplice marcia nella regione, battaglia lo stesso giorno con il proprietario come difensore), `starvation`, `assault`; evento `operation-withdrawn`; effetti che restano. Un soccorso rinviato (regione contesa) **sospende** l'assedio quel giorno. La guarnigione non combatte nelle campali.
+  - **Occupa:** 20 uomini (`occupyGarrisonMen`) staccati dall'esercito che comanda, reggimenti nell'ordine dell'esercito (id nuovo solo per la parte staccata di un reggimento diviso), l'esercito deve avere più di 20 uomini; vecchia guarnigione sciolta; scorte residue; assedianti di nuovo senza ordine; `fief-annexed`, poi `transfer(…, 'annex')`. **Saccheggia:** 50% (`sackPct`) di cibo, legno, oro, equipaggiamento e cavalli (mai la popolazione); il cibo prima nelle provviste dell'esercito che comanda, il resto subito all'insediamento proprio non assediato più vicino (parità per indice di regione, tetto `MAX_STOCK`), altrimenti perso; nessun convoglio simulato; `raid-resolved`; proprietario e guarnigione invariati.
+  - **Eventi:** `siege-started`, `settlement-surrendered` (unico nome non di march.md), `assault-resolved`, `operation-withdrawn`, `fief-annexed`, `raid-resolved`; nessun evento giornaliero.
+  - **Determinismo:** indipendente dall'ordine di `s.armies`; semi degli assalti dopo quelli delle battaglie. Tutti i numeri in `CONFIG.siege` (tabella non sovrascrivibile) e `surrenderHungerDays`, **provvisori**.
+- **APERTO:** taratura di mura e soglia; sete (con un comando dell'ospite che porti `starvationDays`/`thirstDays` dell'assedio locale ConquerSiege, v3); razzia prima della breccia, sortite, guarnigione nelle campali, trasferimento di guarnigione; operazioni come entità (`s.operations`), bottino trasportato e scarico, convoglio del bottino; danni a mura e città e riparazioni; macellazione dei cavalli, foraggiamento degli assedianti, logoramento della guarnigione, rovina della popolazione, scioglimento degli eserciti; eventi extra (`settlement-starving`, `assault-ordered`, `siege-joined`, `siege-lifted`); previsioni nel motore (`surrenderDue`, `siegeForecast`); una soglia di morale per la resa (rinviata, vedi sopra); più di 2 fazioni; blocco dei messaggeri D-SIEGE-COMMS (rispettato solo come stato); verifica del seme degli esiti esterni delle **campali** (resta aperta come in D-CAMPAIGN-BATTLE-261216: servirebbe un registro dei semi pendenti per regione, WORLD-08; per gli assalti è chiusa da `siege.assaultSeed`).
+- **STATO:** codice in `main` (PR #361, 23/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Assedio di campagna (P2-c, #336)».
+
+## D-FORM-TRAITS-261222 — Vantaggi delle formazioni, tiro dalle prime due file, cavalieri più vicini (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** «stringiamo un po le distanze tra i cavalieri inoltre darei dei vantaggi veri alle formazioni»: «quella a cuneo per la cavalleria per massimizzare l'impatto e lo scompaginamento della carica», «quella in linea per permettere di tirare a più arceri (inserendo il limite che sparano solo le prime 2 file)», «quella standard neutra ma riduce il logoramento del morale», «quella in colonna da un piccolo vantaggio al movimento». Alla proposta con i punti deboli: «proviamo».
+- **CONTRATTO** (`ConquerFormation.FORM`):
+  - **Blocco (standard):** ferite, caduti, spinta persa e shock di una carica **di fronte** tolgono il 25% di morale in meno. Una carica sul fianco o alle spalle resta com'era.
+  - **Linea:** su due file, quindi tirano tutti gli arcieri. I punti deboli vengono dalla sua forma: si attraversa, spinge meno, gira lentamente.
+  - **Colonna:** marcia +15%, non in carica. Contatti e cariche sul fianco pesano il 25% in più.
+  - **Cuneo (solo cavalleria):** shock +25%, 1,4 U in più dentro un fronte, 25% di probabilità in più di buttare a terra, disordine +40%, rallentamenti ridotti al 40%. I suoi fianchi pesano il 25% in più. I picchieri fermano anche il cuneo, che perde il 25% di morale in più.
+  - **Tiro:** in un reggimento di arcieri o balestrieri tirano solo le prime due file; chi sta dietro avanza al posto dei caduti. Esclusi torri, mura e uomini fuori dai reggimenti. Un reggimento di arcieri nasce in linea.
+  - **Distanze tra cavalieri:** 0,9 U di lato e 1,3 in profondità (prima 1,05 e 1,6), con un ingombro di 0,84.
+  - **IA:** sceglie la formazione solo per gli eserciti che comanda: cavalleria a cuneo verso il bersaglio (non contro picchieri), arcieri in linea, fanteria in colonna nelle marce lunghe lontano dal nemico. Non tocca una formazione scelta dal giocatore.
+- **NON DECISO:** quadrato e sciolta non hanno vantaggi propri.
+- **PROVVISORIO:** tutti i valori.
+- **CODICE:** `feature/formation-bonuses`.
+
+## D-FATIGUE-261222 — Fatica per reggimento, da Coffee Battles (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** alla domanda se esista la fatica nel combattimento, «si su coffebattles è un po più strutturata e inficia movimento efficacia in combat e morale».
+- **CONTRATTO** (`formation-core.js`, `ConquerFormation.FATIGUE`; regole in `settlement-combat-rules.js`), da Coffee Battles `Resources.update`:
+  - ogni reggimento ha un'energia da 0 a 150, come il morale. V è la salute del reggimento sulla scala di Coffee Battles: 100 per fanti e arcieri, 30 per la cavalleria, per la quota di punti ferita rimasti;
+  - **movimento:** consuma V/180 × M al secondo. M vale 1 in marcia, corsa/passo in corsa, 3 in carica per i fanti e 6 per la cavalleria. La cavalleria consuma ×0,5 in marcia e ×0,25 in carica;
+  - **combattimento:** consuma 3 al secondo (cavalleria 2) per la quota del fronte a contatto; ×3 nel secondo della propria carica;
+  - **riposo:** fermo e fuori dalla mischia recupera V/15 al secondo. In rotta non consuma e non recupera;
+  - **a 0:** non si muove (si ferma e rifiuta gli ordini di movimento, la rotta resta possibile), combatte a 0 e, se è in mischia, perde 1/150 di morale al secondo, fino a cedere;
+  - **ritmo:** tutti i consumi e i recuperi vanno 3 volte più veloci che in Coffee Battles, perché in CONQUER le battaglie si decidono circa 3 volte prima. Con il ritmo di Coffee Battles, in CAMPAL·IA nessun reggimento scendeva sotto il 70%. Confermato dal product owner il 22/12/2026 («Keep ×3»);
+  - la vecchia energia del singolo soldato resta per le unità fuori dai reggimenti.
+  - **gradini** (product owner, 22/12/2026: «mettiamo degli step? a 50% e 25%», poi «procedi» sulla tabella proposta):
+    - **stanco** (50% o meno): velocità ×0,85, velocità di carica ×0,8, spinta ×0,8, recupero del morale dimezzato fuori dalla mischia;
+    - **sfinito** (25% o meno): velocità ×0,7, niente carica (entra in contatto camminando, senza impatto), spinta ×0,8, −1 al combattimento e, in mischia, metà della perdita di morale da esausto;
+    - **IA:** la cavalleria sfinita non ricarica: resta ferma a riprendere fiato finché non torna sopra il 50%.
+- **PROVVISORIO:** tutte le costanti.
+- **CODICE:** `feature/regiment-fatigue`.
+
+## D-CAV-UNHORSE-261222 — La carica come nella storia: panico, respinta dalle picche, cavalieri invischiati e disarcionati (22/12/2026)
+
+- **DECISO dal product owner (22/12/2026):** ha incollato una nota storica sui tre esiti della carica di cavalleria pesante («Il nemico cede: sfondamento e inseguimento», «Il nemico resiste: impatto, ritirata e nuova carica», «La trappola: rimanere invischiati»), poi ha chiesto «disarcionamenti? e combattimento a terra?» e infine «forka e coninuiamo», cioè sì alla proposta che li traduceva in regole.
+- **COMPLETA** D-CAV-BREAK-261221. Lo sfondamento resta dove il nemico non regge: fianchi, retro, linee sottili, cavalleria.
+- **CONTRATTO** (`formation-core.js` `BREAK.PANIC_*` / `detach`, `formation-ai.js` `CAV_*`, `formation-game.js`, `settlement-combat-rules.js`):
+  - **Il nemico cede:** una carica di cavalleria lanciata (almeno alla corsa) che arriva entro 4 U da un reggimento a piedi senza picche manda in rotta, prima del contatto, le leve (`levySpear`, `levyArcher`) e chi è già scosso (morale ≤ 0,5). Evento `panic`. Picchieri e truppe salde non cedono. La guarnigione del mastio non va in rotta nemmeno così.
+  - **Il nemico resiste (picche):** dopo l'urto contro un fronte di picche (0,8 s di scambio), la cavalleria non resta in mischia. Si sgancia, torna al trotto 10 U verso le proprie linee (lontano dal nemico, piegando verso il centro del proprio esercito), si riordina 3 s («lance nuove») e ricarica. Il giro attorno al nemico resta solo dopo un attraversamento.
+  - **Invischiati:** un cavaliere fermo in mischia con due o più fanti nemici entro 1 U combatte a −1, e i colpi dei fanti contano 2 punti di armatura in meno. La cavalleria si sgancia da una mischia ferma dopo 1,5 s (prima 3 s), e prima ancora quanti più cavalieri ha perso dalla sella.
+  - **Disarcionamento:** un cavaliere invischiato colpito dai fanti cade di sella con il 30% (50% se il colpo l'avrebbe ucciso: atterra vivo con 1 punto ferita). Un colpo di lancia tra cavallerie che va a segno lo disarciona con il 35%: metà danno, mai mortale. Il cavaliere esce dal reggimento (−0,04 di morale al reggimento, meno di un caduto). Il cavallo scappa senza cavaliere ed esce di scena in 4 s; il cavaliere resta a terra 2,5 s.
+  - **Combattimento a piedi:** si rialza come cavaliere a piedi (figura del cavaliere a piedi, profilo `knightFoot`: 20 punti ferita, combattimento 3, armatura 3, colpo da fante). Va a piedi (0,8 U/s) verso il nemico più vicino entro 5 U, altrimenti verso il reggimento amico più vicino. Non rimonta e non torna in un reggimento di cavalleria. Nei salvataggi resta a piedi (`dismounted`, `profile`); `entangled` e `detached` non si salvano.
+  - **Cavallo ucciso** (product owner, 22/12/2026: «sarebbe figo un disarcionamento con il cavallo che muore trafitto dalle lance o addirittura con una freccia che scaraventa in avanti il cavaliere mentre lui collassa con la testa a terra e strisciando», poi «serve gore per cavallo»): una freccia che colpisce un cavaliere montato di un reggimento uccide il cavallo con il 10%; le picche che respingono una carica uccidono con il 20% il cavallo di ogni cavaliere a contatto. Il cavallo crolla in avanti (ginocchia che cedono, muso a terra) e si accascia, con la freccia o la picca spezzata nel petto; resta a terra 8 s. Il cavaliere è sbalzato 1,3 U in avanti oltre la testa, atterra di testa e striscia; perde 2 punti ferita, mai mortali, e poi combatte a piedi. Sangue (opzione VIOLENZA): ferite e colature su petto, collo e zampe, schizzi a terra, scia della scivolata e una pozza sotto la carcassa. Disegno: lo scheletro del cavallo 2D approvato (`drawAnimal` `poseAdd`), Lab `knightHorseKill2d`.
+  - **Carica contro carica di cavalleria** (product owner, 22/12/2026: «aggiungerei anche un ultima situazione in caso di carica vs carica di cavalleria», poi «fai tutti e quattro, anche la mischia vorticosa»). All'urto ogni lato vale velocità / velocità di carica × √cavalieri × (0,4 + 0,6 morale) × 0,6 se scompaginato.
+    - **Cede prima:** la cavalleria scossa (morale ≤ 0,5), o ferma/al passo con il morale sotto 0,75, gira i cavalli e fugge prima dell'urto (evento `panic`).
+    - **Travolgimento:** se un lato vale 1,6 volte l'altro, il più forte attraversa; il più debole si ferma di colpo, è scompaginato 5 s e subisce lo shock pieno di cavalleria (0,5). Ogni suo cavaliere incontrato dai vincitori cade con il cavallo con il 30%: metà delle volte il cavallo muore (cavaliere sbalzato), le altre il cavaliere cade e il cavallo scappa.
+    - **Alla pari:** come prima, metà shock ciascuno e si attraversano.
+    - **Mischia vorticosa:** se entrambi arrivano sotto 2,2 U/s nessuno attraversa; per 8 s i cavalieri girano attorno ai loro avversari invece di stare fermi (un quarto dello shock ciascuno). L'IA fa sganciare per primo il lato con meno morale, dopo 4 s; l'altro resiste 1,6 volte di più.
+    - **Correzione del motore emersa dalle prove:** l'urto conta anche il contatto riconosciuto dalle regole (fino a 1 U) e, quando il fronte del bersaglio sarà raggiunto entro il tick, parte subito. Prima una carica lenta fermata a 1 U non colpiva mai, e a basso frame rate due cariche potevano attraversarsi senza urto.
+    - Scenario DEV «GIOSTRE»: alla pari (10 contro 10), travolgimento (3 contro 10), mischia vorticosa (10 contro 10 partiti a 3 U), cede prima (cavalleria del regno con morale 0,3).
+- **PROVVISORIO:** tutte le probabilità e le costanti, da bilanciare in partita.
+- **NON FATTO:** la cattura per riscatto (Azincourt), che toccherebbe economia e prigionieri.
+- **CODICE:** `feature/cavalry-unhorse`, PR 362 (dopo il merge di PR #355).
+
+## D-VISIT-261221 — Visitatori: mercanti, pellegrini, ospiti nobili, viaggiatori, turismo degli eventi (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026):** nella prima versione ci sono **quattro tipi** di visitatori (mercanti al mercato, pellegrini alla chiesa, ospiti nobili al castello, viaggiatori di passaggio) e, aggiunto lo stesso giorno, il **turismo degli eventi**: giostre, sagre, feste portano più visitatori nei giorni dell'evento. Ognuno entra dal confine col mezzo del suo ceto (D-CARGO-261221) e poi riparte.
+- **CONTRATTO** (`src/settlement-visitors.js`, `ConquerVisitors`; stato in `State.economy.visitors`):
+  - **Mercanti (L3):** partono il giovedì per esserci venerdì sera; ognuno porta una merce col mezzo della scala; pagano il pedaggio all'arrivo, dormono in locanda se c'è un letto, il sabato comprano i beni delle botteghe con monete forestiere, ripartono domenica mattina. Sono viaggi esterni di `ConquerCommerce` (`planJourney` → `confirmArrival` → `checkIn` → `depart`).
+  - **Pellegrini (L1, a piedi):** pianificati il venerdì, arrivano sabato sera se l'Ospizio (annesso `almshouse` della chiesa) ha posto, altrimenti domenica mattina; lasciano un'offerta alla Chiesa (`ConquerChurch.pilgrims`) e ripartono domenica.
+  - **Ospiti nobili (L4, carrozza):** servono il mastio e almeno una camera nobiliare; ogni 40 giorni meno 3 per punto di prestigio del castello (minimo 10); restano 3 giorni, il castello li nutre e la lealtà L4 sale se il cibo è bastato.
+  - **Viaggiatori (L2 carro telato o L3 a cavallo):** passano da un confine all'altro, pagano il pedaggio e dormono una notte in locanda se c'è un letto (si riparte la mattina dopo l'arrivo vero).
+  - **Turismo degli eventi:** ogni giorno che uno spiazzo per feste è «in corso» arrivano gruppi in giornata (giostra e torneo: L1, L1, L2, L3, L4; sagra: L1, L1, L1, L2; circo: L1, L1, L2; teatro: L1, L2) e spendono alle bancarelle.
+  - **Pericolo:** con banditi, predoni o una battaglia (`ConquerMigration.dangerNow`) non si pianifica nessun visitatore; i mercanti si riducono col `tradeFactor` dei fuorilegge.
+  - **Locanda:** una locanda finita ha 4 letti, più 6 per ogni annesso «Guest lodging», finché il signore non fissa i letti (`configureInnCapacity`).
+- **IPOTESI (numeri provvisori):** mercanti 1 + 1 ogni 40 abitanti (massimo 4); ognuno compra 0,2 di ogni bene L3 (× peso commerciale); notte in locanda 1 oro al borsellino L3; offerta 0,5 oro per gruppo di pellegrini; 8 posti per Ospizio; 1 oro di spesa per gruppo di turisti al borsellino L2; ospiti nobili 1 cibo al giorno, +2 lealtà L4; viaggiatori nel 40% dei giorni; al massimo 30 gruppi in giro.
+- **CONSEGUENZE:** il pedaggio di FISCO-01 ora ha qualcuno che lo paga (resta 0 finché il signore non fissa un'aliquota); la locanda ha letti veri; le botteghe hanno clienti forestieri.
+- **APERTO:** l'oste L3 come gestore e il suo reddito (oggi la notte va al borsellino L3); ospiti nobili come aggancio della diplomazia; visitatori dentro le scene degli eventi (oggi gli spettatori dello spiazzo sono comparse provvisorie); bilanciamento.
+- **STATO:** implementato su `feature/migration`, non in main. Test `qa/visitors-regression.cjs`.
+
+## D-MIGR-261221 — Immigrazione, emigrazione e traslochi per ceto (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026, modulo di domande):**
+  - **Arrivi L1:** una famiglia di servi arriva a piedi dal confine **solo se le conviene** (cibo e felicità L1); la casa si costruisce per lei. Con fame o malcontento la crescita delle case L1 si ferma. **Supera** la crescita incondizionata (una casa ogni 2,5 giorni).
+  - **Upgrade della casa:** i ceti sono identità fisse (D-SOC-CLASS). Quando il signore alza o abbassa il livello di una casa, **la famiglia trasloca** in una casa vuota del suo ceto o resta senza casa, e **arriva una famiglia nuova** del ceto giusto, con il mezzo del suo ceto. Nessuno cambia ceto con la casa.
+  - **Emigrazione L2/L3:** per **malcontento prolungato**, per **lavoro o clienti assenti**, per **pericolo**. **Non** per le tasse. L1 non parte mai, L4 perde lealtà invece di partire (D-SOC-CLASS invariata).
+  - **Mezzi:** quelli di D-CARGO-261221 (L1 a piedi, L2 carro coperto telato, L3 a cavallo, L4 carrozza).
+- **CONTRATTO** (`src/settlement-migration.js`, `ConquerMigration`; stato in `State.economy.migration`, salvato con l'economia):
+  - **Casa vuota:** `house.vacant = {tier, since, reason}` (salvato con la struttura). `ConquerSocialClasses.capacity` vale 0: nessun abitante, nessun lavoratore, finché la famiglia non arriva.
+  - **Viaggio:** `travellers` con tipo `arrive` / `move` / `leave`, ceto, casa, partenza e arrivo in giorni di gioco. Il percorso segue le strade (`ConquerVehicles.route`) dall'ingresso di confine più vicino. Solo il giorno di arrivo cambia la popolazione; il viaggio sulla mappa è il suo disegno.
+  - **Crescita L1:** `processVillageGrowth` chiede `l1Growth()` prima di una casa; la casa nasce vuota e la famiglia parte subito (`onHouseSpawned`) e la aspetta al cantiere. Le famiglie L1 senza casa hanno sempre la loro casa, anche senza condizioni.
+  - **Riempimento:** ogni giorno al massimo 2 famiglie partono verso case vuote già finite (non verso cantieri): prima le famiglie senza casa dello stesso ceto (trasloco dal centro del villaggio), poi i nuovi arrivi se il ceto è accogliente.
+  - **Il sabato** (dopo il mercato): settimane di malcontento, botteghe senza vendite, settimane di pericolo; i senza casa L1 tolgono felicità L1, i senza casa L4 tolgono lealtà.
+  - **Upgrade:** `changeHouseDensity` chiama `onHouseLevelChanged(casa, ceto prima, ceto dopo)`.
+- **IPOTESI (numeri provvisori):** arrivi con felicità ≥ 45 (L1) / ≥ 50 (L2, L3) e almeno il 95% del cibo della settimana; partenza dopo 3 sabati con felicità < 35, dopo 3 settimane senza una vendita della bottega, dopo 2 settimane con briganti, banditi, predoni o una battaglia in corso (1 famiglia L2 e 1 L3 a settimana); i senza casa L2/L3 emigrano dopo 28 giorni; −1 a settimana a felicità L1 e lealtà L4 per i senza casa; passo sulla mappa 72 U al giorno a piedi (cavallo 2×, carro telato 0,8×, carrozza 1,5×).
+- **NON COPERTO:** la criminalità (il motore CRIME non gira nel gioco), il lavoro degli istruiti (i ruoli di SCOL-01 non esistono ancora: oggi valgono solo le botteghe avanzate dei mercanti L3), il carico degli assedi veri oltre alle battaglie. I lupi e l'orso non fanno fuggire nessuno.
+- **STATO:** implementato su `feature/migration` (sopra `feature/transport-weight-volume`), non in main. Test `qa/migration-regression.cjs`.
+
+## D-CARGO-261221 — Peso e ingombro; scala dei mezzi di trasporto (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026):** il mezzo dipende dalla quantità. **Merci via terra:** pochissime **a spalla** (zaino, cesto, sacco) · poche **a dorso di mulo** con le bisacce, uno o più muli condotti a piedi · alcune sul **carretto a due ruote** · gran quantità sul **carro a quattro ruote con due buoi**. **Via mare:** molte sulla **nave piccola** · moltissime sulla **nave grande**. **Visitatori, immigrati ed emigranti per ceto:** L1 **a piedi** · L2 **carro coperto telato** · L3 **a cavallo** · L4 **carrozza**.
+- **DECISO dal product owner (21/12/2026):** la quantità si misura con **due grandezze distinte, peso e ingombro** («manca il concetto importante di peso ed ingombro»). Ogni mezzo ha un limite per ciascuna; servono tanti mezzi quanti ne chiede **il limite più stretto**.
+- **CONTRATTO** (`src/settlement-commerce.js`, `ConquerCommerce`):
+  - `CARGO_LOAD`: peso e ingombro di un'unità di ogni merce (base e beni L3); `CARGO_WEIGHTS` resta e coincide con i pesi.
+  - `VEHICLES`: `capacity` = limite di peso (la vecchia scala a punti), `volume` = limite di ingombro, `route` terra/mare, `rank` nella scala, `maxUnits` (un mulattiere conduce fino a 2 muli), `animal`/`animals`, `speed` rispetto alla fanteria.
+  - `chooseVehicle(carico, 'land'|'sea')`: il mezzo più piccolo che porta **tutto** il carico in una volta; oltre il più grande, più unità del più grande. `caravanQuote(…, {vehicle:'land'|'sea'})` sceglie dalla scala e riporta peso, ingombro e limite decisivo (`limitedBy`).
+  - **Convogli del signore:** via terra o via mare, il mezzo lo sceglie il carico; un convoglio viaggia con **un solo mezzo** (il più grande scelto per una delle sue merci) e ogni merce resta nei suoi mezzi. Il campo `route` permette di riscegliere a ogni modifica. Un mezzo indicato per nome resta quello.
+  - **Carrettieri:** scelgono il mezzo dalla scala; un carico più grande di un carro a buoi parte un carro alla volta e il resto aspetta il viaggio successivo. Il libro contabile non cambia (D-HAULAGE-261106).
+  - `TRAVEL_BY_CLASS` / `travelMeanFor(ceto)`: piedi, carro coperto, cavallo, carrozza.
+- **IPOTESI (numeri provvisori, da bilanciare):**
+
+  | Mezzo | Peso | Ingombro | Animali | Velocità |
+  |---|---|---|---|---|
+  | A spalla | 3 | 3 | — | 1× |
+  | Mulo con bisacce (fino a 2) | 12 ciascuno | 12 ciascuno | mulo | 1× |
+  | Carretto a due ruote | 40 | 40 | 1 cavallo | 1,5× |
+  | Carro a buoi | 100 | 100 | 2 buoi | 0,8× |
+  | Nave piccola / grande | 300 / 900 | 300 / 900 | — | — |
+
+  | Merce (1 unità) | cibo | legno | pietra | argilla | metallo | equipaggiamento | lusso |
+  |---|---|---|---|---|---|---|---|
+  | Peso | 2 | 5 | 10 | 10 | 8 | 3 | 1 |
+  | Ingombro | 2,5 | 8 | 4 | 5 | 2 | 4 | 1,5 |
+
+  Pietra, argilla e metallo riempiono un mezzo per peso; legno, cibo, equipaggiamento e lusso per ingombro. Conseguenza voluta: un carro a buoi porta 12,5 legni invece di 20 e 40 di cibo invece di 50.
+- **SUPERA in parte D-WORLD-SPEED-261115:** il carro a buoi è più lento della fanteria (0,8×), non 1,5×; il carretto a cavallo resta 1,5×. I coefficienti sono registrati nei dati ma **non** ancora usati dalle ETA dei convogli (velocità assolute ancora aperte).
+- **COERENZA con D-SOC-CLASS:** gli L1 servi non emigrano di loro volontà, quindi «L1 a piedi» vale per arrivi e visite.
+- **APERTO:** viste fuori profilo dal Blender di carro a buoi, carro telato, fila di muli e viaggiatore a cavallo (i disegni 2D ci sono, su `feature/transport-art`: finché mancano le viste restano di profilo); traino del carro telato (provvisorio: due buoi, così è disegnato); traffico reale di visitatori, immigrati ed emigranti (oggi non esiste).
+- **STATO:** implementato su `feature/transport-weight-volume`, non in main. Test `qa/cargo-scale-regression.cjs`.
+
+## D-CAV-BREAK-261221 — Sfondamento della cavalleria, calpestamento, picchieri, cariche successive (21/12/2026)
+
+- **DECISO dal product owner (21/12/2026):**
+  - «vorrei rendere più drammatico lo sfondamento di cavalleria. con uomi buttati a terra e fronte scompaginato. inoltre anche il cavalleria contro cavalleria ora è un po innaturale si scontrano e si fermano sul posto»;
+  - «si anche calpestamento»;
+  - «cambio arma della cavalleria che passa da lancia a spada quando ferma sul posto»;
+  - «che la cavalleria cerchi di divincolarsi dal combattimento statico prediligendo movimenti di attraversamento e circolari per cariche successive»;
+  - «la capacità di arrestare le cariche di cavalleria diventa quindi il punto di forza del fronte dei picchieri (con scudo)»;
+  - «mettiamo un bonus molto alto di penetrazione dell'armatura alla carica di cavalleria».
+- **SUPERA** due punti di D-CHARGE-261218, solo per la cavalleria: l'arresto di colpo al contatto e le cariche frontali che si annullano tra due cavallerie.
+- **CONTRATTO** (`formation-core.js`, `ConquerFormation.BREAK`; regole in `settlement-combat-rules.js`):
+  - **Penetrazione:** una carica di cavalleria che colpisce entra di 1,6 U in un fronte non preparato (la metà se colpisce cavalleria ferma). Un fianco, un retro, un fronte più sottile di così, o un'altra carica di cavalleria incontrata di fronte, li attraversa e ne esce di 1,5 U. Rallenta all'impatto (velocità tenuta: fronte 70%, fianco 85%, retro 90%) e per ogni uomo che incontra, e si ferma se scende sotto 1 U/s o dopo 4 s. Speso dentro il nemico, si ferma e combatte; uscito, corre ancora 3 U.
+  - **Uomini a terra:** ogni uomo a piedi sulla traiettoria di un cavallo cade (probabilità 60% di fronte, 85% su fianco e retro, per la velocità del cavaliere sulla velocità di carica) per 2–4 s, sbalzato di 0,3 U; altrimenti è spinto di lato. Ogni uomo tira per la caduta al massimo una volta al secondo. A terra non si muove, combatte a −1 e non mette a segno colpi; poi si rialza. Il motore scrive `knockT`/`knockDur` sull'unità; non si salvano.
+  - **Calpestamento:** chi cade e chi viene cavalcato mentre è a terra (al massimo due volte, caduta compresa) tira un dado: va a segno con dado + combattimento del cavaliere ≥ 5 + armatura (un 6 naturale sempre) e toglie 4 punti ferita, 8 con un 6 naturale. Può uccidere.
+  - **Fronte scompaginato:** il reggimento sfondato è in disordine per 5 s di fronte, 7 s su fianco e retro: i suoi uomini tornano ai posti a un terzo del passo e spinge il 40% in meno.
+  - **Cavalleria contro cavalleria:** due cariche di cavalleria che si incontrano di fronte tolgono ciascuna metà dello shock (0,25) e si attraversano: i cavalieri si scansano di lato invece di respingersi.
+  - **Lancia** (product owner, 21/12/2026, dopo quattro scontri tra cavallerie senza un morto: «mettiamo un bonus molto alto di penetrazione dell'armatura alla carica di cavalleria»): finché la cavalleria sfonda, e nel secondo dopo l'impatto, i colpi dei cavalieri ignorano 3 punti di armatura. Quando due cavallerie si attraversano, ogni cavaliere nemico a portata di lancia riceve un colpo di lancia (al massimo uno al secondo): vince il confronto di dado + combattimento e va a segno, toglie 8 punti ferita.
+  - **Picchieri con scudo:** un reggimento di soli picchieri (figura `pikeman`, ruolo `infantry`; `brace` 1, passato da `formation-game.js`), fermo e non scompaginato, con morale sopra 0,35, colpito di fronte da cavalleria ferma la carica di colpo: nessuno shock né caduti tra i picchieri. I cavalieri perdono 0,25 di morale e sono soppressi per un secondo; i picchieri hanno su di loro la finestra della carica (i confronti in più). Sul fianco, alle spalle o in marcia i picchieri non fermano nulla.
+  - **Ciclo della cavalleria (IA):** dopo 3 s di mischia ferma la cavalleria si sgancia, a meno che uno dei due reggimenti stia per cedere. Fa un giro attorno al nemico, senza attraversarlo, fino a un punto di rincorsa a 4 U più un cerchio di virata dal suo lato più vicino (contro picchieri solo fianchi e retro), e ricarica. Dopo un attraversamento gira subito per la carica successiva. Non succede nelle posizioni «hold» senza bersaglio, «elusive» o con la carica disattivata.
+  - **Arma:** i cavalieri fermi in una mischia impugnano la spada; in carica, in sfondamento e mentre si sganciano la lancia. La spada esiste solo nel profilo 2D, che è sempre la vista dei cavalieri in mischia.
+- **SCELTA DELL'AGENTE, DA CONFERMARE:** «picchieri (con scudo)» è letto come la figura `pikeman` (fanti, ruolo `infantry`). Le leve con lancia e scudo (`levySpear`) non fermano la cavalleria.
+- **PROVVISORIO:** tutte le costanti (`BREAK`, `CAV_*` dell'IA), da bilanciare in partita.
+- **CODICE:** `feature/cavalry-breakthrough`, MERGE PR #355 il 22/12.
+
+## D-CHARGE-261218 — La carica di Coffee Battles, con lo shock (18/12/2026)
+
+- **SUPERATA IN PARTE il 21/12** da D-CAV-BREAK-261221: per la cavalleria niente più arresto di colpo al contatto, e due cariche di cavalleria che si incontrano di fronte si attraversano.
+
+- **DECISO dal product owner (18/12/2026):** «sì, porta la carica di coffee battles con lo shock». **Supera** la decisione del 09/12 «nessuno shock morale all'urto».
+- **CONTRATTO** (`formation-core.js`, `ConquerFormation.CHARGE`; regole in `settlement-combat-rules.js`):
+  - **Impatto:** quando un reggimento che carica tocca per la prima volta un reggimento nemico, questo perde il 25% del morale × il lato colpito (fronte 1, fianco 2, retro 3) × 2 se chi carica è cavalleria. Una carica di cavalleria frontale toglie metà del morale; sul fianco o alle spalle manda in rotta all'istante.
+  - **Una volta sola:** l'impatto colpisce ogni reggimento una sola volta per ordine di carica; una nuova carica dopo essersi staccati colpisce di nuovo.
+  - **Il secondo dopo l'impatto:** il reggimento colpito è soppresso (−1 al combattimento, non infligge perdite) e chi carica ha 2 × fronte confronti in più, in cui solo lui può colpire.
+  - **Velocità:** la carica ha una velocità sua, nettamente più alta della marcia: fanteria 2 U/s (marcia 0,8, corsa 1,15), cavalleria 4,4 U/s (marcia 1,5), con un'accelerazione più forte. La carica non rallenta in fondo e si ferma di colpo al contatto; finché corre, gli uomini restano nei loro posti.
+- **REGOLA AGGIUNTA, PROVVISORIA:** Coffee Battles non prevede due cariche che si incontrano. Un reggimento che sta caricando chi lo carica, e viene colpito di fronte, non subisce l'impatto: due cariche frontali si annullano.
+- **ASSEDIO:** la guarnigione del mastio non va in rotta nemmeno per una carica (veto `world.canRout`, regola del 14/12).
+- **NON PORTATO:** l'energia consumata nel movimento (CONQUER non la ha), l'impatto sulle unità fuori dai reggimenti, il −1 generale per chi è attaccato sul fianco fuori dalle cariche (la fase 1 ha già il calo di morale sul fianco). Coffee Battles non dà difese contro la cavalleria a picche o quadrati; dal 21/12 i picchieri con scudo fermano la carica di fronte (D-CAV-BREAK-261221), i quadrati no.
+- **PROVVISORIO:** velocità, accelerazioni e intensità dello shock sono da bilanciare.
+- **CODICE:** `feature/battle-push` (PR 348).
+
+## D-REG-MORALE-261216 — Morale per reggimento; spinta della linea in mischia (16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** «deve essere per reggimento», alla domanda se il morale fosse per reggimento o per singolo soldato; «si fai 1», cioè la spinta della linea, fase 1 della proposta su sfondamenti, spinta e arretramento.
+- **CONTRATTO — morale:**
+  - ogni reggimento ha un solo morale da 0 a 1, tenuto dal motore delle formazioni (`formation-core.js`, `r.morale`);
+  - gli uomini di un reggimento non hanno un morale proprio. Le regole (`settlement-combat-rules.js`) leggono quello del reggimento tramite `ConquerFormationGame.moraleOf`: −1 al combattimento a 0,5 o meno, nessun colpo a 0. Un colpo non tocca più il loro `brain` e nessuno di loro fugge da solo;
+  - il reggimento va in rotta tutto insieme a morale 0,12 o meno;
+  - cala con le ferite e i caduti del reggimento, con la spinta persa e con il contatto su fianco o retro. Fuori dalla mischia risale, ma non oltre 1 − 0,6 × quota di caduti; il raduno lo riporta a 0,4;
+  - la rotta di un reggimento alleato entro 14 U toglie fino a 0,15, meno quanto più è lontano, e ogni reggimento subisce questo colpo al massimo una volta ogni 4 s. Senza il limite, in CAMPAL·IA una catena di rotte faceva crollare un esercito intero in un secondo;
+  - all'impatto della carica nessuno shock (decisione del 09/12); superato il 18/12 da D-CHARGE-261218, che introduce l'impatto di Coffee Battles;
+  - il raduno non scrive più nello stato delle regole: chiude il punto aperto «rally writes rules-owned state»;
+  - le unità fuori dai reggimenti (lupi, fuorilegge, pattuglie, squadre, capitano) tengono il loro `brain` come prima.
+- **CONTRATTO — spinta:**
+  - due reggimenti a contatto si spingono lungo la retta che unisce i loro centri. Vince chi ha più forza (uomini a contatto × qualità × massa × morale × file dietro × fianco) e meno perdite recenti;
+  - il perdente cede terreno all'indietro senza voltarsi, al massimo a 0,2 U/s; se alle spalle ha un ostacolo, nessuno dei due si muove;
+  - ogni coppia di reggimenti ha la sua spinta, quindi la linea si piega.
+- **ASSEDIO:** la guarnigione del mastio non va mai in rotta per morale. È un veto del generale (`world.canRout`), secondo la regola del 14/12: dal mastio nessuna ritirata.
+- **SUPERA**, per i soli uomini nei reggimenti, il «Morale (brain) invariato» del contratto di mischia e la rotta del reggimento al 50% di uomini in fuga.
+- **PROVVISORIO:** le costanti (`ConquerFormation.MORALE`, `ConquerFormation.PUSH`, `ConquerBattleAI.CFG.ALLY_ROUT_*`) sono da bilanciare.
+- **NON INCLUSO:** fase 2 (l'IA fa arretrare un reggimento quando il nemico è superiore) e fase 3 (sfondamento della carica).
+- **CODICE:** `feature/battle-push`.
+
+## D-WIND-261216 — Un solo vento per tutte le bandiere (16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** la direzione delle bandiere deve essere coerente, come sotto un unico vento; orientamenti diversi tra bandiere vicine sembrano «senza vento».
+- **CONTRATTO:** il vento è uno per mappa, `ConquerShips.windHeading()` (dal seme della mappa, angolo nel mondo). Navi, bandiere delle torri 3D, stendardi dei reggimenti e pennoni liberi di tende e tribune volano sottovento (i pennoni girano attorno all'asta; drappi appesi e festoni restano come modellati); lo stendardo tiene l'asta nella mano del portatore e mette il drappo sul lato sottovento, alla larghezza approvata.
+- **APERTO:** scorcio dello stendardo col vento verso chi guarda.
+
+## D-FOG-261215 — Nebbia di guerra accesa in combattimento; spegnerla è una funzione DEV (15/12/2026)
+
+- **DECISO dal product owner (15/12/2026):** «per avere un comportamento realistico è corretto che la fog sia attiva in combattimento»; «sposta lo spegnimento della fog nel dev (è una funzione dev)»; le zone «lasciale nel menù e va bene che siano spente di default».
+- **CONTRATTO:** `combat.fog` è acceso in ogni partita, nuova o caricata. Il pulsante «Fog» lascia il menu del combattimento. Lo spegne l'interruttore «🌫 Nebbia» del pannello DEV, gruppo Combattimento (`#devCombatFog`), che vale per la sessione e resta valido anche caricando un layout; non viene salvato. «Zones» resta nel menu del combattimento, spento di default.
+- **CONSEGUENZA:** i nemici e la fauna fuori dalla vista di ogni osservatore restano nascosti e le aree non viste sono scurite. Lo scenario DEV CAMPAL segue la regola, con la nebbia accesa. Il lavoro di vista (allarmi, `spotted`) non si salta mai a nebbia spenta: si rende più economico (PR MAIN-THREAD-LOAD).
+- **CODICE:** `perf/main-thread-load` (`settlement-combat.js` `defaults`/`restore`/`devFogOff`, `index.html`).
+
+## D-GPU-COMPUTE-261215 — WebGPU per folla, campi di flusso e visibilità: non ora (DECISO 16/12/2026)
+
+- **DECISO dal product owner (16/12/2026):** «sì, conferma non ora»; «procediamo sui worker». Nessuna migrazione a WebGPU adesso: i prossimi passi sono su worker e WebGL2, con WebGPU da rivalutare alle condizioni sotto.
+- **Numeri (pilota `src/gpu-visibility.js`, `qa/perf/gpu-fog-probe.cjs`, Iris Xe, 15/12):**
+  - la bitmap della nebbia (10.000 celle) in uno shader WebGL2 coincide con la CPU: a 980 uomini 0 celle diverse su 10.000 in tre scene (piano, colline e bosco di giorno e di notte); a 490 uomini 6 e 1 celle diverse (0,06%, quota sulla soglia in float32);
+  - tempi per aggiornamento: CPU da 2,2 a 26,4 ms (colline), GPU da 1,9 a 4,0 ms con lettura immediata; con lettura asincrona il thread principale non attende e il risultato arriva in 17–33 ms (1–2 frame); con 7840 osservatori la GPU impiega 8–33 ms;
+  - passare il lavoro a un worker costa al thread principale 0,2–0,3 ms anche a 9800 uomini (`qa/perf/worker-probe.cjs`).
+- **Perché non ora:**
+  - dopo la PR il costo del thread principale non è più in kernel di calcolo, ma nel movimento delle formazioni, nella preparazione delle figure e nel raster su CPU delle tile nuove, cose che WebGPU non tocca;
+  - WebGL2 basta già per la visibilità;
+  - WebGPU e il renderer WebGL2 non condividono i buffer: tenere i risultati sulla GPU vorrebbe dire portare anche il renderer;
+  - c'è il nodo del determinismo tra GPU diverse (salvataggi, replay) e serve comunque una via di riserva.
+- **Rivalutare quando:**
+  - i cittadini arrivano a migliaia, con evitamento di folla e campi di flusso calcolati più volte al secondo;
+  - oppure la vista va calcolata per più di ~2000 osservatori a 10 Hz.
+  - Le regole (danno, morale, eventi, economia) restano comunque sulla CPU.
+## D-CAMPAIGN-BATTLE-261216 — Battaglie di campagna: interfaccia, risolutore automatico, ritirata (16/12/2026)
+
+- **Già DECISO nel PRD #333 (nessuna decisione nuova del product owner):** un'unica interfaccia `risolviBattaglia({attaccante, difensore, terreno, seme}) → {vincitore, perditePerReggimento, moraleFinale, ritirata}` con due implementazioni intercambiabili (automatica e CAMPAL #338); lo sconfitto si ritira in una regione amica adiacente o viene distrutto; parametri di bilanciamento in un unico oggetto di configurazione.
+- **PROPOSTA TECNICA #335, da confermare:** nomi `resolveBattle(input) → {winner, lossesByRegiment, finalMorale, retreat}`; esito di **esattamente 4 chiavi**, solo JSON, con `finalMorale` **assoluto e per esercito** (`Force`, anche una guarnigione) e `retreat` = **lato** che lascia la regione (la destinazione la sceglie il motore), validato da un unico contratto `validateBattleOutcome`; il risolutore vive **dentro `march/campaign-engine.js`** e non nel file `march/campaign-battle.js` previsto dal seam di #334 (il motore resta senza `require`, un solo `CONFIG`, funziona senza hook); fase battaglie **dopo il movimento**, lo stesso giorno del contatto; risolutore automatico a interi (forza per ruolo, terreno, morale, bonus del difensore, fortuna ±15% con due estrazioni da un seme), **senza pareggi**, parità al difensore, cavaliere debole **per uomo** in bosco, palude e montagna (vale circa un fante, meno di un uomo d'arme), **un seme per regione contesa al giorno** estratto anche se la battaglia è rinviata; **hook a tre stati** (`undefined` automatico, `null` rinvio, oggetto = esito) con **rollback** dell'intero `advance` su esito non valido; esiti esterni (CAMPAL giocata dal giocatore) applicati con `applyBattle` / comando `battle-outcome` dallo stesso codice, con rifiuto `stale-battle` se le forze sono cambiate (confronto canonico, indipendente dall'ordine di chiavi, eserciti e reggimenti) e `not-owner` per **qualunque `factionId`** (l'esito spetta all'ospite, vista o adattatore CAMPAL, mai a una fonte d'ordini che parla per una fazione come l'avversario #337); il seme di un esito esterno è quello dichiarato dal chiamante, registrato ma non verificato (il motore non conserva i semi delle battaglie rinviate: servirebbe un campo di stato); ritirata **istantanea** nella regione adiacente **con insediamento proprio** e senza eserciti ostili più economica (parità all'indice minore), altrimenti distruzione (`cause:'no-retreat'`); le battaglie non cambiano mai proprietario; in una regione **senza insediamento** (terreno neutro) l'etichetta di difensore va alla fazione con indice minore in `s.factions` (cambia una regola di #334, perché le battaglie non dipendano dall'ordine degli eserciti) ma la battaglia è **neutra**: `neutral: true` nell'ingresso, nessun bonus del difensore, estrae per primo il `factionId` minore e una parità la decide una terza estrazione, quindi l'esito per fazione non dipende dalle etichette; su terreno con insediamento difende il proprietario; il vitto serve gli eserciti **in ordine di id** (cambia una regola di #334: fame e granai condivisi, che precedono le battaglie, non dipendono dall'ordine dell'array); **nessun bump di `VERSION`** (nessun campo nuovo nello stato, una battaglia rinviata è una regione contesa) e **nessun override di battaglia** per partita (`CONFIG.battle` è una tabella); suite di scenari condivisa `qa/campaign-battle-suite.cjs` con aspettative universali solo nei casi soverchianti (rapporto di forza prima della fortuna ≥ 1,6, verificato da un meta-test); tutti i numeri **provvisori**.
+- **APERTO:** taratura dei numeri; inseguimento e fuga prima della battaglia; bagagli e provviste persi nella ritirata; mura e morale della guarnigione nell'assalto (#336: proposta in D-CAMPAIGN-SIEGE-261222, chiave `fortificationPct` e `garrisonMorale`); differenziazione dei ruoli in CAMPAL e mappatura morale ↔ `brain` (#338: proposta in D-CAMPAIGN-CAMPAL-261223, valori di partenza per ruolo e morale sul reggimento, non sul `brain`); controllo d'autorità fra ospite e motore e verifica del seme degli esiti esterni (WORLD-08; per le campali resta aperta: #336 la chiude solo per gli assalti, con `siege.assaultSeed` nello stato v2); difensore «per posizione» su terreno neutro, se servirà (richiede un campo di stato).
+- **STATO:** codice in `main` (PR #345, 23/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Battaglie (P2-b, #335)».
+
+## D-CAMPAIGN-261215 — Motore di campagna: stato autorevole del mondo per la partita (15/12/2026)
+
+- **DECISO dal product owner nel PRD #333 (15/12/2026):** il motore di campagna è lo **stato autorevole del mondo per la partita**. È puro e deterministico, evoluzione di MARCH (lo skeleton V0 resta invariato), con stato JSON versionato, RNG con seme salvato nello stato e un unico oggetto di bilanciamento. Si vince quando la fazione avversaria non possiede più insediamenti; la conquista non è mai automatica: il proprietario cambia solo con `transferSettlement`, che chiamerà l'annessione volontaria di #336.
+- **PROPOSTA TECNICA #334, da confermare:** distanza in leghe intere e costo per lega secondo il terreno; 40/80 punti al giorno per fanteria/cavalleria (rapporti D-WORLD-SPEED-261115 vincolanti, scala assoluta APERTA; carri 60 definiti ma non usati); l'esercito procede al passo del reggimento più lento; un allarme per invasione distinta, emesso subito come evento (il messaggero non è simulato nella P2 locale); movimento giornaliero in due passi, indipendente dall'ordine degli eserciti: un esercito si ferma solo entrando in una regione tenuta tutto il giorno da un esercito ostile (chi si muove lo stesso giorno non ferma nessuno), poi stallo senza perdite fino a #335 (dal 16/12/2026 la battaglia si combatte lo stesso giorno: vedi D-CAMPAIGN-BATTLE-261216); limiti di grandezza (override, uomini per reggimento, scorte) perché ogni descrittore accettato produca una partita valida; nello stato solo override scalari della configurazione (le tabelle seguono il codice, compromesso da rivedere per il server WORLD-08); 2 fazioni in v1; un esercito mangia prima dal granaio del proprio insediamento, poi dalle provviste.
+- **APERTO:** produzione delle scorte o rendita; tempo di arruolamento; consumo delle guarnigioni (proposta per l'assedio in D-CAMPAIGN-SIEGE-261222: consumo solo sotto blocco); carri 1,5× nei convogli; più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità (voci in [BACKLOG](BACKLOG.md), CAMPAIGN-01).
+- **STATO:** in main con PR #342 (21/12/2026). Specifica: [docs/campaign.md](../campaign.md).
+
+## D-STANDARDS-261214 — Stendardi dei reggimenti: forme, icone e arme nemiche (14/12/2026)
+
+- **DECISO dal product owner (14/12/2026):** confermata la colonna A della tavola degli stendardi del 09/12 e, per i nemici, l'opzione E2.
+- **Forme e icone per ruolo:** leve con lancia, pennone e punta di lancia; leve con arco, pennone biforcuto e freccia; fanteria e picche, gonfalone e spada; arcieri, coda di rondine e freccia; uomini d'arme, vessillo quadro e alabarda; cavalleria, stendardo lungo e testa di cavallo. Senza ruolo: vessillo quadro e pomo.
+- **Nemici (E2):** ogni fazione porta un'arme sua nella livrea (`livery.arms`): Nero-Azzurro (DEV) partito nero-azzurro col corvo, fuorilegge scaglione con l'orso. Una livrea senza arme mostra il partito dei due colori senza carica.
+- **Dove:** `STANDARD_STYLES` in `settlement-population-figures.js` e `FACTIONS` in `settlement-combat-rules.js` (PR #332).
+- **APERTO:** a zoom 1,6 icona e carica restano di pochi pixel; non si ingrandiscono né si semplificano senza un'altra decisione.
+
+## D-BATTLE-DETAIL-261209 — Dettaglio dei soldati in battaglia: carte, caduti e ingrandimento in movimento (09/12/2026)
+
+- **REGOLA DEL PRODUCT OWNER (ribadita):** i livelli di dettaglio sono ammessi, un tetto al dettaglio no senza autorizzazione («puoi fare i lod, ma non puoi mettere un cap al dettaglio senza autorizzazione»): a camera ferma ogni figura è nitida almeno quanto lo schermo.
+- **ECCEZIONI AUTORIZZATE (solo a camera in movimento, di nuovo nitido 150 ms dopo lo stop):** tutte le cache fino a 2× (03/12); le carte dei soldati fino a 4× (09/12, opzione (a), «1 ok»). I cadaveri restano a 2×.
+- **DECISO 09/12:** carte dei soldati in combattimento a risoluzione doppia (atlante 128 px, ~171 MB di GPU, «4 ok»); soldati caduti come carte che sfumano, con la pozza del decal del gore e la caduta stessa dal vivo («3 ok»); (b) carte da 256 px a camera ferma tra scala × dpr 4 e 8 («1 ok», poi con costo misurato «Sì, costruisci (b)»: ~335 MB di GPU in più, totale atlanti delle figure ~590 MB); oltre 8 restano le pagine 2D.
+- **RIFIUTATO 09/12:** tuniche delle leve colorate nello shader (unificherebbe copricapo e viso per ruolo, «2 no»); nessun intervento sulle carte dei civili oltre scala 3,2 («5 no»).
+- **CODICE:** `perf/zoom-warmup`, [PR #328](https://github.com/erykwest/CONQUER/pull/328), unita su main il 15/12/2026 («arriviamo al merge»).
+
+## D-HOUSE-ARCH-261209 — Archetipi casa: 8 su 12, come regole sulle piante (27/11 e 09/12/2026)
+
+- **DECISO dal product owner:** delle 12 combinazioni ceto L1–L4 × densità D1–D3 esistono solo 8: L1 D1–D3, L2 D2–D3, L3 D2–D3, L4 D1. Una combinazione mancante ripiega sulla densità esistente più vicina dello stesso ceto.
+- **DECISO dal product owner:** un archetipo è un insieme di **regole** (stile, piani, sbalzi, muri in aderenza, finestre, tetto, vetrina, comignolo) applicato alla pianta procedurale del lotto, non un modello fisso: dimensioni e forma (ali, torrette) restano variabili per casa.
+- **Ambito:** solo case. Attivo per ora nel Lab e nelle anteprime; l'uso in partita richiede la ricostruzione residenziale.
+
+## D-SHELTER-261124 — Rifugio in ogni Sala comune, capienza 3× il banchetto (24/11/2026)
+
+- **DECISO dal product owner:** all'allarme rosso donne, bambini e uomini L3/L4 si rifugiano in **ogni** Sala comune (mastio, torri, sezioni costruite, long house), non solo in quella del mastio; averne più d'una è voluto.
+- **CONTRATTO:** la capienza di una Sala comune è **3× i posti del suo banchetto** (un commensale per panca da 1,6 m, due per panca lunga da 3,2 m). Ognuno va alla sala più vicina con posto, il mastio per primo; se tutte sono piene, alla più vicina. La campana rossa richiede almeno una Sala comune.
+- **PARAMETRO:** posti totali e persone da proteggere sono un parametro del castello (pannello Castello, voce Rifugio); se mancano posti l'utente è avvisato che serve nuovo spazio.
+- **Di notte** il personale e gli abitanti delle stanze non si animano (anche col tramonto invernale). **Tavoli lunghi (4,4 m) solo nelle sale W2.** Long house e sezioni costruite restano a 4U (W2 6U), come nel Builder.
+## D-CLAY-WATER-261124 — Accesso all'argilla (24/11/2026)
+
+Richiesta del product owner: garantire un torrente o un laghetto e consentire la cava argilla in tutto il territorio paludoso. Il generatore riutilizza una sponda interna accessibile, oppure aggiunge un piccolo stagno con spazio per la cava 4×4U nella whitezone. L'implementazione usa lo stagno come ripiego deterministico. Se serve, apre una piccola radura nel bosco. La cava argilla in Palude richiede una terrazza asciutta edificabile e può trovarsi anche oltre 6U dall'acqua, comprese terrazze rialzate. Negli altri biomi resta il centro H0 entro 6U dalla riva interna. Questa estensione completa D-CLAY-02. La garanzia idrica riguarda le nuove generazioni. I paesaggi salvati conservano la propria geometria.
+
+## D-SHOP-L3-261119 — Botteghe avanzate L3 con artigiani L2 (19/11/2026)
+
+- **DECISO dal product owner:** le botteghe restano degli artigiani L2 (SOC-CLASS-02), ma anche il piano terra delle case L3 può ospitare una bottega: una **bottega avanzata** con **due artigiani L2** e produzione **×2,5**. Gli artigiani continuano ad abitare nelle case L2.
+- **DECISO (proposte accettate):** (1) sui ricavi si pagano prima i **salari** agli artigiani L2 (salario mensile L2 diviso 20 turni, per giorno lavorato, borsa L2); il resto è il **margine** del proprietario L3 (borsa L3). (2) Solo le case L3 con professione **mercante** (`educatedProfession`) aprono una bottega avanzata; scrivani, magistrati e amministratori no, e nemmeno chi gestisce già locanda o chiesa. (3) Con **un solo** artigiano la bottega produce ×1, senza artigiani resta **vacant** e non produce.
+- **CONTRATTO:** il lavorante è il **secondo adulto** di una casa L2 (`householdHeadIds[1]`), preso dalle case L2 più vicine; il primo adulto tiene la bottega di casa. Una casa promossa da L2 a L3 mercante trasforma la sua bottega in avanzata e mantiene il mestiere. I ricavi del sabato si dividono fra le botteghe dello stesso bene in proporzione alla produzione. Nessuna moneta creata.
+- **STANZE L2 (20/11, scelta del product owner):** il piano terra L2 è una casa-bottega: bancone su strada, angolo della famiglia (focolare e tavolo) e postazione compatta del mestiere; i letti sono al piano superiore. Le L3 tengono la bottega completa.
+
 ## D-WEB-GUEST-261119 — Guest singleplayer, splash seed e login unico opzionale (19/11/2026)
 
 - **DECISO dal product owner:** il login al sito/gioco e **facoltativo**; esiste una sola identita persistente CONQUER per l'utente registrato, usata su entrambi i client.
@@ -983,3 +1451,10 @@ Aggiungere un ID, classe, data di registrazione, **motivazione**, alternative sc
 - Il settore conquistato rimane `captured` finché non è ricontrollato dai difensori per almeno 0,5 giorni di gioco senza ostili. La riconquista riattiva la capacità fisica del deposito ma NON rigenera le merci sottratte.
 - Il record di cattura sopravvive a save/load, incluse brecce che eliminano la chiusura topologica; una successiva compartimentazione non può propagare una sola cattura a più settori. Il bottino lato attaccante e la simulazione di trasporti di risorse sono rinviati.
 
+
+
+### D-TOWER-SUMMIT-261124 — Porta delle torri su pendio — 2026-11-24
+- Su un pendio la porta a terra di una torre indipendente è **rivolta verso la cima ed è sulla cima**: la soglia sta sul pianoro alla quota del pavimento della torre. Il piazzamento ruota la torre (quadrata per quarti di giro, rotonda liberamente, torre a D isolata con il fronte curvo a valle) e rifiuta il sito se la soglia cade sul pendio.
+- Esclusi: sottotorri (nessuna porta a terra), torri di porta (porta verso il retro della porta), torri su banchina, torri a D sedute su un muro, ingressi sopraelevati del mastio. In piano nessun vincolo.
+- Il pavimento di una torre su pendio è la quota più alta sotto il **corpo** della torre; contrafforti e scarpa scendono fino al terreno e non lo alzano.
+- Mura e sezioni costruite possono avere un basamento (scarpa 10° o contrafforti) **solo sul lato esterno**; per ora è estetico e non cambia l'ingombro.

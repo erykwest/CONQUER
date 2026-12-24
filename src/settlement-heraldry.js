@@ -46,7 +46,7 @@ function open(tab='general'){
  $('profileDay').textContent=(Number(State.clock?.day)||0).toFixed(1);
  setTab(tab);
 }
-function setTab(tab){document.querySelectorAll('[data-profile-tab]').forEach(b=>b.classList.toggle('active',b.dataset.profileTab===tab));$('profileGeneral').hidden=tab!=='general';$('profileHeraldry').hidden=tab!=='heraldry';const governance=$('profileGovernance');if(governance)governance.hidden=tab!=='governance';const environment=$('profileEnvironment');if(environment)environment.hidden=tab!=='environment';const control=$('profileControl');if(control)control.hidden=!['control','jobs','trade','erario'].includes(tab);if(tab==='heraldry')draw();if(tab==='environment')renderEnvironment();if(['control','jobs','trade','erario'].includes(tab))window.ConquerPanels?.open(tab)}
+function setTab(tab){document.querySelectorAll('[data-profile-tab]').forEach(b=>b.classList.toggle('active',b.dataset.profileTab===tab));$('profileGeneral').hidden=tab!=='general';$('profileHeraldry').hidden=tab!=='heraldry';const governance=$('profileGovernance');if(governance)governance.hidden=tab!=='governance';const environment=$('profileEnvironment');if(environment)environment.hidden=tab!=='environment';const control=$('profileControl');if(control)control.hidden=!['control','jobs','trade','erario','grafica'].includes(tab);if(tab==='heraldry')draw();if(tab==='environment')renderEnvironment();if(['control','jobs','trade','erario','grafica'].includes(tab))window.ConquerPanels?.open(tab)}
 function renderEnvironment(){
  const host=$('stonecolorChoices'),api=window.ConquerStoneColor;if(!host||!api)return;
  host.innerHTML=api.IDS.map(id=>{
@@ -67,7 +67,7 @@ $('heraldrySymbols').addEventListener('click',e=>{const b=e.target.closest('[dat
 $('heraldryColors').addEventListener('input',e=>{const k=e.target.dataset.heraldryColor;if(k&&validHex(e.target.value)){h[k]=e.target.value;persist()}});
 $('stonecolorChoices')?.addEventListener('click',e=>{const b=e.target.closest('[data-stonecolor]');if(!b)return;if(window.ConquerStoneColor?.changed(b.dataset.stonecolor)){renderEnvironment();$('heraldrySaveStatus').textContent='Ambiente salvato nella partita · locale'}});
 document.addEventListener('conquer-stonecolor-change',renderEnvironment);
-window.__conquerHeraldry={reset:()=>{h={...DEFAULT};State.heraldry={...h};draw()},get:()=>({...State.heraldry}),render:()=>rectangle(),open:()=>open('heraldry')};
+window.__conquerHeraldry={reset:()=>{h={...DEFAULT};State.heraldry={...h};draw()},restore:()=>{h={...DEFAULT,...(State.heraldry||{})};sanitize();State.heraldry={...h};draw()},get:()=>({...State.heraldry}),render:()=>rectangle(),open:()=>open('heraldry')};
 })();
 
 'use strict';
@@ -93,5 +93,6 @@ window.__conquerHeraldry={reset:()=>{h={...DEFAULT};State.heraldry={...h};draw()
  // signature(): changes when the raster to paint changes (heraldry edited, or its image loaded),
  // so baked textures (the World 3D Mastio drape) know when to repaint.
  function signature(){update();return cachedKey+(ready?'#ready':'#pending')}
- window.__conquerHeraldryCanvas={paint,signature,invalidate:()=>{cachedKey='';ready=false;image=null}};
+ // image(): the loaded raster (a tile worker draws it as an ImageBitmap, src/figure-tile-worker.js).
+ window.__conquerHeraldryCanvas={paint,signature,image:()=>{update();return ready?image:null},invalidate:()=>{cachedKey='';ready=false;image=null}};
 })();

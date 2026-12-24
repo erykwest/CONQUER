@@ -22,3 +22,7 @@ I cavalieri restano figure 2D; il capitano è a piedi. Conservati pattuglie a du
 - Asset Lab: 312 voci, 784 render, zero controlli falliti e nessuna voce mancante. Restano 88 avvisi (schemi, cantieri e danno poco visibile), 103 render nuovi e 215 differenti rispetto alla baseline registrata: il refactor non modifica catalogo, modelli o asset e non aggiorna in massa la baseline per assorbire questi residui. La prova del renderer interessato è il confronto pixel/trace sopra.
 
 Non viene introdotta una nuova meccanica o una promessa di incremento FPS. L'ulteriore separazione di UI/input dal domain è fuori da questo recupero; popolazione e figure erano già in moduli separati.
+
+## 2 dicembre 2026 — Pose complete e batch del combattimento
+
+Il renderer prepara le figure a piedi prima del front pass World3D. Le pose complete sono condivise per vista, livrea e fotogramma, senza dipendenza dallo zoom o dall'ID dell'uomo. Il preriscaldamento usa i tempi liberi. Finché esistono pose nuove, entrambi gli eserciti usano immagini complete in cache nel Canvas principale, mantenendo ordine di profondità e capsule di selezione. Quando le pose sono pronte vengono inviate al batch GPU. Torce, drappi ed effetti restano nel Canvas tattico. Cadute e figure speciali mantengono il proprio pittore. Le pose condivise non incorporano maschere di edifici, applicate dal percorso di presentazione effettivo. Il passaggio frontale vuoto e le luci senza sorgenti non effettuano copie aggiuntive. Report e limiti in combat-gpu-performance-2026-12-02.md.

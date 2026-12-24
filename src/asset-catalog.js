@@ -9,7 +9,7 @@
   const gallery=byId('assetGallery'),filters=byId('assetCategoryFilters'),details=byId('assetDetail');
   if(!gallery||!filters||!details)return;
   const STATIC_FILES=window.CONQUER_ASSET_FILES||[],ROTATION_SETS=window.CONQUER_ASSET_ROTATIONS||{};
-  const CATEGORY_ORDER=['Tutti','Edifici','Fortificazioni','Produzione','Popolazione','Truppe','Fauna','Veicoli','Assedio','Eventi','Natura','Scatter','Interni','Componenti','Araldica','Territorio'];
+  const CATEGORY_ORDER=['Tutti','Edifici','Fortificazioni','Produzione','Popolazione','Truppe','Fauna','Veicoli','Assedio','Eventi','Natura','Scatter','Interni','Componenti','Araldica','Territorio','Interfaccia'];
   const MODEL_SOURCES=[
     {global:'ConquerCivicModels',collection:'models',category:'Edifici',family:'Edifici civili'},
     {global:'ConquerIndustryModels',collection:'models',category:'Produzione',family:'Industrie'},
@@ -44,23 +44,56 @@
   ];
   const SUBJECTS=[
     ['villager','Popolano','Popolazione','Civili'],
-    ['spearman','Fanteria / guardia','Truppe','Militari'],['pikeman','Picchiere (squadra)','Truppe','Militari'],['herald','Araldo del reggimento (stendardo)','Truppe','Militari'],['manAtArms',"Uomo d'arme (L3)",'Truppe','Militari'],['archer','Arciere','Truppe','Militari'],
+    ['spearman','Fanteria / guardia','Truppe','Militari'],['pikeman','Picchiere (squadra)','Truppe','Militari'],['herald','Araldo del reggimento (stendardo)','Truppe','Militari'],['manAtArms',"Uomo d'arme (L3)",'Truppe','Militari'],['archer','Arciere','Truppe','Militari'],['crossbowman','Balestriere','Truppe','Militari'],['javelinman','Fante leggero (giavellotti)','Truppe','Militari'],
     ['knight','Cavaliere','Truppe','Militari'],['wagon','Carro animato 2D','Veicoli','Carri'],
+    // FOOT-VIEWS: the same foot soldiers in the eight views (E SE S SW / W NW N NE).
+    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['herald','Araldo'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['crossbowman','Balestriere'],['javelinman','Fante leggero'],['knight','Cavaliere a piedi']]
+      .map(([k,name])=>['foot8:'+k,name+' · 8 viste','Truppe','Militari · 8 viste']),
+    // DYING-CARDS: a fallen foot soldier as his World3D card shows him while he fades out (fallen
+    // over, no blood of his own: the gore pool is a ground decal), in the eight views.
+    ...[['spearman','Fanteria / guardia'],['pikeman','Picchiere'],['manAtArms',"Uomo d'arme"],['archer','Arciere'],['crossbowman','Balestriere'],['javelinman','Fante leggero']]
+      .map(([k,name])=>['fall8:'+k,name+' caduto · 8 viste','Truppe','Militari · caduti']),
+    // CIVIL-VIEWS: civilians of the four classes, a child, an L4 lady and the levy in the eight views.
+    ...[['peasant','Popolano L1'],['artisan','Artigiana L2'],['merchant','Mercante L3'],['elite','Nobile L4'],['lady','Dama L4'],['child','Bambino'],['levySpear','Leva (lancia)'],['levyBow','Leva (arco)']]
+      .map(([k,name])=>['civil8:'+k,name+' · 8 viste','Popolazione','Civili · 8 viste']),
     ['wagon3d','Carro animato 3D','Veicoli','Carri'],
     // The in-game 2D horse (settlement-animals.js) and everything that rides or pulls with it.
     ['horse2d','Cavallo 2D (passo)','Fauna','Cavalli 2D'],['horse2dGraze','Cavallo 2D (pascola)','Fauna','Cavalli 2D'],
-    ['knight2d','Cavaliere a cavallo 2D','Truppe','Cavalli 2D'],['messenger2d','Messaggero a cavallo 2D','Truppe','Cavalli 2D'],
+    ['knight2d','Cavaliere a cavallo 2D','Truppe','Cavalli 2D'],['messenger2d','Messaggero a cavallo 2D','Truppe','Cavalli 2D'],['horseArcher2d','Arciere a cavallo 2D (cavalleria leggera)','Truppe','Cavalli 2D'],
+    // The knight with his sword drawn in a standing melee (decision 21/12/2026): guard, wind-up, cut.
+    ['knightSword2d','Cavaliere con la spada (mischia) 2D','Truppe','Cavalli 2D'],
+    // The horse killed under its rider (decision 22/12/2026): it collapses nose first and rolls, the
+    // rider is thrown over its head, lands head first and slides: five moments of the fall.
+    ['knightHorseKill2d','Cavallo ucciso, cavaliere sbalzato 2D','Truppe','Cavalli 2D'],
+    // HERALDIC STANDARDS (09/12/2026): each role's regiment standard, realm's arms, in the eight views
+    // of its bearer (the herald's card turns), and every shape in the factions' arms.
+    ...[['levySpear','leve · lancia'],['levyArcher','leve · arco'],['infantry','fanteria / picche'],['archer','arcieri'],['manAtArms',"uomini d'arme"],['knight','cavalleria']]
+      .map(([k,name])=>['standard8:'+k,'Stendardo '+name+' · 8 viste','Truppe','Stendardi dei reggimenti']),
+    ['standards:factions','Stendardi · arme delle fazioni','Truppe','Stendardi dei reggimenti'],
+    // The 8 views (settlement-mounted2d.js drawView; off-profile views from tools/blender/mounted_views.py).
+    ['knight8views','Cavaliere a cavallo · 8 viste','Truppe','Cavalli 2D'],['messenger8views','Messaggero a cavallo · 8 viste','Truppe','Cavalli 2D'],
+    ['cart8views','Carretto · 8 viste','Veicoli','Carri'],['wagon8views','Carro · 8 viste','Veicoli','Carri'],['coach8views','Carrozza · 8 viste','Veicoli','Carri'],
     ['wagonTeam','Carro con tiro 2D','Veicoli','Carri'],
+    // CARGO (D-CARGO-261221): the means of the scale as the game composes them (ConquerVehicles.paintVehicle):
+    // porter, pack mules, ox wagon, covered wagon; the L3 traveller on horseback.
+    ['transport:porter','Portatore con gerla o sacco 2D','Veicoli','Mezzi di trasporto'],
+    ['transport:mule','Mulattiere con due muli e bisacce 2D','Veicoli','Mezzi di trasporto'],
+    ['transport:wagon','Carro a buoi 2D','Veicoli','Mezzi di trasporto'],
+    ['transport:coveredWagon','Carro telato (famiglie L2) 2D','Veicoli','Mezzi di trasporto'],
+    ['traveller2d','Viaggiatore L3 a cavallo 2D','Popolazione','Viaggiatori'],
     // The other in-game 2D animals (livestock and wildlife), same painter as the horse.
-    ...[['sheep','Pecora'],['goat','Capra'],['cow','Mucca'],['deer','Cerva'],['stag','Cervo'],['wolf','Lupo'],['boar','Cinghiale'],['bear','Orso']]
-      .map(([k,name])=>[k+'2d',name+' 2D (passo)','Fauna','Animali 2D'])
+    ...[['sheep','Pecora'],['goat','Capra'],['cow','Mucca'],['mule','Mulo'],['ox','Bue'],['deer','Cerva'],['stag','Cervo'],['wolf','Lupo'],['boar','Cinghiale'],['bear','Orso']]
+      .map(([k,name])=>[k+'2d',name+' 2D (passo)','Fauna','Animali 2D']),
+    // ANIMAL-VIEWS: the same 2D animals in the eight views (E SE S SW / W NW N NE), at rest.
+    ...[['sheep','Pecora'],['goat','Capra'],['cow','Mucca'],['horse','Cavallo'],['deer','Cerva'],['stag','Cervo'],['wolf','Lupo'],['boar','Cinghiale'],['bear','Orso']]
+      .map(([k,name])=>['animal8:'+k,name+' 2D · 8 viste','Fauna','Animali 2D · 8 viste'])
   ];
   // Work animations: the villager with each tool of settlement-work-anim.js (action -> tool as in the Lab).
   const WORK=[['dig','shovel','Scavatore (pala)'],['chop','axe','Taglialegna (ascia)'],['pick','pickaxe','Cavatore (piccone)'],
     ['build','hammer','Muratore (martello)'],['plough','hoe','Aratura (zappa)'],['sow','seeds','Semina'],['harvest','sickle','Mietitura (falce)'],
     ['throw','clay','Vasaio (tornio)'],['weave','shuttle','Tessitore (spola)'],['sew','needle','Sarto (ago)'],
     ['stir','ladle','Cuoco (mestolo)'],['groom','brush','Stalliere (striglia)'],['pray','book','Prete (libro)'],['write','quill','Tesoriere ed esattore (penna)'],
-    ['pound','mortar','Cerusico (mortaio)'],['hawk','falcon','Falconiere (falco)'],['serve','mug','Oste (boccale)'],['speak','speak','Consigliere (parola)'],['tend','bowl','Inserviente (ciotola)']];
+    ['pound','mortar','Cerusico (mortaio)'],['hawk','falcon','Falconiere (falco)'],['serve','mug','Oste (boccale)'],['speak','speak','Consigliere (parola)'],['tend','bowl','Inserviente (ciotola)'],['feast','eat','Banchetto (cosciotto)'],['toast','toast','Banchetto (brindisi)'],['platter','platter','Servitore (vassoio)'],['juggle','juggle','Giullare (giocoleria)'],['lute','lute','Musico (liuto)'],['comfort','comfort','Rifugiati (conforto)']];
   const SCHEMATICS=[
     ['well','Pozzo','Edifici','Servizi'],
     ['house1','Abitazione L1','Edifici','Abitazioni'],
@@ -73,10 +106,10 @@
     ['forest','Foresta procedurale','Territorio','Biomi'],
     ['terrain','Rilievo e scarpata','Territorio','Orografia']
   ];
-  const fileCategory=path=>path.includes('/animals/')?'Fauna':path.includes('/architecture/')?'Componenti'
+  const fileCategory=path=>path.includes('/builder-icons/')?'Interfaccia':path.includes('/animals/')?'Fauna':path.includes('/architecture/')?'Componenti'
     :path.includes('/economy/')?'Produzione':path.includes('/forest/')||path.includes('/bushes/')||path.endsWith('/tree-svgrepo-com.svg')?'Natura'
     :path.includes('/interior/')?'Interni':path.includes('/heraldry/')?'Araldica':'Territorio';
-  const fileFamily=path=>path.includes('/architecture/')?'Elementi architettonici':path.split('/').slice(-2,-1)[0]||'SVG';
+  const fileFamily=path=>path.includes('/builder-icons/')?'Icone Builder':path.includes('/architecture/')?'Elementi architettonici':path.split('/').slice(-2,-1)[0]||'SVG';
   const prettify=key=>key.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/(\d+)/g,' $1').trim().replace(/^./,m=>m.toUpperCase());
   const nameOverrides={church:'Chiesa',tavern:'Taverna',market:'Mercato',townhall:'Municipio',guild:'Gilda',bargello:'Bargello',balivo:'Palazzo del Balivo',quarry:'Cava',mine:'Miniera',clayPit:'Cava d’argilla',
     loggingCamp:'Campo taglialegna',stockyard2:'Piazzale · magazzino 2×2U',stockyard4:'Piazzale · magazzino 4×4U',stockyard6:'Piazzale · magazzino 6×6U',watermill:'Mulino ad acqua',windmill:'Mulino a vento',crate:'Cassa',barrel:'Botte',
@@ -84,7 +117,7 @@
     ram:'Ariete',catapult:'Mangano',trebuchet:'Trabucco',tower:'Torre d’assedio',tower2:'Torre d’assedio (variante)',
     ladder:'Scala d’assedio',mantlet:'Mantelletto',ballista:'Balista',
     stake:'Palo di palizzata',watchtower:'Torre di vedetta in legno',palisadeTower_open:'Torre a palizzata aperta',
-    palisadeTower_roofed:'Torre a palizzata coperta',frameTower:'Torre lignea a telaio H2',woodGate:'Porta in legno',
+    palisadeTower_roofed:'Torre a palizzata coperta',frameTower:'Torre lignea a telaio H2',frameTower3:'Torre lignea a telaio H3',woodGate:'Porta in legno',
     netRack:'Rete stesa ad asciugare',fishRack:'Rastrelliera del pesce',fishBaskets:'Ceste del pescato',
     slipwayL1:'Scalo di varo L1',slipwayL2:'Scalo di varo L2',shed:'Tettoia del cantiere navale',frames:'Ossatura di scafo',
     barchetta:'Barchetta a remi',riverJetty:'Molo fluviale',rocksA:'Scogli A',rocksB:'Scogli B',rocksC:'Scoglio alto',reef:'Secca di scogli',beachBoat:'Barca tirata a secco',driftwood:'Legni portati dal mare',garderobe:'Latrina a sbalzo (garderobe)',
@@ -161,6 +194,9 @@
   for(const [action,tool,title] of WORK){
     items.push({id:'figure:work:'+action,title,category:'Popolazione',family:'Lavori',kind:'figure',subject:'villager',
       action,tool,key:tool,format:'Animazione',source:'src/settlement-work-anim.js'});
+    // WORK-VIEWS: the same work in the eight views (E SE S SW / W NW N NE), at the stroke.
+    items.push({id:'figure:work8:'+action,title:title+' · 8 viste',category:'Popolazione',family:'Lavori · 8 viste',kind:'figure',subject:'work8',
+      action,tool,key:tool+':8',format:'Animazione',source:'src/settlement-work-anim.js'});
   }
   // GORE-01 battlefield aftermath (settlement-gore.js): corpses and mutilations as the game draws them.
   const GORE_TITLES={corpse:'Caduto',arrows:'Caduto trafitto da frecce',decap:'Decapitato',cleave:'Squartato',
@@ -492,10 +528,83 @@
       if(A?.drawAnimal){const graze=subject==='horse2dGraze';
         A.drawAnimal('horse',g,w*.5,h*.9,Math.min(w,h)*.5,{t:.15,mode:graze?'browse':'walk',blend:graze?.86:0,facing:1,coat:'brown'});return}
     }
+    if(subject.startsWith('animal8:')&&A?.drawView){
+      // Two rows of four, at rest: E/W are the side art, the rest the traced views.
+      const sp=subject.slice(8),k=1.9/(A.SPECIES[sp].scale||1),size=Math.min(w/4,h/2)*.62*k;
+      A.VIEW_NAMES.forEach((view,i)=>{const x=w*(.125+.25*(i%4)),y=h*(i<4?.46:.95);
+        if(view==='E'||view==='W')A.drawAnimal(sp,g,x,y,size,{t:0,mode:'idle',from:'idle',blend:1,facing:view==='E'?1:-1});
+        else A.drawView(sp,g,x,y,size,{view,phase:null})});
+      return;
+    }
     // Other 2D animals at the horse's box size (their own scale undone), mid-stride.
     const sp2d=/^(\w+)2d$/.exec(subject)?.[1];
     if(sp2d&&sp2d!=='horse'&&A?.SPECIES?.[sp2d]){
       A.drawAnimal(sp2d,g,w*.5,h*.9,Math.min(w,h)*.5*1.9/(A.SPECIES[sp2d].scale||1),{t:.15,mode:'walk',facing:1});return;
+    }
+    if(/^(cart|wagon|coach)8views$/.test(subject)&&M2?.drawVehicleView&&window.ConquerWagons?.drawWagon&&A){
+      // Two rows of four: E SE S SW / W NW N NE, at rest, with a sample load (the profile is the 2D painter).
+      const vehicle=subject.replace('8views',''),chassis={cart:'cart',wagon:'wagon',coach:'carriage'}[vehicle];
+      const team=vehicle==='cart'?[{coat:'brown'}]:[{coat:'brown'},{coat:'grey'}];
+      const cargo=vehicle==='coach'?[]:vehicle==='cart'?['sack','crate','barrel']:['sack','crate','barrel','hay','logs','stone'];
+      const s=Math.min(w/4,h/2)*.22;
+      M2.VIEW_NAMES.forEach((view,i)=>{const x=w*(.125+.25*(i%4)),y=h*(i<4?.42:.92);
+        if(view==='E'||view==='W')window.ConquerWagons.drawWagon(g,x,y,s,{chassis,team,cargo,facing:view==='E'?1:-1,moving:false,t:0,distance:0});
+        else M2.drawVehicleView(g,x,y,s,{vehicle,view,phase:null,team,cargo});});
+      return;
+    }
+    if((subject==='knight8views'||subject==='messenger8views')&&M2?.drawView&&A){
+      // Two rows of four: E SE S SW / W NW N NE, at rest.
+      const s=Math.min(w/4,h/2)*(subject==='knight8views'?.3:.62);   // the raised lance is ~2x the rider's height
+      M2.VIEW_NAMES.forEach((view,i)=>M2.drawView(g,w*(.125+.25*(i%4)),h*(i<4?.47:.97),s,
+        {kind:subject==='knight8views'?'knight':'messenger',view,phase:null,coat:'grey',seed:0,livery:{main:'#b32628',alt:'#eac15b'},paint:null}));
+      return;
+    }
+    if(subject==='knightHorseKill2d'&&M2?.draw&&A){
+      [0,.2,.45,.7,1].forEach((k,i)=>M2.draw(g,w*(.07+.19*i),h*.88,Math.min(w/5.2,h)*.42,
+        {kind:'knight',mode:'idle',t:0,facing:1,coat:'brown',kill:k,thrown:{f:k,land:200},livery:{main:'#b32628',alt:'#eac15b'},paint:null}));
+      return;
+    }
+    if(subject==='knightSword2d'&&M2?.draw&&A){
+      // guard (engaged), wind-up (attack -.5) and cut (attack 1), the profile art
+      [[0,'guardia'],[-.5,'carica il colpo'],[1,'fendente']].forEach(([attack],i)=>M2.draw(g,w*(.2+.3*i),h*.9,Math.min(w/3,h)*.62,
+        {kind:'knight',mode:'idle',t:0,facing:1,coat:'grey',weapon:'sword',pose:{ready:1,attack},livery:{main:'#b32628',alt:'#eac15b'},paint:null}));
+      return;
+    }
+    if(subject==='traveller2d'&&M2?.draw&&A){
+      M2.draw(g,w*.48,h*.9,Math.min(w,h)*.36,{kind:'traveller',mode:'idle',t:0,facing:1,coat:'brown'});return;
+    }
+    if(subject.startsWith('transport:')&&window.ConquerVehicles?.paintVehicle&&window.ConquerWagons&&A){
+      // The game's own composition (team, driver, muleteer or porter), at rest; the villager painter
+      // reads State.view.scale, so the figure unit follows the size as in game (size = scale*5.75).
+      const V=window.ConquerVehicles,W2=window.ConquerWagons,vehicle=subject.slice(10),previous=ctx,oldScale=State.view.scale;
+      const paint=(x,y,size,o)=>{State.view.scale=size/5.75;V.paintVehicle(g,x,y,size,{vehicle,facing:1,moving:false,t:0,distance:0,...o})};
+      try{
+        ctx=g;
+        if(vehicle==='porter'){
+          // Four porters: logs in the gerla (profile), stone (three quarters), a sack of grain, a crate seen from behind.
+          const size=Math.min(w*.2,h*.5);
+          [['E',['logs','logs','logs']],['SE',['stone','stone']],['SW',['sack','sack','sack']],['N',['crate','crate']]]
+            .forEach(([view,cargo],i)=>paint(w*(.125+.25*i),h*.72,size,{view,cargo}));
+        }else if(vehicle==='mule'){
+          const team=[{coat:'brown'},{coat:'grey'}],e=W2.packExtent({team}),size=Math.min(w*.3,h*.55),hu=size*1.9/256;
+          paint(w*.5-(e.x0+e.x1)/2*hu,h*.86,size,{team,cargo:['sack','sack','sack']});
+        }else{
+          const team=[{coat:'grey'},{coat:'white'}],covered=vehicle==='coveredWagon',size=Math.min(w*.19,h*.34);
+          const lay=W2.wagonLayout({chassis:'wagon',team,teamSpecies:'ox'}),K=W2.WAGON_SCALE,hu=size*1.9/256;
+          const mid=((-105*K-14)+lay.front)/2;
+          paint(w*.5-mid*hu,h*.84,size,{team,cargo:covered?[]:['sack','crate','barrel','logs','stone','sack']});
+        }
+      }catch(error){
+        console.warn('Asset Lab transport could not render',vehicle,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject==='horseArcher2d'&&M2?.draw&&A){
+      // walk and gallop, profile art (the messenger's light rider with a bow)
+      [['idle',0],['walk',.3],['run',.6]].forEach(([mode,t],i)=>M2.draw(g,w*(.2+.3*i),h*.9,Math.min(w/3,h)*.62,
+        {kind:'messenger',bow:true,mode,t,facing:1,coat:['bay','grey','black'][i]||'grey',livery:{main:'#171716',alt:'#2f5fb3'},paint:null}));
+      return;
     }
     if((subject==='knight2d'||subject==='messenger2d')&&M2?.draw&&A){
       M2.draw(g,w*.48,h*.9,Math.min(w,h)*.36,{kind:subject==='knight2d'?'knight':'messenger',mode:'idle',t:0,facing:1,coat:'grey',
@@ -506,6 +615,106 @@
         {chassis:'wagon',cargo:['sack','crate','barrel'],team:[{coat:'brown'},{coat:'black'}],facing:1,moving:true,t:.15,distance:20});return;
     }
     const previous=ctx,oldScale=State.view.scale;
+    if(subject==='work8'&&window.ConquerWorkAnim){
+      const WA=window.ConquerWorkAnim,T=WA.TOOLS[item.tool];
+      try{
+        ctx=g;State.view.scale=Math.min(w*.03,h*.065);
+        FOOT_VIEW_NAMES.forEach((view,i)=>WA.drawWorkerUnmasked({...LAB_VILLAGER,id:'asset-lab-worker-'+item.tool,p:{x:w*(.125+.25*(i%4)),y:h*(i<4?.44:.92)}},
+          item.tool,T?T.period*T.hit:0,1,view));
+      }catch(error){
+        console.warn('Asset Lab work views could not render',item.tool,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject.startsWith('civil8:')){
+      // Two rows of four, at rest (CIVIL-VIEWS): E SE S SW / W NW N NE.
+      const key=subject.slice(7),W=window.ConquerWardrobe;
+      const look={peasant:['peasant','male','adult'],artisan:['artisan','female','adult'],merchant:['merchant','male','adult'],elite:['elite','male','adult'],
+        lady:['elite','female','adult'],child:['peasant','male','child'],levySpear:['peasant','male','adult'],levyBow:['artisan','male','adult']}[key];
+      try{
+        ctx=g;State.view.scale=Math.min(w*.03,h*.065);
+        FOOT_VIEW_NAMES.forEach((view,i)=>{
+          const [kind,sex,age]=look,pal=W?.classPalette(kind)||['#8c6b3f','#7d7a72','#5d4a32'];
+          const d={id:'civil8-'+key,kind,sex,age,hair:'brown',colors:[pal[0],pal[2]||pal[1]],p:{x:w*(.125+.25*(i%4)),y:h*(i<4?.44:.92)},view};
+          if(key.startsWith('levy'))drawLevyFigureUnmasked(d);else drawVillagerFigureUnmasked(d,'both',1,view);
+        });
+      }catch(error){
+        console.warn('Asset Lab civil views could not render',subject,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject.startsWith('fall8:')){
+      // Two rows of four (E SE S SW / W NW N NE): the card pose of a fallen man (combat-anim poseTile).
+      const type=subject.slice(6),CA=window.ConquerCombatAnim;
+      try{
+        ctx=g;State.view.scale=Math.min(w*.03,h*.065);
+        FOOT_VIEW_NAMES.forEach((view,i)=>{
+          const p={x:w*(.125+.25*(i%4)),y:h*(i<4?.44:.92)};
+          CA.drawFigure(p,0,type,'asset-lab-fall-'+type,0,null,
+            {dirX:1,dirY:0,attack:0,flash:0,ready:0,bob:0,fall:1,alpha:1,blood:0,spray:0},view);
+        });
+      }catch(error){
+        console.warn('Asset Lab fallen views could not render',subject,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject.startsWith('foot8:')){
+      // Two rows of four, at rest (FOOT-VIEWS): E SE S SW / W NW N NE.
+      const type=subject.slice(6),CA=window.ConquerCombatAnim;
+      try{
+        ctx=g;State.view.scale=Math.min(w*.03,h*.065);
+        FOOT_VIEW_NAMES.forEach((view,i)=>{
+          const p={x:w*(.125+.25*(i%4)),y:h*(i<4?.44:.92)},unit={id:'asset-lab-'+type,engaged:false};
+          CA.drawFigure(p,0,type,unit.id,0,null,CA.pose(unit,0),view);
+          if(type==='herald'){
+            const t=footTurn(view),base={x:p.x,y:p.y},draw=()=>drawHeraldStandard(g,base,'lab-herald',0,null,false,null,'infantry');
+            withStandardWind(g,t,base,p,5.4*militaryScale()*.1,draw);   // STANDARD-WIND, as in battle
+          }
+        });
+      }catch(error){
+        console.warn('Asset Lab foot views could not render',subject,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject.startsWith('standard8:')){
+      // HERALDIC STANDARDS: two rows of four (E SE S SW / W NW N NE), at the battle's proportions
+      // (regiment standard = zoom x .6, the herald ~1/3 of it); the knight's standard alone (he rides).
+      const role=subject.slice(10),CA=window.ConquerCombatAnim;
+      try{
+        ctx=g;State.view.scale=Math.min(w*.0062,h*.0124);   // the longest cloth (cavalry) stays in its cell
+        FOOT_VIEW_NAMES.forEach((view,i)=>{
+          const p={x:w*(.125+.25*(i%4)),y:h*(i<4?.46:.94)},unit={id:'asset-lab-herald',engaged:false};
+          if(role!=='knight')CA.drawFigure(p,0,'herald',unit.id,0,null,CA.pose(unit,0),view);
+          const t=footTurn(view),base={x:p.x,y:p.y},draw=()=>drawHeraldStandard(g,base,'lab-standard',0,null,true,.25,role);
+          withStandardWind(g,t,base,p,5.4*militaryScale()*.1,draw);   // STANDARD-WIND: one wind for the eight views
+        });
+      }catch(error){
+        console.warn('Asset Lab standard views could not render',subject,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{ctx=previous;State.view.scale=oldScale}
+      return;
+    }
+    if(subject==='standards:factions'){
+      // Rows: the realm's arms (State.heraldry), the DEV enemy and the outlaws (ConquerCombatRules
+      // liveries with their arms); columns: the six roles' shapes and finials.
+      const roles=['levySpear','levyArcher','infantry','archer','manAtArms','knight'],rules=window.ConquerCombatRules;
+      const rows=[null,rules?.liveryOf('dev_hostile')||{main:'#171716',alt:'#2f5fb3'},rules?.liveryOf('outlaw')||{main:'#4a5233',alt:'#7a6446'}];
+      try{
+        State.view.scale=Math.min(w*.0078,h*.0105);
+        rows.forEach((livery,r)=>roles.forEach((role,c)=>{
+          const base={x:w*(.13+c*.162),y:h*(.31+r*.33)};
+          withStandardWind(g,null,base,base,0,()=>drawHeraldStandard(g,base,'lab-standard',0,livery,true,(c%3-1)*.25,role));
+        }));
+      }catch(error){
+        console.warn('Asset Lab standards could not render',subject,error);
+        placeholder(canvas,'ANTEPRIMA DAL LAB');
+      }finally{State.view.scale=oldScale}
+      return;
+    }
     try{
       ctx=g;State.view.scale=Math.min(w*.09,h*.14);
       const p={x:w*.5,y:h*.78};
@@ -562,6 +771,7 @@
   // stateId: for fortifications, '3d' (the mesh) or an engine state (a World 3D capture; rotation in 90° views).
   function makePreview(item,container,large,rotationDegrees=0,stateId=defaultState(item)){
     container.replaceChildren();
+    container.classList.toggle('builder-icon-preview-host',!!item.source?.startsWith('src/assets/builder-icons/'));
     if(item.kind==='castle'&&stateId&&stateId!=='3d'){
       const c=engineCapture(item,stateId,Math.round(rotationDegrees/90)%4);
       if(!c?.dataUrl){container.textContent='Cattura non disponibile';return}

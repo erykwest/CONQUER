@@ -38,7 +38,8 @@ const context=vm.createContext({
   urbanHouseLineVisible:()=>true,
   tileOf:()=>({x:0,y:0}),tileHeight:()=>0,tileForest:()=>-1
 });
-const populationPrelude="function peasantVisualDay(){return State.clock.day*PEASANT_VISUAL_SPEED}\n"+
+// replayView: the MATCH-REPLAY viewer's point of view, declared at the top of settlement-combat.js (null in a game).
+const populationPrelude="let replayView=null;\n"+"function peasantVisualDay(){return State.clock.day*PEASANT_VISUAL_SPEED}\n"+
   "function visualCycleDay(){return peasantVisualDay()}\n";
 vm.runInContext(populationPrelude+population.slice(populationStart,populationEnd)+
   combat.slice(start,end),context);
@@ -79,7 +80,8 @@ assert.equal(vm.runInContext('sourceSees(source,target)',context),false,'nightti
 context.target={x:101.5,y:100};
 assert.equal(vm.runInContext('sourceSees(source,target)',context),true,'night forest sight works under 2U');
 // Detection cannot use a fog bit left over from daylight.
-assert.match(combat,/function spotted\(p,sources\)\{[\s\S]*?return !!sources\?\.some\(s=>sourceSees\(s,p\)\)/);
+// Both ways (the observer grid of MAIN-THREAD-LOAD and the plain scan) ask sourceSees at this instant.
+assert.match(combat,/function spotted\(p,sources\)\{[\s\S]*?return sources\.some\(s=>sourceSees\(s,p\)\);[\s\S]*?return g\.some\(p\.x,p\.y,g\.reach,s=>sourceSees\(s,p\)\);/);
 assert.match(combat,/s\.r\.toFixed\(2\)/,'fog refresh signature depends on current sight radius');
 assert.match(combat,/Math\.min\(rules\.shooterRange\(shooter,e\),combatVisionRadius\(height\)\)/,
  'tower archers acquire targets only inside night-adjusted observation radius');

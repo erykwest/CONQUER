@@ -4,9 +4,11 @@ function peasantPath(house,assignment){
   syncPeasantPathCache();
   const field=assignment.field,cell=assignment.cell,key=house.id+'>'+field.id+':'+cell.index;
   if(peasantPathCache.has(key))return peasantPathCache.get(key);
+  if(peasantRouteDeferred(key))return peasantPathStale.get(key);
+  const searchStart=performance.now();
   const start=houseDoorInfo(house).outside,goal={...cell.world};
   let path=roadNetworkPath(start,goal,house.id);
-  if(!path&&peasantSegmentClear(start,goal,house.id))path=[start,goal];
+  if(!path&&peasantSegmentClear(start,goal,house.id,sharedPeasantObstacleSnapshot()))path=[start,goal];
   // A farm can be reachable on foot even without a viable nearby road-anchor
   // connector. Only search the local field route once (then cache it) rather
   // than leaving the worker "assigned" but unable to plough or harvest.
@@ -17,6 +19,7 @@ function peasantPath(house,assignment){
     if(!path)path=findPeasantPath(start,goal,house.id,8);
   }
   if(!path){navPerf.routeMisses=(navPerf.routeMisses||0)+1;path=[start]}
+  peasantRouteSpent(performance.now()-searchStart);
   peasantPathCache.set(key,path);return path;
 }
 function nearestCompletedStructure(type,from){
@@ -70,6 +73,8 @@ function wellApproachPath(house,well){
   syncPeasantPathCache();
   const key='well:'+house.id+'>'+well.id;
   if(peasantPathCache.has(key))return peasantPathCache.get(key);
+  if(peasantRouteDeferred(key))return peasantPathStale.get(key);
+  const searchStart=performance.now();
 
   const start=houseDoorInfo(house).outside,center=structureCenter(well);
   let path=roadNetworkPath(start,center,house.id);
@@ -85,6 +90,7 @@ function wellApproachPath(house,well){
     path=[start];
   }
 
+  peasantRouteSpent(performance.now()-searchStart);
   peasantPathCache.set(key,path);
   return path;
 }
@@ -163,13 +169,16 @@ function villagerPathBetween(house,start,goal,tag){
     navPerf.reverseRouteHits=(navPerf.reverseRouteHits||0)+1;
     return path;
   }
+  if(peasantRouteDeferred(key))return peasantPathStale.get(key);
+  const searchStart=performance.now();
 
   let path=roadNetworkPath(start,goal,house.id);
-  if(!path&&peasantSegmentClear(start,goal,house.id))path=[start,goal];
+  if(!path&&peasantSegmentClear(start,goal,house.id,sharedPeasantObstacleSnapshot()))path=[start,goal];
   if(!path){
     navPerf.routeMisses=(navPerf.routeMisses||0)+1;
     path=[start];
   }
+  peasantRouteSpent(performance.now()-searchStart);
   peasantPathCache.set(key,path);
   return path;
 }
@@ -215,6 +224,8 @@ function constructionWorkerPath(worker,site){
   syncPeasantPathCache();
   const key='construction:'+worker.id+'>'+site.id;
   if(peasantPathCache.has(key))return peasantPathCache.get(key);
+  if(peasantRouteDeferred(key))return peasantPathStale.get(key);
+  const searchStart=performance.now();
   let path=roadNetworkPath(home.point,dest,home.sourceId);
   if(!path&&peasantSegmentClear(home.point,dest,home.sourceId))
     path=[home.point,dest];
@@ -223,6 +234,7 @@ function constructionWorkerPath(worker,site){
       findPeasantPath(home.point,dest,home.sourceId,9);
   // An unreachable building is not staffed by invisible teleporting workers.
   if(!path?.length||dist(path.at(-1),dest)>.28)path=null;
+  peasantRouteSpent(performance.now()-searchStart);
   peasantPathCache.set(key,path);
   return path;
 }
@@ -275,16 +287,19 @@ function fallbackSocialTarget(house,from,visitorId){
   if(well)return{structure:well,point:structureAccessPoint(well,from,visitorId)};
   return null;
 }
-function artisanPosition(house,day){
+// hiredAt: the merchant L3 house whose advanced workshop employs this L2 hand (D-SHOP-L3-261119).
+function artisanPosition(house,day,hiredAt=null){
   const frac=day-Math.floor(day),hash=peasantHash(house.id),stagger=(((hash>>>8)%1000)/1000-.5)*.024;
   const home=houseDoorInfo(house).outside;
-  const worksite=(window.ConquerSocialClasses?.tierOfHouse?.(house)??houseLevel(house))===2?
+  const worksite=!hiredAt&&(window.ConquerSocialClasses?.tierOfHouse?.(house)??houseLevel(house))===2?
     window.ConquerCommerce?.worksiteForHouse?.(house.id):null;
   const workshop=worksite?.structure||nearestWorkshop(home);
   const market=nearestCompletedStructure('market',home);
-  // An L2 workshop operates at home. An L3 service operator travels to their
-  // actual inn/church rather than behaving like a generic market merchant.
-  let primary=worksite?.kind==='shop'?{structure:house,point:home}:
+  // An L2 workshop operates at home; a hired hand works at the advanced workshop's door.
+  // An L3 service operator travels to their actual inn/church rather than behaving like a
+  // generic market merchant.
+  let primary=hiredAt?{structure:hiredAt,point:houseDoorInfo(hiredAt).outside}:
+    worksite?.kind==='shop'?{structure:house,point:home}:
     workshop?{structure:workshop,point:structureAccessPoint(workshop,home,house.id+'-work')}:null;
   if(!primary&&market)primary={structure:market,point:structureAccessPoint(market,home,house.id+'-work')};
   if(!primary)primary=fallbackSocialTarget(house,home,house.id+'-work');

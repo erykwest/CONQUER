@@ -36,20 +36,6 @@ function palisadeOctagon(center,r,angle=0){
   }
   return pts;
 }
-function drawPalisadePostAt(center,r,z0,bodyZ,tipZ,angle){
-  const base=palisadeOctagon(center,r,angle);
-  extrudePolygonAt(base,z0,bodyZ,{top:'#765238',sideA:'#51341f',sideB:'#65452b',stroke:'#8b6547'});
-  const apex=w2s(center,tipZ),top=projectPath(base,bodyZ),faces=[];
-  for(let i=0;i<8;i++){
-    const j=(i+1)%8,depth=(top[i].y+top[j].y)/2;
-    faces.push({poly:[top[i],top[j],apex],depth,fill:i%2?'#c29a6b':'#b68a5e'});
-  }
-  faces.sort((a,b)=>a.depth-b.depth);
-  for(const f of faces)pathPolygon(f.poly,f.fill,'rgba(90,59,35,.55)',.65);
-}
-function drawPalisadePost(center,r,bodyZ,tipZ,angle){
-  drawPalisadePostAt(center,r,0,bodyZ,tipZ,angle);
-}
 function palisadePatrolSurface(s){
   const g=palisadeLayout(s);
   if(g.tier===1)return{z:structureHeight(s)+.10,offset:0,spread:0};
@@ -85,7 +71,7 @@ function woodTowerLocal(s,x,y){
   const ca=Math.cos(s.angle||0),sa=Math.sin(s.angle||0);
   return{x:s.x+x*ca-y*sa,y:s.y+x*sa+y*ca};
 }
-function builtRoofFootprintPoints(s){
+function builtRoofFootprintPoints(s,extra=typeof builtTimberUpper==='function'&&builtTimberUpper(s)?BUILT_JETTY+.06:0){
   let a={...s.a},b={...s.b};
   let dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
   const inset=clamp((Number(s.width)||1)*.11,.08,.16);
@@ -96,7 +82,7 @@ function builtRoofFootprintPoints(s){
   if(hasCastleSnap(s.bSnap))b={x:b.x-ux*inset,y:b.y-uy*inset};
 
   dx=b.x-a.x;dy=b.y-a.y;L=Math.hypot(dx,dy)||1;
-  const nx=-dy/L*(Number(s.width)||1)/2,ny=dx/L*(Number(s.width)||1)/2;
+  const hw=(Number(s.width)||1)/2+extra,nx=-dy/L*hw,ny=dx/L*hw;
   return[
     {x:a.x+nx,y:a.y+ny},
     {x:b.x+nx,y:b.y+ny},
@@ -176,6 +162,8 @@ function structureScreenSilhouette(s){
       const g=towerRoofShape(s)!=='pyramid'&&squareTowerRoofGeometry(s);
       if(g)cloud.push(w2s(g.ridgeA,g.ridgeH),w2s(g.ridgeB,g.ridgeH));
     }
+    const up=s.type==='tower'&&upInnerTowerGeometry(s);
+    if(up)cloud.push(w2s(up.apex,up.apexZ));
     const inner=s.type==='tower'&&towerInnerRoofGeometry(s);
     if(inner)cloud.push(w2s(inner.apex,inner.apexZ),w2s(inner.tail,inner.apexZ));
     if(hasPointHoarding(s)){
@@ -712,6 +700,8 @@ function towerBattlementPieces(s){
   }
   return withoutBuriedBattlements(s,crown);
 }
+// DEV free/fast build: feudal restyles (crenels, roof pitch) are free and immediate.
+function devFreeRestyle(){return typeof devBuildMode==='function'&&(devBuildMode('freeBuild')||devBuildMode('fastBuild'))}
 // Restyling the feudal crenellation: every standing stone merlon is rebuilt at the target style's
 // rate (CRENEL_STYLE_COST). Brick structures pay clay instead of stone, as in constructionCost.
 function crenelRestyleQuote(style){
@@ -727,7 +717,7 @@ function crenelRestyleQuote(style){
       cost[key]=(cost[key]||0)+v*n;
     }
   }}finally{State.policies.crenelStyle=prev}
-  return{style,merlons,cost};
+  return{style,merlons,cost:devFreeRestyle()?{}:cost};
 }
 function applyCrenelStyle(style){
   if(!CRENEL_STYLES.includes(style)||style===crenelStyle())return{ok:false,reason:'unchanged'};
@@ -747,7 +737,7 @@ function pitchedRoofOwners(){
 }
 function roofPitchQuote(pitch){
   const roofs=pitchedRoofOwners().length,cost={};
-  for(const [k,v] of Object.entries(ROOF_PITCH_COST[pitch]||{}))cost[k]=v*roofs;
+  if(!devFreeRestyle())for(const [k,v] of Object.entries(ROOF_PITCH_COST[pitch]||{}))cost[k]=v*roofs;
   return{pitch,roofs,cost};
 }
 function applyRoofPitch(pitch){
@@ -786,7 +776,9 @@ function towerBartizans(s){
   const z=structureHeight(s),centers=s.shape==='round'
     ?[1,3,5,7].map(k=>{const a=(s.angle||0)+k*Math.PI/4,R=(Number(s.r)||1)-.02;return{x:s.x+Math.cos(a)*R,y:s.y+Math.sin(a)*R}})
     :footprintPoints(s).map(c=>{const dx=c.x-s.x,dy=c.y-s.y,L=Math.hypot(dx,dy)||1;return{x:c.x+dx/L*.09,y:c.y+dy/L*.09}});
-  return centers.map(c=>{
+  // Opposite corners first, so two turrets sit on a diagonal and three leave one corner bare.
+  const picked=[0,2,1,3].slice(0,towerBartizanCount(s)).sort((a,b)=>a-b).map(i=>centers[i]).filter(Boolean);
+  return picked.map(c=>{
     const ring=r=>circleWorldPoints(c.x,c.y,r,BARTIZAN_SIDES),z0=z-BARTIZAN_BELOW,L=Math.hypot(c.x-s.x,c.y-s.y)||1;
     const deckZ=style==='pitched'?z:z+BARTIZAN_RAISE;
     return{style,center:c,nx:(c.x-s.x)/L,ny:(c.y-s.y)/L,r:BARTIZAN_R,ring:ring(BARTIZAN_R),inner:ring(BARTIZAN_R-BARTIZAN_WALL),band:ring(BARTIZAN_R+.025),
@@ -824,7 +816,8 @@ function midpoint2(a,b){return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
 function towerFlagAnchors(tower){
   if(!tower||tower.type!=='tower'||isWoodTower(tower)||underConstruction(tower))return[];
   const out=[];
-  if(towerRoofStyle(tower)==='pitched'){
+  // The apex flag goes with the roof in cutaway (the roof is taken off; it would float).
+  if(towerRoofStyle(tower)==='pitched'&&!(typeof structureCutaway==='function'&&structureCutaway(tower))){
     const g=towerRoofShape(tower)!=='pyramid'&&squareTowerRoofGeometry(tower);
     if(g){out.push({at:g.ridgeA,z:g.ridgeH,key:tower.id+'-flag',size:1},{at:g.ridgeB,z:g.ridgeH,key:tower.id+'-flag-2',size:1})}
     else out.push({at:{x:tower.x,y:tower.y},z:towerApexFlagZ(tower),key:tower.id+'-flag',size:1});
@@ -896,7 +889,7 @@ function towerTorchSources(){
 // The brazier stands on the open deck of a crenellated / machicolated stone tower. The inner roof
 // takes the deck: no brazier under it (and so no fire for the archers' fire arrows).
 function towerHasBrazier(s){
-  return !!s&&s.type==='tower'&&!underConstruction(s)&&!isWoodTower(s)&&['battlement','machicolation'].includes(towerRoofStyle(s))&&!towerInnerRoofMounted(s);
+  return !!s&&s.type==='tower'&&!underConstruction(s)&&!isWoodTower(s)&&['battlement','machicolation'].includes(towerRoofStyle(s))&&!towerInnerRoofMounted(s)&&!towerUpInnerTower(s);
 }
 function battlementBrazierSources(){
   const out=[];
@@ -1013,8 +1006,11 @@ function chimneySpecs(s){
       return specs;
     }
     // L1 cottage: a single stack on a gable end (houseSideChimney), whatever the ridge length.
-    const side=houseSideChimney(s);if(side)return[side];
+    const side=houseSideChimneys(s);if(side.length)return side;
     const ca=Math.cos(s.angle||0),sa=Math.sin(s.angle||0),ridgeH=houseRidgeHeight(s);
+    // A row of two dwellings (LOT-MERGE): one hearth each, on the shared ridge.
+    if(houseRow(s))return houseFootprintParts(s).filter(p=>p.kind==='body').map((p,index)=>({
+      center:p.center,angle:s.angle||0,z0:ridgeH-.05,z1:ridgeH+.43,index}));
     const ridgeLength=Math.max(.5,Number(s.w)||1.5);
     const count=Math.max(1,Math.ceil(ridgeLength/CHIMNEY_SPACING));
     for(let i=0;i<count;i++){
@@ -1034,7 +1030,9 @@ function chimneySpecs(s){
     const dx=g.ridgeB.x-g.ridgeA.x,dy=g.ridgeB.y-g.ridgeA.y;
     const ridgeLength=Math.hypot(dx,dy);
     // A hall has one hearth per end: two stacks, whatever its length.
-    const count=isWideBuilt(s)?2:Math.max(1,Math.ceil(ridgeLength/CHIMNEY_SPACING));
+    // A lean-to is one room: a single stack, in the middle. W1 sections: one stack every two
+    // chimney spacings (half the former count).
+    const count=g.leanTo?1:isWideBuilt(s)?2:Math.max(1,Math.ceil(ridgeLength/(CHIMNEY_SPACING*2)));
     for(let i=0;i<count;i++){
       const t=(i+1)/(count+1);
       // Lean-to: the stack rises off the wall face, inside the roof.
@@ -1095,7 +1093,7 @@ function drawChimneysAndSmoke(){
   if(State.view.scale<.32)return;
   const now=performance.now()/1000;
   for(const s of State.structures)for(const spec of longhouseSmokeSpecs(s))drawSmoke(spec,s.id+':hole',now);
-  // An open L3 workshop has no chimney left (settlement-shop-cutaway.js).
+  // An open workshop has no chimney left (settlement-shop-cutaway.js).
   const sources=State.structures.filter(s=>!underConstruction(s)&&(s.type==='house'||s.type==='built')&&!window.ConquerShopCutaway?.active(s));
   for(const s of sources){
     const specs=chimneySpecs(s);if(!specs.length)continue;

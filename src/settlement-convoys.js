@@ -54,22 +54,50 @@
     }
     State.diplomacy.caravans=[];
   }
+  // vehicle: a mean of ConquerCommerce.VEHICLES, or 'land' / 'sea' to let the scale of means
+  // choose by weight and bulk (D-CARGO-261221). A convoy travels on ONE mean, each good still in
+  // its own vehicles: the largest the scale picks for any of its goods (coins alone: the smallest).
+  function convoyMean(cargo,vehicle){
+    const C=commerce(),list=C?.MEANS_BY_ROUTE?.[vehicle];
+    if(!list)return vehicle;
+    const picks=cargo.map(line=>{const load=C.measureCargo([line]);return load?C.chooseVehicle(load,vehicle):null});
+    if(picks.some(p=>!p))return null;
+    return picks.reduce((a,b)=>list.indexOf(b)>list.indexOf(a)?b:a,list[0]);
+  }
   function quoteLord(cargo=[],coinGold=0,vehicle='wagon'){
+    vehicle=convoyMean(cargo,vehicle);
+    if(!vehicle)return null;
     const parts=cargo.map(line=>quoteCargo([line],0,vehicle));
     if(parts.some(q=>!q))return null;
     const coinOnly=!cargo.length&&coinGold>0?quoteCargo([],coinGold,vehicle):null;
     const all=coinOnly?[coinOnly]:parts;
     if(!all.length)return null;
-    return{mode:vehicle,capacity:all[0].capacity,wagons:all.reduce((n,q)=>n+q.wagons,0),
-      loadPoints:money(all.reduce((n,q)=>n+q.loadPoints,0)),
-      goldPerDay:money(all.reduce((n,q)=>n+q.goldPerDay,0))};
+    const sum=key=>money(all.reduce((n,q)=>n+(+q[key]||0),0));
+    return{mode:vehicle,capacity:all[0].capacity,volumeCapacity:all[0].volumeCapacity,wagons:all.reduce((n,q)=>n+q.wagons,0),
+      loadPoints:sum('loadPoints'),loadWeight:sum('loadPoints'),loadVolume:sum('loadVolume'),
+      // What fills the vehicles: weight or bulk (of the first good that needs the most of them).
+      limitedBy:all.reduce((best,q)=>!best||q.wagons>best.wagons?q:best,null)?.limitedBy??null,
+      goldPerDay:sum('goldPerDay')};
   }
   function travel(j){
-    const speed=shipVehicle(j.transport?.mode)?SEA_UNITS_PER_DAY:UNITS_PER_DAY;
-    const outward=Math.max(1,Math.ceil((Math.max(0,+j.routeDistance||0)+PROVINCE_DISTANCE)/speed));
+    const sea=shipVehicle(j.transport?.mode);
+    // On land, mud or snow on the day of departure slows the whole trip (settlement-weather.js).
+    const ground=!sea&&typeof weatherGroundFactor==='function'?weatherGroundFactor(!['porter','mule'].includes(j.transport?.mode)):1;
+    const speed=(sea?SEA_UNITS_PER_DAY:UNITS_PER_DAY)*ground;
+    const legDays=v=>Math.max(1,Math.ceil((Math.max(0,+j.routeDistance||0)+PROVINCE_DISTANCE)/v));
+    const outward=legDays(speed);
+    // What the player reads: the cause (fango/neve) and the days it adds to each leg.
+    const slowedBy=ground<1&&typeof weatherGroundLabel==='function'?weatherGroundLabel()||null:null;
+    const weatherDays=slowedBy?outward-legDays(speed/ground):0;
     // Escort plus two drivers (or the crew), there and back.
     const food=Math.ceil(((j.escorts?.requested||0)+2)*outward*2*PROVISIONS_PER_PERSON_DAY);
-    return{outward,food,arrival:(+j.departDay||0)+outward,returnDay:(+j.departDay||0)+2*outward};
+    return{outward,food,slowedBy,weatherDays,arrival:(+j.departDay||0)+outward,returnDay:(+j.departDay||0)+2*outward};
+  }
+  // "rallentato dal fango (+2 giorni per tratta)" on a convoy on the road that left in mud or snow.
+  function slowNote(j){
+    if(!['outbound','returning'].includes(j.status)||!j.slowedBy)return'';
+    const d=+j.weatherDays||0;
+    return' · rallentato '+(j.slowedBy==='neve'?'dalla neve':'dal fango')+(d>0?' (+'+d+(d===1?' giorno':' giorni')+' per tratta)':'');
   }
   function guardSlots(){
     // Siege capacity is a maximum *barracks capacity*, NOT an actual roster.
@@ -90,7 +118,7 @@
     return commerce()?.caravanQuote?.(cargo,coinGold,{vehicle})||null;
   }
   function planLordConvoy({id,kind='gift',destinationId,cargo=[],coinGold=0,
-    vehicle='wagon',guards=0,edge=null,routeDistance=0,departDay=null,minGold=0,source='mastio'}={}){
+    vehicle='land',guards=0,edge=null,routeDistance=0,departDay=null,minGold=0,source='mastio'}={}){
     const c=state(),castle=keep(),local=localId();
     if(!c||!castle||!local||!idOk(id)||!idOk(destinationId)||
       destinationId===local||c.lordConvoys[id]||c.journeys?.[id]||
@@ -98,8 +126,9 @@
       !goodCargo(cargo)||(!cargo.length&&coinGold<=0)||
       !Number.isSafeInteger(guards)||guards<0||guards>availableGuardSlots())return false;
     if(!validGold(minGold)||coinGold<minGold)return false;
-    if(shipVehicle(vehicle)&&(!harbour()||!seaExits().length))return false;
-    if(shipVehicle(vehicle)&&!seaExits().some(e=>e.edge===edge))edge=seaExits()[0].edge;
+    const bySea=vehicle==='sea'||shipVehicle(vehicle);
+    if(bySea&&(!harbour()||!seaExits().length))return false;
+    if(bySea&&!seaExits().some(e=>e.edge===edge))edge=seaExits()[0].edge;
     const transport=quoteLord(cargo,coinGold,vehicle);
     if(!transport||!transport.wagons)return false;
     c.lordConvoys[id]={
@@ -107,7 +136,8 @@
       originStructureId:String(castle.id),originRole:'mastio',
       cargo:cargo.map(line=>({good:line.good,qty:line.qty})),
       chest:{gold:money(coinGold),reservedGold:0},
-      reservedCargo:[],transport,source,edge,routeDistance:Math.max(0,+routeDistance||0),minGold:money(minGold),
+      // route: 'land' / 'sea' when the scale chooses the mean, so an edit can choose again.
+      reservedCargo:[],transport,route:commerce()?.MEANS_BY_ROUTE?.[vehicle]?vehicle:null,source,edge,routeDistance:Math.max(0,+routeDistance||0),minGold:money(minGold),
       departDay:Number.isFinite(+departDay)&&departDay!==null?Math.ceil(+departDay):Math.ceil(+State.clock?.day||0)+1,
       blockedBy:null,actualDepartDay:null,arrivalDay:null,returnDay:null,provisionsSpent:0,
       escorts:{kind:'garrison',requested:guards,assigned:0,
@@ -158,7 +188,7 @@
     if(!goodCargo(nextCargo)||!validGold(nextGold)||nextGold<(j.minGold||0)||
       (!nextCargo.length&&nextGold<=0)||!Number.isSafeInteger(nextGuards)||nextGuards<0||
       nextGuards>availableGuardSlots(j.id))return false;
-    const transport=quoteLord(nextCargo,nextGold,j.transport?.mode||'wagon');
+    const transport=quoteLord(nextCargo,nextGold,j.route||j.transport?.mode||'wagon');
     if(!transport)return false;
     j.cargo=nextCargo.map(line=>({good:line.good,qty:line.qty}));j.chest.gold=money(nextGold);
     j.escorts.requested=nextGuards;j.transport=transport;
@@ -184,6 +214,7 @@
     }
     e.castle.food=money(Math.max(0,Number(e.castle.food)-metrics.food));
     j.status='outbound';j.actualDepartDay=at;j.arrivalDay=at+metrics.outward;j.returnDay=at+2*metrics.outward;
+    j.slowedBy=metrics.slowedBy;j.weatherDays=metrics.weatherDays;
     j.provisionsSpent=metrics.food;j.blockedBy=null;
     window.ConquerEconomy?.syncBuilderResources?.();
     State.dirty=true;return true;
@@ -279,6 +310,13 @@
     const seaExits=((typeof seaBorderEntries==='function'?seaBorderEntries():State.village?.seaEntries)||[]).map(e=>({edge:e.edge,mode:'sea',routeId:null,entryId:e.id,point:{x:e.x,y:e.y},reportedConnected:true}));
     return[...land.map(x=>({...x,mode:'land'})),...seaExits];
   }
+  // "2 × Carro a buoi (limite: peso)": how many of which mean, and which limit decides it.
+  function meanText(t){
+    const v=commerce()?.VEHICLES?.[t?.mode],n=t?.wagons||0;
+    if(!v)return n+' carri';
+    const limit=t.limitedBy==='weight'?' (limite: peso)':t.limitedBy==='volume'?' (limite: ingombro)':'';
+    return n+' × '+(v.label||t.mode)+limit;
+  }
   // Small lord-owned draft controls; never offers a fictitious launch button.
   function panelHtml(tower){
     if(!tower||keep()?.id!==tower.id)return'';
@@ -289,7 +327,7 @@
       ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
     const items=rows.slice(-8).map(j=>{
       const ref=encodeURIComponent(j.id),label=j.kind==='tribute'?'Tributo':'Dono';
-      const goodsText=(j.cargo.length?j.cargo[0].qty+' '+j.cargo[0].good:'solo monete')+(shipVehicle(j.transport?.mode)?' · '+j.transport.wagons+' '+(j.transport.mode==='shipLarge'?'navi grandi':'navi piccole')+' via mare ('+j.edge+')':'');
+      const goodsText=(j.cargo.length?j.cargo[0].qty+' '+j.cargo[0].good:'solo monete')+' · '+meanText(j.transport)+(shipVehicle(j.transport?.mode)?' via mare ('+j.edge+')':'');
       const guardEdit=j.status==='draft'?
         '<label>Guardie richieste <input data-convoy-guard-input="'+ref+
         '" type="number" min="0" max="'+availableGuardSlots(j.id)+
@@ -297,7 +335,7 @@
         '<button type="button" data-convoy-guards="'+ref+'">Aggiorna scorta</button>':'';
       return'<div class="legend">'+label+' · '+htmlEscape(goodsText)+
         ' · forziere '+j.chest.gold+' oro · guardie richieste '+j.escorts.requested+
-        ' · '+({draft:'bozza',planned:'in partenza',blocked:'bloccato: manca '+htmlEscape(j.blockedBy||''),ready:j.scheduled?'accantonato, in partenza':'risorse accantonate',outbound:'in viaggio',returning:'di ritorno'}[j.status]||j.status)+'</div>'+
+        ' · '+({draft:'bozza',planned:'in partenza',blocked:'bloccato: manca '+htmlEscape(j.blockedBy||''),ready:j.scheduled?'accantonato, in partenza':'risorse accantonate',outbound:'in viaggio',returning:'di ritorno'}[j.status]||j.status)+slowNote(j)+'</div>'+
         guardEdit+(j.status==='draft'?'<button type="button" data-convoy-reserve="'+ref+
         '">Accantona oro e merci</button>':'')+
         (['draft','ready'].includes(j.status)&&!j.scheduled?'<button type="button" data-convoy-schedule="'+ref+'">Programma partenza</button>':'')+
@@ -312,7 +350,8 @@
       '</select></label>'+
       '<label>Quantità <input data-convoy-qty type="number" min="0" step="1" value="0"></label>'+
       '<label>Monete nel forziere <input data-convoy-gold type="number" min="0" step="0.001" value="0"></label>'+
-      (harbour()&&seaExits().length?'<label>Trasporto <select data-convoy-vehicle><option value="wagon">Carri (100 a carro)</option><option value="shipSmall">Nave piccola (3 carri)</option><option value="shipLarge">Nave grande (9 carri)</option></select></label>'+
+      '<div class="legend">Il mezzo segue il carico: a spalla, mulo, carretto, carro a buoi; per mare nave piccola o grande. Conta il limite più stretto tra peso e ingombro.</div>'+
+      (harbour()&&seaExits().length?'<label>Trasporto <select data-convoy-vehicle><option value="land">Via terra</option><option value="sea">Via mare</option></select></label>'+
         '<label>Uscita via mare <select data-convoy-sea-edge>'+seaExits().map(e=>'<option value="'+e.edge+'">'+e.edge+'</option>').join('')+'</select></label>':'')+
       '<label>Scorta caserme (posti prenotabili '+availableGuardSlots()+')'+
       '<input data-convoy-guard-count type="number" min="0" max="'+availableGuardSlots()+
@@ -338,8 +377,8 @@
       }
       let serial=1,id='lord-convoy-'+serial;
       while(c.lordConvoys[id])id='lord-convoy-'+(++serial);
-      const vehicle=q('[data-convoy-vehicle]')?.value||'wagon',edge=q('[data-convoy-sea-edge]')?.value||null;
-      if(!planLordConvoy({id,kind,destinationId,vehicle,edge:shipVehicle(vehicle)?edge:null,
+      const vehicle=q('[data-convoy-vehicle]')?.value||'land',edge=q('[data-convoy-sea-edge]')?.value||null;
+      if(!planLordConvoy({id,kind,destinationId,vehicle,edge:vehicle==='sea'||shipVehicle(vehicle)?edge:null,
         cargo:good?[{good,qty}]:[],coinGold:gold,guards})){
         notice('Bozza non valida: Mastio, feudo, risorse o posti di scorta da verificare');
         return;

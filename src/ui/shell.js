@@ -1,17 +1,20 @@
 // CONQUER interface v2 ("Isole"): floating wood-and-gold tablets over a full-bleed map.
 // Opt-in with ?ui=2 (persisted; ?ui=1 goes back). Reads the game only through window.ConquerGame.
+// ?ui=3 keeps these commands, inspector, pages and alerts and swaps the frame around them for
+// «Smalti» (smalti.js, D-UI-SMALTI-261224), loaded only then.
 import { html, render, useState, useEffect, useRef } from '../vendor/htm-preact-3.1.1.js';
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1';
-import { createAlertCenter } from './alerts.js?v=alerts3';
-import { createWatchers } from './alert-watchers.js?v=alerts3';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-lotmerge1-ui3b';
+import { createAlertCenter } from './alerts.js?v=alerts4';
+import { createWatchers } from './alert-watchers.js?v=alerts4';
 
 const STORE_KEY = 'conquer.ui.v2', MODE_KEY = 'conquer.ui.mode', DEV_KEY = 'conquer.dev';
 const params = new URLSearchParams(location.search);
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
 const recall = key => { try { return localStorage.getItem(key); } catch { return null; } };
-if (params.has('ui')) remember(STORE_KEY, params.get('ui') === '2' ? '1' : '0');
+if (params.has('ui')) remember(STORE_KEY, { 2: '1', 3: '3' }[params.get('ui')] || '0');
 if (params.has('dev')) remember(DEV_KEY, params.get('dev') === '1' ? '1' : '0');
-const enabled = recall(STORE_KEY) === '1' && window.ConquerGame;
+const smalti = recall(STORE_KEY) === '3';
+const enabled = (smalti || recall(STORE_KEY) === '1') && window.ConquerGame;
 const devEnabled = recall(DEV_KEY) === '1';
 
 // ---------- icons (stroke paths, 24×24) ----------
@@ -82,7 +85,8 @@ const CATALOG = [
         opt(V.dee, '[data-tower="dee"][data-size="1.5"]', stone && t.shape === 'dee'),
         opt(V.watchtower, '[data-wood-tower="watchtower"]', t.woodStyle === 'watchtower'),
         opt(V.woodTower, '[data-wood-tower="palisadeTower"]', t.woodStyle === 'palisadeTower'),
-        opt(V.frameTower || 'Telaio H2', '[data-wood-tower="frameTower"]', t.woodStyle === 'frameTower')] }];
+        opt(V.frameTower || 'Telaio H2', '[data-wood-tower="frameTower"]', t.woodStyle === 'frameTower'),
+        opt(V.frameTower3 || 'Telaio H3', '[data-wood-tower="frameTower3"]', t.woodStyle === 'frameTower3')] }];
       if (stone && t.shape === 'square') rows.push({ label: O.size, options: ['1', '1.5', '2', '3'].map(n =>
         opt(n.replace('.', ',') + 'U', `[data-tower="square"][data-size="${n}"]`, Number(t.size) === Number(n))) });
       if (stone && t.shape === 'round') rows.push({ label: O.size, options: ['0.5', '0.75', '1'].map(n =>
@@ -396,7 +400,7 @@ function Inspector({ snap, cmd }) {
   // Demolition (or cancelling a site) is not undoable: ask first.
   const demolish = () => {
     const name = structureTitle(d) || d.label || '';
-    if (confirm(d.building ? I.cancelSiteConfirm(name) : I.demolishConfirm(name))) cmd.demolish(d.id);
+    if (confirm(d.building?.merge ? I.cancelMergeConfirm : d.building ? I.cancelSiteConfirm(name) : I.demolishConfirm(name))) cmd.demolish(d.id);
   };
   // Construction has a different palette from the operational inspector.
   // This branch intentionally precedes every completed-building control.
@@ -593,9 +597,11 @@ function CastleStores({ game }) {
       <${Stat} label=${M.autonomy} value=${M.days(l.autonomy)} tip=${TIP.autonomy + ' ' + M.dailyNeed + ': ' + num(l.daily) + '.'} />
       <${Stat} label=${M.capacity} value=${l.meals + ' · ' + l.soldiers + ' · ' + l.knights} tip=${TIP.capacity} />
       <${Stat} label=${M.water} value=${M.waterSource[l.water.source] + ' · ' + l.water.cisterns} tip=${TIP.water} />
+      ${l.shelter && html`<${Stat} label=${M.shelter} value=${l.shelter.capacity + ' / ' + l.shelter.need} tip=${TIP.shelter} />`}
     </div>
     ${l.shortfall > 0 && html`<p class="u2-warn">${M.shortfall(l.shortfall)}</p>`}
     ${l.thirst > 0 && html`<p class="u2-warn">${M.thirst(l.thirst)}</p>`}
+    ${l.shelter && l.shelter.missing > 0 && html`<p class="u2-warn">${M.shelterShort(l.shelter.missing, l.shelter.halls)}</p>`}
     ${l.stores.map(s => html`<div class="u2-store">
       <span class="u2-label">${M.stores[s.id]}</span>
       <div class="u2-meter" data-tip=${M.stores[s.id]} data-tip-body=${num(s.stock, 0) + ' / ' + num(s.cap, 0)}><${Bar} value=${s.stock} max=${s.cap} /></div>
@@ -626,9 +632,13 @@ const journalDate = e => {
 };
 // Alert buttons: action ids from alert-watchers.js → game commands.
 const ALERT_ACTIONS = {
+  // «Vai» on a threat: centre the map on the map point {x, y} carried by the alert.
+  focus: arg => window.ConquerGame?.commands?.focus?.(null, arg),
   readLetter: () => window.ConquerDiplomacy?.openLetter?.(),
   caravans: arg => window.ConquerDiplomacy?.openCaravans?.(arg || undefined)
 };
+// An entry can be shown on the map when its structure still exists or it carries a map point.
+const canFocus = e => (e.focusId != null && State.structures?.some(s => s.id === e.focusId)) || !!e.at;
 const runAlertAction = a => { const fn = a && ALERT_ACTIONS[a.id]; if (fn) { fn(a.arg); window.ConquerGame?.emit?.(); } };
 function Journal({ game }) {
   const [, force] = useState(0);
@@ -648,8 +658,8 @@ function Journal({ game }) {
         ${e.detail && html`<p>${e.detail}</p>`}
         <div class="u2-j-meta"><span>${A.categories[e.category] || e.category}</span><span>${A.phase[e.phase] || e.phase}</span>
           ${e.action?.id === 'caravans' && html`<button type="button" class="u2-mini" onClick=${() => runAlertAction(e.action)}>${e.action.label}</button>`}
-          ${e.focusId != null && State.structures?.some(s => s.id === e.focusId) && html`<button type="button" class="u2-mini" data-tip=${A.focus}
-            onClick=${() => game.commands.select(e.focusId)}><${Icon} name="target" size=${12} /></button>`}</div>
+          ${canFocus(e) && html`<button type="button" class="u2-mini" data-tip=${A.focus} aria-label=${A.focus}
+            onClick=${() => game.commands.focus(e.focusId, e.at)}><${Icon} name="target" size=${12} /></button>`}</div>
       </li>`)}</ol>`}`;
 }
 function JournalFooter() {
@@ -684,7 +694,7 @@ function Alerts({ openJournal, cmd }) {
         ${expanded && html`<div class="u2-alert-body">
           ${a.detail && html`<p>${a.detail}</p>`}
           <div class="u2-alert-actions">
-            ${a.focusId != null && State.structures?.some(s => s.id === a.focusId) && html`<button type="button" class="u2-mini" onClick=${() => cmd.select(a.focusId)}>${A.focus}</button>`}
+            ${canFocus(a) && html`<button type="button" class="u2-mini" onClick=${() => cmd.focus(a.focusId, a.at)}>${A.focus}</button>`}
             <button type="button" class="u2-mini" onClick=${openJournal}>${A.openJournal}</button>
           </div></div>`}
         ${a.remaining != null && html`<div class="u2-alert-timer"><i style=${'width:' + Math.round(a.remaining * 100) + '%'}></i></div>`}
@@ -800,9 +810,14 @@ function Toast({ snap }) {
 const alertCenter = createAlertCenter();
 const JOURNAL_KEY = 'conquer.journal.';
 let journalSeed = null, journalTimer = 0;
-const saveJournal = () => { if (journalSeed != null) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
+// A page whose own script did not arrive (index.html guard) never writes over the stored journal,
+// nor does a DEV battle built in place of the settlement (autosaveHeld, settlement-app-persistence.js).
+const saveJournal = () => { if (journalSeed != null && !globalThis.__CONQUER_SCRIPT_LOAD_FAILURES__?.length && !globalThis.autosaveHeld?.(String(journalSeed).split('.').pop())) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
 function syncJournalStore() {
-  const seed = typeof State !== 'undefined' ? State.seed : null;
+  if (typeof State === 'undefined' || window.__CONQUER_BATTLE__) return;   // a battle keeps no journal, least of all in a village's
+  // One journal per game: the first village keeps the seed as its key, the others add their own id (two may share a seed).
+  // /assedio/ is no game of the list: its castle keeps the seed as before.
+  const id = !window.__CONQUER_ATTACK_MODE__ && window.ConquerSaves?.current() || 'main', seed = id === 'main' ? State.seed : id + '.' + State.seed;
   if (seed == null || String(seed) === journalSeed) return;
   clearTimeout(journalTimer);
   saveJournal();
@@ -816,8 +831,8 @@ alertCenter.subscribe(() => {
 });
 addEventListener('pagehide', () => { clearTimeout(journalTimer); saveJournal(); });
 
-function App() {
-  const game = window.ConquerGame;
+// The watchers read the game once a second and feed the alert center (both interfaces).
+function useAlertWatchers(game) {
   useEffect(() => {
     const watchers = createWatchers(game, alertCenter, { structureNames: T.structures });
     const poll = () => { syncJournalStore(); watchers.poll(); };
@@ -826,9 +841,47 @@ function App() {
     window.ConquerAlerts = alertCenter;
     return () => clearInterval(timer);
   }, []);
+}
+
+// Classic interface (the default): the same notice stack over the map, and the event journal
+// as a floating card, so messages and alerts are not reserved to the opt-in UI v2.
+function LegacyAlerts() {
+  const game = window.ConquerGame;
+  useAlertWatchers(game);
+  const [journal, setJournal] = useState(false);
+  return html`
+    <${Alerts} cmd=${game.commands} openJournal=${() => setJournal(true)} />
+    ${journal && html`<${Card} title=${M.sections.journal} wide=${true} onClose=${() => setJournal(false)}
+      footer=${html`<${JournalFooter} />`}><${Journal} game=${game} /></${Card}>`}`;
+}
+
+const MODES = smalti ? ['build', 'manage', 'defend', 'army'] : ['build', 'manage', 'defend'];
+let SmaltiFrame = null, SmaltiEntry = null;
+// With ?ui=3 the page opens on the entry (title, new game, saved games); the frame comes after it, and its menu goes back.
+function Root() {
+  const [entry, setEntry] = useState(!!(SmaltiEntry && window.__CONQUER_ENTRY__));
+  if (entry) return html`<${SmaltiEntry} enter=${() => setEntry(false)} /><${Tooltip} />`;
+  // False: the game was not saved, and the player has not said to leave anyway.
+  const toTitle = anyway => {
+    const battle = window.__CONQUER_BATTLE__, saved = battle || saveLocal() !== false;
+    if (!saved && !anyway) return false;
+    // The journal closes with the game: on the title it may be deleted, and nothing may write it back.
+    clearTimeout(journalTimer); saveJournal(); journalSeed = null;
+    window.ConquerSaves.leave();
+    if (window.__CONQUER_ATTACK_MODE__) { location.search = '?ui=3'; return true; }   // the siege is a page of its own (/assedio/)
+    if (battle || !saved) { window.__CONQUER_ENTRY__ = 'land'; location.reload(); return true; }
+    window.__CONQUER_ENTRY__ = 'title'; setEntry(true); return true;
+  };
+  return html`<${App} toTitle=${toTitle} />`;
+}
+function App({ toTitle }) {
+  const game = window.ConquerGame;
+  useAlertWatchers(game);
   const [snap, setSnap] = useState(game.snapshot());
-  const [mode, setModeState] = useState(['build', 'manage', 'defend'].includes(recall(MODE_KEY)) ? recall(MODE_KEY) : 'build');
-  const setMode = m => { setModeState(m); remember(MODE_KEY, m); if (m !== 'build') game.commands.press('[data-tool="select"]'); };
+  // A battle has an army and nothing to build or govern.
+  const battle = !!window.__CONQUER_BATTLE__, modes = battle ? ['army'] : MODES;
+  const [mode, setModeState] = useState(battle ? 'army' : MODES.includes(recall(MODE_KEY)) ? recall(MODE_KEY) : 'build');
+  const setMode = m => { setModeState(m); if (!battle) remember(MODE_KEY, m); if (m !== 'build') game.commands.press('[data-tool="select"]'); };
   const [section, setSectionState] = useState(MANAGE_SECTIONS.includes(recall('conquer.ui.manage')) ? recall('conquer.ui.manage') : 'overview');
   const setSection = s => { setSectionState(s); remember('conquer.ui.manage', s); };
   const [defSection, setDefSectionState] = useState(DEFEND_SECTIONS.includes(recall('conquer.ui.defend')) ? recall('conquer.ui.defend') : 'command');
@@ -839,13 +892,14 @@ function App() {
     const onKey = e => {
       const tag = e.target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'select' || tag === 'textarea' || e.target?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
-      const m = { 1: 'build', 2: 'manage', 3: 'defend' }[e.key];
+      const m = modes[Number(e.key) - 1];
       if (m) { e.preventDefault(); setMode(m); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mode]);
   const cmd = game.commands;
+  if (SmaltiFrame) return html`<${SmaltiFrame} ...${{ game, snap, cmd, mode, setMode, section, setSection, toTitle }} /><${Tooltip} />`;
   // A selected structure shows its inspector in every mode; closing it brings the mode card back.
   return html`
     <${ModeBar} mode=${mode} setMode=${setMode} />
@@ -864,11 +918,31 @@ function App() {
 
 if (enabled) {
   document.body.classList.add('ui2');
+  if (smalti) {
+    // A file that does not arrive must not leave the loading wall up for ever.
+    const [{ createSmalti }, entry] = await Promise.all([import('./smalti.js?v=smalti2'), import('./smalti-entry.js?v=entry1')]).catch(error => {
+      const box = document.getElementById('smBoot'), E = T.entry;
+      if (box) { box.setAttribute('role', 'alert'); box.innerHTML = '<div style="font-size:32px;font-weight:700"></div><div></div><p></p>'; box.children[0].textContent = E.failed; box.children[1].textContent = E.failedSub;
+        for (const [label, act] of [[E.retry, () => location.reload()], [E.classic, () => { location.search = '?ui=1'; }]]) box.lastChild.append(Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: act, style: 'font:inherit;padding:8px 18px;margin:0 6px;cursor:pointer' })); }
+      throw error;
+    });
+    SmaltiEntry = entry.Entry;
+    SmaltiFrame = createSmalti({ T, CATALOG, activeEntry, WELL_UPGRADES, Inspector, ManageCard, MANAGE_SECTIONS, Row, Seg, alertCenter, ALERT_ACTIONS, runAlertAction, canFocus, statusText, devEnabled });
+    document.body.classList.add('ui3');
+  }
   if (devEnabled) document.body.classList.add('ui2-dev');
   const root = document.createElement('div');
   root.id = 'ui2';
   document.getElementById('wrap').appendChild(root);
   // The map now fills the window: let the game re-measure its canvases.
   if (typeof resize === 'function') resize();
-  render(html`<${App} />`, root);
+  render(html`<${Root} />`, root);
+} else if (window.ConquerGame && !window.__CONQUER_ASSET_LAB__ && document.getElementById('wrap')) {
+  // Legacy UI: only the alert overlay (#ui2 is pointer-transparent; body keeps no .ui2 class).
+  const root = document.createElement('div');
+  root.id = 'ui2';
+  root.className = 'u2-legacy';
+  document.getElementById('wrap').appendChild(root);
+  render(html`<${LegacyAlerts} />`, root);
 }
+window.__CONQUER_BOOT_COVER__?.();   // whatever this page turned out to be, the loading wall of index.html comes down

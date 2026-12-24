@@ -18,7 +18,7 @@
   // Timber buildings that a fire left to burn out brings down (mills stand gutted instead).
   const BURNS_DOWN=new Set(['house','tavern','market']);
   // Seconds of full fire each fuel lasts.
-  const BURN={whole:55,roof:30,hoarding:26,door:22,stair:28,leaf:18};
+  const BURN={whole:55,upper:50,roof:30,hoarding:26,door:22,stair:28,leaf:18};
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function store(){
     if(!State.fire||typeof State.fire!=='object')State.fire={burning:[],embers:[]};
@@ -42,7 +42,10 @@
     if(['windmill','watermill'].includes(s.type))return s.burnt?[]:[{part:'whole',flam:.85}];
     // The Mastio's wooden stair and drawbridge leaf come first: torches at its foot take them.
     const out=s.type==='tower'?[...(window.ConquerKeepEntrance?.fireParts?.(s)||[])]:[];
-    if(s.type==='tower'&&typeof towerRoofStyle==='function'&&towerRoofStyle(s)==='pitched'&&!s.roofBurnt)out.push({part:'roof',flam:.6});
+    // Framed top of a W3 stone tower: the whole timber storey and its roof burn as one.
+    const framed=s.type==='tower'&&typeof towerTimberUpper==='function'&&towerTimberUpper(s);
+    if(framed||(s.type==='built'&&typeof builtTimberUpper==='function'&&builtTimberUpper(s)))out.push({part:'upper',flam:.85});
+    else if(s.type==='tower'&&typeof towerRoofStyle==='function'&&towerRoofStyle(s)==='pitched'&&!s.roofBurnt)out.push({part:'roof',flam:.6});
     if(s.type==='gate'&&typeof gateRoofStyle==='function'&&gateRoofStyle(s)==='pitched'&&!s.roofBurnt)out.push({part:'roof',flam:.6});
     if(s.type==='church'&&!s.roofBurnt)out.push({part:'roof',flam:.4});
     if(s.type==='wall'&&typeof wallSkin==='function'&&wallSkin(s)==='hoarding')out.push({part:'hoarding',flam:.8});
@@ -90,7 +93,7 @@
   // From a burning seat p (r: how far the fire reaches out from it, e.g. the burning
   // building's own size) to anything flammable within reach of its edge.
   function spreadFrom(p,heat,flam,reach,dt,skipId,r=0){
-    const rate=(wet()?.3:1)*heat*flam;
+    const rate=(wet()?.3:1)*(typeof weatherFireWind==='function'?weatherFireWind():1)*heat*flam;
     for(const t of State.structures){
       if(t.id===skipId||burning(t.id))continue;
       const list=parts(t);if(!list.length)continue;
@@ -101,7 +104,12 @@
   }
   // A wooden part burnt out on a stone structure: the roof or gallery is gone, charred.
   function burnout(s,f){
-    if(f.part==='roof'){
+    if(f.part==='upper'){
+      // The frame is gone: the stone storeys below stand with a broken, charred crown.
+      s.level=Math.max(1,structureLevel(s)-1);s.upper='stone';
+      if(s.type==='tower')s.brokenTop=true,s.roofBurnt=true;
+      if(typeof normalizeFunctions==='function')normalizeFunctions(s);
+    }else if(f.part==='roof'){
       s.roofBurnt=true;
       if(s.type==='tower'||s.type==='gate')s.roofStyle='battlement';
     }else if(f.part==='hoarding'){
@@ -142,7 +150,11 @@
     const shots=store().shots;
     if(kind==='stone'){
       const to=aimPoint(s,rnd),dur=launch?Math.max(1.2,Math.min(3,Math.hypot(to.x-from.x,to.y-from.y)/12)):2.2;
-      shots.push({kind,id:s.id,from,to,t:0,delay:0,dur});loop();return 1;
+      // opts.force: the stone's blow where it lands (default 6, a burning stone loosed by hand);
+      // a trebuchet passes 0, its own hit is the shot (ASSEDIO 23/12/2026: each trebuchet shot
+      // struck twice, 3.5 + 42 hp, and a level-3 tower lost its crown in 4 shots).
+      const force=Number.isFinite(opts.force)?opts.force:6;
+      shots.push({kind,id:s.id,from,to,t:0,delay:0,dur,force});loop();return 1;
     }
     for(let i=0;i<8;i++)shots.push({kind:'arrow',id:s.id,from:{x:from.x+(rnd()-.5)*1.5,y:from.y+(rnd()-.5)*1.5,z:from.z},to:aimPoint(s,rnd),t:0,delay:i*.12,dur:.9+rnd()*.2});
     loop();return 8;
@@ -152,7 +164,7 @@
     store().sparks.push({x:p.x,y:p.y,z:p.z,age:0,big:shot.kind==='stone'});
     if(!s)return;
     if(shot.kind==='stone'){
-      window.ConquerSiege?.attackStructure(s.id,'trebuchet',6,s.a?{x:p.x,y:p.y}:'core');
+      if(shot.force>0)window.ConquerSiege?.attackStructure(s.id,'trebuchet',shot.force,s.a?{x:p.x,y:p.y}:'core');
       if(find(shot.id))ignite(shot.id,{x:p.x,y:p.y,z:p.z-groundAt(p),heat:.5});
     }else{
       const list=parts(s).filter(q=>q.part!=='door');

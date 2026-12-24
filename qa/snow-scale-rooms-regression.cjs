@@ -43,6 +43,6 @@ assert.match(app,/data-function-slot="\$\{i\}"/,'selector still targets the orig
 console.log('PASS towers and built sections list highest floor first with original data indices');
 
 // Door and window sprite sizes belonged to the retired 2.5D facade painters (D-RENDER-3D-261111).
-assert.match(population,/const base=w2s\(dot\.p,\.10\),scale=State\.view\.scale\*\.5/);
+assert.match(population,/const base=w2s\(dot\.p,dot\.z\?\?\.10\),scale=State\.view\.scale\*\.5/);
 assert.match(population,/function militaryScale\(\)\{[\s\S]*?return State\.view\.scale\*\.5;/);
 console.log('PASS house windows and all unit classes 50%, stone-tower doors 150%');

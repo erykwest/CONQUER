@@ -19,18 +19,42 @@
     }
     return{x:100,y:100};
   }
-  // L3 workshops (settlement-shop-cutaway.js): one L3 house per trade, closed and opened.
+  // Workshops (settlement-shop-cutaway.js): one L2 artisan house per trade, closed and opened.
   function shopVariants(){
     const T=window.ConquerShopCutaway?.TRADES,K=window.ConquerCommerce?.WORKSHOP_KINDS;
-    return T?Object.keys(T).map(kind=>({id:'bottega-l3-'+kind,label:'Bottega L3 · '+(K?.[kind]?.label||kind),family:'Botteghe L3',category:'Edifici',
+    if(!T)return[];
+    // Home shops on L2 houses and advanced workshops on merchant L3 houses (D-SHOP-L3-261119).
+    const grades=[['l2','Bottega L2','Botteghe L2',2],['l3','Bottega avanzata L3','Botteghe avanzate L3',3]];
+    return grades.flatMap(([slug,label,family,tier])=>Object.keys(T).map(kind=>({id:'bottega-'+slug+'-'+kind,
+      label:label+' · '+(K?.[kind]?.label||kind),family,category:'Edifici',
       // Door side towards the default camera: the thumbnail shows the street front and its sign.
-      spec:{type:'house',auto:true,houseLevel:3,w:1.5,h:1,doorSide:1,groundZ:0,shopKind:kind}})):[];
+      spec:{type:'house',auto:true,houseLevel:tier,socialTier:tier,w:1.5,h:1,doorSide:1,groundZ:0,shopKind:kind}})));
+  }
+  // Residential archetypes L1-L4 x D1-D3 (settlement-house-archetypes.js): only the 8 existing ones,
+  // each on three lots of different size: the rules dress the plan the game generates for each lot.
+  const ARCH_LOTS=[['a',1.5,1],['b',1.9,1.2],['c',1.2,.9]];
+  function archetypeVariants(){
+    const A=window.ConquerHouseArchetypes;if(!A)return[];
+    return A.list().flatMap(k=>{const a=A.ARCHETYPES[k];return ARCH_LOTS.map(([lot,w,h])=>({id:'casa-'+k.toLowerCase()+'-'+lot,
+      label:k+' · '+a.label+' · lotto '+lot.toUpperCase(),family:'Case L1–L4 × D1–D3',category:'Edifici',
+      spec:{type:'house',auto:true,archetype:k,houseLevel:a.tier,socialTier:a.tier,densityLevel:a.density,w,h,doorSide:1,groundZ:0}}))});
+  }
+  // Merged lots (LOT-MERGE, settlement-lot-merge.js): the row of two dwellings on L1 and L2 lots, each
+  // dwelling with the width of its former house. L3 lots draw the ordinary streetfront houses.
+  const ROW_LOTS=[['a',[1.5,1.5],1],['b',[1.9,1.3],1.2],['c',[1.25,1.7],.9]];
+  function rowVariants(){
+    if(!window.ConquerLotMerge)return[];
+    return[[1,'servi'],[2,'artigiani']].flatMap(([tier,who])=>ROW_LOTS.map(([lot,w,h])=>({id:'schiera-l'+tier+'-'+lot,
+      label:'Casa a schiera L'+tier+' · '+who+' · lotto '+lot.toUpperCase(),family:'Case a schiera (lotti uniti)',category:'Edifici',
+      spec:{type:'house',auto:true,houseLevel:tier,socialTier:tier,w:w[0],h,doorSide:1,groundZ:0,householdResidents:6*tier,
+        mergedLot:{version:1,row:{w,h}}}})));
   }
   // Every variant of the gallery (wood ones too) plus a built section.
   function variants(){
     const G=SP().GALLERY;
     return[...G.towers.map(r=>['Torri',r]),...G.walls.map(r=>['Mura',r]),
       ['Mura',['Sezione costruita T2',{type:'built',tier:2,level:1}]],
+      ['Mura',['Sezione costruita L2 · P1 a graticcio',{type:'built',tier:2,level:2,upper:'timber',functions:['storage','nobleRoom']}]],
       ['Mura',['Sezione porticata L2',{type:'built',tier:2,level:2,skin:'arcade',functions:['stables',null]}]],
       ['Mura',['Sala larga 2U',{type:'built',span:'wide',tier:2,level:2,flip:true,functions:['throneHall']}]],
       // Infirmary wards (W1 section on both floors, W2 hall): the cutaway shows the furnished rooms.
@@ -39,6 +63,9 @@
       // A W3 tower with an attached W1 subtower whose upper room is a latrine (garderobe on its free face).
       ['Torri',['Grande quadrata L3 + sottotorre W1 latrina',{type:'tower',shape:'square',material:'stone',level:3,tier:3,size:2,roofStyle:'battlement',
         attach:[{dx:1.45,dy:0,spec:{type:'tower',shape:'square',material:'stone',level:2,tier:1,size:1,roofStyle:'battlement',functions:[null,'latrine']}}]}]],
+      // Framed top (BC-261124): timber-framed jettied top storey on a W3 square stone tower.
+      ['Torri',['Grande quadrata L2 · framed top',{type:'tower',shape:'square',material:'stone',level:2,tier:3,size:2,upper:'timber'}]],
+      ['Torri',['Grande quadrata L3 · framed top',{type:'tower',shape:'square',material:'stone',level:3,tier:3,size:2,upper:'timber'}]],
       // Military stables (settlement-siege.js stableUnits): stall rows down the long room.
       ['Mura',['Scuderia militare · sezione L1',{type:'built',tier:2,level:1,functions:['stables']}]],
       // Timber longhouse (settlement-wood3d.js): W1 / W2 span, ground floor only, the stone section's rooms.
@@ -57,12 +84,35 @@
       ['Mura',['Addossato alle mura W1 · pietra',{type:'built',leanTo:true,leanMaterial:'stone',leanSide:1,flip:true,level:1,functions:[]}]],
       ['Mura',['Addossato alle mura W1 · mattoni',{type:'built',leanTo:true,leanMaterial:'brick',masonryMaterial:'brick',leanSide:1,flip:true,level:1,functions:[]}]],
       ['Mura',['Long house W2 · sala comune',{type:'built',material:'wood',span:'wide',level:1,flip:true,functions:['commonHall']}]],...G.gates.map(r=>['Porte',r])]
-      .map(([family,[label,spec]])=>({id:slug(label),label,family,spec})).concat(shopVariants());
+      .map(([family,[label,spec]])=>({id:slug(label),label,family,spec})).concat(shopVariants(),archetypeVariants(),rowVariants(),hillTowerVariants());
+  }
+  // Stone towers on a hill crest (user, 24/11/2026): every shape and W with each base, the body
+  // half on the hilltop and half on the slope, turned with its door to the summit as placement does.
+  const HILL_TOWERS=[['square',1,'quadrata W1'],['square',2,'quadrata W2'],['square',3,'quadrata W3'],['square',4,'Mastio W4'],
+    ['round',1,'rotonda W1'],['round',2,'rotonda W2'],['round',3,'rotonda W3'],['dee',2,'a D W2'],['dee',3,'a D W3']];
+  const HILL_BASES=[['standard','base standard'],['buttress','contrafforti'],['splayed','scarpa 10°']];
+  function hillTowerVariants(){
+    if(typeof towerSizeForTier!=='function')return[];
+    return HILL_TOWERS.flatMap(([shape,tier,name])=>HILL_BASES.map(([baseStyle,bname])=>{
+      const label='Torre '+name+' su bordo collina · '+bname;
+      const spec={type:'tower',shape,material:'stone',level:2,tier,roofStyle:'battlement',baseStyle,hill:true,
+        ...(shape==='round'?{r:towerSizeForTier('round',tier)}:{size:shape==='dee'?(tier===3?2:1.5):towerSizeForTier('square',tier)})};
+      return{id:slug(label),label,family:'Torri su bordo collina',spec};
+    }));
+  }
+  // A gentle crest through the stage spot: hilltop to the north (-y), slope down to the south.
+  function hillRelief(){
+    const x=spot.x,y=spot.y;
+    return{seed:24112026,hills:[{id:'assetlab-hill',levels:[{id:'assetlab-hill-1',z0:0,z1:1,gentleBase:2.5,steepBase:.6,
+      top:[{x:x-25,y:y-30},{x:x+25,y:y-30},{x:x+25,y},{x:x-25,y}],center:{x,y:y-15},edgeKinds:['gentle','gentle','gentle','gentle']}]}]};
   }
   function find(id){const v=variants().find(x=>x.id===id);if(!v)throw new Error('asset stage: unknown variant '+id);return v}
   function states(id){
     const {spec}=find(id);
+    if(spec.hill)return[{id:'intact',label:'Bordo collina',group:'intatto'}];
     // Open front by day (intact), shutters closed (night, Sunday), cutaway when selected.
+    if(spec.type==='house'&&spec.archetype)return[{id:'intact',label:'Nel gioco',group:'intatto'}];
+    if(spec.mergedLot)return[{id:'intact',label:'Nel gioco',group:'intatto'},...BUILD_STEPS.map(p=>({id:'build-'+Math.round(p*100),label:'Cantiere '+Math.round(p*100)+'%',group:'costruzione',progress:p}))];
     if(spec.type==='house')return[{id:'intact',label:'Nel gioco',group:'intatto'},{id:'closed',label:'Bottega chiusa',group:'chiusa'},{id:'cutaway',label:'Cutaway',group:'cutaway'}];
     const s=SP().galleryStructure(spec,0,0);
     const out=[{id:'intact',label:'Nel gioco',group:'intatto'}];
@@ -95,10 +145,12 @@
   function apply(spec,state,id){
     // A fixed id: collapse seeds (and so the rubble heaps) derive from it.
     const s={...SP().galleryStructure(spec,spot.x,spot.y),id:'assetlab-'+id};State.structures.push(s);
+    if(spec.hill)orientTowerToSummit(s);
     // Attached subtowers (spec.attach: [{dx,dy,spec}]): staged with their parent, which they follow
     // in cutaway (structureCutaway).
     (spec.attach||[]).forEach((a,i)=>State.structures.push({...SP().galleryStructure(a.spec,spot.x+a.dx,spot.y+a.dy),id:'assetlab-'+id+'-sub'+i,parentTowerId:s.id}));
     // Houses are drawn from the urban geometry cache (walls, timber frame, windows): rebuild it.
+    if(s.mergedLot)s.mergedLot={...s.mergedLot,sites:[-1,1].map((k,i)=>({id:i?s.id+'-b':s.id,x:s.x+k*1.6,y:s.y,w:1.5,h:1,angle:0}))};
     if(s.type==='house')invalidateUrbanGeometry();
     if(state.progress!=null){
       // 10 days of work around the fixed clock, so progress is exactly the one asked for.
@@ -120,7 +172,10 @@
     const c=document.getElementById('c'),k=c.width/document.getElementById('wrap').getBoundingClientRect().width;
     const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#fff';
     const fill=pts=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q.x*k,q.y*k):g.moveTo(q.x*k,q.y*k));g.closePath();g.fill()};
-    const entry=urbanHouseGeometry().find(e=>e.house.id===s.id);
+    // Archetype houses (L1–L4 × D1–D3) cover their own mesh, larger than the standard plan.
+    const arch=s.archetype&&window.ConquerHouse3D?.geometry(s);
+    if(arch)for(let t=0;t<arch.col.length;t++){const o=t*9;fill([0,3,6].map(j=>w2sRaw({x:arch.pos[o+j],y:arch.pos[o+j+1]},arch.pos[o+j+2])))}
+    const entry=arch?null:urbanHouseGeometry().find(e=>e.house.id===s.id);
     for(const part of entry?.parts||[]){const gz=terrainElevation(part.center);for(const f of urbanHouseFaces(s,part))fill(f.map(v=>w2s(v.p,v.z-gz)))}
     const m=window.ConquerShopCutaway?.buildFront(s)?.mesh;
     if(m)for(let t=0;t<m.col.length;t++){const o=t*9;fill([0,3,6].map(j=>w2sRaw({x:m.pos[o+j],y:m.pos[o+j+1]},m.pos[o+j+2])))}
@@ -156,6 +211,8 @@
     // Pitch states set the feudal roof pitch for this capture only (roofPitch() reads State.policies).
     const policies=State.policies||(State.policies={}),keepPitch=policies.roofPitch;
     policies.roofPitch=state.pitch??45;
+    const keepRelief=State.relief;
+    if(v.spec.hill){State.relief=hillRelief();clearReliefBandCache()}
     try{
       const t=[realNow()],lap=()=>t.push(realNow());
       clear();steady(rotation,scale);lap();
@@ -202,6 +259,7 @@
     }finally{
       delete performance.now;delete crypto.randomUUID;
       if(keepPitch===undefined)delete policies.roofPitch;else policies.roofPitch=keepPitch;
+      if(v.spec.hill){State.relief=keepRelief;clearReliefBandCache()}
       State.structures=keep;window.ConquerSiege?.restore({...(State.siege||{}),ruins:[]});invalidateSceneCache();
       if(v.spec.type==='house')invalidateUrbanGeometry();
     }

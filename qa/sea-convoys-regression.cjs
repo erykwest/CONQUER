@@ -12,8 +12,9 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const commerce=read('src/settlement-commerce.js'),convoys=read('src/settlement-convoys.js');
 assert.match(commerce,/shipSmall:Object\.freeze\(\{capacity:300,/,'small ship: 300 points = 3 wagons');
 assert.match(commerce,/shipLarge:Object\.freeze\(\{capacity:900,/,'large ship: 900 points = 9 wagons');
-assert.match(convoys,/if\(shipVehicle\(vehicle\)&&\(!harbour\(\)\|\|!seaExits\(\)\.length\)\)return false;/,'by sea only with a harbour and a sea exit');
-assert.match(convoys,/const speed=shipVehicle\(j\.transport\?\.mode\)\?SEA_UNITS_PER_DAY:UNITS_PER_DAY;/,'faster by sea');
+assert.match(convoys,/const bySea=vehicle==='sea'\|\|shipVehicle\(vehicle\);/,'by sea: a named ship or the scale of sea means');
+assert.match(convoys,/if\(bySea&&\(!harbour\(\)\|\|!seaExits\(\)\.length\)\)return false;/,'by sea only with a harbour and a sea exit');
+assert.match(convoys,/const sea=shipVehicle\(j\.transport\?\.mode\);[\s\S]{0,300}const speed=\(sea\?SEA_UNITS_PER_DAY:UNITS_PER_DAY\)\*ground;/,'faster by sea');
 assert.match(convoys,/data-convoy-vehicle/,'the mastio panel offers carts or ships');
 console.log('PASS sea convoys: ship vehicles, harbour and sea exit, sea speed, panel');
 

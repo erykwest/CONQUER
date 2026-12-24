@@ -30,7 +30,7 @@ try{
   assert.ok(visible.pink>20,'a civilian atlas card must render on open ground');
   assert.ok(visible.figures.some(f=>f.key.startsWith('civ|v|')),'real villager painter enters the 3D figure queue');
   assert.ok(!visible.colliders.some(c=>c.id==='qa-civilian'),'civilians must not become selectable military capsules');
-  assert.equal(visible.stats.capacity,1024);
+  assert.ok([1024,4096].includes(visible.stats.capacity),'pose atlas 2048 or 4096 (MAX_TEXTURE_SIZE)');
   const reused=await page.evaluate(()=>{for(let i=0;i<8;i++)draw();return ConquerWorld3D.atlasStats()});
   assert.equal(reused.painted,visible.stats.painted,'unchanged civilian poses reuse atlas tiles');
   await page.screenshot({path:out+'/open-ground.png'});

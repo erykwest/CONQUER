@@ -101,6 +101,7 @@ body.asset-catalog-static #labLegacyControls{display:none}
 @media(max-width:900px){.asset-layout{grid-template-columns:minmax(0,1fr)}.asset-inspector{position:static}#assetGallery{height:min(53vh,660px)}#assetDetailPreview{height:220px}}
 @media(max-width:500px){.asset-layout{padding:8px;gap:8px}#assetGallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px}.asset-tools select{max-width:125px}}
 
+.builder-icon-preview-host{background:#e8ddc6!important}
 </style>
 </head>
 <body>
@@ -251,20 +252,29 @@ function peasantHash(s){let h=2166136261;for(const ch of String(s)){h^=ch.charCo
 function villagerHair(id){return['blonde','brown','black','gray','red'][peasantHash(id)%5]}
 </script>
 <script src="./src/settlement-util.js?v=util-1-a261113"></script>
-<script src="./src/settlement-wardrobe.js?v=lab-1-a261113-ladies2"></script>
-<script src="./src/settlement-population-figures.js?v=lab-2-outlaws3-hands3"></script>
-<script src="./src/settlement-combat-anim.js?v=lab-1-outlaws3-gore1-hands1"></script>
-<script src="./src/settlement-gore.js?v=lab-gore-1"></script>
-<script src="./src/settlement-work-anim.js?v=lab-1-a261113-hands1"></script>
-<script src="./src/settlement-animals.js?v=lab-3-legcap1-a261113"></script>
-<script src="./src/settlement-mounted2d.js?v=lab-1-hands1"></script>
-<script src="./src/settlement-wagons.js?v=lab-1"></script>
+<script src="./src/settlement-wardrobe.js?v=lab-1-a261113-ladies2-civil1"></script>
+<script src="./src/settlement-population-figures.js?v=lab-2-outlaws3-hands3-footviews1-civil1-work1-perf30-heraldic2-wind1-xb1-lt1-2-3"></script>
+<script src="./src/settlement-combat-appearance.js?v=troop-roles-1-perf30-xb1-lt1"></script>
+<!-- Faction liveries and arms (ConquerCombatRules.liveryOf) for the regiment standards sheet. -->
+<script src="./src/spatial-grid.js?v=mtl1"></script>
+<script src="./src/settlement-combat-rules.js?v=heraldic1-mtl1-xb1-regmorale1-charge1-break1-unhorse1-horsekill1-clash1-fatigue2-lt1-2-rng1-prj1"></script>
+<script src="./src/settlement-combat-anim.js?v=lab-1-outlaws3-gore1-hands1-footviews1-perf30d-zr3-rot1-maakit1-prefetch2-hicards1-fallcards1-tier2-review2-archer1-rollfall1-mtl1-wk0-wk1-xb1-break1-unhorse1-horsekill1-lt1-2"></script>
+<script src="./src/settlement-gore.js?v=lab-gore-1-perf30-blackblue-zr3-decals1-corpse3d1-movebudget1-review2-xb1-lt1"></script>
+<script src="./src/settlement-work-anim.js?v=lab-1-a261113-hands1-work1"></script>
+<script src="./src/assets/animal-views.js?v=animal-views-1"></script>
+<script src="./src/settlement-animals.js?v=lab-3-legcap1-a261113-msgcard1-animalviews1-horsekill1-cargoart1"></script>
+<script src="./src/assets/mounted-views.js?v=mounted-views-7"></script>
+<script src="./src/settlement-mounted2d.js?v=lab-1-hands1-msgcard2-wagon2-drv1-break1-horsekill1-cargoart1-lt1"></script>
+<script src="./src/settlement-wagons.js?v=lab-1-cargoart1"></script>
+<!-- The vehicles painter (ConquerVehicles.paintVehicle): the means of transport as the game composes them. -->
+<script src="./src/settlement-vehicles.js?v=lab-cargoart1-mud1"></script>
 <script src="./src/assets/wagon-model.js?v=lab-1"></script>
 <script src="./src/settlement-wagons3d.js?v=lab-2"></script>
 <script src="./src/assets/animal-models.js?v=lab-1"></script>
 <script src="./src/settlement-animals3d.js?v=lab-1-a261113"></script>
-<script src="./src/assets/siege-engines-model.js?v=lab-5"></script>
-<script src="./src/settlement-siege-engines3d.js?v=lab-5-a261113"></script>
+<script src="./src/assets/siege-engines-model.js?v=lab-8-landings"></script>
+<script src="./src/settlement-siege-engines3d.js?v=lab-6-h2grid-art1"></script>
+<script src="./src/settlement-field-artillery.js?v=lab-art1"></script>
 <script>
 (function(){
   const A=window.ConquerAnimals,CA=window.ConquerCombatAnim,WA=window.ConquerWorkAnim,W2=window.ConquerWagons,c=document.getElementById('c'),g=c.getContext('2d');
@@ -278,7 +288,7 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
   }
   // Upgrades: incendiary shots for the trebuchet, scatter shot for the mangonel,
   // a ballista behind the mantlet's embrasure.
-  const AMMO={trebuchet:[['stone','Pietra'],['fire','Incendiaria']],catapult:[['stone','Pietra'],['scatter','Sassaiola']]};
+  const AMMO={trebuchet:[['stone','Pietra'],['fire','Incendiaria']],catapult:[['stone','Pietra'],['scatter','Sassaiola'],['fire','Incendiaria']]};
   const WORK_TOOL={dig:'shovel',chop:'axe',pick:'pickaxe',build:'hammer',plough:'hoe',sow:'seeds',harvest:'sickle'};
   const HOSTILE={main:'#171716',alt:'#e3bd31',mainDark:'#090909',altDark:'#95781a'};
   let subject='sheep',action='walk',fromAction='walk',trans=1,blend=0,last=performance.now(),clock=0;
@@ -349,7 +359,7 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
       const hp={x,y},fp={x:x+(subject==='archer'?16:13)*s,y};
       drawPerson(subject,hp,s*2,hero,fp,null);
       // The regiment's herald holds the standard in place of the spear.
-      if(subject==='herald'&&!CA.dying(hero)){State.view.scale=s*2;ctx=g;drawHeraldStandard(g,hp,'lab-herald',clock*3)}
+      if(subject==='herald'&&!CA.dying(hero)){State.view.scale=s*2;ctx=g;withStandardWind(g,null,hp,hp,0,()=>drawHeraldStandard(g,hp,'lab-herald',clock*3,null,false,null,'infantry'))}
       drawPerson('spearman',fp,s*2,foe,hp,HOSTILE);
     }
     drawArrows();
@@ -465,7 +475,17 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
     const view=isoView(cx,cy,pxPerU,turns),zoom=pxPerU/12;
     const state={mode:action,t:clock,distance:siegeDistance,ammo:$('sAmmo').value,ballista:$('sBallista').checked};
     const place={x:0,y:0,heading},sprites=[];
-    SE.crew(engine,place,state).forEach((p,i)=>sprites.push({...p,draw:()=>{
+    // Mangonel, trebuchet, ballista: the crew at work (field artillery, ConquerSiegeEngines3D.crewAt):
+    // winding the windlass, the loader carrying the stone (bolt) from the pile and laying it in, the
+    // trigger at the shot; drawn as in the game (ConquerFieldArtillery.drawCrewman).
+    const FA=window.ConquerFieldArtillery,working=FA&&SE.crewAt&&SE.CREW_PLAN?.[engine]&&action!=='move'&&!(engine==='trebuchet'&&action==='setup');
+    if(working){
+      const k=action==='fire'?(clock%SE.CYCLE[engine])/SE.CYCLE[engine]:0;
+      SE.crewAt(engine,place,k,{ammo:engine==='ballista'?($('sAmmo').value==='fire'?'fire':'bolt'):$('sAmmo').value}).forEach((p,i)=>sprites.push({...p,draw:()=>{
+        const s=view.project(p.x,p.y,p.z),f=view.project(p.x+p.face.x*.3,p.y+p.face.y*.3,p.z);
+        State.view.scale=zoom;ctx=g;FA.drawCrewman({x:s.x,y:s.y},0,{...p,face:{x:f.x-s.x,y:f.y-s.y},ammo:$('sAmmo').value},'crew'+i,null);
+      }}));
+    }else SE.crew(engine,place,state).forEach((p,i)=>sprites.push({...p,draw:()=>{
       const s=view.project(p.x,p.y,p.z),lean=action==='move'?Math.sin(clock*6+i)*.6:0;
       State.view.scale=zoom;ctx=g;CA.drawFigure({x:s.x+lean,y:s.y},0,engine==='ram'||engine==='ramLight'?'unarmed':'spearman','crew'+i,0,null,CA.pose({engaged:false},i));
     }}));
@@ -659,7 +679,7 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
 <script src="./src/settlement-ships.js?v=boats1-a261113"></script>
 <script src="./src/settlement-ship-crew.js?v=crew-1-a261113"></script>
 <script src="./src/assets/event-models.js?v=asset-lab-6-spikes1"></script>
-<script src="./src/settlement-events3d.js?v=asset-lab-8-a261113-outlaws2-spikes1"></script>
+<script src="./src/settlement-events3d.js?v=asset-lab-8-a261113-outlaws2-spikes1-wind1"></script>
 <script src="./src/assets/house-models.js?v=house3d-4"></script>
 <script src="./src/assets/belfry-models.js?v=bell1"></script>
 <script src="./src/assets/mews-models.js?v=mews1"></script>
@@ -673,9 +693,9 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
 
 <script src="./src/settlement-slopeways.js?v=slopeways-2"></script>
 <script src="./src/heraldry-symbols.js?v=asset-lab-1"></script>
-<script src="./src/heraldry-shapes.js?v=ships-1"></script>
-<script src="./src/asset-manifest.js?v=asset-lab-3"></script>
-<script src="./src/asset-catalog.js?v=asset-lab-13-stonecolor-milres1-arte2-barg1-gore1-ladies1"></script>
+<script src="./src/heraldry-shapes.js?v=ships-1-wk1"></script>
+<script src="./src/asset-manifest.js?v=buildericon-1"></script>
+<script src="./src/asset-catalog.js?v=buildericon-1-views8b-wagon1-footviews1-civil1-work1-animalviews1-fallcards1-heraldic1-wind1-break1-horsekill1-cargoart1-lt1"></script>
 <script src="./src/asset-audit.js?v=asset-lab-8-stonecolor-crollat1"></script>
 </body>
 </html>

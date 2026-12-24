@@ -51,8 +51,14 @@ function changeHouseDensity(target,level){
   if(!urbanLotFor(candidate,houses,primaryRoadList())){
     status('Level change would exceed the lot or violate terrain zoning');return;
   }
+  const tierBefore=window.ConquerSocialClasses?.tierOfHouse?.(target)??houseLevel(target);
   target.houseLevel=level;
+  // A row keeps its two families, of the new class (LOT-MERGE).
+  const families=window.ConquerLotMerge?.familiesOf(target)||1;
+  if(families>1)target.householdResidents=families*3*level;
   if(!target.auto)target.urbanRedeveloped=level>=3;
+  // D-MIGR-261221: classes are fixed identities: the family moves out, a family of the new class comes.
+  window.ConquerMigration?.onHouseLevelChanged?.(target,tierBefore,window.ConquerSocialClasses?.tierOfHouse?.(target)??level);
   invalidateUrbanGeometry();
   const count=urbanDenseBuildingCount(target);
   // Only clear obsolete access spurs when there is a real street-facing
@@ -194,7 +200,8 @@ function commitStructuralLinearRoute(route,endSnapId,spec){
 function deleteStructure(id){
   const target=State.structures.find(s=>s.id===id);if(!target)return;
   if(underConstruction(target)&&target.construction?.upgrade){
-    const before=target.construction.upgrade.before,refund=refundableConstructionCost(target);
+    // A lot merge is private: the lord paid nothing, so nothing comes back to him.
+    const {before,absorbed,merge}=target.construction.upgrade,refund=merge?{}:refundableConstructionCost(target);
     const damage=target.siegeIntegrity?JSON.parse(JSON.stringify(target.siegeIntegrity)):null;
     refundCost(refund);
     for(const key of Object.keys(target))delete target[key];
@@ -202,6 +209,7 @@ function deleteStructure(id){
     if(damage)target.siegeIntegrity=damage; // Cancelling work never heals siege damage.
     if(target.type==='tower'){repositionSubtower(target);syncSubtowerTree(target.id)}
     if(target.type==='house')invalidateUrbanGeometry();
+    if(absorbed)window.ConquerLotMerge?.restore(target,absorbed); // both houses come back
     markStructureDirty(target);renderFunctionPanel();draw();return;
   }
   if(window.ConquerStorageYard?.is(target)&&!window.ConquerStorageYard.canRemove(target)){
@@ -214,6 +222,9 @@ function deleteStructure(id){
   }
   if(target.type==='tower')restoreTowerWallConnections(target);
   const removedChildren=civicAnnexChildren(id);
+  // A lean-to is an upgrade of its wall: it goes with it (refunded like a child).
+  const leanTos=target.type==='wall'?State.structures.filter(s=>s.leanTo&&s.leanWallId===id):[];
+  for(const lt of leanTos)if(lt.buildCost)refundCost(refundableConstructionCost(lt));
   for(const child of removedChildren)if(child.buildCost)refundCost(refundableConstructionCost(child));
   if(['tower','gate'].includes(target.type))detachSubtowerChildren(target.id);
   if(!target.auto&&target.buildCost&&(target.construction?.materialsDelivered||!(target.type==='bridge'&&target.variant==='wood')))refundCost(refundableConstructionCost(target));
@@ -227,7 +238,7 @@ function deleteStructure(id){
     window.ConquerEconomy?.reset?.();State.resources={...PROVISIONAL_RESOURCES};
     State.village={name:null,wellId:null,founded:false,growthVersion:3,accessRoadVersion:0,growthStep:0,nextGrowthDay:null,roadPlan:null,roadPlanVersion:0,borderEntries,baseRoadAngle:null};
   }else{
-    State.structures=State.structures.filter(s=>s.id!==id&&s.accessFor!==id&&s.repairFor!==id&&s.gateFor!==id&&s.wellFor!==id&&s.branchTargetId!==id&&s.parentId!==id);
+    State.structures=State.structures.filter(s=>s.id!==id&&s.accessFor!==id&&s.repairFor!==id&&s.gateFor!==id&&s.wellFor!==id&&s.branchTargetId!==id&&s.parentId!==id&&s.leanWallId!==id);
     if(target.type==='well'){
       // A later well: its main road goes with it; the centre role falls back to the founding well.
       if(State.village.centerWellId===id)delete State.village.centerWellId;
@@ -302,6 +313,10 @@ function rotatePointStructure(target,steps=1){
   // resource cost, but never ignore nearby occupied geometry or terrain.
   const verdict=window.ConquerPlacement?.check(candidate,{ignoreId:target.id,checkCost:false,includeAuto:target.auto});
   if(verdict&&!verdict.ok){status('Rotation blocked: '+verdict.reason);return false}
+  // The long row of a merged lot (LOT-MERGE) must stay inside its parcel.
+  if(target.mergedLot&&!urbanLotFor(candidate,State.structures.filter(s=>s.type==='house'),undefined,true)){
+    status('Rotation blocked: the row would leave its lot');return false;
+  }
   applyStructureRotation(target,next);
   if(isPlacementFoundationBuilding(target)){
     const foundation=placementFoundationProfile(target);

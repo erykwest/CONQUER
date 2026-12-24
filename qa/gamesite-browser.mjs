@@ -133,6 +133,13 @@ try{
   await gameReady();
   assert.equal(await page.locator('#guestContinueArea button').count(),2);
   assert.equal(await page.locator('[data-entry-tab="account"]').getAttribute('aria-pressed'),'false');
+  // A browser that remembers the new interface (?ui=3) has another entry, for its own saved games: from the website only
+  // this one opens, and it can save.
+  await page.evaluate(()=>{localStorage.setItem('conquer.ui.v2','3');sessionStorage.setItem('conquer.play','gabcdefgh1')});
+  await page.goto(origin+'/index.html?launch=1',{waitUntil:'domcontentloaded',timeout:60000});
+  await gameReady();
+  assert.deepEqual(await page.evaluate(()=>[window.__CONQUER_ENTRY__,saveBlocked(),localStorageKey().includes('.slot.')]),[null,false,false]);
+  assert.equal(await page.locator('#guestContinueArea button').count(),2);
   const fatal=errors.filter(x=>!(/Failed to fetch|network|supabase|CORS/i.test(x)));
   assert.deepEqual(fatal,[],'Unexpected runtime page errors: '+fatal.slice(0,6).join(' | '));
   console.log(JSON.stringify({ok:true,firstSlot:first.slot,secondSlot:second.slot,seed1:first.seed,seed2:second.secondSeed,webgl2:checks.webgl2,screenshots:4}));

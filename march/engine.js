@@ -123,6 +123,42 @@
     note(s,'ESITO DI TEST: difese espugnate a '+f.name+'. La conquista resta facoltativa.');
     return true;
   }
+  // The outcome of a tactical assault played in /assedio (src/settlement-attack.js), handed over in
+  // localStorage OUTCOME_KEY: {fief, result: victory|defeat|withdrawn, survivors:{spearmen,archers,
+  // knights}, garrisonLeft}. Losses are the real ones of the battle; a victory breaches the defences
+  // (conquest stays a separate choice), a defeat or a retreat ends the operation, damage stays.
+  const OUTCOME_KEY='conquer.march.assaultOutcome';
+  const TROOP_KEYS=['spearmen','archers','knights'];
+  function applyAssaultOutcome(s,o){
+    const f=currentTarget(s);
+    if(!f||!o||o.fief!==f.id||s.operation.phase!=='siege'||!['victory','defeat','withdrawn'].includes(o.result))return false;
+    for(const k of TROOP_KEYS){
+      const n=Math.floor(Number(o.survivors?.[k]));
+      if(Number.isFinite(n))s.company.troops[k]=Math.max(0,Math.min(s.company.troops[k],n));
+    }
+    const left=Math.floor(Number(o.garrisonLeft));
+    if(Number.isFinite(left))f.garrison=Math.max(0,Math.min(f.garrison,left));
+    const lost=TROOP_KEYS.reduce((n,k)=>n+(Number(o.start?.[k])||0)-s.company.troops[k],0);
+    if(o.result==='victory'){
+      s.operation.phase='breached';s.operation.breached=true;f.garrison=0;
+      f.damage.fort=Math.min(100,f.damage.fort+30);
+      note(s,'Assalto tattico: '+f.name+' espugnato ('+Math.max(0,lost)+' caduti). La conquista resta facoltativa.');
+    }else{
+      if(o.result==='defeat')s.company.morale=Math.max(0,s.company.morale-30);
+      f.damage.fort=Math.min(100,f.damage.fort+10);
+      s.operation=null;s.company.route=[];
+      note(s,(o.result==='defeat'?'Assalto respinto a ':'Ritirata dall\'assalto a ')+f.name+' ('+Math.max(0,lost)+' caduti). Danni e bottino rimangono.');
+    }
+    return true;
+  }
+  // The query /assedio/ reads: the company and the fief's garrison go into the battle.
+  function assaultQuery(s){
+    const f=currentTarget(s);
+    if(!f||s.operation?.phase!=='siege')return null;
+    const p=new URLSearchParams({from:'march',fief:f.id,garrison:String(f.garrison),launch:String(s.day)+'-'+f.id+'-'+s.operation.days});
+    for(const k of TROOP_KEYS)p.set(k,String(s.company.troops[k]));
+    return p.toString();
+  }
   function conquer(s){
     const f=currentTarget(s);
     if(!f||!s.operation.breached||f.owner!=='enemy')return false;
@@ -177,7 +213,8 @@
   }
   function save(s,store){if(!valid(s))return false;try{store?.setItem(KEY,JSON.stringify(s));return true;}catch(_){return false;}}
   const api=Object.freeze({WIDTH,HEIGHT,KEY,initial,pathfind,traversable,fiefAt,atFief,currentTarget,
-    cargoUsed,select,march,advance,raid,besiege,reportAssaultVictory,conquer,withdraw,resupply,unload,load,save,valid});
+    cargoUsed,select,march,advance,raid,besiege,reportAssaultVictory,applyAssaultOutcome,assaultQuery,OUTCOME_KEY,
+    conquer,withdraw,resupply,unload,load,save,valid});
   root.ConquerMarch=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

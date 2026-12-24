@@ -10,6 +10,13 @@ function flushCameraOrbit(){
   setCameraRotation(orbit.start+(clientX-orbit.x)/ORBIT_PX_PER_TURN,{pivot:orbit.pivot,anchor:orbit.anchor,snap});
   status('View rotation: '+cameraRotationDegrees()+'°'+(snap?' (15° snap)':' · +Ctrl = 15° steps'));
 }
+// Wheel, pan and orbit input waiting for its animation frame, applied now (simulationFrame calls
+// this before drawing, so a camera move is drawn in the frame it arrives in, once).
+function flushCameraInput(){
+  if(zoomFrame){cancelAnimationFrame(zoomFrame);flushWheelZoom()}
+  if(panFrame){cancelAnimationFrame(panFrame);flushCanvasPan()}
+  if(orbitFrame){cancelAnimationFrame(orbitFrame);flushCameraOrbit()}
+}
 function finishCameraOrbit(){
   if(!orbit)return;
   if(orbitPending){if(orbitFrame)cancelAnimationFrame(orbitFrame);flushCameraOrbit()}
@@ -249,15 +256,17 @@ function flushCanvasPan(){
   panPending=null;
   State.view.x=pan.vx+clientX-pan.x;
   State.view.y=pan.vy+clientY-pan.y;
-  draw();
+  cameraChanged();
 }
 canvas.addEventListener('pointermove',e=>{
   if(orbit){
+    window.ConquerLOD?.noteCameraInput?.();
     orbitPending={clientX:e.clientX,snap:e.ctrlKey};
     if(!orbitFrame)orbitFrame=requestAnimationFrame(flushCameraOrbit);
     return
   }
   if(pan){
+    window.ConquerLOD?.noteCameraInput?.();
     panPending={clientX:e.clientX,clientY:e.clientY};
     if(!panFrame)panFrame=requestAnimationFrame(flushCanvasPan);
     return
@@ -455,7 +464,7 @@ function finishCanvasPan(){
   // the final camera so subsequent frames have full coverage and zero offset.
   invalidateSceneCache();
   scheduleLocalSave(500);
-  draw();
+  cameraChanged();
 }
 canvas.addEventListener('pointerup',finishCanvasPan);
 canvas.addEventListener('pointercancel',finishCanvasPan);
@@ -476,20 +485,21 @@ function flushWheelZoom(){
   const after=w2s(before);
   State.view.x+=sx-after.x;State.view.y+=sy-after.y;
   sceneCacheZoomPreview=true;
-  draw();
+  cameraChanged();
   if(State.view.scale>=WEATHER_ZOOM_THRESHOLD)clearWeatherCloudLayer();
   clearTimeout(zoomSettleTimer);
   zoomSettleTimer=setTimeout(()=>{
     sceneCacheZoomPreview=false;
     zoomAnchor=null;
     invalidateSceneCache();
-    draw();
+    cameraChanged();
     drawWeatherOverlay();
     scheduleLocalSave(500);
   },120);
 }
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
+  window.ConquerLOD?.noteCameraInput?.();
   const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
   if(!sceneCacheZoomPreview||!zoomAnchor)zoomAnchor={sx,sy,before:s2w(sx,sy)};
   else{
@@ -515,7 +525,7 @@ function setBuildMasonryMaterial(next){
 for(const b of document.querySelectorAll('[data-build-masonry]'))b.onclick=()=>setBuildMasonryMaterial(b.dataset.buildMasonry);
 for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>setTool({kind:b.dataset.tool,label:b.textContent.trim(),el:b});
 for(const b of document.querySelectorAll('[data-tower]'))b.onclick=()=>{const level=State.buildLevels.tower,dummy={type:'tower',material:'stone',masonryMaterial:State.buildMasonryMaterial,shape:b.dataset.tower,level,...(b.dataset.tower==='round'?{r:Number(b.dataset.size)}:{size:Number(b.dataset.size)})};setTool({kind:'tower',material:'stone',shape:b.dataset.tower,size:Number(b.dataset.size),level,label:`${isOrientedTowerShape(b.dataset.tower)?orientedTowerLabel(dummy):b.dataset.tower+' tower '+b.dataset.size+'U'} · L${level} · ${buildDuration(dummy).toFixed(0)}d · ${costText(constructionCost(dummy))}`,el:b})};
-for(const b of document.querySelectorAll('[data-wood-tower]'))b.onclick=()=>{const style=b.dataset.woodTower,size=woodTowerSize(style),level=woodTowerLevel(style),woodRoof=style==='palisadeTower'?'open':'pitched',dummy={type:'tower',material:'wood',woodStyle:style,woodRoof,shape:'square',size,level};setTool({kind:'tower',material:'wood',woodStyle:style,woodRoof,shape:'square',size,level,label:`${style==='watchtower'?'Wood watchtower':style==='frameTower'?'Timber frame tower':'Wood tower'} · H${level} · ${buildDuration(dummy).toFixed(1)}d · ${costText(constructionCost(dummy))}`,el:b})};
+for(const b of document.querySelectorAll('[data-wood-tower]'))b.onclick=()=>{const style=b.dataset.woodTower,size=woodTowerSize(style),level=woodTowerLevel(style),woodRoof=style==='palisadeTower'?'open':'pitched',dummy={type:'tower',material:'wood',woodStyle:style,woodRoof,shape:'square',size,level};setTool({kind:'tower',material:'wood',woodStyle:style,woodRoof,shape:'square',size,level,label:`${style==='watchtower'?'Wood watchtower':style==='frameTower3'?'Framed top timber tower':style==='frameTower'?'Timber frame tower':'Wood tower'} · H${level} · ${buildDuration(dummy).toFixed(1)}d · ${costText(constructionCost(dummy))}`,el:b})};
 document.querySelector('[data-main-road]').onclick=e=>setTool({kind:'linear',linear:'road',label:'Main road — choose point A',el:e.currentTarget});
 for(const b of document.querySelectorAll('[data-terraform]'))b.onclick=()=>{
   const radius=Number(document.querySelector('[data-terraform-radius].active')?.dataset.terraformRadius)||4;
@@ -654,10 +664,13 @@ document.getElementById('confirmVillageBtn').onclick=()=>{
   closeVillageModal();
   // Report a failed placement in the persistent founding status below.
   connectBorderMainRoadsInFrames(mainSegments=>{
+    // No route reached a border (an isolated plateau): the village grows along its own main street.
+    const street=ensureVillageMainStreet();
     markDirty(true,['ground','base']);
     renderUI();
-    const connected=ensureRoadPlan().filter(r=>arterialRouteContinuous(r.id)).length;
-    status(`${name} founded — ${connected}/4 border main roads connected${mainSegments?` · ${mainSegments} segments`:''}${yard?' · Piazzale 2×2U':' · ⚠ PIAZZALE NON POSIZIONATO (7U occupate)'}`);
+    const plan=ensureRoadPlan(),connected=plan.filter(r=>arterialRouteContinuous(r.id)).length,cut=plan.filter(r=>r.unreachable).length;
+    const isolation=!cut?'':cut===plan.length?' · ⚠ villaggio isolato: i pendii chiudono ogni strada principale':` · ⚠ ${cut} confini oltre i pendii`;
+    status(`${name} founded — ${connected}/${plan.length} border main roads connected${mainSegments?` · ${mainSegments} segments`:''}${isolation}${street?' · strada maestra del villaggio':''}${yard?' · Piazzale 2×2U':' · ⚠ PIAZZALE NON POSIZIONATO (7U occupate)'}`);
     processVillageGrowth();draw();
   });
   markDirty(true,['ground','base']);
