@@ -169,6 +169,9 @@
     const a=w2sRaw({x:0,y:0},0),bx=w2sRaw({x:1/ZONE_PIXELS,y:0},0),by=w2sRaw({x:0,y:1/ZONE_PIXELS},0);
     g.save();
     g.setTransform(pixelRatio*(bx.x-a.x),pixelRatio*(bx.y-a.y),pixelRatio*(by.x-a.x),pixelRatio*(by.y-a.y),pixelRatio*a.x,pixelRatio*a.y);
+    // A hex territory ends at its own border, not at the square canvas that contains it.
+    const shape=typeof localShape==='function'?localShape():null;
+    if(shape){g.beginPath();shape.outer.forEach((p,i)=>i?g.lineTo(p.x*ZONE_PIXELS,p.y*ZONE_PIXELS):g.moveTo(p.x*ZONE_PIXELS,p.y*ZONE_PIXELS));g.closePath();g.clip()}
     g.imageSmoothingEnabled=true;
     g.imageSmoothingQuality='high';
     g.drawImage(backdrop,0,0);

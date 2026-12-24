@@ -130,7 +130,7 @@ function urbanParcelTerrainAllowed(points,known=null){
 }
 function urbanFieldParcelAllowed(points,fieldId){
   if(!points?.length||!urbanParcelTerrainAllowed(points))return false;
-  if(points.some(p=>p.x<BUILD_MIN||p.x>BUILD_MAX||p.y<BUILD_MIN||p.y>BUILD_MAX))return false;
+  if(points.some(p=>!(typeof inBuildZone==='function'?inBuildZone(p):p.x>=BUILD_MIN&&p.x<=BUILD_MAX&&p.y>=BUILD_MIN&&p.y<=BUILD_MAX)))return false;
   // Fields belong in the white rural belt, not the settlement's yellow/green
   // housing area. H0 must hold over the whole parcel, not only its centroid.
   const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
@@ -440,7 +440,7 @@ function urbanMergedYard(core,pair,near,own,roads){
   const walls=State.structures.filter(s=>s.type!=='road'&&s.type!=='field'&&!own.includes(s.id)&&!own.includes(s.parentId))
     .flatMap(urbanBuildingPolygons).filter(p=>p?.length&&p.some(q=>q.x>=bx0-9&&q.x<=bx1+9&&q.y>=by0-9&&q.y<=by1+9));
   // Everything but the slope of the ground, which is sampled once per side at the end.
-  const free=band=>band.every(p=>p.x>=BUILD_MIN&&p.x<=BUILD_MAX&&p.y>=BUILD_MIN&&p.y<=BUILD_MAX)&&
+  const free=band=>band.every(p=>typeof inBuildZone==='function'?inBuildZone(p):p.x>=BUILD_MIN&&p.x<=BUILD_MAX&&p.y>=BUILD_MIN&&p.y<=BUILD_MAX)&&
     !near.some(o=>urbanForeignArea(band,pair,o)>1e-4)&&!urbanRoadsTouch(band,paths,URBAN_ROAD_VERGE)&&
     !fields.some(f=>urbanPolygonsOverlap(band,f))&&!walls.some(w=>urbanPolygonsOverlap(band,w))&&urbanYellowContains(band);
   // The band a side gains between two depths (null when nothing is left to gain).

@@ -1006,6 +1006,31 @@ Implementato nel branch `fix/territory-clay-stone-access`. Nuove mappe con acqua
 - [x] Un campo piazzato sopra un pascolo già assegnato sposta il gregge.
 - [ ] Proposta: escludere i campi anche dal tragitto casa–pascolo (oggi le greggi possono attraversarli camminando, non pascolarci).
 
+## 2026-12-24 — PR #281 · Da correggere prima del merge
+
+Trovati dalla revisione del riallineamento. Vengono dalla ricerca delle strade con i fiumi della #281, non dall'unione, e toccano anche la mappa quadrata. I due sui ponti sono corretti (richiesta dell'utente, 24/12/2026), con `qa/road-river-bridges-regression.cjs`; il terzo resta aperto.
+
+- [x] **Ponte cancellato:** riparando una strada maestra il ponte veniva tolto e non rifatto, perché quello della strada in partenza contava ancora. Ora ogni riparazione rifà i ponti che servono, anche quelli condivisi con un'altra strada.
+- [x] **Guado senza ponte:** un nodo del percorso esattamente sulla linea del fiume non contava come attraversamento. La linea si legge ora appena fuori dal reticolo della ricerca.
+- [ ] **Blocco di alcuni secondi:** un edificio su una strada che deve attraversare un affluente fa ripartire tre ricerche complete e sincrone (`minimalCrossingRoadLeg`). Con la correzione del guado capita più spesso, perché ora l'attraversamento viene contato: su `hills` seme 7 una riparazione passa da 0,2 a 11,8 s, su `forest` seme 4242 resta a circa 9 s (PC carico, mappa quadrata). **Rimedio provato, non applicato:** calcolare `extraBridges` in `arterialSafeWaypoints` solo durante la fondazione (`plan.planningToBorder`): 2,8 e 1,3 s, nessun guado.
+- [ ] **Replay sui territori esagonali:** conservare la forma del territorio nella registrazione.
+
+### 2026-11-17 — LOCAL-HEX-01 · Mappa locale ereditata dal territorio esagonale
+
+**IMPLEMENTATO SU BRANCH `feature/local-hex-shape` (base `3dregionmap`), NON MERGE.** Dettagli in [STATUS](STATUS.md).
+- [x] Zona edificabile = poligono Voronoi del territorio; bordo del mondo = offset 50U.
+- [x] Settori dell'anello dai vicini fisici reali (5–7), non dagli 8 slot logici.
+- [x] Ingressi stradali per vicino di terra e uscite marine per tratto di costa sul bordo poligonale.
+- [x] Area interna sempre 10000 U² (omogeneizzazione verificata alla generazione e salvata); canvas adattato al bordo offset (min 240U), mai bordo quadrato; terreno 3D ritagliato.
+- [ ] Prestazioni del tracciato delle strade principali sul canvas grande (68 s verso la palude di T364).
+- [x] Costa sul confine regionale: passaggio di bioma centrato sul bordo edificabile (50/50), baie che entrano nella zona edificabile (19/11).
+- [x] Fiumi sul confine: il fiume locale segue il tratto di bordo condiviso con i vicini oltre il lato-fiume regionale (`shape.riverNeighbors`, `borderPath`) (19/11).
+- [x] Strade maestre: un solo ponte perpendicolare per attraversamento; tracciato col minimo numero di attraversamenti (19/11).
+- [ ] Catene montuose ai lati Voronoi reali (oggi `mountainSides` cardinali); affluenti e direzione di flusso sul bordo organico.
+- [ ] Ingressi stradali concordi fra territori vicini (stesso punto sul lato condiviso) e, quando esisteranno, strade regionali.
+- [ ] Piano del terreno 3D ritagliato sul bordo invece del quadrato scuro; camera e unità limitate al poligono.
+- [ ] Salvataggi: versionare la forma locale e migrare le partite quadrate.
+
 ### 2026-11-15 — Microfix: messa domenicale visibile
 
 - [x] Cutaway della chiesa: fedeli seduti sui banchi la domenica 6:00–12:00 (ConquerCivic3D.massSlots, ConquerCourtPeople.massInSession).

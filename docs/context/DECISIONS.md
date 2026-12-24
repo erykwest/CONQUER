@@ -14,6 +14,13 @@
   - Porta aperta: l'ariete non la batte, gli uomini entrano. Una porta chiusa davanti a chi arriva lo ferma. Chi aspetta alla porta prende il posto dei caduti all'ariete.
 - **NON DECISO:** macchine costruite al campo e spinte fino alle mura; mantelletto con balista.
 
+## D-LOCAL-HEX-261117 — Mappa locale ereditata dal territorio esagonale (17/11/2026)
+
+- **DECISO dal product owner:** la mappa locale eredita il contorno del territorio regionale; la zona edificabile ha la forma della cella e il bordo esterno è un offset di 50U. La griglia regionale è esagonale: i biomi dell'anello vengono dai vicini **fisici** (di norma 6), e strade e rotte marine vanno ripensate su questa base.
+- **CONTRATTO TECNICO:** `ConquerLocalShape.create(shape)` → `build`, `outer`, `sectors`, `runs`, `weights(p,centro)`, `inBuild`, `inWorld`, `runSample(id,t)`. I bordi stradali esagonali si chiamano `hex:<macroId>`; `edgeSample` li risolve. Senza `shape` vale il modello quadrato.
+- **DECISO dal product owner (17/11/2026):** l'area interna è **sempre 10000 U²** indipendentemente dalla forma regionale: alla generazione si verifica e, se serve, si scala il perimetro; il fattore di omogeneizzazione viene salvato. Il bordo esterno resta l'offset di 50U, **non** un bordo quadrato. Il canvas quadrato interno al codice (`WORLD`) parte da 240U e si allarga se il bordo non ci sta; le mappe quadrate classiche restano a 200U.
+- **STATO:** implementato su `feature/local-hex-shape`, non in main.
+
 ## D-UI-SMALTI-261224 — Interfaccia «Smalti»: dal titolo al gioco (24/12/2026)
 
 - **RICHIESTA del product owner (23–24/12/2026):** interfaccia completa «da t0 appena apro il sito», anche passando da Steam; unire l'ingresso al restyle in gioco; «una schermata di selezione del tipo di partita»; poi «commit push e poi si parte: portalo nel gioco vero».

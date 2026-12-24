@@ -176,7 +176,7 @@
     const key=cache.key+'|'+(State.seed||0)+'|'+(State.structures||[]).length;
     if(bushCache.key===key)return bushCache.list;
     const list=[],D=d.D,water=(State.environment||[]).filter(f=>['sea','pond','river','stream','marsh'].includes(f.type));
-    const blocked=p=>p.x<1||p.y<1||p.x>199||p.y>199||(typeof terrainSlopeKind==='function'&&terrainSlopeKind(p)==='steep')||kindAt(p)||
+    const blocked=p=>!inWorldZone(p,-1)||(typeof terrainSlopeKind==='function'&&terrainSlopeKind(p)==='steep')||kindAt(p)||
       water.some(f=>{try{return environmentContains(f,p,.4)}catch{return false}})||
       (State.structures||[]).some(s=>Number.isFinite(s.x)?Math.hypot(s.x-p.x,s.y-p.y)<2.2:(s.a&&s.b&&pointSegmentDistance(p,s.a,s.b)<1.4));
     for(const s of d.stretches){
@@ -259,7 +259,7 @@
     const seas=seasOf(),key=cache.key;if(glintCache.key===key)return glintCache.pts;
     const pts=[];
     for(let i=0;i<160&&seas.length;i++){
-      const p={x:h01(i*7+1)*200,y:h01(i*7+2)*200};
+      const W=typeof WORLD==='number'?WORLD:200,p={x:h01(i*7+1)*W,y:h01(i*7+2)*W};
       if(typeof environmentContains==='function'&&seas.some(sea=>environmentContains(sea,p,-3)))pts.push({...p,ph:h01(i*7+3)});
     }
     glintCache={key,pts};return pts;
