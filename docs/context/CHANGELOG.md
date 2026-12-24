@@ -1,4 +1,9 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — FOREST-LAYER · Bosco con i varchi dipinto in una passata (`3dworldvoronoi`)
+
+- Un bosco attraversato da strade ritagliava ogni pezzo di varco uno per uno (centinaia di ritagli). Ora si dipinge intero su un livello alla stessa risoluzione e tutti i varchi si cancellano insieme. Aspetto invariato.
+- Integrato main fino al PR 386; i lotti uniti restano dentro la zona edificabile esagonale.
+
 ### 2026-12-24 — LOT-MERGE · Due lotti vicini diventano uno (`feature/lot-merge`, PR 386, NON MERGE)
 
 - Nuova decisione D-LOT-MERGE-261224, con le condizioni approvate dal product owner: a villaggio saturo due case dello stesso ceto uniscono i lotti in una schiera di due abitazioni e recuperano la terra di risulta dietro.
