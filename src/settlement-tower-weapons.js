@@ -38,7 +38,10 @@
   // Called inside the game's frame, between the 3D back pass and the front pass.
   function drawFrame(){
     if(!W()?.active?.()||!SE())return;
-    for(const m of mounts())W().addMesh(SE().triangles(m.engine,m.place,{mode:'idle',mounted:true}));
+    // a weapon held by the field artillery (settlement-field-artillery.js: it aims, shoots and is
+    // drawn there, with its crew) is not drawn again here
+    const FA=window.ConquerFieldArtillery;
+    for(const m of mounts())if(!FA?.mounted?.(m.s.id))W().addMesh(SE().triangles(m.engine,m.place,{mode:'idle',mounted:true}));
   }
   if(typeof drawCastleSoldiers==='function'){
     const original=drawCastleSoldiers;

@@ -233,6 +233,7 @@ function draw(){
   drawTowerFlags();
   drawCastleSoldiers();
   window.ConquerTrebuchets?.draw();   // enemy trebuchets: the crews at their posts
+  window.ConquerFieldArtillery?.draw();   // field engines: scorched ground, ammo piles; the crews as World3D cards
   markPhase('castle-units');
   window.ConquerCombat?.drawWorldFigures?.();
   window.ConquerWorld3D.drawFront(r);

@@ -24,6 +24,7 @@ on:
       - 'qa/*formation*'
       - 'src/combat-formation/**'
       - 'src/dev-campal-battle.js'
+      - 'src/dev-siege-scenario.js'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -63,6 +64,9 @@ on:
       - 'qa/melee-outnumbered-regression.cjs'
       - 'qa/archer-cadence-regression.cjs'
       - 'qa/crossbow-armor-piercing-regression.cjs'
+      - 'qa/field-artillery-regression.cjs'
+      - 'src/settlement-field-artillery.js'
+      - 'src/settlement-siege-engines3d.js'
       - 'qa/light-troops-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
@@ -100,6 +104,7 @@ on:
       - 'qa/*formation*'
       - 'src/combat-formation/**'
       - 'src/dev-campal-battle.js'
+      - 'src/dev-siege-scenario.js'
       - 'qa/patrol-regression.cjs'
       - 'qa/patrol-route-regression.cjs'
       - 'qa/military-circle-roster-regression.cjs'
@@ -126,6 +131,9 @@ on:
       - 'qa/melee-outnumbered-regression.cjs'
       - 'qa/archer-cadence-regression.cjs'
       - 'qa/crossbow-armor-piercing-regression.cjs'
+      - 'qa/field-artillery-regression.cjs'
+      - 'src/settlement-field-artillery.js'
+      - 'src/settlement-siege-engines3d.js'
       - 'qa/light-troops-regression.cjs'
       - 'index.html'
       - 'camp/index.html'
@@ -160,6 +168,9 @@ jobs:
           node --check src/combat-formation/formation-commander.js
           node --check src/combat-formation/formation-panel.js
           node --check src/dev-campal-battle.js
+          node --check src/settlement-field-artillery.js
+          node --check src/dev-siege-scenario.js
+          node --check qa/siege-assedio-scenario.cjs
           node qa/webgl-error-poll-regression.cjs
       - name: Rendering boundaries and combat behavior
         run: |
@@ -189,6 +200,7 @@ jobs:
           node qa/melee-outnumbered-regression.cjs
           node qa/archer-cadence-regression.cjs
           node qa/crossbow-armor-piercing-regression.cjs
+          node qa/field-artillery-regression.cjs
           node qa/light-troops-regression.cjs
           node qa/diplomacy-regression.cjs
           node qa/messenger-card-regression.cjs
