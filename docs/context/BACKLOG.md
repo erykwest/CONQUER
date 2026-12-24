@@ -5,6 +5,21 @@
 - [x] Errore del visore dei replay registrato con il suo nome invece di un `ReferenceError` (stessa branch).
 - [ ] Il layout ASSEDIO chiede conferma con «non salvata finché non salvi», ma `ConquerSiegeScenario.load()` carica TEST sopra la partita locale e poi salva la scena. Correggere il testo della conferma o tenere da parte la partita.
 
+### 2026-12-24 — ATTACK-261117 · Assedio al contrario (il giocatore assedia un castello IA)
+
+**IMPLEMENTATO SU BRANCH `feature/reverse-siege`, NON MERGE.** Dettagli in [STATUS](STATUS.md), decisione [D-ATTACK-261117](DECISIONS.md).
+- [x] Pagina `/assedio/` con castello IA (Portoreale, `layouts/TEST.json`) in uno slot di salvataggio separato.
+- [x] Comando diretto dell'esercito: selezione, movimento, macchine (scala, torre, ariete, trabucco, fascine), tieni posizione / assalto libero / assalto generale, ritirata.
+- [x] Difesa IA: porte chiuse, uomini sul muro attaccato, ripiegamento e arcieri del motore esistente.
+- [x] Esito (vittoria, sconfitta, ritirata) con perdite reali restituito a MARCH («Assalto tattico ▸»).
+- [x] Percorsi condivisi dall'esercito, attesa dal lato giusto della porta chiusa, assalto generale che usa torre o scala già appoggiate.
+- [ ] Collegare la battaglia a mano alla campagna P2 (`march/campaign-engine.js`): oggi parla solo con lo skeleton MARCH V0.
+- [ ] Castello per feudo (layout diversi o generati per taglia) invece di Portoreale per tutti.
+- [ ] Bilanciamento attaccanti/difensori e durata dell'assalto.
+- [ ] Nascondere sul castello nemico gli strumenti di costruzione del Builder e gli avvisi economici del castello.
+- [ ] Blocco, fame e resa (fuori scope di questa iterazione).
+- [ ] Sortite della guarnigione e difesa attiva della porta sotto l'ariete.
+
 ## 2026-12-23 — WEATHER-FX · Meteo con effetti di gioco (D-WEATHER-FX-261223)
 
 - [x] Battaglia: vista, gittata, mira, fuoco (PR 375, su branch).
