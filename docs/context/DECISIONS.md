@@ -1,5 +1,12 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-ATTACK-261117 — Assedio al contrario (17/11/2026)
+
+- **DECISO (product owner, 17/11/2026):** scenario in cui il giocatore arriva in un territorio nemico (per ora IA) e lo assedia. Scelte: pagina `/assedio/` collegata a MARCH; **comando diretto RTS** dell'esercito; castello **Portoreale** (`layouts/TEST.json`); **solo assalto** in questa iterazione (niente blocco, fame o resa).
+- **CONTRATTO TECNICO:** nessun secondo motore. Gli assedianti sono il lato `enemy` di `ConquerCombat` con fazione `player_army` e stance (`hold`, `assault`, `free`); la guarnigione è il lato `units`, guidata dall'IA. Tutto è dietro `window.__CONQUER_ATTACK_MODE__`; fuori dalla pagina il motore cambia solo nel posto d'attesa davanti a una porta chiusa (24/12: dal lato dell'uomo, vedi STATUS). Il castello vive in uno slot `conquer.assedio.schema2.<feudo>`, mai nel salvataggio del Builder né nel cloud.
+- **CONTRATTO CON MARCH:** l'esito `{fief, result: victory|defeat|withdrawn, survivors, start, garrisonLeft}` passa da `localStorage['conquer.march.assaultOutcome']`; la vittoria apre la breccia ma **non annette** (la conquista resta un comando separato, come da `docs/march.md`). Il bottone di TEST di MARCH resta per lo sviluppo.
+- **APERTO:** castello diverso per feudo, bilanciamento, difese IA più ricche (sortite, rinforzo alla porta), integrazione con la campagna P2 (`march/campaign-engine.js`, D-CAMPAIGN-SIEGE-261222): lì l'assedio è astratto (blocco, fame, resa, assalto automatico), qui l'assalto si gioca a mano e oggi parla solo con lo skeleton MARCH V0. Nessuno dei due sostituisce l'altro.
+
 ## D-WEATHER-FX-261223 — Meteo con effetti di gioco: cantieri, movimento, combattimento e abitanti (23/12/2026)
 
 - **DECISO dal product owner (23/12/2026):** sulle cinque proposte di effetti reali del meteo: «1 si, 2 no, 3 si assolutamente, 4 no, 5 si soprattutto».

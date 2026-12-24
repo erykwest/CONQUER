@@ -1,4 +1,10 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — ATTACK-261117 · Assedio al contrario
+
+`feature/reverse-siege`: nuova pagina `/assedio/` dove il giocatore comanda l'esercito che assedia un castello difeso dall'IA (Portoreale, slot separato), riusando il motore d'assedio con i ruoli invertiti; collegata a MARCH («Assalto tattico ▸» e ritorno dell'esito con perdite reali). Piramide: STATUS, BACKLOG, DECISIONS (nuova D-ATTACK-261117), `docs/march.md`. ROADMAP invariata: è il passo «World → Combat» già previsto dallo skeleton MARCH, senza cambiare milestone.
+
+Con l'unione di `main`: percorsi condivisi dall'esercito (un ordine bloccava il gioco ~8 s), attesa dal lato giusto della porta chiusa anche per gli assalitori IA, assalto generale che non resta più bloccato fuori. Prove e limiti in [STATUS](STATUS.md).
+
 ### 2026-12-24 — ROADS-FAST-HEX · Strade maestre: stesso tracciato, meno calcolo (`3dworldvoronoi`)
 
 - La ricerca delle strade maestre legge direttamente le celle della griglia attraversate da ogni arco, e la semplificazione usa gli indici spaziali invece di scorrere tutta la mappa a ogni campione.
