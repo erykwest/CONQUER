@@ -35,15 +35,15 @@ vm.runInContext(core.slice(core.indexOf('const CLAY_VISUAL_SWATCHES='),core.inde
   '\nlet structureVisualMaterial=null;\n'+['masonryMaterial','withStructureVisualMaterial','visualPaletteColor'].map(n=>fnSource(core,n)).join('\n'),sandbox);
 const castle=src('src/settlement-castle-structures.js');
 vm.runInContext([constant(core,'HOUSE_ROOF_PITCH'),constant(core,'HOUSE_FLOOR_BREAK'),constant(urban,'HOUSE_WINDOW_HALF_W'),
-  constant(core,'CHIMNEY_SPACING'),constant(core,'L1_CHIMNEY_DEPTH'),fnSource(core,'houseSideChimney'),fnSource(core,'houseRidgeHeight'),
-  fnSource(castle,'chimneySpecs'),fnSource(urban,'houseFacadeChimneyCut'),'function isLonghouse(){return false}',
+  constant(core,'CHIMNEY_SPACING'),constant(core,'L1_CHIMNEY_DEPTH'),fnSource(core,'houseSideChimney'),fnSource(core,'houseSideChimneys'),fnSource(core,'houseRidgeHeight'),
+  fnSource(castle,'chimneySpecs'),fnSource(urban,'houseFacadeChimneyCut'),fnSource(urban,'houseFacadeOneChimneyCut'),'function isLonghouse(){return false}',
   constant(urban,'TURRET_WINDOW_HALF_W'),constant(urban,'HOUSE_DOOR_TOP'),
-  ...['houseLevel','houseDimensionScale','houseFootprintDimensions','housePlanType','houseTurretType','houseLocalToWorld',
+  ...['houseLevel','houseDimensionScale','houseRow','houseFootprintDimensions','housePlanType','houseTurretType','houseLocalToWorld',
     'houseFloorBreak','houseJetty','houseTurretInfo','houseStreetSide','houseCornerSide','houseFootprintParts',
     'houseBodyHeight','houseRoofSpan','housePartRidge','housePartRidges'].map(n=>fnSource(core,n)),
-  ...['urbanHouseFaces','houseFacadePlan','houseFacadeDoorCut','houseFacadeTurretCut','houseTurretFacade',
+  ...['urbanHouseFaces','houseFacadePlan','houseFacadeDoorCut','houseFacadeOneDoorCut','houseFacadeTurretCut','houseTurretFacade',
     'urbanHouseDormers','urbanDormerSlots','urbanDormer'].map(n=>fnSource(urban,n)),
-  ...['houseDoorInfo','inferHouseDoorSide','closestPointOnSegment'].map(n=>fnSource(buildings,n)),
+  ...['houseDoors','houseDoorInfo','inferHouseDoorSide','closestPointOnSegment'].map(n=>fnSource(buildings,n)),
   // urbanHouseGeometry for detached houses: the footprint parts with their wall and ridge heights.
   `function urbanHouseGeometry(){return State.structures.filter(s=>s.type==='house').map(house=>{
      const parts=houseFootprintParts(house),ridges=housePartRidges(house,parts);

@@ -18,6 +18,25 @@ Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
 - [ ] **4. Campagna:** la vista c'è (#385, `march/campaign.html`); manca la voce nell'ingresso e il salvataggio (#340).
 - [ ] **5. Multigiocatore:** dipende da server e lobby (MP-01…MP-06).
 
+## 2026-12-24 — LOT-MERGE · Fusione dei lotti e terra di risulta
+
+- [x] Due lotti adiacenti si uniscono da soli quando il villaggio non trova posto per case nuove (D-LOT-MERGE-261224).
+- [x] Terra di risulta recuperata fino a 2U; cede agli edifici del signore.
+- [x] Casa a schiera L1 e L2, cantiere annullabile, salvataggi, famiglie a coppie nei cambi di livello.
+- [ ] Bilanciare in partita i tre impulsi, i 4U e i 2U: la terra recuperata è poca (16% di mediana) perché la zona edificabile è un cerchio di 14U attorno al pozzo.
+- [ ] Memoria per lotto della fascia di risulta: il ricalcolo dei lotti quasi raddoppia con 5 lotti uniti.
+- [x] Case piazzate a mano con le stesse regole; geometria di un lotto che si allarga più volte per una famiglia sola (`ConquerLotMerge.annex`).
+- [ ] Nobili che comprano, sfrattano e si espandono: chi, quando e dove va la famiglia sfrattata (auto-upgrade, `feature/house-density`), sopra `annex`.
+- [ ] Terza famiglia nella schiera (L1 D2 = 9 residenti): da decidere con le soglie D1–D3.
+- [ ] Comando del signore per unire due lotti: da decidere.
+- [ ] Regole di auto-upgrade delle case (salita di ceto): da definire col product owner, fuori da questa dinamica.
+
+## 2026-12-24 — DEV-BATTLE-SAVE · Layout DEV e partita del giocatore
+
+- [x] Le battaglie DEV (CAMPAL e le altre di `src/dev-campal-battle.js`) non finiscono nel salvataggio se il giocatore non salva (`fix/dev-campal-save`, su branch).
+- [x] Errore del visore dei replay registrato con il suo nome invece di un `ReferenceError` (stessa branch).
+- [ ] Il layout ASSEDIO chiede conferma con «non salvata finché non salvi», ma `ConquerSiegeScenario.load()` carica TEST sopra la partita locale e poi salva la scena. Correggere il testo della conferma o tenere da parte la partita.
+
 ## 2026-12-24 — ASSET-AUDIT-BALANCE · Audit completo del Lab in CI
 
 - [x] I 6 job `browser (N/6)` divisi sul tempo misurato, non sul numero di stati (PR #388, su branch).
@@ -139,8 +158,8 @@ Branch `feature/campaign-view`, PR #385. Specifica: [docs/campaign.md](../campai
   - [ ] Con la nuova interfaccia (`?ui=2`) l'intestazione è nascosta e il link «Campagna» non si vede: serve un ingresso anche lì, oppure si apre `march/campaign.html` a mano.
   - [ ] Risolutore CAMPAL in un Worker (vedi CAMPAIGN-05): la pagina usa la battaglia giocata o l'automatico.
 - **Difetti già presenti, trovati qui e non riparati in #339:**
-  - [ ] **DEV:** la battaglia «Campal» del pannello sovrascrive il salvataggio locale. L'autosalvataggio ogni 5 s scrive il campo vuoto, mentre `src/dev-campal-battle.js` dice «not saved unless the player saves».
-  - [ ] **Replay:** in `src/settlement-app-simulation.js`, `console.error(CONQUER_REPLAY_FRAME_ERROR,err)` è senza virgolette: un errore del replay diventa un `ReferenceError` nel `catch`. Letto, non eseguito.
+  - [x] **DEV** (PR #387, DEV-BATTLE-SAVE, su branch): la battaglia «Campal» del pannello sovrascrive il salvataggio locale. L'autosalvataggio ogni 5 s scrive il campo vuoto, mentre `src/dev-campal-battle.js` dice «not saved unless the player saves».
+  - [x] **Replay** (PR #387, su branch): in `src/settlement-app-simulation.js`, `console.error(CONQUER_REPLAY_FRAME_ERROR,err)` è senza virgolette: un errore del replay diventa un `ReferenceError` nel `catch`. Letto, non eseguito.
   - [ ] **Assedio locale:** `ConquerSiege.transfer` crea merci: 3 trasferimenti da 50 legno danno 150 alla guarnigione e il castello resta a 200.
   - [ ] **CI:** la guardia anti-orfani di `qa/ci-p1-regression.cjs` legge anche i filtri `paths`, e il `'qa/**'` di `domain-regressions.yml` li soddisfa tutti: un test può sparire dai workflow senza che lei se ne accorga. Per `qa/campaign-browser.mjs` c'è ora un controllo esplicito.
 

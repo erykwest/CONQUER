@@ -3,7 +3,7 @@
 // ?ui=3 keeps these commands, inspector, pages and alerts and swaps the frame around them for
 // «Smalti» (smalti.js, D-UI-SMALTI-261224), loaded only then.
 import { html, render, useState, useEffect, useRef } from '../vendor/htm-preact-3.1.1.js';
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-ui3b';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-lotmerge1-ui3b';
 import { createAlertCenter } from './alerts.js?v=alerts4';
 import { createWatchers } from './alert-watchers.js?v=alerts4';
 
@@ -400,7 +400,7 @@ function Inspector({ snap, cmd }) {
   // Demolition (or cancelling a site) is not undoable: ask first.
   const demolish = () => {
     const name = structureTitle(d) || d.label || '';
-    if (confirm(d.building ? I.cancelSiteConfirm(name) : I.demolishConfirm(name))) cmd.demolish(d.id);
+    if (confirm(d.building?.merge ? I.cancelMergeConfirm : d.building ? I.cancelSiteConfirm(name) : I.demolishConfirm(name))) cmd.demolish(d.id);
   };
   // Construction has a different palette from the operational inspector.
   // This branch intentionally precedes every completed-building control.
@@ -810,8 +810,9 @@ function Toast({ snap }) {
 const alertCenter = createAlertCenter();
 const JOURNAL_KEY = 'conquer.journal.';
 let journalSeed = null, journalTimer = 0;
-// A page whose own script did not arrive (index.html guard) never writes over the stored journal.
-const saveJournal = () => { if (journalSeed != null && !globalThis.__CONQUER_SCRIPT_LOAD_FAILURES__?.length) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
+// A page whose own script did not arrive (index.html guard) never writes over the stored journal,
+// nor does a DEV battle built in place of the settlement (autosaveHeld, settlement-app-persistence.js).
+const saveJournal = () => { if (journalSeed != null && !globalThis.__CONQUER_SCRIPT_LOAD_FAILURES__?.length && !globalThis.autosaveHeld?.(String(journalSeed).split('.').pop())) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
 function syncJournalStore() {
   if (typeof State === 'undefined' || window.__CONQUER_BATTLE__) return;   // a battle keeps no journal, least of all in a village's
   // One journal per game: the first village keeps the seed as its key, the others add their own id (two may share a seed).

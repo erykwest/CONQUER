@@ -17,6 +17,17 @@
 - Aggiunto il mockup navigabile `docs/mockups/smalti-completo.html` e la decisione D-UI-SMALTI-261224: merli del feudo sul muro in basso, menu dallo stemma, Difendi ed Esercito separati.
 - BACKLOG: voce UI-SMALTI con i cinque pezzi da portare nel gioco. ROADMAP invariata.
 
+### 2026-12-24 — LOT-MERGE · Due lotti vicini diventano uno (`feature/lot-merge`, PR 386, NON MERGE)
+
+- Nuova decisione D-LOT-MERGE-261224, con le condizioni approvate dal product owner: a villaggio saturo due case dello stesso ceto uniscono i lotti in una schiera di due abitazioni e recuperano la terra di risulta dietro.
+- Per i soli due lotti che si uniscono supera «preservare i confini Voronoi» di D-URB-HEAT-261112. Profilo di dominio Popolazione aggiornato. ROADMAP invariata.
+
+### 2026-12-24 — DEV-BATTLE-SAVE · Le battaglie DEV non sovrascrivono il salvataggio (`fix/dev-campal-save`)
+
+- Avviare CAMPAL o un'altra battaglia DEV salva prima l'insediamento, poi ferma ogni salvataggio automatico e il diario degli avvisi finché il giocatore non salva, non crea una nuova mappa o non carica la partita dal cloud.
+- Un errore del visore dei replay viene registrato come `CONQUER_REPLAY_FRAME_ERROR`: prima il `catch` lanciava un `ReferenceError`.
+- `save-safety` e `match-replay` estesi: falliscono sul codice di prima. BACKLOG: aggiunto il testo di conferma sbagliato di ASSEDIO. Profilo di dominio `engine/persistence` aggiornato. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-24 — ASSET-AUDIT-BALANCE · Audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`, PR #388)
 
 - Solo CI, nessun cambio nel gioco: i 6 job dell'audit completo hanno durate vicine; le famiglie Torri e Mura si dividono tra job vicini, con stati e livelli di una variante sempre insieme. Nessun controllo tolto, limite invariato.
