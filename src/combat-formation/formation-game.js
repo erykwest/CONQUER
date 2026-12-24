@@ -44,6 +44,8 @@
       if(typeof terrainSegmentCrossesCliff==='function'&&terrainSegmentCrossesCliff(p,p)&&!W.ConquerCrossings?.segmentCanCrossCliff?.(p,p))return true;
       return false;
     },
+    // Moats slow whoever wades them (ConquerCombat.wading: null while the map has none).
+    get speedAt(){return combat()?.wading?.()||null},
     // one route for the whole regiment through the game's own router (no parallel pathfinder)
     route(a,b,clear,reg){
       const C=combat();if(!C?.groundLegs)return[{x:a.x,y:a.y},{x:b.x,y:b.y}];

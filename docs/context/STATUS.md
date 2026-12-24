@@ -24,7 +24,7 @@
   - due stratega con i loro gruppi: circa 1 ms di processore per tick; limite del test nuovo 1,5 ms;
   - nel browser, CAMPAL · IA: generale, gruppi e stratega 0,36 ms per tick in media.
 - **QA:** PASS (Node) tutte le `combat-formation-*` nelle parti funzionali, `campaign-campal` anche con `--full`, le altre `combat-*` e `campaign-*`, `mass-battle`, `archer-cadence`, `regression-runner`. I due test a tempo reale (costo dell'unità e del generale, 1 ms) falliscono a macchina satura (quello del generale anche su `main`); sul codice unito passano, eseguiti da soli. Nuova `combat-formation-strategist` (23). `combat-formation-commander`: due test sulle posizioni dei singoli reparti ora fissano il livello 1, che è ciò che descrivono; il test di costo misura il solo generale, collegato ai gruppi come nel gioco (il loro costo è nel test nuovo). La prima versione del livello 1 faceva fallire `campaign-campal` (un reparto passava davanti a un nemico fresco per raggiungere gli arcieri dietro di lui): corretta, con un test. Trovati in revisione e corretti, con tre test che falliscono sul codice di prima: lo stratega richiamava l'esercito dopo la ritirata generale, i suoi gruppi restavano attivi a generale spento, un reparto in rotta si radunava con la posizione del gruppo e non con quella del giocatore. Browser: una battaglia CAMPAL · IA fino alla ritirata, nessun errore; a pannello nascosto, quindi senza controllo visivo e con gli ordini d'apertura dati da console in quel giro. NON ESEGUITA: la CI completa.
-- **Unione di `main`, fino a `80fdd7a7`** (artiglieria in campo, meteo in battaglia, assedio al contrario, vista della campagna): conflitti nei quattro documenti, in `index.html` e in `formation-game.js`, risolti tenendo entrambe le parti.
+- **Unione di `main`, fino a `40936a1a`** (artiglieria in campo, meteo in battaglia, assedio al contrario, vista della campagna): conflitti nei quattro documenti, in `index.html` e in `formation-game.js`, risolti tenendo entrambe le parti.
   - **Archi dell'IA e meteo, corretto:** il meteo accorcia la gittata nelle regole (pioggia −2, neve −1, tempesta −4), ma l'IA si fermava alla distanza del bel tempo e non colpiva nessuno. Prova con 12 tiratori contro 15 fanti fermi, 90 s, uomini colpiti: arcieri con la pioggia da 0 a 10, con la neve da 0 a 4; balestrieri da 0 a 15 e da 0 a 11; tempesta quasi sempre 0. Col sole numeri identici.
   - Con la tempesta lo stratega non considera il piano «prima gli archi»: per tirare dovrebbe già essere in mischia.
   - **Arena sul codice unito:** col sole 16 battaglie su 16 identiche a prima dell'unione, quindi la tabella vale ancora; con la pioggia (`--weather rain`, seme 51, quattro eserciti) lo stratega vince 8 su 8 contro la vecchia IA che difende e 8 su 8 contro quella che attacca.
@@ -35,6 +35,55 @@
   - La battaglia di campagna (`march/campaign-campal.js`) usa ancora le dottrine `attack` e `defend`: riceve il livello 1, non lo stratega.
   - In assedio il difensore ripiega per settori come prima.
   - Numeri provvisori, da provare giocando.
+
+### 2026-12-24 — SIEGE-APPROACH: porta aperta, fossato e mantelletto nell'assalto (`fix/siege-gate-ghost-shooter`, NON MERGE)
+
+- **CODICE (su branch), decisione D-SIEGE-MOAT-261224:**
+  - **Porta aperta:** l'ariete non la batte più, i suoi uomini entrano (`ramStep`, `passable`). Una porta chiusa davanti a un assalitore in cammino lo ferma (`heldAtGate`): prima attraversava il battente chiuso.
+  - **Equipaggio dell'ariete:** chi aspetta alla porta prende il posto dei caduti (`rigRam`). Prima un ariete rimasto con meno di 2 uomini non colpiva più e impediva di portarne un altro.
+  - **Fossato:** `ConquerCrossings.heavyObstacle` trova il primo fossato non riempito né attraversabile su un ponte lungo la via della macchina; ariete e torre aspettano sulla riva (`storm.hold`/`ditch`/`goal`), gli uomini riempiono (`fillStep` → `progressFilling`), poi la spingono (`rollStep`). A piedi il fossato rallenta (`moatPace` in `stepLegs`).
+  - **Mantelletto:** nuova macchina `kind:'mantlet'` in `combat.storms`, portata dagli arcieri davanti a una porta chiusa (`joinMantlet`) o dagli uomini fermi a un fossato (`setGuard`), e dal pulsante DEV «Mantelletto». Copertura in `ConquerCombatRules` (`target.shield`, `MANTLET_COVER`); brucia e si rompe come le altre.
+- **MISURE (pagina reale, passi fissi, porta esterna dell'ASSEDIO):** primo colpo d'ariete con 10 uomini 15 s → 65 s con fossato asciutto, 89 s d'acqua; primo uomo sul muro dalla torre 13 → 67 s; porta aperta 30 colpi e nessuno dentro → 0 colpi e 10 dentro; 9 arcieri per 60 s sotto 6 arcieri di torre: 81 colpi allo scoperto, 14 dietro il mantelletto.
+- **Prove:** nuovo `qa/siege-approach-regression.cjs` (13 casi); un caso nuovo in `qa/combat-formation-movement-regression.cjs`.
+- **Reggimenti nel fossato:** `ConquerCombat.wading()` alimenta `world.speedAt` del Formation Engine (nullo se la mappa non ha fossati). Ogni uomo rallenta dove si trova (`r.wade`) e il reggimento marcia al passo del più lento finché almeno un decimo dei suoi uomini è nel fossato (`feelGround`), carica compresa. Su un passaggio riempito o un ponte il passo è pieno. Costo, 960 uomini in 40 reggimenti: nessuno senza fossati, circa +10 ms per passo con tutti dentro (banco in Node, PC non dedicato).
+- **Con `/assedio/` (#384):** merge di main. Pulsante «Mantelletto» fra le macchine del pannello (24/12): clic su una porta o su un muro; lo portano gli uomini selezionati, altrimenti i 9 arcieri senza macchina più vicini, anche se tengono la posizione (`mantletRecruits`). `qa/attack-siege-scenario.cjs` PASS: usa il pulsante e il clic sulla porta con il mouse, 8 arcieri al riparo dopo 60 s (il campo è a 30 U).
+- **Ricerche di strada dentro il castello (24/12, rosso di `attack-siege` in CI):** il punto centrale del settore del mastio cadeva sotto il campo d'addestramento di Portoreale; ogni uomo entrato lo cercava di nuovo ogni secondo (268–312 ricerche intere in un minuto, difetto già in main, visibile solo con certi andamenti della battaglia). Ora `keepHeart` prende il primo punto libero del settore; se una strada non c'è, il tentativo fallito vale per chi sta attorno e si riprova ogni 5–30 s. Caso nuovo in `qa/combat-sectors-regression.cjs`: 360 ricerche → al massimo 16.
+- **Non coperto:** lo scenario ASSEDIO e il castello di `/assedio/` non hanno fossati; il percorso di un reggimento non preferisce il ponte.
+
+### 2026-12-24 — GATE-GHOST: le porte e le sezioni vuote non tirano più frecce (`fix/siege-gate-ghost-shooter`, NON MERGE)
+
+- **CAUSA:** `archers()` in `settlement-combat.js` dava un tiratore fisso a ogni porta merlata (`<id>:gate-roof`) e a ogni sezione edificata del castello (`<id>:arrow-slit`, comprese long house e annessi in legno): nessun uomo assegnato, nessuna figura disegnata, non colpibile. Residuo dell'8/10: il 9/10 la regola «tira solo chi occupa una postazione» era stata applicata alle sole torri.
+- **CODICE (su branch):** `archers()` raccoglie solo le postazioni occupate delle torri. Porte e sezioni le difende chi c'è davvero: gli arcieri sulle mura o a terra (`mobileArchers`) e gli uomini sotto ballatoi e caditoie, invariati.
+- **MISURE (pagina reale, passi fissi):** 8 uomini fermi 60 s davanti alla porta esterna dell'ASSEDIO: senza difensori 13–17 colpi → 0; con 6 arcieri nelle due torri accanto 33–43 → 21–25. Ariete leggero (6 uomini) contro la porta senza difensori: equipaggio perso in 3 prove su 3 → porta sfondata in 166 s, 6 vivi su 6.
+- **Prove:** 2 casi nuovi in `qa/combat-sectors-regression.cjs` (porta e sezioni vuote; arciere sulle mura e torre presidiata), falliscono sul codice precedente.
+
+### 2026-12-24 — UI-SMALTI: ingresso con `?ui=3` — titolo, tipo di partita, nuovo villaggio, partite salvate (`feature/ui-smalti`, NON MERGE)
+
+- **Caricamento:** con `?ui=3` `index.html` mostra dal primo istante un muro che sale con i file arrivati, al posto della pagina classica a metà. Lo toglie `shell.js`; se un file dell'ingresso manca, propone di ricaricare o di aprire la classica.
+- **Titolo:** sotto c'è l'ultima partita, già caricata e ferma, di giorno. «Continua» entra subito. Chi non ha partite vede un'immagine.
+- **Tipo di partita:** solo Villaggio e Battaglia, le due cose che si possono giocare oggi.
+- **Nuovo villaggio:** stemma, seme, quattro terre, tre livelli di minacce (`ConquerThreats`). Il modellino è dipinto dai dati veri del generatore (`smalti-land.js`): la terra mostrata è quella che si gioca. Si comincia alle 8, col pozzo in mano e una guida; la finestra del nome è in italiano.
+- **Battaglia:** avvia gli scontri di `dev-campal-battle.js` (campo aperto, con un generale, balestre, cariche, artiglieria). Non si salva e non tocca i villaggi. Mancano esito e replay.
+- **Salvataggi** (`ConquerSaves` in `settlement-app-persistence.js`): il villaggio di sempre resta in `conquer.settlement.0.0`; ogni partita nuova ha `….slot.<id>`. La scheda ricorda in `sessionStorage` quale partita sta giocando, quindi F5 e «Interfaccia classica» riaprono quella. Il cloud resta legato solo al villaggio di sempre. Il salvataggio ha un campo in più, `savedAt`.
+- **Regola da non rompere:** finché l'ingresso è aperto (`__CONQUER_ENTRY__`) e durante una battaglia `saveBlocked()` ferma ogni salvataggio. Mentre si sceglie la terra (`'land'`) `State` è una bozza: per tornare a una partita si ricarica la pagina.
+- **Classica e `?ui=2`:** nessun ingresso, stesso avvio e stessa chiave.
+- **Assedio e campagna (#384, #385):** `/assedio/` non apre l'ingresso e tiene il suo posto; dal suo menu si torna al titolo. La cornice della campagna resta classica e conosce solo il villaggio di sempre, qualunque partita stia giocando la scheda.
+- **Nebbia:** resta attiva come da D-FOG; con Smalti il velo non viene disegnato dietro il titolo e finché non c'è un villaggio.
+- **Prove:** `qa/saved-games-regression.cjs` (13) e `qa/ui-smalti-regression.mjs` (13). Nel gioco vero, in Chrome: prima visita dal caricamento alla fondazione; ritorno con Portoreale (chiave del villaggio identica byte per byte mentre se ne sceglie, crea e fonda un altro); due partite, F5, classica, eliminazione, memoria del browser piena; battaglia avviata e lasciata; un file mancante; sette misure di finestra da 1920×1080 a 390×844; `?ui=1` e `?ui=2` senza ingresso; `/assedio/` nelle due interfacce; campagna aperta da una scheda che gioca un altro villaggio. Non eseguiti in locale: audit del Lab, test di browser della CI.
+- **Non provato:** touch, Firefox e Safari, accesso cloud.
+
+### 2026-12-24 — UI-SMALTI: cornice «Smalti» in gioco con `?ui=3` (`feature/ui-smalti`, NON MERGE)
+
+- **Attivazione:** `?ui=3` (ricordata nel browser; `?ui=1` o «Interfaccia classica» nel menu tornano indietro). La classica resta quella predefinita; `?ui=2` non cambia. I file di Smalti si caricano solo con `?ui=3`.
+- **Cosa c'è:** barra con risorse vere, quadrante con ora e stagione, gonfalone con lo stemma della partita che apre il menu (anche con Esc), quattro modalità, avvisi sul bordo sinistro, minimappa, muro in basso con i merli di `crenelStyle`.
+  - **Costruisci:** gli strumenti di `CATALOG` per famiglie, con immagine, opzioni e costo (`read.toolQuote`).
+  - **Governa:** le pagine di `ManageCard` su un foglio solo.
+  - **Difendi:** allarme, arcieri per torre, porte, pattuglie, nebbia, zone, secchi.
+  - **Esercito:** caserma (arruola, congeda), uomini per ruolo con il loro stendardo, cavalieri, atteggiamento e formazione dei reggimenti scelti (`read.army`, `commands.regimentOrder`). Aprendola si prende lo strumento «Ordini» del gioco, per scegliere gli uomini sulla mappa.
+- **Corretto:** `describeStructure` andava in errore su ogni torre in pietra dal #297 (un argomento di troppo nella scelta delle garitte), quindi in `?ui=2` l'ispettore delle torri non si apriva.
+- **Prove:** `qa/ui-smalti-regression.mjs` (8). Nel gioco vero, su TEST · Portoreale in Chrome headless a 1440×860 e 1280×640: strumenti di ogni famiglia, prezzi uguali a quelli del gioco, ispettore, menu, stemma, merli, arcieri, porta, allarme, arruolamento, sette pagine di governo, velocità, minimappa. In CAMPAL: un reggimento scelto con un clic riceve atteggiamento e formazione. Controllate anche `?ui=1` e `?ui=2`.
+- **Non provato:** touch e schermi sotto 1280 px (la cornice in partita).
+- **Mockup:** `docs/mockups/smalti-completo.html`.
 
 ### 2026-12-24 — LOT-MERGE: due lotti vicini si uniscono e recuperano la terra di risulta (`feature/lot-merge`, PR 386, NON MERGE)
 
@@ -236,6 +285,13 @@
 
 - **CODICE:** `settlement-combat-rules.js`: profili `javelin` (gittata 5, ricarica 10/3 s, combat 2, armatura 0) e `horseArcher` (gittata 10, ricarica 7/3 s, combat 1, armatura 0), kind `archer`. `formation-core.js`: classe `horseArcher` (velocità della cavalleria, fatica di Coffee Battles horse_archer), fuori dalla logica dei cavalieri (carica, impatto, invischiamento, disarcionamento); `formation-game.js`: classe dal profilo. `formation-ai.js`/`formation-commander.js`: `horseArcher` si comporta come un reggimento di tiro; distanza di sottrazione alla mischia legata alla gittata (giavellotti 2,5 U fronte a fronte) e portata misurata fronte a fronte per armi corte (≤ 6). Figure: `javelinman` (scudo tondo, due giavellotti); arciere a cavallo = arte approvata del messaggero con arco e faretra (`settlement-mounted2d.js` `bow`, solo nella vista di profilo; le altre viste restano il messaggero). Scenario `LEGGERI` nel Layout di prova (IA contro IA, schermagliatori nemici in attitudine aggressiva). Codex: `Fante leggero.md`, `Arciere a cavallo.md`.
 - **Prove:** nuovo `qa/light-troops-regression.cjs` (in `combat-regression.yml`); combat-formation ai/game/combat/movement, crossbow, symmetric-armies-scenario, codex-wiki/obsidian/vault-import PASS; commander PASS (il caso «cost» è rumore di tempistica in locale). In gioco (LEGGERI, 120 s): arcieri a cavallo avanzano, 83 frecce, mai in mischia, nessuna perdita; giavellottieri 61 lanci, arretrano, alcuni raggiunti dalla controcarica.
+
+### 2026-12-24 — CAMPAIGN-MAP-WIDTH: la mappa della campagna non copre più «Marcia» (`fix/campaign-map-overlap`, NON MERGE)
+
+- **Difetto (trovato sul sito dopo il merge della #385):** con una finestra larga fra 851 e circa 1185 px la mappa usciva dal suo riquadro e copriva la colonna degli eserciti; a 1024 px il pulsante «Marcia» non si poteva cliccare, a 900 px nemmeno la lista delle destinazioni. L'altezza minima di 330 px, con le proporzioni fisse 1,95, imponeva 643 px di larghezza.
+- **CODICE:** `max-width:100%` su `#map` in `march/campaign.html`. Quando lo spazio manca la mappa resta alta 330 px e si stringe.
+- **Prove:** `qa/campaign-browser.mjs` controlla sette larghezze da 1366 a 390 px: mappa dentro il riquadro, nessun pulsante o lista sotto un altro elemento. Senza la correzione fallisce a 1180, 1024 e 900 px. A 1366, 1024, 900, 851 e 390 px le regioni non si toccano e non sono tagliate.
+- **Non verificato:** Firefox e Safari.
 
 ### 2026-12-24 — CAMPAIGN-06: vista della campagna e ponte con l'insediamento P2-f (`feature/campaign-view`, #339, PR #385, NON MERGE)
 

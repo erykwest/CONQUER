@@ -14,6 +14,25 @@
 - [ ] Sola fanteria contro una difesa, e molta cavalleria contro un livello 2 che attacca: i casi in cui lo stratega rende meno.
 - [ ] Assedio: l'attaccante e il difensore non hanno ancora piani dello stratega.
 
+## 2026-12-24 — UI-SMALTI · Interfaccia «Smalti» nel gioco
+
+Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
+
+- [x] **1. Cornice in gioco** (`?ui=3`): barra, quadrante, stemma con menu, quattro modalità, muro con i merli del feudo, avvisi sul bordo.
+  - [x] Fondazione di un villaggio (provata con l'ingresso).
+  - [ ] Decreto della leva direttamente da Esercito (oggi il pulsante apre il Profilo).
+  - [ ] Merli, tetti ed equipaggiamento in Governa (oggi solo nel Profilo).
+  - [ ] Spaccato della torre nell'ispettore, come nel mockup.
+  - [ ] Messaggi del gioco ancora in inglese (`status()`).
+- [x] **2. Ingresso** (`?ui=3`): caricamento, titolo, tipo di partita, nuovo villaggio con seme, terra e minacce, più salvataggi, partenza di giorno.
+  - [ ] Opzioni nel titolo (volumi, sangue, schermo intero): oggi suoni e musica si accendono solo dal pannello DEV.
+  - [ ] Accesso e «Torna al sito»: quando ci saranno account e sito (bozza PR 292, da ridurre a sito e newsletter: l'ingresso ora è qui).
+  - [ ] Copia di una partita su file, per non perderla se si puliscono i dati del browser.
+  - [ ] **Colline lente:** la prima volta che la scena delle colline si disegna, alcuni semi (es. 101) chiedono circa 75.000 tracciati su una tela 4096×4096 e fermano lo schermo da 10 a 26 s su Iris Xe. Succede anche nella classica. Il modellino dell'ingresso non ne risente, l'entrata in partita sì.
+- [ ] **3. Battaglia:** scelta con schieramento, esito, replay (gli scontri si avviano già dall'ingresso). Aggiungere l'assedio al contrario (`/assedio/`, #384).
+- [ ] **4. Campagna:** la vista c'è (#385, `march/campaign.html`); manca la voce nell'ingresso e il salvataggio (#340).
+- [ ] **5. Multigiocatore:** dipende da server e lobby (MP-01…MP-06).
+
 ## 2026-12-24 — LOT-MERGE · Fusione dei lotti e terra di risulta
 
 - [x] Due lotti adiacenti si uniscono da soli quando il villaggio non trova posto per case nuove (D-LOT-MERGE-261224).
@@ -79,12 +98,13 @@
 - [x] Ripiegamento più rapido (23/12): arrivo appena passata la porta, passo svelto, ultimatum di 3,5 U che chiude e sigilla la porta; dall'ordine alla porta sbarrata 131 → 70 s (t13).
 - [ ] Eventuale ordine di ripiegamento anticipato (al primo nemico sul cammino di ronda) e percorso precalcolato per settore: da valutare solo se 70 s risultano ancora troppi in partita.
 - [ ] Crolli di FPS nell'ASSEDIO (1–3 FPS, fotogrammi fino a 1,5 s) in evacuazione e nella mischia del cortile: profilare con `ASSEDIO_EVERY=15` (FPS e secondi reali per secondo di gioco sono nel flipbook).
-- [ ] Ariete contro una porta aperta: con la porta interna aperta per il ripiegamento l'ariete la batte lo stesso; gli assalitori dovrebbero entrare (o l'ariete aspettare la chiusura).
+- [x] Ariete contro una porta aperta (24/12, SIEGE-APPROACH): non la batte, gli uomini entrano; se la porta si richiude tornano all'ariete.
 - [x] Blocco della pagina all'inizio dell'assalto (23/12, SIEGE-STALL): percorso condiviso per punto d'assalto, ricerca a fette nel tempo di gioco (`stormLeg`, `stormSearchStep`).
 - [x] Chi prende il muro non esce più dalla porta aperta per inseguire una squadra fuori dal castello (23/12, SIEGE-STALL).
-- [ ] Tiratore fantasma sul tetto della porta: sotto la porta gli assalitori prendono frecce anche senza difensori (verifica macchine d'assedio 23/12).
-- [ ] Il fossato non ostacola scale, torri mobili e ariete: gli uomini lo attraversano camminando (verifica 23/12, regola da decidere con il PO).
-- [ ] Mantelletto: solo modello e coreografia, nessun effetto in partita (verifica 23/12, regola da decidere con il PO).
+- [x] Tiratore fantasma (24/12, GATE-GHOST): porte merlate e sezioni edificate avevano un arciere fisso senza uomo; ora tira solo chi occupa una torre o sta davvero sulle mura o a terra.
+- [x] Fossato nell'assalto (24/12, D-SIEGE-MOAT-261224): ariete e torri aspettano che sia riempito, a piedi si rallenta.
+- [x] Reggimenti in formazione attraverso un fossato (24/12): rallentano uomo per uomo e il reggimento aspetta le file posteriori.
+- [x] Mantelletto (24/12, D-SIEGE-MOAT-261224): copre dalle frecce arcieri e riempitori, si rompe con i massi e brucia. Anche nel pannello di `/assedio/`.
 - [ ] Macchine d'assedio costruite al campo e spinte fino alle mura (oggi ariete, torri e scale compaiono già al muro).
 - [x] Doppio colpo del trabucco (23/12): ogni tiro colpiva due volte, 3,5 punti vita dal trabucco più 42 dalla pietra incendiaria (`ConquerFire.volley` a forza 6), cioè 13 volte il previsto; una torre di livello 3 (489 punti vita) perdeva il piano alto in 4 colpi e cadeva in ~16. Ora la pietra del trabucco incendia soltanto (`opts.force:0`).
 - [x] Cadenza e peso del trabucco (scelta PO 23/12: un tiro ogni 20 s, pietra più pesante): `RELOAD_S=20` separato dall'animazione (lancio di 6 s, poi ricarica a braccio fermo), `FORCE` da 0,5 a 1,5 (10,5 punti vita su pietra: piano alto di una torre di livello 3 dopo ~16 tiri); nello scenario il bombardamento dura 160 s (`BOMBARD_S`), il runner prova 540 s. Prima: oggi un tiro a ogni ciclo d'animazione (6 s di gioco), 3,5 punti vita a colpo; dopo la correzione una torre di livello 3 perde il piano alto dopo ~47 colpi. Decidere ricarica separata dall'animazione e peso del colpo, poi la durata del bombardamento nello scenario.
@@ -151,6 +171,7 @@ Branch `feature/campaign-view`, PR #385. Specifica: [docs/campaign.md](../campai
 - **Limiti e lavoro che resta:**
   - [ ] Provare la pagina in Firefox e Safari: finora solo Chromium senza finestra.
   - [ ] Sotto i 400 px di larghezza, con la riga di nota su una regione, il cartello di un esercito in marcia può ancora toccare un nome (da 6 a 8 posizioni su 160).
+  - [x] Fra 851 e circa 1185 px di larghezza la mappa copriva «Marcia» e la lista delle destinazioni: corretto in `fix/campaign-map-overlap`, con un controllo a sette larghezze nella prova del browser.
   - [ ] Con la nuova interfaccia (`?ui=2`) l'intestazione è nascosta e il link «Campagna» non si vede: serve un ingresso anche lì, oppure si apre `march/campaign.html` a mano.
   - [ ] Risolutore CAMPAL in un Worker (vedi CAMPAIGN-05): la pagina usa la battaglia giocata o l'automatico.
 - **Difetti già presenti, trovati qui e non riparati in #339:**
@@ -2831,7 +2852,7 @@ Confini di lotti e campi: staccionate, muretti e siepi con pesi di progetto **50
 |---|---|---|---|
 | **S-16** | **Danni a mura e torri** | S-05, S-13: **attacchi ordinari delle unità e frecce non danneggiano mura né torri (0 HP rimossi)**. Solo sorgenti di danno strutturale compatibili possono degradare i singoli elementi; effetti reali su ostacoli/accessibilità, protezione e presidio. Le animazioni rispecchiano lo stato meccanico. | MAIN BASE · danni selettivi; #61 OPEN |
 | **S-17** | **Fuoco** | S-07: uno stato d'incendio condiviso per gli oggetti interessati; propagazione (*fire spread*) determinata da regole di suscettibilità/prossimità; danno nel tempo e possibilità di estinzione. Velocità, intensità, condizioni meteo e materiali sono parametri **da definire**, non già concordati. | MAIN BASE · incendi/propagazione presenti |
-| **S-18** | **Mantelletti** | S-06, Combat: protezioni mobili per assedianti contro il tiro difensivo; verificarne ingombro, collocazione, copertura effettiva e interazione con proiettili e incendi. | PARZIALE MAIN · modello mantlet, meccanica da collaudare |
+| **S-18** | **Mantelletti** | S-06, Combat: protezioni mobili per assedianti contro il tiro difensivo; verificarne ingombro, collocazione, copertura effettiva e interazione con proiettili e incendi. | BRANCH `fix/siege-gate-ghost-shooter` · copertura dalle frecce, massi e incendio (D-SIEGE-MOAT-261224); bilanciamento da provare in partita |
 | **S-19** | **Mangani** | S-05, S-06, S-16: macchina da lancio distinta dal trabucco; equipaggio, posizionamento, tiro e impatti che applicano la stessa matrice di danno a strutture e altri bersagli validi. | PARZIALE MAIN · modello mangano; ciclo intero aperto · in campale su `feature/campal-artillery` (FIELD-ARTILLERY: serventi, tiro, masso e fuoco contro le truppe; non contro strutture) |
 | **S-20** | **Trabucchi** | S-05, S-06, S-16: macchina da lancio con comportamento proprio rispetto al mangano; equipaggio, posizionamento, tiro e danni effettivi alle strutture. Differenze di gittata, cadenza, precisione e costo **da bilanciare**. | PARZIALE MAIN · modello trabucco; supply/IA aperte · in campale su `feature/campal-artillery` (FIELD-ARTILLERY) |
 | **S-21** | **Torri mobili d'assedio** | S-03, S-06, S-11: movimento e ingombro sul terreno reale; accostamento valido alle mura e accesso delle unità alla sommità solo se effettivamente raggiungibile. | PARZIALE MAIN · torri mobili; IA/trasporto aperti |

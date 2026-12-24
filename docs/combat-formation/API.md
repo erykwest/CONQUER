@@ -24,7 +24,7 @@ const engine = ConquerFormation.createEngine({ world, seed, maxBrain });
 | `blocked(x, y, r)` | `true` if a man of radius `r` cannot stand at (x, y). Used for soldier collision (axis slide) and corridor sampling. |
 | `route(from, to, clearance, regiment)` | Array of `{x,y}` from `from` to `to` (or to the nearest reachable point: partial route), or `null`. Called **once per regiment order** (twice at most: wide clearance, then narrow). The game adapter maps any clearance > 0.45 to the squad footprint (±0.55 U): it cannot honour wider clearances. |
 | `clearHalfWidth(x, y, h, maxHalf)` | Free half-width across heading `h`; default samples `blocked`. Return `-1` when the centre is blocked. |
-| `speedAt(x, y)` | Terrain speed multiplier for the anchor. |
+| `speedAt(x, y)` | Terrain speed multiplier (a moat): caps each man where he stands, and the regiment marches at the slowest one's pace while a tenth of its men are in it. `null` (or absent) where no ground is slow: nothing is asked per man. |
 | `nearestFoe(x, y, R, side, member)` | Nearest hostile not in a regiment (game: `combat.enemy`). |
 | `nearestThreat(x, y, side)` | Used for flight direction and rally distance. |
 | `canRally(regiment)` / `canRout(regiment)` | Optional vetoes: the battle AI blocks a rally while the regiment is pursued; the commander blocks a morale rout of a siege keep garrison. (`restoreMorale` is gone since 16/12/2026: morale is the regiment's own.) |

@@ -17,7 +17,7 @@ main{max-width:1450px;margin:auto;padding:12px clamp(10px,2.5vw,36px) 30px}
 .layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr);gap:14px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:14px;min-width:0}aside{display:grid;gap:14px}
 .map-header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;align-items:center;margin-bottom:10px}.daybar{margin:0}
-#map{position:relative;aspect-ratio:1.95;min-height:330px;background:#0c1412;border:1px solid #52604d;border-radius:4px;overflow:hidden}
+#map{position:relative;aspect-ratio:1.95;min-height:330px;max-width:100%;background:#0c1412;border:1px solid #52604d;border-radius:4px;overflow:hidden}
 #map svg{position:absolute;inset:0;width:100%;height:100%}#map line{stroke:#7a6950;stroke-width:5;vector-effect:non-scaling-stroke}#map line.route{stroke:#f0d58c;stroke-width:4;stroke-dasharray:9 6}
 .road{position:absolute;transform:translate(-50%,-50%);font-size:.7rem;color:#cdbf9d;background:#0c1412;padding:0 4px;border-radius:3px;z-index:1;pointer-events:none}
 .region{position:absolute;transform:translate(-50%,-50%);width:clamp(76px,19%,128px);padding:4px 2px 5px;border:3px solid var(--main);border-radius:6px;color:#f7ecd2;cursor:pointer;font:inherit;line-height:1.2;text-align:center;box-shadow:0 0 0 1px var(--alt)}

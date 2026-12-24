@@ -66,6 +66,22 @@ async function main(){
     assert.equal(plan.order.marching,24);assert.ok(plan.order.searches<=2,'one move order for 24 men searches at most twice, not once a man: '+plan.order.searches);
     assert.equal(plan.ladder,false,'no ladder reaches the H2 walls');
     assert.equal(plan.tower?.level,2);assert.equal(plan.crew,24,'only the men selected go to the tower');assert.equal(plan.idle,18);
+    // The mantlet, as the player does it: its button in the panel, then a click on the gate. With nobody
+    // selected the nearest archers take it, though they had been told to hold.
+    await page.evaluate(()=>window.ConquerCombat.clearSelection());
+    await page.click('#attackHud [data-a="engine:mantlet"]');
+    const aim=await page.evaluate(()=>{
+      const g=State.structures.find(s=>s.type==='gate'),r=wrap.getBoundingClientRect();State.view.scale=3;
+      for(let k=0;k<4;k++){const c=w2s(g,0);State.view.x+=r.width*.6-c.x;State.view.y+=r.height*.5-c.y}draw();
+      const c=w2s(g,.8);return{x:r.left+c.x,y:r.top+c.y,tool:State.tool.stormKind,lit:document.querySelector('#attackHud [data-a="engine:mantlet"]').className};
+    });
+    assert.equal(aim.tool,'mantlet');assert.match(aim.lit,/active/,'the button shows the tool in hand');
+    await page.mouse.click(aim.x,aim.y);
+    const mantlet=await page.evaluate(()=>{const m=State.combat.storms.find(s=>s.kind==='mantlet');
+      return m&&{gate:m.gateId,men:window.ConquerCombat.army().filter(e=>e.assault===m.id).map(e=>e.combatKind),tool:State.tool.kind}});
+    console.log('mantlet',JSON.stringify(mantlet));
+    assert.ok(mantlet?.gate,'set before the gate clicked');assert.deepEqual(mantlet.men,Array(9).fill('archer'));
+    assert.notEqual(mantlet.tool,'combat-storm','the tool is put down');
     // Headless Chrome renders the 3D world in software at a few frames a second: the battle is
     // stepped here instead, the game clock paused. Each step is 0.25 s of combat (the engine's dt
     // cap) with the page's clock moved on as much, so the AI's think timers keep pace.
@@ -87,6 +103,12 @@ async function main(){
     assert.ok(s.defendersToWall>0,'the garrison sends men onto the stormed wall');
     for(let n=0;n<6&&!s.armyOnWall;n++)s=await page.evaluate(()=>window.__step(20));
     assert.ok(s.armyOnWall>0,'the assault party crosses onto the wall');
+    // The camp is 30 U from the gate: ~45 s on foot, then they push it to its place.
+    s=await page.evaluate(()=>window.__step(30));
+    const cover=await page.evaluate(()=>{const m=State.combat.storms.find(s=>s.kind==='mantlet');return{done:!!m.done,burnt:!!m.burnt,covered:window.ConquerCombat.army().filter(e=>e.shield).length}});
+    console.log('cover',JSON.stringify(cover));
+    assert.ok(cover.covered>=6||cover.burnt||cover.done,'the archers stand behind it');
+    await page.screenshot({path:path.join(out,'attack-siege-mantlet.png')}).catch(()=>{});
     await page.evaluate(()=>window.ConquerAttack.generalAssault());
     const t0=Date.now();let combat=0;
     while(Date.now()-t0<cap&&combat<1800){
@@ -110,7 +132,7 @@ async function main(){
     if(end.a.outcome.result==='victory'){assert.equal(end.archers,0,'the tower archers surrender');assert.match(end.hud,/Vittoria/)}
     assert.match(end.hud,/Torna alla campagna/);
     assert.deepEqual(errors,[],'no page errors');
-    console.log('PASS reverse siege: own slot, MARCH roster and garrison, H2 refuses ladders, tower crew = selection, wall defence, outcome handed to MARCH');
+    console.log('PASS reverse siege: own slot, MARCH roster and garrison, H2 refuses ladders, tower crew = selection, mantlet from the panel, wall defence, outcome handed to MARCH');
   }finally{await browser.close();server.close()}
 }
 main().catch(e=>{console.error(e);server.close();process.exitCode=1});
