@@ -197,6 +197,10 @@ function simulationFrame(now){
     // Fires run on game time: they pause with the game and speed up with it.
     try{window.ConquerFire?.tick(dt*State.clock.speed)}catch(err){console.error('CONQUER_FIRE_TICK_ERROR',err)}
     try{window.ConquerTrebuchets?.tick(dt*State.clock.speed)}catch(err){console.error('CONQUER_TREBUCHET_TICK_ERROR',err)}
+    // Field artillery (campal battle): engines, shots, dust and fires on the battle's clock. The combat
+    // tick (ConquerCombat.tick, the formation engine) takes at most .25 s a frame: so do the engines, or at
+    // x10 and above they would shoot far more often than the battle moves on.
+    try{window.ConquerFieldArtillery?.tick(Math.min(.25,dt*State.clock.speed))}catch(err){console.error('CONQUER_FIELD_ARTILLERY_TICK_ERROR',err)}
     // Combat faults must not affect village/economy/render simulation.
     if(window.ConquerCombat&&!window.__conquerCombatSuspended){
       try{window.ConquerCombat.tick(dt*State.clock.speed)}
@@ -214,6 +218,8 @@ function simulationFrame(now){
         }
       }
     }
+    // CAMPAIGN (#339): the battle's referee and the day limit, on the seconds the combat tick really advanced (it takes at most .25).
+    window.ConquerCampaignMode?.tick(Math.min(.25,dt*State.clock.speed));
     // Sector occupation follows real combat positions, not fog or brush zones.
     // The circle controller throttles evaluations; errors cannot stop gameplay.
     try{

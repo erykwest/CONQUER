@@ -48,6 +48,9 @@
     // heraldry-shapes.js / heraldry-symbols.js), in its livery colours (standards board, 09/12/2026).
     dev_hostile:{livery:{main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e',
       arms:{pattern:'perPale',c1:'#171716',c2:'#2f5fb3',symbol:'raven',c3:'#e8dcc0',c4:'#111111'}}},
+    // /assedio: the lord of the besieged castle (its garrison) and the player's own army (realm look).
+    enemy_lord:{livery:{main:'#7d1f24',alt:'#d9d4c4',mainDark:'#4a1013',altDark:'#8f8a7c'}},
+    player_army:{livery:null},
     // Outlaws wear no colours of a lord: undyed wool and forest green; a bear on their own rag.
     outlaw:{livery:{main:'#4a5233',alt:'#7a6446',mainDark:'#2c3120',altDark:'#4c3e2b',
       arms:{pattern:'chevron',c1:'#7a6446',c2:'#4a5233',symbol:'bear',c3:'#1d1a12',c4:'#d8c9a4'}}}
@@ -366,8 +369,11 @@
     // Same profile rule as melee (an outlaw bowman shot first must not get the realm archer's 100 hp).
     const v=ensure(target,profileKind(target)),p=rangedProfile(shooter);
     const die=roll(),aim=p.aim??PROFILES.archer.aim,armor=armorAgainst(v.armor,p);
-    return die===6||(die!==1&&die+aim>=6+armor);
+    return die===6||(die!==1&&die+aim+weatherAim()>=6+armor);
   }
+  // Weather on the bow (settlement-weather.js): range units and aim on the die.
+  const weatherAim=()=>typeof weatherCombat==='function'?weatherCombat().aim:0;
+  const weatherRange=()=>typeof weatherCombat==='function'?weatherCombat().range:0;
   function arrow(shooter,target,damage,flat=false){
     if(shots.length>150)shots.splice(0,shots.length-150);
     const shot={
@@ -398,12 +404,12 @@
   }
   const SLIT_COVER=.9,MERLON_COVER=.7,ROOF_COVER=.9;
   // A tower archer is an unarmoured archer (armour 0) before the slit's cover.
-  const postHit=()=>{const die=roll();return die===6||(die!==1&&die+PROFILES.archer.aim>=6)};
+  const postHit=()=>{const die=roll();return die===6||(die!==1&&die+PROFILES.archer.aim+weatherAim()>=6)};
   function shooterRange(shooter,target){
     const targetH=Number.isFinite(target.h)?target.h:target.height??0;
     // +1/-1 range for every relative altitude level. Positive downhill,
     // negative uphill, exactly symmetrical when shooter and target swap.
-    return Math.max(1,rangedProfile(shooter).range+shooter.h-targetH);
+    return Math.max(1,rangedProfile(shooter).range+weatherRange()+shooter.h-targetH);
   }
   // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD.
   const perf={shootGrid:true};
@@ -441,7 +447,7 @@
       const owner=shooter.owner;
       if(owner&&(!living(owner)||owner.defeated||owner.routing||owner.engaged||owner.climbing))continue;
       let target=null,best=Infinity;
-      const profile=rangedProfile(shooter),base=profile.range;
+      const profile=rangedProfile(shooter),base=profile.range+weatherRange();
       if(grid&&Number.isFinite(shooter.h)){
         target=grid.nearest(shooter.x,shooter.y,Math.max(1,base+shooter.h-lowH),(e,d2)=>{
           if(!e.post&&!living(e))return false;   // killed by an earlier shooter of this call
@@ -555,6 +561,105 @@
     if(victim.defeated)fallen(victim,0,rider);
     return LANCE_DMG;
   }
+  // ---------- field artillery (22/12/2026) ----------
+  // «sarebbe figo se la caduta dei massi spiaccicasse la gente o facesse una sorta di piccola
+  // esplosione che butta a terra» / «che le baliste trafiggano e buttino a terra». The engines are
+  // settlement-field-artillery.js; these are their blows, on whoever stands there when they land.
+  // A man knocked down: the formation engine holds a regiment man down (knockDown); any other man
+  // (an engine's crew, a man outside regiments) is counted down here, in update().
+  const looseDown=new Set();
+  function knockOver(u,from,c){
+    if(!living(u)||u.defeated||u.knockT>0||mountedRider(u)||u.wall||u.climbing)return false;
+    const down=c.down[0]+Math.random()*(c.down[1]-c.down[0]),FG=window.ConquerFormationGame;
+    let ok=false;
+    if(u.regimentId!=null&&FG?.knockDown)ok=FG.knockDown(u,{down,disorder:c.disorder||0});
+    else if(u.regimentId==null){u.knockT=u.knockDur=down;looseDown.add(u);ok=true}
+    if(ok)window.ConquerCombatAnim?.knock(u,from);
+    return ok;
+  }
+  // A stone landing at `at` among `units`. Within c.crush of the point a man is crushed (dead, his
+  // corpse crushed: gore 'boulder'). Within c.knock: one die each, it wounds on die + c.force (+1 in
+  // the inner half) >= 5 + armour, a natural 6 always, for c.wound hp (twice on a 6); a mounted
+  // knight's horse is killed under him with c.horse (he is thrown); the men left alive are knocked
+  // down, and c.throwU of the way away from the point is theirs to be thrown (out.thrown, the
+  // caller slides them). Every regiment with a man in the blast loses c.morale. Provisional figures.
+  const BLAST=Object.freeze({crush:.35,knock:.85,wound:3,force:2,horse:.35,down:Object.freeze([1.8,3.2]),morale:.03,throwU:.45,disorder:2});
+  function blast(source,at,units,o={}){
+    const c={...BLAST,...o},out={crushed:0,wounded:0,killed:0,down:0,horses:0,thrown:[],regiments:new Set()};
+    const A=window.ConquerCombatAnim,G=window.ConquerGore,from={x:at.x,y:at.y,kind:'artillery'};
+    for(const u of units){
+      if(!living(u)||u.defeated||u.neutral||u.wall||u.climbing)continue;
+      const dx=u.x-at.x,dy=u.y-at.y,d=Math.hypot(dx,dy);if(d>c.knock)continue;
+      const v=ensure(u,profileKind(u));
+      if(u.regimentId!=null)out.regiments.add(u.regimentId);
+      if(d<=c.crush){
+        G?.hit(u,'boulder',source,0);applyDamage(u,v.hp,source);fallen(u,0,from);out.crushed++;out.killed++;continue;
+      }
+      if(mountedRider(u)){if(Math.random()<c.horse&&horseKilled(u,source,'stone'))out.horses++;continue}
+      const die=roll();
+      if(die===6||die+c.force+(d<c.knock/2?1:0)>=5+(v.armor||0)){
+        applyDamage(u,c.wound*(die===6?2:1),source);A?.hurt(u,0);G?.hit(u,'stone',from,0);out.wounded++;
+        if(u.defeated){fallen(u,0,from);out.killed++;continue}
+      }
+      if(knockOver(u,from,c)){
+        out.down++;
+        const k=c.throwU*(1-d/c.knock*.6),n=d>.01?1/d:0,a=Math.random()*Math.PI*2;
+        out.thrown.push({u,dx:(n?dx*n:Math.cos(a))*k,dy:(n?dy*n:Math.sin(a))*k});
+      }
+    }
+    const FG=window.ConquerFormationGame;
+    if(c.morale>0&&FG?.shakeMorale)for(const id of out.regiments)FG.shakeMorale(id,c.morale);
+    return out;
+  }
+  // A ballista bolt flying flat from `from` along (ux,uy) for c.len U, through the men in its lane
+  // (c.width either side of the line, plus the man's own girth), nearest first. Each man: one die, it
+  // lands on die + c.aim >= 6 + armour - c.pierce (a natural 6 always) for c.dmg hp, x c.falloff for
+  // every man it has already run through. A man it kills it runs through and flies on; a man it only
+  // wounds stops it and is knocked down, thrown along its
+  // flight; a mounted knight's horse takes it with c.horse; a miss glances off and it flies on. At
+  // most c.max men. out.stop: where the bolt ends (in the man who stopped it, or in the ground).
+  // For a bolt stepped through its flight: c.skip (U before the first man counts, .25 off the
+  // muzzle), c.exclude (a Set: the men it already met, added to as it meets more) and c.state (an
+  // object kept across the steps: state.through, the men it has run through).
+  const BOLT=Object.freeze({len:22,width:.2,aim:3,pierce:3,dmg:12,falloff:.6,max:3,horse:.5,down:Object.freeze([1.6,2.8]),throwU:.5,morale:.04,disorder:1.5});
+  function pierce(source,from,ux,uy,units,o={}){
+    const c={...BOLT,...o,through:o.state?.through||0},lane=[],out={hit:[],killed:0,down:0,horses:0,thrown:[],stop:null,regiments:new Set()};
+    for(const u of units){
+      if(!living(u)||u.defeated||u.neutral||u.wall||u.climbing)continue;
+      if(c.exclude?.has(u))continue;
+      const dx=u.x-from.x,dy=u.y-from.y,along=dx*ux+dy*uy;if(along<(c.skip??.25)||along>c.len)continue;
+      const girth=u.kind==='knight'&&!u.dismounted?.45:.16;
+      if(Math.abs(dy*ux-dx*uy)<=c.width+girth)lane.push({along,u});
+    }
+    lane.sort((a,b)=>a.along-b.along);
+    const A=window.ConquerCombatAnim,G=window.ConquerGore,from0={x:from.x,y:from.y,kind:'artillery'};
+    let n=0;
+    for(const {along,u} of lane){
+      if(n>=c.max)break;
+      const v=ensure(u,profileKind(u)),die=roll();n++;c.exclude?.add(u);
+      if(u.regimentId!=null)out.regiments.add(u.regimentId);
+      if(!(die===6||die!==1&&die+c.aim>=6+Math.max(0,(v.armor||0)-c.pierce)))continue;   // glances off
+      out.hit.push(u);
+      if(mountedRider(u)&&Math.random()<c.horse&&horseKilled(u,source,'bolt')){out.horses++;out.stop={x:u.x,y:u.y,along};break}
+      G?.hit(u,'bolt',from0,0);applyDamage(u,c.dmg*Math.pow(c.falloff,c.through||0)*(die===6?1.5:1),source);A?.hurt(u,0);
+      if(u.defeated){fallen(u,0,from0);out.killed++;c.through=(c.through||0)+1;if(o.state)o.state.through=c.through;continue}
+      out.stop={x:u.x,y:u.y,along};
+      if(knockOver(u,from0,c)){out.down++;out.thrown.push({u,dx:ux*c.throwU,dy:uy*c.throwU})}
+      break;
+    }
+    out.tried=n;
+    if(!out.stop)out.stop={x:from.x+ux*c.len,y:from.y+uy*c.len,along:c.len,ground:true};
+    const FG=window.ConquerFormationGame;
+    if(c.morale>0&&FG?.shakeMorale)for(const id of out.regiments)FG.shakeMorale(id,c.morale);
+    return out;
+  }
+  // Fire on the ground (an incendiary shot): dmg hp to a man standing in it, no blood (gore 'fire').
+  function burn(source,u,dmg){
+    if(!living(u)||u.defeated||!(dmg>0))return 0;
+    applyDamage(u,dmg,source);window.ConquerCombatAnim?.hurt(u,0);window.ConquerGore?.hit(u,'fire',source,0);
+    if(u.defeated)fallen(u,0,source);
+    return dmg;
+  }
   // One melee exchange between a defender a and an enemy b (dice, damage, animation).
   function exchange(a,b){
     const frontage=Math.max(1,Math.min(PROFILES[profileKind(a)].front,PROFILES[profileKind(b)].front));
@@ -607,6 +712,8 @@
   function update(dt,friendly,enemy,shooters,visibleFn,canContact=()=>true,enemyShooters=[],enemyVisibleFn=visibleFn){
     if(!Number.isFinite(dt)||dt<=0)return;
     dt=Math.min(dt,.25);elapsed+=dt;
+    // men knocked down outside the regiments (field artillery blasts) get up when their time is over
+    for(const u of looseDown){if(!living(u)||u.defeated||!(u.knockT>0)){looseDown.delete(u);if(u.knockT<=0)u.knockDur=0;continue}u.knockT=Math.max(0,u.knockT-dt);if(!(u.knockT>0)){u.knockDur=0;looseDown.delete(u)}}
     for(const u of friendly.concat(enemy)){
       if(!living(u))continue;
       if(!u.engaged) {
@@ -659,8 +766,8 @@
     for(let i=meleeFlashes.length-1;i>=0;i--)if(elapsed>meleeFlashes[i].at+.65)meleeFlashes.splice(i,1);
     for(let i=stones.length-1;i>=0;i--)if(elapsed>stones[i].start+stones[i].duration+.25)stones.splice(i,1);
   }
-  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,trample,TRAMPLE_DMG,CHARGE_PIERCE,lance,LANCE_DMG,horseKilled,pikeHorse,ARROW_HORSE_P,PIKE_HORSE_P,collide,COLLIDE_KILL_P,ENTANGLED_PIERCE,UNHORSE_P,LANCE_UNHORSE_P,
+  window.ConquerCombatRules={perf,_shootForTest:shoot,rangedProfile,armorAgainst,PROFILES,MAX_E,MAX_B,FACTIONS,configureFactions,liveryOf,boundaryPoints,nextBoundaryIndex,traceBoundaryIndices,orderedBoundaryPoints,shouldRebuildBoundary,ensure,living,meleePair,shooterRange,update,dropStone,STONE_DAMAGE,pursuitStrike,PURSUIT_REACH,PURSUIT_DMG,trample,TRAMPLE_DMG,CHARGE_PIERCE,lance,LANCE_DMG,horseKilled,pikeHorse,ARROW_HORSE_P,PIKE_HORSE_P,collide,COLLIDE_KILL_P,ENTANGLED_PIERCE,UNHORSE_P,LANCE_UNHORSE_P,blast,pierce,burn,BLAST,BOLT,
     // Borrowed read-only effect state; presentation never advances these queues.
     visualEffects:()=>({shots,stones,meleeFlashes,elapsed}),
-    get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};
+    get time(){return elapsed},reset(){shots.length=0;meleeFlashes.length=0;stones.length=0;elapsed=0;looseDown.clear();attackTimers=new WeakMap();window.ConquerCombatAnim?.reset()}};
 })();

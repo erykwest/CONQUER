@@ -55,7 +55,7 @@ check('World3D owns flags and torches: the 2.5D painters stand down',()=>{
   assert.ok(cs.includes('if(window.ConquerTowerFittings?.ownsFlags?.())return;'),'drawTowerFlags stands down');
   assert.ok(!/for\(const src of towerTorchSources\(\)\)drawTorchFixture/.test(cs),'no 2.5D tower torch painter');
   const w3=fs.readFileSync(__dirname+'/../src/settlement-world3d.js','utf8');
-  assert.ok(w3.includes('window.ConquerTrebuchets,window.ConquerTowerFittings]'),'World3D collects the tower fittings');
+  assert.ok(w3.includes('window.ConquerTrebuchets,window.ConquerTowerFittings'),'World3D collects the tower fittings');
   assert.ok(fs.readFileSync(__dirname+'/../index.html','utf8').includes('settlement-tower-fittings.js'),'loaded');
 });
 

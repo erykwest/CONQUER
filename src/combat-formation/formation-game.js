@@ -116,7 +116,14 @@
   // Knights pulled from the saddle (decision 22/12/2026): this adapter moves them on foot (footStep)
   // until they die; the Combat Engine leaves them alone as it does regiment members.
   const foot=new Set();
-  function owns(u){return!!engine&&(engine.owns(u)||foot.has(u))}
+  // The serving men of a field engine (settlement-field-artillery.js, 22/12/2026) are moved by that
+  // module, at their posts and loading; the Combat Engine leaves them alone as it does regiment
+  // members, while the rules still give them blows, arrows and death.
+  const crews=new Set();
+  function owns(u){return!!engine&&(engine.owns(u)||foot.has(u))||crews.has(u)}
+  const adoptCrew=u=>{if(u)crews.add(u)},releaseCrew=u=>crews.delete(u);
+  // A regiment man knocked down by a blast or a bolt (field artillery): the engine holds him down.
+  function knockDown(u,o={}){return!!engine&&!!u&&engine.owns(u)&&engine.knockDown(u,o)}
   // One morale per regiment (decision 16/12/2026): the morale that stands for a regiment
   // member's own in settlement-combat-rules.js (0..1), or null for a unit outside regiments.
   function regimentOf(u){
@@ -280,6 +287,7 @@
   function regimentIdsOf(units){if(!engine)return[];const s=new Set();for(const u of units)if(engine.owns(u))s.add(u.regimentId);return[...s]}
   const api={
     world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,energyOf,chargingAgainst,lancingOf,unhorse,dismounted:()=>[...foot],tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
+    knockDown,adoptCrew,releaseCrew,shakeMorale:(id,a)=>engine?.shakeMorale(id,a)??null,
     engine:()=>engine,ai:()=>ai,groups:()=>groups,commander:()=>commander,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
     move:(id,p,o)=>engine?.orderMove(id,p,o),face:(id,h,m)=>engine?.orderFace(id,h,m),wheel:(id,a,s)=>engine?.orderWheel(id,a,s),
     charge:(id,t)=>engine?.orderCharge(id,t),retreat:(id,p)=>engine?.orderRetreat(id,p),stop:id=>engine?.orderStop(id),
@@ -289,7 +297,7 @@
     group:(ids,p,o)=>engine?.orderGroup(ids,p,o),
     // slot + footprint preview for the input layer (data only; drawing is the renderer's job)
     preview:(id,p,o)=>engine?.preview(id,p,o)||null,
-    reset(){if(engine)for(const r of engine.regiments)release(r);foot.clear();engine=null;ai=null;groups=null;commander=null;snapshot=null;snapshotTick=-1}
+    reset(){if(engine)for(const r of engine.regiments)release(r);foot.clear();crews.clear();engine=null;ai=null;groups=null;commander=null;snapshot=null;snapshotTick=-1}
   };
   W.ConquerFormationGame=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

@@ -267,13 +267,14 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
 <script src="./src/settlement-mounted2d.js?v=lab-1-hands1-msgcard2-wagon2-drv1-break1-horsekill1-cargoart1-lt1"></script>
 <script src="./src/settlement-wagons.js?v=lab-1-cargoart1"></script>
 <!-- The vehicles painter (ConquerVehicles.paintVehicle): the means of transport as the game composes them. -->
-<script src="./src/settlement-vehicles.js?v=lab-cargoart1"></script>
+<script src="./src/settlement-vehicles.js?v=lab-cargoart1-mud1"></script>
 <script src="./src/assets/wagon-model.js?v=lab-1"></script>
 <script src="./src/settlement-wagons3d.js?v=lab-2"></script>
 <script src="./src/assets/animal-models.js?v=lab-1"></script>
 <script src="./src/settlement-animals3d.js?v=lab-1-a261113"></script>
 <script src="./src/assets/siege-engines-model.js?v=lab-8-landings"></script>
-<script src="./src/settlement-siege-engines3d.js?v=lab-6-h2grid"></script>
+<script src="./src/settlement-siege-engines3d.js?v=lab-6-h2grid-art1"></script>
+<script src="./src/settlement-field-artillery.js?v=lab-art1"></script>
 <script>
 (function(){
   const A=window.ConquerAnimals,CA=window.ConquerCombatAnim,WA=window.ConquerWorkAnim,W2=window.ConquerWagons,c=document.getElementById('c'),g=c.getContext('2d');
@@ -287,7 +288,7 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
   }
   // Upgrades: incendiary shots for the trebuchet, scatter shot for the mangonel,
   // a ballista behind the mantlet's embrasure.
-  const AMMO={trebuchet:[['stone','Pietra'],['fire','Incendiaria']],catapult:[['stone','Pietra'],['scatter','Sassaiola']]};
+  const AMMO={trebuchet:[['stone','Pietra'],['fire','Incendiaria']],catapult:[['stone','Pietra'],['scatter','Sassaiola'],['fire','Incendiaria']]};
   const WORK_TOOL={dig:'shovel',chop:'axe',pick:'pickaxe',build:'hammer',plough:'hoe',sow:'seeds',harvest:'sickle'};
   const HOSTILE={main:'#171716',alt:'#e3bd31',mainDark:'#090909',altDark:'#95781a'};
   let subject='sheep',action='walk',fromAction='walk',trans=1,blend=0,last=performance.now(),clock=0;
@@ -474,7 +475,17 @@ function villagerHair(id){return['blonde','brown','black','gray','red'][peasantH
     const view=isoView(cx,cy,pxPerU,turns),zoom=pxPerU/12;
     const state={mode:action,t:clock,distance:siegeDistance,ammo:$('sAmmo').value,ballista:$('sBallista').checked};
     const place={x:0,y:0,heading},sprites=[];
-    SE.crew(engine,place,state).forEach((p,i)=>sprites.push({...p,draw:()=>{
+    // Mangonel, trebuchet, ballista: the crew at work (field artillery, ConquerSiegeEngines3D.crewAt):
+    // winding the windlass, the loader carrying the stone (bolt) from the pile and laying it in, the
+    // trigger at the shot; drawn as in the game (ConquerFieldArtillery.drawCrewman).
+    const FA=window.ConquerFieldArtillery,working=FA&&SE.crewAt&&SE.CREW_PLAN?.[engine]&&action!=='move'&&!(engine==='trebuchet'&&action==='setup');
+    if(working){
+      const k=action==='fire'?(clock%SE.CYCLE[engine])/SE.CYCLE[engine]:0;
+      SE.crewAt(engine,place,k,{ammo:engine==='ballista'?($('sAmmo').value==='fire'?'fire':'bolt'):$('sAmmo').value}).forEach((p,i)=>sprites.push({...p,draw:()=>{
+        const s=view.project(p.x,p.y,p.z),f=view.project(p.x+p.face.x*.3,p.y+p.face.y*.3,p.z);
+        State.view.scale=zoom;ctx=g;FA.drawCrewman({x:s.x,y:s.y},0,{...p,face:{x:f.x-s.x,y:f.y-s.y},ammo:$('sAmmo').value},'crew'+i,null);
+      }}));
+    }else SE.crew(engine,place,state).forEach((p,i)=>sprites.push({...p,draw:()=>{
       const s=view.project(p.x,p.y,p.z),lean=action==='move'?Math.sin(clock*6+i)*.6:0;
       State.view.scale=zoom;ctx=g;CA.drawFigure({x:s.x+lean,y:s.y},0,engine==='ram'||engine==='ramLight'?'unarmed':'spearman','crew'+i,0,null,CA.pose({engaged:false},i));
     }}));

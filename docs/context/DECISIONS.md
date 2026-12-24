@@ -15,6 +15,44 @@
 - **PROPOSTA TECNICA (numeri provvisori):** tutti i `CFG` e i `RATE` dei tre file, tarati con `qa/battle-ai-arena.cjs`.
 - **SCARTATO:** dare all'avversario bonus nascosti o la vista dell'intera mappa per renderlo più difficile.
 
+## D-ATTACK-261117 — Assedio al contrario (17/11/2026)
+
+- **DECISO (product owner, 17/11/2026):** scenario in cui il giocatore arriva in un territorio nemico (per ora IA) e lo assedia. Scelte: pagina `/assedio/` collegata a MARCH; **comando diretto RTS** dell'esercito; castello **Portoreale** (`layouts/TEST.json`); **solo assalto** in questa iterazione (niente blocco, fame o resa).
+- **CONTRATTO TECNICO:** nessun secondo motore. Gli assedianti sono il lato `enemy` di `ConquerCombat` con fazione `player_army` e stance (`hold`, `assault`, `free`); la guarnigione è il lato `units`, guidata dall'IA. Tutto è dietro `window.__CONQUER_ATTACK_MODE__`; fuori dalla pagina il motore cambia solo nel posto d'attesa davanti a una porta chiusa (24/12: dal lato dell'uomo, vedi STATUS). Il castello vive in uno slot `conquer.assedio.schema2.<feudo>`, mai nel salvataggio del Builder né nel cloud.
+- **CONTRATTO CON MARCH:** l'esito `{fief, result: victory|defeat|withdrawn, survivors, start, garrisonLeft}` passa da `localStorage['conquer.march.assaultOutcome']`; la vittoria apre la breccia ma **non annette** (la conquista resta un comando separato, come da `docs/march.md`). Il bottone di TEST di MARCH resta per lo sviluppo.
+- **APERTO:** castello diverso per feudo, bilanciamento, difese IA più ricche (sortite, rinforzo alla porta), integrazione con la campagna P2 (`march/campaign-engine.js`, D-CAMPAIGN-SIEGE-261222): lì l'assedio è astratto (blocco, fame, resa, assalto automatico), qui l'assalto si gioca a mano e oggi parla solo con lo skeleton MARCH V0. Nessuno dei due sostituisce l'altro.
+
+## D-WEATHER-FX-261223 — Meteo con effetti di gioco: cantieri, movimento, combattimento e abitanti (23/12/2026)
+
+- **DECISO dal product owner (23/12/2026):** sulle cinque proposte di effetti reali del meteo: «1 si, 2 no, 3 si assolutamente, 4 no, 5 si soprattutto».
+  - **SÌ — Cantieri e lavoro all'aperto:** moltiplicatori meteo × tipo di lavoro (muratura, scavi, tetti/quota); i lavori al coperto non vengono toccati; il pannello del cantiere mostra causa e peso del rallentamento e la data di fine ricalcolata (nota vocale del backlog).
+  - **SÌ, assolutamente — Movimento e logistica:** fango sulle strade sterrate con la pioggia (le lastricate resistono), neve che rallenta di più i carri pesanti, barche in porto con temporale/vento forte, piccioni fermi con nebbia/temporale. Sono i modificatori di tratta lasciati aperti in D-CARGO-261221.
+  - **SÌ, soprattutto — Combattimento e abitanti:** la nebbia riduce visibilità e gittata e permette agguati, la pioggia riduce il tiro e il fuoco, il vento spinge gli incendi (S-17); freddo senza legna porta malattie e calo d'umore, feste rimandate con la pioggia, meno visitatori/arrivi in inverno.
+  - **NO:** previsioni del meteo nel calendario; effetti sull'economia stagionale (raccolti, siccità, pesca, mulini, consumo di legna).
+- **DECISO (23/12/2026), fango:** per ora **tutte le strade sono sterrate** (niente lastricato); fango e neve rallentano **carri e convogli** e **truppe in marcia**, non abitanti a piedi né migranti/visitatori. Pioggia ×0,8, temporale ×0,7, neve ×0,85 (portatori, muli, fanteria) e ×0,65 (carri, carrozze, cavalleria). Il convoglio prende il meteo del giorno di partenza; la carica non rallenta.
+- **VINCOLO:** penalità moderate, nessun blocco totale oltre un giorno; il clima non deve rendere impossibile la progressione.
+- **NON DECISO:** tutti i valori; l'intensità del meteo (pioggia intensa, gelo); ordine di implementazione.
+- **CODICE:** su branch: battaglia (PR 375), fango e neve (PR 376). Cantieri e abitanti: nessuno.
+
+## D-FIELD-ART-261222 — Artiglieria campale: massi che schiacciano e buttano a terra, dardi che trafiggono, fuoco, serventi al lavoro (22/12/2026)
+
+- **Regola di bersaglio in difesa** (PO 23/12/2026, «le macchine d'assedio in difesa cercano per primi invece proprio i macchinari d'assedio come regola di targeting»): le macchine del regno (sulle torri o in campo) scelgono prima una macchina d'assedio nemica a tiro e in vista (trabucco 4, torre d'assalto, ariete, macchina da campo 3, scala 1; a parità la più vicina), poi i reggimenti, poi gli uomini fuori dai reggimenti. Un colpo rompe il legname (`WRECK`, provvisorio: masso 0,25 ariete, 0,5 ariete leggero, 0,2 torre, 1 scala; dardo 0,06 / 0,15 / 0,05 / 0,5); a 1 la macchina è persa (`ConquerCombat.hitStorm`, come una bruciata); l'incendiario la incendia. I serventi dei trabucchi muoiono sotto i colpi (`crewHit`).
+- **Valori condivisi** (PO 23/12/2026, «va però definita bene la gittata delle macchine d'assedio il fire rate e la velocità di rotazione e di mira ... altre sessioni stanno già modificando quei valori ... non sovrascriviamo»): questo modulo legge la gittata massima da `ConquerSiegeEngines3D.RANGE` e la ricarica del trabucco da `ConquerTrebuchets.RELOAD_S`, senza copiarle né cambiarle; i suoi valori propri (gittata minima, periodo di mangano e balista, rotazione, mira) sono provvisori finché le sessioni che definiscono quei valori non li fissano.
+- **Scenario ASSEDIO** (PO 23/12/2026, «allora nello scenario mettiamo i muri h1»; scelto di modificare lo scenario dell'altra sessione invece di farne un altro): cortine esterne H1, torri esterne T2 armate.
+- **Il trabucco supera la balista su torre H3** (PO 23/12/2026, «il trabucco dovrebbe avere una gittata maggiore di una balista su torre h3 in modo da essere una seria minaccia per le mura in un bombardamento di logoramento»): gittata del trabucco = max(gittata del modello, portata della balista dal ponte di una torre di livello 3 + 4 U). Regola di relazione: vale con qualunque gittata della balista o altezza della torre fissata altrove.
+
+- **DECISO dal product owner (22/12/2026):** «artiglieria: mangani, trabucchi, baliste, vorrei vederle in game se funzionano in campal»; «sarebbe figo se la caduta dei massi spiaccicasse la gente o facesse una sorta di piccola esplosione che butta a terra e fa nuvole di polvere»; «che le baliste trafiggano e buttino a terra»; «mancano le animazioni dei serventi che caricano i proiettili»; «proiettili incendiari».
+- **CONTRATTO** (`settlement-field-artillery.js`, `settlement-combat-rules.js` `blast`/`pierce`/`burn`, `formation-core.js` `knockDown`). Valori provvisori, da bilanciare:
+  - **Macchine:** mangano (gittata 5–16 U, un tiro ogni 11 s, 3 serventi), trabucco (8–28 U, 18 s, 4 serventi), balista (2–22 U, 8 s, 3 serventi). Mirano al reggimento nemico più vicino visto dal proprio schieramento (stesse linee di vista degli arcieri), anticipando la sua marcia; errore di tiro in proporzione alla distanza. Meno serventi, ricarica più lenta; nessuno, nessun tiro.
+  - **Masso:** morto chi è entro 0,28 U dal punto (0,36 il trabucco: in un blocco fitto, in media 1–2 uomini e 2–3), schiacciato; entro 0,85 U (1 il trabucco) un dado per uomo: ferito se dado + forza ≥ 5 + armatura; i vivi vanno a terra 1,8–3,2 s, sbalzati lontano dal punto; il cavallo di un cavaliere muore con il 35%; ogni reggimento colpito perde 0,03 di morale (0,05 il trabucco).
+  - **Dardo:** vola dritto, trapassa al massimo 3 uomini in fila: colpisce con dado + 3 ≥ 6 + armatura − 3; 12 punti ferita, ×0,6 per ogni uomo già trapassato; chi non muore lo ferma e va a terra.
+  - **Fuoco:** fuoco a terra di 1,1 U per 10 s (mangano), 1,4 U per 12 s (trabucco), 0,55 U per 6 s (dardo); chi ci sta dentro perde 1 punto ferita con il 20% al secondo, il reggimento 0,008 di morale al secondo.
+  - **Tiro trattenuto:** nessun tiro a parabola se un amico è entro il raggio del colpo + 0,6 U + 0,8 U per ogni secondo di volo dal punto mirato (ricontrollato allo sgancio: altrimenti il punto mirato prima, o niente tiro); nessun dardo con un amico nella sua linea.
+  - **Serventi:** unità di combattimento vere (frecce, mischia, morte), mosse e disegnate dal modulo mentre lavorano; ingaggiati, a terra, in fuga o morenti tornano al renderer del combattimento.
+  - **Torri** («verifichiamo adesso il comportamento di mangani e baliste posizionate sulle torri»; arco allargato in assedio, «adesso rivediamo il comportamento in assedio»): l'arma montata sul ponte (variante `topWeapon`) è una macchina del regno: gittata + 1 U per U d'altezza sul bersaglio, arco di ±135° dal lato esterno (tiro d'infilata lungo le cortine, mai dentro il castello), balista non sotto 1,1 × l'altezza, due serventi sul ponte che vedono come una vedetta a quell'altezza; senza reggimenti nemici tira agli uomini fuori dai reggimenti (mangano: il gruppo più fitto; balista: il più vicino). Munizioni: pietra e dardo.
+  - **Controbatteria:** mangani e baliste del regno tirano anche ai trabucchi d'assedio nemici; un masso nel raggio o un dardo che li attraversa uccide serventi (`ConquerTrebuchets.crewHit`); senza serventi il trabucco si ferma.
+  - **Serventi nel mondo 3D** («occhio all'occlusion dei serventi ... usa i capsuloidi come tutto il resto»): figure World3D con la profondità del capsuloide da persona, come soldati e lavoratori; mai disegnati in 2D sopra la scena 3D.
+
 ## D-REPLAY-261223 — Registrazione e replay della partita: si registra lo stato, non i comandi (23/12/2026)
 
 - **RICHIESTA del product owner (23/12/2026):** «possiamo creare un motore di registrazione della partita, ad esempio age of empires ce l'ha», «con la modalità camera libera sarebbe figo», «con la possibilità di vedere solo giocatore A, solo giocatore B, spegnere la nebbia di guerra e vedere liberamente tutto»; poi «ora il motore di registrazione partita».
@@ -51,6 +89,24 @@
   - le animazioni che dipendono dall'orologio reale (polvere e caduta dei crolli, girata dei civili) non seguono la velocità di riproduzione.
 - **CODICE:** `feature/match-replay` (PR #377).
 
+## D-CAMPAIGN-VIEW-261224 — Vista della campagna e ponte con l'insediamento (24/12/2026)
+
+- **Già nel PRD #333 e nell'issue #339 (nessuna decisione nuova del product owner):** una pagina dove il giocatore gioca il ciclo strategico contro l'avversario di #337, combatte le campali nel gioco vero e sincronizza le scorte con l'insediamento tramite un contratto esplicito; il motore non legge mai lo stato del Builder. Il salvataggio vero è #340.
+- **PROPOSTA TECNICA #339, da confermare:**
+  1. **Ingresso:** link «Campagna» nell'intestazione del gioco, quindi solo nell'interfaccia classica: con `?ui=2` l'intestazione è nascosta.
+  2. **Capitale:** l'insediamento della campagna è una **copia** di quello del giocatore e fa da capitale (Roccalta). Il salvataggio abituale non cambia mai.
+  3. **Scambio:** lo sceglie il giocatore quando esce dalla visita, 1:1; cibo, legno e oro nei due versi, gli uomini solo verso la campagna; può mandare anche le scorte che aveva già. Un villaggio fondato durante la campagna tiene sempre le sue scorte di fondazione.
+  4. **Tempo:** un giorno di campagna chiuso = un giorno d'insediamento; nessun giorno sotto assedio.
+  5. **Uomini:** sono i soldati liberi della Caserma e non tornano.
+  6. **Porte chiuse:** nella capitale assediata o persa non si entra.
+  7. **Nessuna nebbia di guerra,** né sulla mappa né in battaglia; di una marcia nemica si vede solo la prossima regione.
+  8. **Terreno e meteo** non contano in CAMPAL; il meteo della battaglia è sempre neutro.
+  9. **«Abbandona la campagna»** è l'unica uscita dalle partite che non finiscono.
+  10. **Partenza e difficoltà** invariate; in battaglia la velocità 100× è nascosta.
+- **Scelte di architettura, stessa proposta:** il gioco gira in una cornice (iframe della stessa origine) nuova a ogni ingresso, invece di salvare e ripristinare la sessione; `src/campaign-mode.js` sostituisce `localStorage` con una vista che copia alla scrittura, così la protezione dei salvataggi sta in un punto solo; la partita vive in `sessionStorage`, quindi finisce con la scheda; gli assalti li decide sempre l'automatico.
+- **APERTO (product owner):** le undici domande sono in CAMPAIGN-06 di [BACKLOG](BACKLOG.md).
+- **STATO:** codice sulla branch `feature/campaign-view`, PR #385 non unita (24/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Vista e ponte (P2-f, #339)».
+
 ## D-CAMPAIGN-CAMPAL-261223 — Battaglia CAMPAL come risolutore di campagna (23/12/2026)
 
 - **Già nel PRD #333 e nell'issue #338 (nessuna decisione nuova del product owner):** un'unica interfaccia di risoluzione con due implementazioni intercambiabili; quella CAMPAL costruisce lo scenario per Formation Engine e Battle AI dagli eserciti di campagna, lo esegue senza interfaccia e traduce lo stato finale nell'esito standard. Criteri d'accettazione: gira in Node con seme fissato; stessa suite di scenari di #335; superstiti e morale tornano sulla mappa.
@@ -73,7 +129,7 @@
   - il terreno deve contare? Oggi in CAMPAL palude, bosco e colline non esistono: 20 cavalieri battono 80 leve anche in palude (automatico: mai);
   - il pareggio al calare della notte è giusto?
   - il vantaggio di chi tiene la regione è giusto? Con un'oste per lato vince 20 volte su 20 (automatico: 12), ma dipende dalla grandezza: con tre osti per lato vince sempre l'attaccante, come nella battaglia vera da 390 contro 390 (6 semi su 6).
-- **STATO:** codice nella PR #370 (23/12/2026). Specifica e misure: [docs/campaign.md](../campaign.md), sezione «Battaglia CAMPAL (P2-e, #338)».
+- **STATO:** codice in `main` (PR #370, 23/12/2026). Specifica e misure: [docs/campaign.md](../campaign.md), sezione «Battaglia CAMPAL (P2-e, #338)».
 
 ## D-CAMPAIGN-OPPONENT-261223 — Avversario scriptato minimo della campagna (23/12/2026)
 
@@ -93,6 +149,7 @@
   - **N = 120 giorni** nella regressione (partita più lunga misurata sui semi della suite: 88).
 - **APERTO:** come finisce una partita quando le due parti sono sfinite (pareggio, resa di una fazione o produzione); ritmo di mobilitazione (oggi un reggimento al giorno per insediamento in pace, attesa fino a 20 reggimenti) e livelli di difficoltà; nebbia di guerra per l'avversario; taratura su una seconda mappa.
 - **STATO:** codice in `main` (PR #366, 23/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Avversario scriptato (P2-d, #337)».
+
 
 ## D-CAMPAIGN-SIEGE-261222 — Assedio di campagna: blocco, resa, assalto, conquista volontaria (22/12/2026)
 

@@ -75,6 +75,33 @@
       {label:'scossi',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:10,centers:[24]}
     ].map(g=>Object.freeze(g)))
   });
+  // DEV scenario «Artiglieria» (22/12/2026, «artiglieria: mangani, trabucchi, baliste, vorrei vederle in
+  // game se funzionano in campal»): both armies bring field engines (settlement-field-artillery.js).
+  // The realm holds a pike line with archers behind; its mangonels (stone, fire), a trebuchet and two
+  // ballistas (bolt, fire bolt) on the flanks. The hostiles stand ARTILLERY_HOLD_S of battle time with
+  // their own mangonels, trebuchet and ballista, both sides under fire (engines shoot at regiments, not
+  // at each other), then march on the pikes.
+  const ARTILLERY_GROUPS=Object.freeze({
+    D:Object.freeze([
+      {label:'fanti',role:'infantry',kind:'infantry',blocks:2,size:25,cols:5,depth:3,centers:[-3,3]},
+      {label:'arcieri',role:'archer',kind:'archer',blocks:1,size:20,cols:5,depth:8.5,centers:[0]}
+    ].map(g=>Object.freeze(g))),
+    A:Object.freeze([
+      {label:'fanti_leva',role:'levySpear',kind:'infantry',blocks:2,size:20,cols:5,depth:12,centers:[-4,4]},
+      {label:'fanti',role:'infantry',kind:'infantry',blocks:1,size:15,cols:5,depth:12,centers:[0]},
+      {label:'armigeri',role:'manAtArms',kind:'infantry',blocks:1,size:20,cols:5,depth:16,centers:[0]},
+      {label:'cavalieri',role:'knight',kind:'knight',blocks:1,size:10,cols:5,depth:17,centers:[12]}
+    ].map(g=>Object.freeze(g)))
+  });
+  // [type, side, depth (U from the centre line, on the side's own half), across, ammo]. The lines stand
+  // within sight of each other (16 U on open ground): the mangonels (beside the realm pikes) and the
+  // trebuchets reach the other line from the start.
+  const ARTILLERY_ENGINES=Object.freeze([
+    ['mangonel','D',3.5,-7,'stone'],['mangonel','D',3.5,7,'fire'],['trebuchet','D',14,0,'stone'],
+    ['ballista','D',4,-10.5,'bolt'],['ballista','D',4,10.5,'fire'],
+    ['mangonel','A',9,-7,'stone'],['mangonel','A',9,7,'fire'],['trebuchet','A',20,-3,'fire'],['ballista','A',10,-12,'bolt']
+  ].map(e=>Object.freeze(e)));
+  const ARTILLERY_HOLD_S=8;
   const CX=100,CY=100;
   function team(prefix,faction,sign,groups=GROUPS){
     const result=[];
@@ -104,6 +131,7 @@
     State.biome='test';State.environment=[];State.relief={hills:[],seed:12345};
     clearReliefBandCache();
     State.fire=State.siege=null;
+    window.ConquerFieldArtillery?.clear();   // engines of an earlier scenario (their crews go with the roster)
     State.village={...State.village,founded:true,wellId:'battle-well',nextGrowthDay:1e9};
     State.structures=[{id:'battle-well',type:'well',x:130,y:130}];
     ConquerSiege.restore(null);
@@ -195,13 +223,40 @@
     const shaken=ConquerFormationGame.engine().get('D-scossi-0');if(shaken)shaken.morale=.3;
     return regiments.map(r=>{const t=(r.side==='D'?'A-':'D-')+r.id.slice(2);if(!ai.attack([r.id],t,{charge:true}))throw Error('Invalid regiment orders '+r.id);return{id:r.id,mode:'charge',target:t}});
   }
+  // «Artiglieria»: the engines and their crews (after the regiment roster check), facing the foe.
+  function artilleryEngines(){
+    const A=window.ConquerFieldArtillery;if(!A)throw Error('Field artillery not loaded');
+    return ARTILLERY_ENGINES.map(([type,side,depth,across,ammo])=>{
+      const sign=side==='D'?-1:1,e=A.add({type,side:side==='D'?'realm':'dev_hostile',x:CX+sign*depth,y:CY+across,heading:sign<0?0:Math.PI,ammo,id:'art-'+side+'-'+type+'-'+across});
+      if(!e)throw Error('Field engine '+type);
+      return e.id;
+    });
+  }
+  // The realm holds; the hostiles hold ARTILLERY_HOLD_S of battle time (the duel), then march: the
+  // levies and the foot on the two pike blocks, the men-at-arms on the archers, the knights round the
+  // flank (charging).
+  function artilleryOrders(regiments){
+    const ai=ConquerFormationGame.ai();if(!ai)throw Error('Battle AI not loaded');
+    ai.setStance(regiments.map(r=>r.id),'hold');
+    const march={'A-fanti_leva-0':'D-fanti-0','A-fanti_leva-1':'D-fanti-1','A-fanti-0':'D-fanti-0','A-armigeri-0':'D-arcieri-0','A-cavalieri-0':'D-arcieri-0'};
+    const from=window.ConquerCombatRules?.time||0;
+    const go=()=>{
+      if(!ConquerFormationGame.engine())return;
+      if((window.ConquerCombatRules?.time||0)-from<ARTILLERY_HOLD_S){requestAnimationFrame(go);return}
+      for(const [id,target] of Object.entries(march))if(ConquerFormationGame.engine().get(id)){ai.setStance([id],'aggressive');ai.attack([id],target,{charge:id.includes('cavalieri')})}
+      if(typeof status==='function')status('Artiglieria · i nemici avanzano sotto il tiro');
+    };
+    if(typeof requestAnimationFrame==='function')requestAnimationFrame(go);
+    return regiments.map(r=>({id:r.id,mode:march[r.id]?'hold-then-attack':'hold',target:march[r.id]||null}));
+  }
   function start(o={}){
-    const crossbow=o.scenario==='crossbow',charges=o.scenario==='charges',jousts=o.scenario==='jousts',light=o.scenario==='light';
-    const roster=build(light?{groups:LIGHT_GROUPS}:crossbow?{groups:CROSSBOW_GROUPS}:charges?{groups:CHARGE_GROUPS}:jousts?{groups:JOUST_GROUPS}:{});
+    const crossbow=o.scenario==='crossbow',charges=o.scenario==='charges',jousts=o.scenario==='jousts',light=o.scenario==='light',artillery=o.scenario==='artillery';
+    const roster=build(light?{groups:LIGHT_GROUPS}:crossbow?{groups:CROSSBOW_GROUPS}:charges?{groups:CHARGE_GROUPS}:jousts?{groups:JOUST_GROUPS}:artillery?{groups:ARTILLERY_GROUPS}:{});
+    if(artillery)roster.engines=artilleryEngines();
     // Light troops raid: the hostile skirmishers ride and walk up to their reach, shoot and keep away
     // (aggressive stance on a shooting regiment, formation-ai.js), instead of the archers' defensive wait.
     const lightOrders=()=>{const d=aiOrders(),ai=ConquerFormationGame.ai();ai.setStance(roster.regiments.filter(r=>r.side==='A').map(r=>r.id),'aggressive');return d};
-    const opening=light?lightOrders:o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):charges?()=>chargeOrders(roster.regiments):jousts?()=>joustOrders(roster.regiments):()=>orders(roster.regiments);
+    const opening=light?lightOrders:o.ai?aiOrders:crossbow?()=>crossbowOrders(roster.regiments):charges?()=>chargeOrders(roster.regiments):jousts?()=>joustOrders(roster.regiments):artillery?()=>artilleryOrders(roster.regiments):()=>orders(roster.regiments);
     if(typeof status==='function')status('Campal battle · preparazione del campo…');
     const go=()=>{
       opening();
@@ -210,6 +265,7 @@
       if(crossbow){if(typeof status==='function')status('Balestre · balestrieri e arcieri del regno contro armigeri e cavalieri');return}
       if(charges){if(typeof status==='function')status('Cariche · cavalleria nemica contro picchieri, leve e cavalleria del regno');return}
       if(jousts){if(typeof status==='function')status('Giostre · cavalleria contro cavalleria: alla pari, travolgimento, mischia vorticosa, cede prima');return}
+      if(artillery){if(typeof status==='function')status('Artiglieria · mangani, trabucchi e baliste tirano da entrambe le parti; poi i nemici avanzano');return}
       if(typeof status==='function')status('Campal battle · 245 contro 245, 28 reggimenti'+(o.ai?' · IA contro IA (attacco nemico, difesa del regno)':''));
     };
     if(typeof requestAnimationFrame!=='function'){go();return roster}
@@ -223,5 +279,6 @@
     return roster;
   }
   window.ConquerCampalBattle={GROUPS,build,orders,aiOrders,start,startAI:()=>start({ai:true}),startCrossbow:()=>start({scenario:'crossbow'}),
-    startCharges:()=>start({scenario:'charges'}),startJousts:()=>start({scenario:'jousts'}),startLight:()=>start({scenario:'light'}),LIGHT_GROUPS,CROSSBOW_GROUPS,CHARGE_GROUPS,JOUST_GROUPS};
+    startCharges:()=>start({scenario:'charges'}),startJousts:()=>start({scenario:'jousts'}),startLight:()=>start({scenario:'light'}),startArtillery:()=>start({scenario:'artillery'}),
+    LIGHT_GROUPS,CROSSBOW_GROUPS,CHARGE_GROUPS,JOUST_GROUPS,ARTILLERY_GROUPS,ARTILLERY_ENGINES,ARTILLERY_HOLD_S};
 })();

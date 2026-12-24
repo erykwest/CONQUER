@@ -10,6 +10,62 @@
 - [ ] Sola fanteria contro una difesa, e molta cavalleria contro un livello 2 che attacca: i casi in cui lo stratega rende meno.
 - [ ] Assedio: l'attaccante e il difensore non hanno ancora piani dello stratega.
 
+## 2026-12-24 — ASSET-AUDIT-BALANCE · Audit completo del Lab in CI
+
+- [x] I 6 job `browser (N/6)` divisi sul tempo misurato, non sul numero di stati (PR #388, su branch).
+- [ ] `qa/asset-audit.mjs` passa `{timeout:120000}` a `waitForFunction` come argomento e non come opzione: l'attesa del motore è di 30 s, non di 120. In CI basta; su un PC carico il Lab non fa in tempo ad avviarsi.
+- [ ] Il test della galleria dura da 6 a 10 minuti in un job solo: è il limite sotto cui l'attesa non può scendere aggiungendo job.
+
+### 2026-12-24 — ATTACK-261117 · Assedio al contrario (il giocatore assedia un castello IA)
+
+**IMPLEMENTATO SU BRANCH `feature/reverse-siege`, NON MERGE.** Dettagli in [STATUS](STATUS.md), decisione [D-ATTACK-261117](DECISIONS.md).
+- [x] Pagina `/assedio/` con castello IA (Portoreale, `layouts/TEST.json`) in uno slot di salvataggio separato.
+- [x] Comando diretto dell'esercito: selezione, movimento, macchine (scala, torre, ariete, trabucco, fascine), tieni posizione / assalto libero / assalto generale, ritirata.
+- [x] Difesa IA: porte chiuse, uomini sul muro attaccato, ripiegamento e arcieri del motore esistente.
+- [x] Esito (vittoria, sconfitta, ritirata) con perdite reali restituito a MARCH («Assalto tattico ▸»).
+- [x] Percorsi condivisi dall'esercito, attesa dal lato giusto della porta chiusa, assalto generale che usa torre o scala già appoggiate.
+- [ ] Collegare la battaglia a mano alla campagna P2 (`march/campaign-engine.js`): oggi parla solo con lo skeleton MARCH V0.
+- [ ] Castello per feudo (layout diversi o generati per taglia) invece di Portoreale per tutti.
+- [ ] Bilanciamento attaccanti/difensori e durata dell'assalto.
+- [ ] Nascondere sul castello nemico gli strumenti di costruzione del Builder e gli avvisi economici del castello.
+- [ ] Blocco, fame e resa (fuori scope di questa iterazione).
+- [ ] Sortite della guarnigione e difesa attiva della porta sotto l'ariete.
+
+## 2026-12-23 — WEATHER-FX · Meteo con effetti di gioco (D-WEATHER-FX-261223)
+
+- [x] Battaglia: vista, gittata, mira, fuoco (PR 375, su branch).
+- [x] Fango e neve su mezzi, convogli via terra e truppe in marcia (PR 376, su branch).
+- [ ] Mostrare al giocatore perché i carri rallentano (`weatherGroundLabel()` non è ancora usato).
+- [ ] Barche in porto con temporale o vento forte; piccioni fermi con nebbia o temporale.
+- [ ] Cantieri e lavoro all'aperto; abitanti (freddo senza legna, feste rimandate, meno arrivi in inverno).
+
+## 2026-12-22 — ASSEDIO · Scenario DEV d'assedio completo
+
+- [x] Scenario `ASSEDIO` nel menu DEV: castello a doppia cerchia (interna = 1/4 dell'area), 300 invasori dal confine est, marcia, campo, trabucchi, ariete, torri d'assedio, scale; 60 difensori più la leva.
+- [x] Allarme rosso con popolazione nelle sale comuni della cerchia interna; uomini L1/L2 arruolati all'armeria (`ConquerCombat.musterRecruits`, solo su richiesta dello scenario: la leva in partita normale resta da decidere con il PO).
+- [x] Porte attraversabili dalla ricerca a griglia dei civili; evacuazione senza ricerche ripetute a ogni fotogramma.
+- [x] Checkpoint di percorso per i civili (proposta utente 22/12, fatti il 23/12): verso un settore del castello il percorso si spezza alle porte tra i settori (`checkpointRoute`): tratto della famiglia fino alla prima porta, attraversamento dritto, tratti porta → porta e ultima porta → stanza condivisi da tutti e calcolati una volta per assetto delle mura. Evacuazione ASSEDIO 15→30 s: da 9–12,6 a ~5 s reali per s di gioco, leva invariata (53–54).
+- [ ] Tratto casa → prima porta ancora a griglia per molte case di Portoreale: la strada che scende dalla casa in (100,72) è tagliata da un ostacolo in (99,0; 75,3) (probabile recinzione su strada nel layout TEST) e la rete stradale non lo aggira; 5 case cadono sulla ricerca diretta. Ripulire il layout o far aggirare l'ostacolo alla rete stradale.
+- [ ] Routine dei civili non evacuati calcolate nel disegno (`drawPeasants` → `socialDestination`/`nearestVenue` → `roadNetworkPath`): ~47% della CPU tra 68 e 110 s nell'ASSEDIO, causa dei fotogrammi da 1–4 s; serve una cache per abitante o il calcolo fuori dal disegno.
+- [x] Attaccanti bloccati sulle macerie (23/12): i soldati scavalcano i cumuli dei crolli a metà passo (`withMilitaryNav`); civili e macchine d'assedio restano fermi, il moncone e le macerie in fiamme bloccano tutti (`qa/rubble-crossing-regression.cjs`).
+- [x] Immagini dello scenario dal replay (23/12, MATCH-REPLAY): la partita gira senza screenshot, le immagini si prendono dopo dal visore.
+- [ ] Ariete contro la porta interna: in r1 sfonda la porta esterna e poi quella interna verso i 420 s; verificare dal replay se è l'equilibrio voluto (la porta interna resiste quanto quella esterna).
+- [ ] Le formazioni (`ConquerFormationGame`, CAMPAL) usano ancora le macerie come muro: allinearle se un reggimento dovrà assaltare una breccia.
+- [x] Ripiegamento sulla cerchia interna (22–23/12): soglia in parità su tutto il settore, porta interna sorvegliata e sbarrata dietro chi ripiega, passaggio a folla e soglia liberata; t9: 31 dei 32 superstiti dentro, porta sbarrata, cerchia interna tenuta a 420 s.
+- [x] Schieramento (PO 22/12): tiratori prima nelle torri (piattaforma → bertesche → feritoie), poi sulle mura; fanti sulle mura, nessuna riserva nel cortile.
+- [x] Ripiegamento più rapido (23/12): arrivo appena passata la porta, passo svelto, ultimatum di 3,5 U che chiude e sigilla la porta; dall'ordine alla porta sbarrata 131 → 70 s (t13).
+- [ ] Eventuale ordine di ripiegamento anticipato (al primo nemico sul cammino di ronda) e percorso precalcolato per settore: da valutare solo se 70 s risultano ancora troppi in partita.
+- [ ] Crolli di FPS nell'ASSEDIO (1–3 FPS, fotogrammi fino a 1,5 s) in evacuazione e nella mischia del cortile: profilare con `ASSEDIO_EVERY=15` (FPS e secondi reali per secondo di gioco sono nel flipbook).
+- [ ] Ariete contro una porta aperta: con la porta interna aperta per il ripiegamento l'ariete la batte lo stesso; gli assalitori dovrebbero entrare (o l'ariete aspettare la chiusura).
+- [x] Blocco della pagina all'inizio dell'assalto (23/12, SIEGE-STALL): percorso condiviso per punto d'assalto, ricerca a fette nel tempo di gioco (`stormLeg`, `stormSearchStep`).
+- [x] Chi prende il muro non esce più dalla porta aperta per inseguire una squadra fuori dal castello (23/12, SIEGE-STALL).
+- [ ] Tiratore fantasma sul tetto della porta: sotto la porta gli assalitori prendono frecce anche senza difensori (verifica macchine d'assedio 23/12).
+- [ ] Il fossato non ostacola scale, torri mobili e ariete: gli uomini lo attraversano camminando (verifica 23/12, regola da decidere con il PO).
+- [ ] Mantelletto: solo modello e coreografia, nessun effetto in partita (verifica 23/12, regola da decidere con il PO).
+- [ ] Macchine d'assedio costruite al campo e spinte fino alle mura (oggi ariete, torri e scale compaiono già al muro).
+- [x] Doppio colpo del trabucco (23/12): ogni tiro colpiva due volte, 3,5 punti vita dal trabucco più 42 dalla pietra incendiaria (`ConquerFire.volley` a forza 6), cioè 13 volte il previsto; una torre di livello 3 (489 punti vita) perdeva il piano alto in 4 colpi e cadeva in ~16. Ora la pietra del trabucco incendia soltanto (`opts.force:0`).
+- [x] Cadenza e peso del trabucco (scelta PO 23/12: un tiro ogni 20 s, pietra più pesante): `RELOAD_S=20` separato dall'animazione (lancio di 6 s, poi ricarica a braccio fermo), `FORCE` da 0,5 a 1,5 (10,5 punti vita su pietra: piano alto di una torre di livello 3 dopo ~16 tiri); nello scenario il bombardamento dura 160 s (`BOMBARD_S`), il runner prova 540 s. Prima: oggi un tiro a ogni ciclo d'animazione (6 s di gioco), 3,5 punti vita a colpo; dopo la correzione una torre di livello 3 perde il piano alto dopo ~47 colpi. Decidere ricarica separata dall'animazione e peso del colpo, poi la durata del bombardamento nello scenario.
+
 ## 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco
 
 - [x] `fisherIds` una volta per frame di simulazione (~7% del thread principale nel villaggio TEST).
@@ -21,7 +77,6 @@
 - [ ] `laborAllocation` (`settlement-economy.js`) senza cache, ricalcolata più volte per frame dai disegni (`drawWorkers`, turni dei campi): ~3% nel villaggio TEST.
 - [ ] `archerSlots` (`settlement-siege.js`): la chiave `slotKey` serializza tutta la torre e scorre tutte le strutture a ogni disegno, per ogni torre: ~0,75% nel villaggio TEST.
 - [ ] Scheduler a registro per il ciclo (ritmi dichiarati, misura per sistema): utile per i ritmi, non per saltare i moduli inattivi, che non costano.
-
 
 ## 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri
 
@@ -48,9 +103,42 @@
 - [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
 - [x] Il generale IA teneva gli arcieri sempre difensivi: un esercito di soli arcieri non attaccava da solo. Con lo stratega (BATTLE-AI-3) va a tiro e tira; lo scenario LEGGERI continua a metterli aggressivi.
 
+## 2026-12-24 — CAMPAIGN-06 · Vista della campagna e ponte con l'insediamento (P2-f #339, PRD #333)
+
+Branch `feature/campaign-view`, PR #385. Specifica: [docs/campaign.md](../campaign.md) («Vista e ponte (P2-f, #339)»), proposta tecnica `D-CAMPAIGN-VIEW-261224`.
+
+- [x] Pagina `march/campaign.html`: una partita intera contro l'avversario di #337, a clic, fino alla schermata finale.
+- [x] Visita alla capitale nel gioco vero e scambio di cibo, legno, oro e uomini, tutto o niente.
+- [x] Battaglia campale giocata nella pagina, con i passi di «Uso da #339».
+- [x] I salvataggi del giocatore non cambiano mai: vista copia-alla-scrittura in `src/campaign-mode.js`, provata in Node e nel browser.
+- [x] `main` `a174c600` (con #375 e #376) riunito nella branch: le prove passano e in battaglia i fattori del meteo sono neutri.
+- [ ] Merge della PR #385 su `main` (lo decide il product owner); al merge aggiornare STATUS, CHANGELOG, DECISIONS, ROADMAP, README e docs/campaign.md.
+- **APERTO (product owner):**
+  - [ ] **Difficoltà.** Dalla partenza ufficiale il miglior giocatore a regole vince 7 partite su 30 e 19 non finiscono in 150 giorni; un giocatore di buon senso, più semplice, 0 su 30. Con le scorte nemiche ridotte quest'ultimo vince 0 partite su 12 all'80%, 9 al 75% e 12 al 66%; il miglior giocatore non è stato provato con scorte ridotte (misure fatte in progettazione, con giocatori scriptati). Si tocca lo scenario?
+  - [ ] **Partite senza fine.** Basta «Abbandona la campagna», o servono resa, pareggio, limite di giorni?
+  - [ ] **Scala dello scambio.** Un insediamento ricco sposta molto l'equilibrio: 4000 oro, 2000 legno, 450 cibo e 200 uomini il primo giorno portano un giocatore scriptato da 0 vittorie e 19 sconfitte su 40 a 16 vittorie e nessuna sconfitta, con 24 partite senza fine. Uno come `TEST.json`, senza ordini, rende 64 oro nei primi giorni e poi più nulla (60 giorni misurati), contro i 490 di un'oste come quella di partenza (20 leve, 15 fanti, 15 arcieri). Resta 1:1? Si può mandare ciò che si aveva già?
+  - [ ] **Soldati pagati due volte** (15 oro in Caserma, poi il reggimento): va bene? Devono tornare?
+  - [ ] **Tempo:** un giorno di campagna per un giorno d'insediamento è il ritmo giusto?
+  - [ ] **Dopo #340** la campagna userà l'insediamento vero? L'assedio di Roccalta si vedrà dentro?
+  - [ ] **Equipaggiamento e cavalli** dall'insediamento: quando, e da dove?
+  - [ ] **Nebbia di guerra** sulla mappa e in battaglia?
+  - [ ] **CAMPAL:** cavalleria e arcieri più forti che in automatico; terreno ignorato; ritirata prima del contatto senza morti (costa la regione e 65 punti di morale); F5 per rifare una battaglia. Accettabile fino a #340?
+  - [ ] **Conquista:** occupa solo un esercito con più di 20 uomini e gli eserciti non si fondono, quindi tanti eserciti piccoli possono non riuscire a chiudere una partita vinta (le reclute rinforzano solo un esercito fermo in un proprio insediamento). Si aggiunge la fusione?
+  - [ ] **Meteo:** deve contare nelle battaglie di campagna, ora che conta in quelle del villaggio (#375, #376)? Oggi no: il motore di campagna non ha un meteo.
+- **Limiti e lavoro che resta:**
+  - [ ] Provare la pagina in Firefox e Safari: finora solo Chromium senza finestra.
+  - [ ] Sotto i 400 px di larghezza, con la riga di nota su una regione, il cartello di un esercito in marcia può ancora toccare un nome (da 6 a 8 posizioni su 160).
+  - [ ] Con la nuova interfaccia (`?ui=2`) l'intestazione è nascosta e il link «Campagna» non si vede: serve un ingresso anche lì, oppure si apre `march/campaign.html` a mano.
+  - [ ] Risolutore CAMPAL in un Worker (vedi CAMPAIGN-05): la pagina usa la battaglia giocata o l'automatico.
+- **Difetti già presenti, trovati qui e non riparati in #339:**
+  - [ ] **DEV:** la battaglia «Campal» del pannello sovrascrive il salvataggio locale. L'autosalvataggio ogni 5 s scrive il campo vuoto, mentre `src/dev-campal-battle.js` dice «not saved unless the player saves».
+  - [ ] **Replay:** in `src/settlement-app-simulation.js`, `console.error(CONQUER_REPLAY_FRAME_ERROR,err)` è senza virgolette: un errore del replay diventa un `ReferenceError` nel `catch`. Letto, non eseguito.
+  - [ ] **Assedio locale:** `ConquerSiege.transfer` crea merci: 3 trasferimenti da 50 legno danno 150 alla guarnigione e il castello resta a 200.
+  - [ ] **CI:** la guardia anti-orfani di `qa/ci-p1-regression.cjs` legge anche i filtri `paths`, e il `'qa/**'` di `domain-regressions.yml` li soddisfa tutti: un test può sparire dai workflow senza che lei se ne accorga. Per `qa/campaign-browser.mjs` c'è ora un controllo esplicito.
+
 ## 2026-12-23 — CAMPAIGN-05 · Battaglia CAMPAL come risolutore (P2-e #338, PRD #333)
 
-Branch `feature/campaign-campal`, PR #370. Specifica: [docs/campaign.md](../campaign.md) («Battaglia CAMPAL (P2-e, #338)»), proposta tecnica `D-CAMPAIGN-CAMPAL-261223`.
+In `main` dal 23/12/2026 (PR #370). Specifica: [docs/campaign.md](../campaign.md) («Battaglia CAMPAL (P2-e, #338)»), proposta tecnica `D-CAMPAIGN-CAMPAL-261223`.
 
 - [x] Adattatore `march/campaign-campal.js`: eserciti → scena, battaglia a reggimenti del gioco, stato finale → esito; in Node con seme fissato, senza toccare `src/` né il motore di campagna.
 - [x] Stessa suite di scenari di #335 in `scope: 'universal'` (semi 1, 2, 3 in CI, gli altri tre con `--full`).
@@ -68,7 +156,7 @@ Branch `feature/campaign-campal`, PR #370. Specifica: [docs/campaign.md](../camp
 - [ ] L'avversario (#337) stima le probabilità con il risolutore automatico: per le battaglie in CAMPAL servono probabilità sue, o i due risolutori vanno avvicinati.
 - [ ] Costo sopra i 500 uomini: da 1 a 2,5 s, molto di più con la macchina carica. Per la pagina serve un Worker o la battaglia giocata (#339).
 - [ ] Ferite, cavalli persi e stanchezza non tornano sulla mappa.
-- [ ] #339: far giocare la battaglia nella pagina con i passi di docs/campaign.md («Uso da #339»); salvare e ripristinare la sessione dell'insediamento.
+- [x] #339: battaglia giocata nella pagina con i passi di docs/campaign.md («Uso da #339»), PR #385: vedi CAMPAIGN-06. La sessione dell'insediamento non si salva né si ripristina: la battaglia ha una pagina sua.
 
 ## 2026-12-23 — CAMPAIGN-04 · Avversario scriptato (P2-d #337, PRD #333)
 
@@ -257,8 +345,8 @@ In `main` dal 23/12/2026 (PR #345). Specifica: [docs/campaign.md](../campaign.md
 - [x] Merge di PR #342 (#334) il 21/12; `main` riunita in questa branch e PR #345 portata su `main`.
 - [ ] Taratura dei numeri del risolutore (oggi a forze pari l'attaccante perde circa 3 volte su 4 in pianura).
 - [ ] Inseguimento e fuga prima della battaglia; perdita di bagagli e provviste nella ritirata.
-- [ ] Ritirata dentro le mura e guarnigione nelle campali. Con #336 (CAMPAIGN-03, su branch) la guarnigione combatte negli assalti; sortite e guarnigione nelle campali restano aperte.
-- [x] Profili per ruolo in CAMPAL e mappatura del morale (#338, su branch: valori di partenza per ruolo, arcieri di leva compresi, e morale sul reggimento; proposta tecnica, vedi CAMPAIGN-05).
+- [ ] Ritirata dentro le mura e guarnigione nelle campali. Con #336 (CAMPAIGN-03, in main) la guarnigione combatte negli assalti; sortite e guarnigione nelle campali restano aperte.
+- [x] Profili per ruolo in CAMPAL e mappatura del morale (#338, in main con la PR #370: valori di partenza per ruolo, arcieri di leva compresi, e morale sul reggimento; proposta tecnica, vedi CAMPAIGN-05).
 - [ ] Controllo d'autorità fra ospite e motore e verifica del seme degli esiti esterni di `applyBattle` (WORLD-08; oggi un `factionId` è rifiutato e il seme è solo dichiarato).
 - [ ] Difensore «per posizione» su terreno neutro (chi teneva la regione), se servirà: richiede un campo di stato.
 
@@ -276,8 +364,8 @@ Branch `feature/campaign-engine`, **MERGE PR #342 il 21/12/2026**. Specifica: [d
 - [x] #335 risoluzione automatica delle battaglie e applicazione degli esiti (in main, PR #345: vedi CAMPAIGN-02).
 - [x] #336 assedio astratto, resa, assalto e annessione volontaria (in main, PR #361: vedi CAMPAIGN-03).
 - [x] #337 avversario scriptato (in main, PR #366: vedi CAMPAIGN-04).
-- [x] #338 adattatore CAMPAL (PR #370: vedi CAMPAIGN-05).
-- [ ] #339 vista della campagna e ponte con l'insediamento.
+- [x] #338 adattatore CAMPAL (in main, PR #370: vedi CAMPAIGN-05).
+- [x] #339 vista della campagna e ponte con l'insediamento (PR #385, non ancora unita: vedi CAMPAIGN-06).
 - [ ] #340 aggancio al salvataggio (bloccata da #304).
 - [ ] **APERTO:** produzione delle scorte o rendita degli insediamenti; tempo di arruolamento; consumo delle guarnigioni (proposta per l'assedio in CAMPAIGN-03: solo sotto blocco); carri 1,5× (convogli); più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità.
 
@@ -2180,6 +2268,7 @@ Fogli provini dell'audit: impaginazione a griglia per le categorie e sfondo neut
 - **Combattimento**: scala delle unità decisa (D-060). Picco di 4–9 s quando la porta cede (`breakIn` e ricalcoli d'assalto), anche senza la nuova IA: profilare. I difensori sulle mura non scendono da soli a combattere a terra.
 - **Performance**: restano 20–40 ms di passata frontale WebGL (`world3dFrontMs`, include la copia del canvas WebGL sul 2D) e la popolazione a zoom alto; misurare con il pannello visibile e un profilo CPU. `lotKindForHouse` è chiamata centinaia di volte per frame.
 - **Personaggi 3D**: fatto per contadini, lavoratori, carpentieri e marinai. **DA FARE**: carrettieri sui veicoli e figure della battaglia navale ancora in 2D; i costruttori stanno solo sul lato verso la camera (con la profondità non serve più); misurare con un villaggio grande di giorno (nel test erano visibili solo 4 abitanti).
+- **Artiglieria campale** (FIELD-ARTILLERY, `feature/campal-artillery`, 22/12/2026): FATTO anche mangani e baliste sulle torri (tirano agli assalitori). DA FARE per le torri: munizione incendiaria e scelta delle munizioni nell'ispettore, serventi della guarnigione (oggi due figure invulnerabili), tiro contro arieti e torri d'assalto (oggi solo contro uomini e trabucchi), FATTO il trabucco che supera la balista su torre H3 (+4 U), lo scenario ASSEDIO con muri H1 e torri esterne T2 armate, e la regola «prima le macchine d'assedio» (anche arieti, torri d'assalto e scale). DA FARE: allineare con le sessioni che definiscono gittate e cadenze i valori ancora propri del modulo (gittata minima, periodi di mangano e balista, rotazione, mira, resistenza del legname); torri d'assalto ai piedi del muro irraggiungibili dal mangano della torre accanto (zona morta); `combat-sectors` corretto (l'assalitore sceso dal muro non esce più a inseguire chi sta fuori dal castello). DA FARE spostare e comandare le macchine (oggi ferme dove le mette il layout ARTIGLIERIA), tiro contro le macchine nemiche, salvataggio con la partita, bilanciamento in una partita intera, serventi nel depth buffer World3D (oggi 2D sopra o sotto la macchina), voce del Codex, munizione a sassaiola del mangano in campale.
 - **Trabucco**: DA FARE serventi come unità di combattimento (oggi figure, `crewHit` solo via API), salvataggio con la partita, munizioni, il tiro parte a 9U dal bersaglio (volley) invece che dalla macchina; picchi residui ~200 ms nel tick di combattimento all'avvio dell'assalto (12 percorsi A* in un tick: distribuirli su più frame).
 - **Performance**: restano 20–40 ms di passata frontale WebGL (`world3dFrontMs`, include la copia del canvas WebGL sul 2D) e la popolazione a zoom alto; misurare con il pannello visibile e un profilo CPU. `lotKindForHouse` è chiamata centinaia di volte per frame.
 - **Personaggi 3D**: fatto per contadini, lavoratori, carpentieri e marinai. **DA FARE**: carrettieri sui veicoli e figure della battaglia navale ancora in 2D; i costruttori stanno solo sul lato verso la camera (con la profondità non serve più); misurare con un villaggio grande di giorno (nel test erano visibili solo 4 abitanti).
@@ -2720,8 +2809,8 @@ Confini di lotti e campi: staccionate, muretti e siepi con pesi di progetto **50
 | **S-16** | **Danni a mura e torri** | S-05, S-13: **attacchi ordinari delle unità e frecce non danneggiano mura né torri (0 HP rimossi)**. Solo sorgenti di danno strutturale compatibili possono degradare i singoli elementi; effetti reali su ostacoli/accessibilità, protezione e presidio. Le animazioni rispecchiano lo stato meccanico. | MAIN BASE · danni selettivi; #61 OPEN |
 | **S-17** | **Fuoco** | S-07: uno stato d'incendio condiviso per gli oggetti interessati; propagazione (*fire spread*) determinata da regole di suscettibilità/prossimità; danno nel tempo e possibilità di estinzione. Velocità, intensità, condizioni meteo e materiali sono parametri **da definire**, non già concordati. | MAIN BASE · incendi/propagazione presenti |
 | **S-18** | **Mantelletti** | S-06, Combat: protezioni mobili per assedianti contro il tiro difensivo; verificarne ingombro, collocazione, copertura effettiva e interazione con proiettili e incendi. | PARZIALE MAIN · modello mantlet, meccanica da collaudare |
-| **S-19** | **Mangani** | S-05, S-06, S-16: macchina da lancio distinta dal trabucco; equipaggio, posizionamento, tiro e impatti che applicano la stessa matrice di danno a strutture e altri bersagli validi. | PARZIALE MAIN · modello mangano; ciclo intero aperto |
-| **S-20** | **Trabucchi** | S-05, S-06, S-16: macchina da lancio con comportamento proprio rispetto al mangano; equipaggio, posizionamento, tiro e danni effettivi alle strutture. Differenze di gittata, cadenza, precisione e costo **da bilanciare**. | PARZIALE MAIN · modello trabucco; supply/IA aperte |
+| **S-19** | **Mangani** | S-05, S-06, S-16: macchina da lancio distinta dal trabucco; equipaggio, posizionamento, tiro e impatti che applicano la stessa matrice di danno a strutture e altri bersagli validi. | PARZIALE MAIN · modello mangano; ciclo intero aperto · in campale su `feature/campal-artillery` (FIELD-ARTILLERY: serventi, tiro, masso e fuoco contro le truppe; non contro strutture) |
+| **S-20** | **Trabucchi** | S-05, S-06, S-16: macchina da lancio con comportamento proprio rispetto al mangano; equipaggio, posizionamento, tiro e danni effettivi alle strutture. Differenze di gittata, cadenza, precisione e costo **da bilanciare**. | PARZIALE MAIN · modello trabucco; supply/IA aperte · in campale su `feature/campal-artillery` (FIELD-ARTILLERY) |
 | **S-21** | **Torri mobili d'assedio** | S-03, S-06, S-11: movimento e ingombro sul terreno reale; accostamento valido alle mura e accesso delle unità alla sommità solo se effettivamente raggiungibile. | PARZIALE MAIN · torri mobili; IA/trasporto aperti |
 | **S-22** | **Arieti scoperti e coperti** | S-03, S-05, S-06, S-25: due varianti dello stesso tipo di macchina, utilizzate da personale e dirette contro il **portone come componente separata** dalla torre-porta; distinguere l'effetto della copertura sulla protezione degli operatori e applicare i danni al bersaglio corretto. | PARZIALE MAIN · ariete porta; varianti e logistica aperte |
 | **S-23** | **Scale d'assedio** | S-03, S-06, S-11: posa su tratti di muro compatibili; attraversamento reale per le unità, con difese e collisioni rispettate. | PARZIALE MAIN · scale d'assalto; integrazione IA aperta |
@@ -2862,6 +2951,8 @@ Fonti precise: [ECONOMY](sources/ECONOMY-2026-10-12.md), [VISUAL/AUDIO](sources/
 ## Nota voice — meteo con effetti reali su cantieri e lavoratori
 
 > Requisito progettuale da sviluppare, **non implementazione confermata**.
+>
+> **Ambito deciso il 23/12/2026 (D-WEATHER-FX-261223):** sì a cantieri, movimento/logistica e combattimento/abitanti (priorità a quest'ultimo); no a previsioni ed economia stagionale.
 
 - **Meteo simulato:** condizioni meteorologiche variabili (sereno, pioggia, pioggia intensa, neve, gelo, vento forte) con durata e stagionalità, collegate al calendario già presente.
 - **Impatto prioritario sui cantieri:** il maltempo deve **rallentare l'avanzamento effettivo** delle costruzioni e prolungare i tempi di completamento, senza limitarsi a effetti grafici. Intensità e tipo di fenomeno determinano penalità differenti; eventi estremi possono sospendere temporaneamente specifici lavori all'aperto.
