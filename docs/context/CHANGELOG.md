@@ -791,7 +791,7 @@ Regole della mischia corrette: ogni nemico a contatto attacca, l'energia si cons
 
 ### 2026-12-24 — Territori esagonali · Riallineamento a `main`
 
-Fondazione, nebbia di guerra, case a schiera, acqua dolce, cespugli e viaggiatori rispettano il bordo del territorio esagonale. Il replay non si registra ancora su queste mappe.
+Fondazione, nebbia di guerra, case a schiera, acqua dolce, cespugli e viaggiatori rispettano il bordo del territorio esagonale. Il replay non si registra ancora su queste mappe. Le strade maestre riparate tengono i loro ponti e non guadano più i fiumi.
 
 ### 2026-11-17 — LOCAL-HEX-01: contorno esagonale ereditato dalla mappa regionale
 

@@ -1442,6 +1442,7 @@ Su richiesta utente, avviata la variante concentrica TEST per 300 s simulati, co
 
 - **Conflitti risolti in 7 file:** struttura di `main` con dentro le modifiche della #281.
 - **Regole di `main` scritte per la mappa quadrata, adattate al territorio esagonale:** verifica dei bordi raggiungibili (la fondazione andava in errore), nebbia di guerra, case a schiera, acqua dolce garantita, cespugli di costa, monti, boschi e pendii, arrivo e partenza di famiglie e visitatori senza confini di terra. Sulla mappa quadrata non cambia nulla.
+- **Strade e ponti (`src/settlement-world.js`):** una strada maestra riparata tiene il suo ponte e nessun attraversamento resta senza, anche quando un nodo cade sulla linea del fiume. Provato su mappa quadrata ed esagonale; i nodi esplorati e i tempi della ricerca non cambiano.
 - **Limite:** il replay rifiuta di registrare su un territorio esagonale, perché la registrazione non ne conserva la forma.
 - **Prove:** nuovi `qa/hex-main-rules-regression.cjs` e `qa/hex-founding-border-regression.cjs` (dalla #313). Nel browser, senza errori: gioco normale, fronte misto, territorio esagonale, World Lab e Atlas 3D; villaggio fondato sulla mappa quadrata con le stesse strade collegate di `main`.
 

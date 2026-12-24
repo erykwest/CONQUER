@@ -1035,11 +1035,11 @@ Implementato nel branch `fix/territory-clay-stone-access`. Nuove mappe con acqua
 
 ## 2026-12-24 — PR #281 · Da correggere prima del merge
 
-Trovati dalla revisione del riallineamento. Vengono dalla ricerca delle strade con i fiumi della #281, non dall'unione, e toccano anche la mappa quadrata; i primi due sono anche nella #313.
+Trovati dalla revisione del riallineamento. Vengono dalla ricerca delle strade con i fiumi della #281, non dall'unione, e toccano anche la mappa quadrata. I due sui ponti sono corretti (richiesta dell'utente, 24/12/2026), con `qa/road-river-bridges-regression.cjs`; il terzo resta aperto.
 
-- [ ] **Ponte cancellato:** riparare una strada maestra (basta costruirci sopra un edificio) toglie il suo ponte sul fiume e non lo rifà fino al caricamento successivo. `primaryRoadBridgesWork` conta come già presente il ponte della strada che sta per essere sostituita.
-- [ ] **Guado senza ponte:** se un nodo del percorso cade esattamente sulla linea del torrente, l'attraversamento non viene contato (`riverCenterlineCross`).
-- [ ] **Blocco di alcuni secondi:** un edificio su una strada che deve attraversare un affluente fa ripartire tre ricerche complete e sincrone (`minimalCrossingRoadLeg`).
+- [x] **Ponte cancellato:** riparando una strada maestra il ponte veniva tolto e non rifatto, perché quello della strada in partenza contava ancora. Ora ogni riparazione rifà i ponti che servono, anche quelli condivisi con un'altra strada.
+- [x] **Guado senza ponte:** un nodo del percorso esattamente sulla linea del fiume non contava come attraversamento. La linea si legge ora appena fuori dal reticolo della ricerca.
+- [ ] **Blocco di alcuni secondi:** un edificio su una strada che deve attraversare un affluente fa ripartire tre ricerche complete e sincrone (`minimalCrossingRoadLeg`). Con la correzione del guado capita più spesso, perché ora l'attraversamento viene contato: su `hills` seme 7 una riparazione passa da 0,2 a 11,8 s, su `forest` seme 4242 resta a circa 9 s (PC carico, mappa quadrata). **Rimedio provato, non applicato:** calcolare `extraBridges` in `arterialSafeWaypoints` solo durante la fondazione (`plan.planningToBorder`): 2,8 e 1,3 s, nessun guado. **Su questo ramo (#313) il caso `hills` seme 7 dura 0,08 s:** `riverCrossingLowerBoundWork` conta anche i torrenti interni.
 - [ ] **Replay sui territori esagonali:** conservare la forma del territorio nella registrazione.
 
 ### 2026-11-17 — LOCAL-HEX-01 · Mappa locale ereditata dal territorio esagonale

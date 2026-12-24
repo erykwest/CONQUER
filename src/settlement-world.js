@@ -704,7 +704,7 @@ function* rebuildArterialWork(routeId,displaced=[],stillValid=()=>true,changedSi
       reactive:true,arterialRebuilt:true
     };
     // Route repair is topology restoration, not a new growth event: it becomes usable immediately.
-    const bridges=yield* primaryRoadBridgesWork(road,()=>stillValid()&&!mainRoadRouteDeleted(routeId));
+    const bridges=yield* primaryRoadBridgesWork(road,()=>stillValid()&&!mainRoadRouteDeleted(routeId),routeId,prepared);
     if(!stillValid()||mainRoadRouteDeleted(routeId))return 0;
     prepared.push(road,...bridges);parent=road.id;added++;
     yield;
@@ -713,8 +713,11 @@ function* rebuildArterialWork(routeId,displaced=[],stillValid=()=>true,changedSi
   // No yield from here to the commit: a change seen by changedSince() is either checked now or
   // happens after the road exists (and then repairs it like any other blocked road).
   if(changedSince()&&!arterialPolylineStillClear(pts))return 0;
-  const oldRoadIds=new Set(routeRoads(routeId).map(r=>r.id));
+  const oldRoadIds=new Set(routeRoads(routeId).map(r=>r.id)),roadIds=new Set(roadList().map(r=>r.id));
+  // Decks that leave with the old roads, or whose road was already taken away by what displaced it.
+  const decksLeave=State.structures.some(s=>s.primaryBridgeFor&&(oldRoadIds.has(s.primaryBridgeFor)||!roadIds.has(s.primaryBridgeFor)));
   State.structures=State.structures.filter(r=>!(r.type==='road'&&r.routeId===routeId)&&!oldRoadIds.has(r.primaryBridgeFor)).concat(prepared);
+  if(decksLeave)syncPrimaryRoadBridges();   // this road, or another main road, may have been crossing on one of them
   for(const road of prepared)if(isPrimaryRoad(road))carveForestGroove(road);
   refreshStaleHouseRoadRefs();
   invalidateNavigation();
@@ -2782,7 +2785,9 @@ function autoPrimaryRoadBridges(road){
 }
 // Shared by synchronous road tools and staged village founding. Only returns
 // bridge objects: it never changes structures, forest grooves or navigation.
-function* primaryRoadBridgesWork(road,stillValid=()=>true){
+// replacing: the route this road is prepared for. Its present decks leave with its present roads at
+// the commit, so they do not span the new crossing; those already prepared for it do.
+function* primaryRoadBridgesWork(road,stillValid=()=>true,replacing=null,prepared=[]){
   const water=State.environment.filter(f=>['river','stream'].includes(f.type));
   const bridges=[];if(!water.length)return bridges;
   let index=0;
@@ -2797,7 +2802,9 @@ function* primaryRoadBridgesWork(road,stillValid=()=>true){
     if(cross)crossings.push({intersection:cross,closest:{river,p,q}});
   }
   // A crossing already spanned by another deck (an adjacent route) is not rebuilt.
-  const decks=()=>State.structures.filter(s=>s.type==='bridge'&&s.a&&s.b).concat(bridges);
+  const leaving=replacing&&crossings.length?new Set(routeRoads(replacing).map(r=>r.id)):null;
+  const decks=()=>State.structures.filter(s=>s.type==='bridge'&&s.a&&s.b&&!leaving?.has(s.primaryBridgeFor))
+    .concat(prepared.filter(s=>s.type==='bridge'),bridges);
   for(const crossing of crossings){
     if(decks().some(d=>pointSegmentDistance(crossing.intersection,d.a,d.b)<=Math.max(.6,(Number(d.width)||1.2)/2)))continue;
     yield* addSpan(crossing);
@@ -2860,13 +2867,16 @@ function perpendicularRiverRoadPath(a,b){
   if(!primaryRoadSegmentClear(a,near)||!primaryRoadSegmentClear(near,far)||!primaryRoadSegmentClear(far,b))return[a,b];
   return[a,near,far,b];
 }
-// Road a→b crossing the river centreline piece u→v. Half-open on the river
-// piece so a crossing exactly through a centreline vertex counts once.
+// Road a→b crossing the river centreline piece u→v. The search stands on a .5U lattice and so do
+// many river points: a road vertex exactly on the centreline used to count for neither of its two
+// segments, and the road forded the river unseen. The centreline is therefore read a hair beside
+// itself, off every lattice: passing through a vertex counts once, touching the line does not.
+const RIVER_READ_OFFSET=Object.freeze({x:.00137,y:.00071});
 function riverCenterlineCross(a,b,u,v){
   const r={x:b.x-a.x,y:b.y-a.y},s={x:v.x-u.x,y:v.y-u.y},den=r.x*s.y-r.y*s.x;
   if(Math.abs(den)<1e-8)return null;
-  const q={x:u.x-a.x,y:u.y-a.y},t=(q.x*s.y-q.y*s.x)/den,w=(q.x*r.y-q.y*r.x)/den;
-  if(t>1e-5&&t<.99999&&w>=0&&w<1)return{x:a.x+t*r.x,y:a.y+t*r.y};
+  const q={x:u.x+RIVER_READ_OFFSET.x-a.x,y:u.y+RIVER_READ_OFFSET.y-a.y},t=(q.x*s.y-q.y*s.x)/den,w=(q.x*r.y-q.y*r.x)/den;
+  if(t>=0&&t<1&&w>=0&&w<1)return{x:a.x+t*r.x,y:a.y+t*r.y};
   return null;
 }
 function primaryRoadSegmentClear(u,v){
