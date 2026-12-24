@@ -53,6 +53,8 @@ test('each agreed condition is needed',()=>{
  village([['a',90],['b',98]]);assert.match(why('a','b'),/confine comune troppo corto/);
  village([['a',94],['b',98,{vacant:{tier:1,since:0,reason:'new'}}]]);assert.match(why('a','b'),/vuota/);
  village([['a',94],['b',98,{siegeIntegrity:{core:{hp:1,max:9}}}]]);assert.match(why('a','b'),/danneggiata/);
+ // Merely looking at a house records its integrity at full health: that is not damage.
+ village([['a',94],['b',98,{siegeIntegrity:{core:{hp:9,max:9},door:null}}]]);assert.equal(why('a','b'),'');
  village([['a',94],['b',98,{construction:{startedDay:9,completeDay:20}}]]);assert.match(why('a','b'),/non abitabile/);
  village([['a',94],['b',98,{auto:false}]]);assert.match(why('a','b'),/villaggio/);
  village(row4);begin('b','c');run('State.clock.day=20');assert.match(why('b','a'),/già unito/,'a lot joins once');
@@ -123,6 +125,17 @@ test('finished: one row of two dwellings, two doors, two hearths, a blind party 
  assert.ok(lot('b'),'fixture: a long row that still fits lengthwise');
  assert.equal(run("rotatePointStructure(State.structures.find(s=>s.id==='b'),6)"),false);assert.equal(house('b').angle,0);assert.ok(lot('b'));
  assert.equal(new Set(json("houseResidents(State.structures.find(s=>s.id==='b')).map(r=>r.id)")).size,6);
+});
+test('the absorbed family keeps its trade: a flock is never lost, two flocks stay two',()=>{
+ const labor=()=>json("(()=>{const l=window.ConquerEconomy.laborAllocation(10);return{herders:l.herders.length,all:[...l.herders,...l.idle].length}})()");
+ run("globalThis.kinds={};window.ConquerLivestock={lotKindForHouse:h=>kinds[h.id]||'garden'}");
+ try{
+  village(row4);run("kinds={c:'goat'}");let was=labor();assert.equal(was.herders,1,'fixture');
+  begin('b','c');assert.ok(house('c')&&!house('b'),'the herding house keeps its id');assert.deepEqual(labor(),was);
+  village(row4);run("kinds={b:'goat',c:'shepherd'}");was=labor();assert.equal(was.herders,2,'fixture');
+  begin('b','c');assert.deepEqual(labor(),was,'one herder per family, same number of workers');
+  run('State.clock.day=20');assert.deepEqual(labor(),was);
+ }finally{run("delete window.ConquerLivestock")}
 });
 test('growth joins two lots only after three pulses without room, and only while the village is well',()=>{
  village(row4);

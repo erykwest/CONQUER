@@ -1,5 +1,33 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-LOT-MERGE-261224 — Fusione di due lotti adiacenti e recupero della terra di risulta (24/12/2026)
+
+- **RICHIESTA del product owner (24/12/2026):** «una dinamica precisa: se ci sono le caratteristiche (che definiamo assieme) per cui 2 lotti adiacenti si possono fondere e anche riempire spazi residuali che prima erano di risulta». Condizioni proposte e approvate lo stesso giorno («Sì, procedi»).
+- **DECISO — quando:**
+  - la fusione parte **da sola**, dopo **tre impulsi di crescita** che hanno cercato e non trovato posto per una casa nuova;
+  - valgono le condizioni di una casa nuova (`ConquerMigration.welcome` del ceto: cibo, felicità, nessun pericolo);
+  - un cantiere di fusione alla volta.
+- **DECISO — quali lotti:**
+  - stessa strada principale e almeno **4U** di confine in comune;
+  - due case automatiche dello **stesso ceto, da L1 a L3**, abitate, integre, senza famiglie in viaggio; i nobili (L4) mai;
+  - non entrambe con una bottega, un incarico o un lavorante assunto; se ne ha una sola, quella casa conserva il suo id (lo stesso per un gregge o una barca);
+  - un lotto si unisce **una volta sola**.
+- **DECISO — la forma:** il lotto unito è convesso e non tocca altri lotti, strade o edifici. **Terra di risulta** è la terra libera ed edificabile a contatto, dove una casa nuova non entra: al massimo **2U** in profondità, mai campi, acqua, bosco o pendii ripidi. Un varco lungo la strada largo almeno un lotto (2U) resta a una casa nuova.
+- **DECISO — cosa diventa:** una **casa a schiera** con due abitazioni, orto o cortile dietro. Le due famiglie restano: nessun cambio di ceto, nessuno sfratto, nessun abitante in più.
+- **DECISO — cantiere:** dura quanto una casa nuova, non costa nulla al tesoro, le famiglie restano nel conto e al lavoro. Annullabile durante i lavori (tornano entrambe le case e il villaggio non ripropone quella coppia), poi definitivo.
+- **DECISO — il signore:** un suo edificio sulla fascia di risulta la fa arretrare e la casa resta. Sul resto del lotto vale la regola di sempre: la casa sgombera.
+- **SUPERA** il punto «preservare i confini Voronoi» di [URBAN-HEATMAP-SKELETON](../URBAN-HEATMAP-SKELETON.md) (D-URB-HEAT-261112) solo per i due lotti che si uniscono. I confini dei **vicini** non si spostano: il catasto conserva i due centri originali.
+- **CONTRATTO:**
+  - `house.mergedLot = {version, sites:[le due case di prima: id, x, y, w, h, angle], row:{w:[sinistra,destra],h}}` e `householdResidents` = somma dei residenti. Salvati con la struttura; dati rovinati tornano a una casa normale (`ConquerLotMerge.normalize`).
+  - `construction.upgrade = {before, merge:true, absorbed}` durante i lavori; `houseInhabited(s)` dice se una casa in cantiere è abitata.
+  - `lot.core` = lotto senza la fascia di risulta (quello che vale contro gli edifici del signore), `lot.points` = lotto intero.
+  - `mergedLot.herds = 2` quando entrambe le famiglie avevano un gregge: due pastori.
+  - `State.village.houseMisses` (impulsi senza posto) e `State.village.refusedMerges` (coppie annullate).
+  - Cambio di livello di una casa unita: due famiglie traslocano e ne arrivano due del ceto nuovo, insieme.
+- **PROVVISORIO:** 3 impulsi, 4U, 2U.
+- **NON DECISO:** una terza famiglia nella schiera (D1–D3 di D-URB-HEAT-261112), il comando del giocatore, le regole generali di auto-upgrade delle case.
+- **CODICE:** `src/settlement-lot-merge.js`, `src/settlement-urban.js` (`urbanMergedLotFor`), `houseRow` in `src/settlement-core.js`; branch `feature/lot-merge`, non in main. Test `qa/lot-merge-regression.cjs`.
+
 ## D-REPLAY-261223 — Registrazione e replay della partita: si registra lo stato, non i comandi (23/12/2026)
 
 - **RICHIESTA del product owner (23/12/2026):** «possiamo creare un motore di registrazione della partita, ad esempio age of empires ce l'ha», «con la modalità camera libera sarebbe figo», «con la possibilità di vedere solo giocatore A, solo giocatore B, spegnere la nebbia di guerra e vedere liberamente tutto»; poi «ora il motore di registrazione partita».

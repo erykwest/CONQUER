@@ -1,4 +1,9 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — LOT-MERGE · Due lotti vicini diventano uno (`feature/lot-merge`, NON MERGE)
+
+- Nuova decisione D-LOT-MERGE-261224, con le condizioni approvate dal product owner: a villaggio saturo due case dello stesso ceto uniscono i lotti in una schiera di due abitazioni e recuperano la terra di risulta dietro.
+- Per i soli due lotti che si uniscono supera «preservare i confini Voronoi» di D-URB-HEAT-261112. Profilo di dominio Popolazione aggiornato. ROADMAP invariata.
+
 ### 2026-12-23 — FRAMED-TOP-STOREY · Graticcio delle torri W3 a un solo piano (`fix/framed-top-one-storey`)
 
 - Scelta del product owner sul confronto per immagini («La proposta»): il piano alto in legno copre solo l'ultimo piano; sotto torna la pietra con le sue aperture e le porte sul camminamento. ROADMAP e DECISIONS invariate.

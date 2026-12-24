@@ -1,4 +1,15 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-24 — LOT-MERGE · Fusione dei lotti e terra di risulta
+
+- [x] Due lotti adiacenti si uniscono da soli quando il villaggio non trova posto per case nuove (D-LOT-MERGE-261224).
+- [x] Terra di risulta recuperata fino a 2U; cede agli edifici del signore.
+- [x] Casa a schiera L1 e L2, cantiere annullabile, salvataggi, famiglie a coppie nei cambi di livello.
+- [ ] Bilanciare in partita i tre impulsi, i 4U e i 2U: la terra recuperata è poca (16% di mediana) perché la zona edificabile è un cerchio di 14U attorno al pozzo.
+- [ ] Memoria per lotto della fascia di risulta: il ricalcolo dei lotti quasi raddoppia con 5 lotti uniti.
+- [ ] Terza famiglia nella schiera (L1 D2 = 9 residenti): da decidere con le soglie D1–D3.
+- [ ] Comando del signore per unire due lotti: da decidere.
+- [ ] Regole di auto-upgrade delle case (salita di ceto): da definire col product owner, fuori da questa dinamica.
+
 ## 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco
 
 - [x] `fisherIds` una volta per frame di simulazione (~7% del thread principale nel villaggio TEST).

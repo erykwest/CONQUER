@@ -34,12 +34,16 @@
       Object.values(c.journeys||{}).filter(j=>String(j.sourceHouseId)===id&&j.status!=='departed').length+
       (hand&&window.ConquerCommerce?.hireOf?.(hand)?1:0);
   }
+  // A flock or a fishing boat belongs to the house's id: that house keeps it, and two flocks stay two.
+  const herds=h=>['goat','shepherd'].includes(window.ConquerLivestock?.lotKindForHouse?.(h))?1:0;
+  const trade=h=>herds(h)||(window.ConquerFishers?.isFisher?.(h)?1:0);
   // Why a house cannot take part on its own account (null: it can).
   function houseBlocker(h){
     if(h?.type!=='house'||!h.auto)return'non è una casa del villaggio';
     if(isMerged(h))return'lotto già unito';
     if(underConstruction(h)||h.destroyed||h.abandoned)return'casa non abitabile';
-    if(h.siegeIntegrity)return'casa danneggiata';
+    // The record exists at full health too, once anyone has looked at the house (ConquerSiege.integrity).
+    if(h.siegeIntegrity?.core&&Number(h.siegeIntegrity.core.hp)<Number(h.siegeIntegrity.core.max))return'casa danneggiata';
     if(h.vacant||residents(h)<=0)return'casa vuota';
     if(tierOf(h)>RULES.maxTier)return'i nobili non uniscono i lotti';
     if(window.ConquerMigration?.state?.()?.travellers?.some(t=>t.kind!=='leave'&&String(t.houseId)===String(h.id)))return'famiglia in viaggio';
@@ -92,7 +96,8 @@
     if(![...ra].some(r=>rb.has(r)))return no('non sulla stessa strada principale');
     const ta=ties(a),tb=ties(b);
     if(ta&&tb)return no('entrambe hanno una bottega o un incarico');
-    const keep=ta?a:tb?b:String(a.id)<String(b.id)?a:b,absorb=keep===a?b:a;
+    const wa=trade(a),wb=trade(b);
+    const keep=ta?a:tb?b:wa!==wb?(wa?a:b):String(a.id)<String(b.id)?a:b,absorb=keep===a?b:a;
     const house={...keep,mergedLot:{version:1,sites:[site(keep),site(absorb)]}};
     const sites=all().filter(s=>s.type==='house'&&s.id!==a.id&&s.id!==b.id||(s.type==='tavern'||s.type==='church')&&!underConstruction(s)).concat(house);
     const lot=urbanMergedLotFor(house,sites,primaryRoadList(),false,[A.points,B.points]);
@@ -126,9 +131,10 @@
   function begin(p){
     if(!p?.ok||!p.spot||working())return false;
     const {keep,absorb,spot}=p,before=structureUpgradeSnapshot(keep),absorbed=structureUpgradeSnapshot(absorb);
-    const people=residents(keep)+residents(absorb),{row,...place}=spot;
+    const people=residents(keep)+residents(absorb),flocks=herds(keep)+herds(absorb),{row,...place}=spot;
     State.structures=State.structures.filter(s=>s.id!==absorb.id&&!(s.type==='road'&&(s.accessFor===keep.id||s.accessFor===absorb.id)));
-    Object.assign(keep,place,{householdResidents:people,mergedLot:{version:1,sites:[site(before),site(absorbed)],row}});
+    Object.assign(keep,place,{householdResidents:people,mergedLot:{version:1,sites:[site(before),site(absorbed)],row,...(flocks>1?{herds:flocks}:{})}});
+    delete keep.siegeIntegrity;
     if(State.selectedId===absorb.id)State.selectedId=keep.id;
     invalidateUrbanGeometry();
     beginStructureUpgrade(keep,before,null,BUILD_DAYS.house);

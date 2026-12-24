@@ -1,4 +1,22 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-24 — LOT-MERGE: due lotti vicini si uniscono e recuperano la terra di risulta (`feature/lot-merge`, NON MERGE)
+
+- **Prima:** ogni lotto è la cella di Voronoi della casa, tagliata a 3,4U. Dietro le case restava terra che nessuno poteva usare. A villaggio saturo la crescita tentava una casa nuova e falliva sempre.
+- **Cosa cambia** (decisione D-LOT-MERGE-261224): dopo tre impulsi senza posto, due famiglie vicine dello stesso ceto uniscono i lotti. Al posto delle due case nasce una schiera di due abitazioni, e il lotto si estende sulla terra di risulta dietro.
+- **CODICE:**
+  - `settlement-lot-merge.js` (`ConquerLotMerge`, nuovo): condizioni, scelta della coppia che recupera più terra, posto della schiera, cantiere, annullamento.
+  - `settlement-urban.js`: `urbanMergedLotFor` (inviluppo convesso dei due lotti, fascia di risulta dentro la sola area di Voronoi dei due centri). I vicini conservano i confini.
+  - `settlement-core.js` e `settlement-house3d.js`: pianta a schiera (`houseRow`), due porte, due camini, muro in comune cieco. Nessun modello nuovo.
+  - `settlement-world.js`: innesco in `processVillageGrowth`. `settlement-migration.js`: famiglie a coppie. Economia, botteghe, figure e assedio contano le famiglie anche durante i lavori. Un gregge o una barca restano alla casa che li aveva; due greggi restano due pastori.
+- **Misura** (tre villaggi saturi da 16 case, un pozzo, codice reale in Node): 12 fusioni, cioè 24 case su 48. Il lotto unito guadagna da 0 a 35% di terra, 16% di mediana. Restano escluse le coppie con confine corto o su strade diverse.
+- **Nel gioco (browser), partendo da villaggi già saturi:** unità rimosse, cibo e felicità L1 tenuti alti a mano.
+  - Terreno piatto: prima fusione al terzo impulso a vuoto; 52 abitanti prima, durante e dopo; con la fame le unioni si fermano; «Annulla cantiere» riporta le due case. Nessun errore in console.
+  - Bosco con rilievo e fiume (seme 4242): 5 fusioni in 45 giorni; nel frattempo è nata anche una casa nuova.
+- **Costo:** un impulso di crescita con ricerca della coppia dura 19–78 ms, ogni 2,5 giorni di gioco e solo a villaggio saturo. Il ricalcolo dei lotti passa da 27 a 49 ms con 5 lotti uniti (bosco, PC carico): avviene quando cambia il catasto, non a ogni frame.
+- **Limite:** non provata una partita intera dalla fondazione, con economia e assedi non toccati.
+- **Prove:** nuova `qa/lot-merge-regression.cjs` (14 controlli, in `domain-regressions.yml`); aggiornate le liste di funzioni di `house3d` e `houses3d`; `wiki/catalog.json` rigenerato. Suite completa (`tools/run-regressions.cjs --jobs 4`): 275 PASS su 276; `founding-regression` è caduta sul limite di 100 ms (108 ms) a PC carico e passa da sola a PC scarico (30 ms). CI da eseguire.
+- **Asset Lab:** famiglia «Case a schiera (lotti uniti)», L1 e L2 su tre lotti, intatta e in cantiere. Audit della famiglia: 24 render, 0 errori, 0 avvisi; 24 voci aggiunte a `qa/asset-audit-baseline.json`, le altre invariate.
+
 ### 2026-12-23 — FRAMED-TOP-STOREY: il graticcio delle torri W3 torna a un solo piano (`fix/framed-top-one-storey`)
 
 - **Causa:** la stessa di TOWER-TOP-OPENINGS. `towerTimberFloorZ` contava i livelli e non i piani: con la griglia del #299 il legno copriva due piani (circa 2,6 U), con un solaio a metà parete.
