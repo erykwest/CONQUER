@@ -686,7 +686,8 @@
   // The same simulated visual clock governs torches, daylight and combat LOS.
   // Night vision is exactly one third of the daytime *radius* (not area).
   function combatVisionFactor(){
-    return solarIsNight()?1/3:1;
+    const weather=typeof weatherCombat==='function'?weatherCombat().sight:1;
+    return (solarIsNight()?1/3:1)*weather;
   }
   function combatVisionRadius(height){
     return (VISION_BASE+VISION_PER_HEIGHT*height)*combatVisionFactor();
