@@ -34,7 +34,6 @@
 - [x] Doppio colpo del trabucco (23/12): ogni tiro colpiva due volte, 3,5 punti vita dal trabucco più 42 dalla pietra incendiaria (`ConquerFire.volley` a forza 6), cioè 13 volte il previsto; una torre di livello 3 (489 punti vita) perdeva il piano alto in 4 colpi e cadeva in ~16. Ora la pietra del trabucco incendia soltanto (`opts.force:0`).
 - [x] Cadenza e peso del trabucco (scelta PO 23/12: un tiro ogni 20 s, pietra più pesante): `RELOAD_S=20` separato dall'animazione (lancio di 6 s, poi ricarica a braccio fermo), `FORCE` da 0,5 a 1,5 (10,5 punti vita su pietra: piano alto di una torre di livello 3 dopo ~16 tiri); nello scenario il bombardamento dura 160 s (`BOMBARD_S`), il runner prova 540 s. Prima: oggi un tiro a ogni ciclo d'animazione (6 s di gioco), 3,5 punti vita a colpo; dopo la correzione una torre di livello 3 perde il piano alto dopo ~47 colpi. Decidere ricarica separata dall'animazione e peso del colpo, poi la durata del bombardamento nello scenario.
 
-
 ## 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco
 
 - [x] `fisherIds` una volta per frame di simulazione (~7% del thread principale nel villaggio TEST).
@@ -46,7 +45,6 @@
 - [ ] `laborAllocation` (`settlement-economy.js`) senza cache, ricalcolata più volte per frame dai disegni (`drawWorkers`, turni dei campi): ~3% nel villaggio TEST.
 - [ ] `archerSlots` (`settlement-siege.js`): la chiave `slotKey` serializza tutta la torre e scorre tutte le strutture a ogni disegno, per ogni torre: ~0,75% nel villaggio TEST.
 - [ ] Scheduler a registro per il ciclo (ritmi dichiarati, misura per sistema): utile per i ritmi, non per saltare i moduli inattivi, che non costano.
-
 
 ## 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri
 
@@ -65,7 +63,6 @@
 
 - [x] `tile-worker`: la pausa arriva dopo l'avvio automatico della battaglia; il test controlla che l'orologio resti fermo.
 - [x] `vehicle-cards`: la vista letta nel suo campo della chiave (stessa correzione della #360).
-
 
 ## 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (P3, solo nemici IA)
 
