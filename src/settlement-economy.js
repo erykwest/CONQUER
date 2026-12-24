@@ -50,11 +50,13 @@
   const classKey=n=>'L'+n;
   const dateAt=day=>typeof calendarDateFromDay==='function'?calendarDateFromDay(day):{month:0,year:1,day:1};
   const complete=s=>!(typeof underConstruction==='function'&&underConstruction(s));
+  // Families whose lots are being merged stay home during the works (LOT-MERGE).
+  const lived=h=>complete(h)||typeof houseInhabited==='function'&&houseInhabited(h);
   const foundingWorkers=()=>State.village?.founded?
     Math.max(0,Math.floor(finite(State.village?.foundingWorkers))):0;
   const population=()=>{
     const counts={L1:foundingWorkers(),L2:0,L3:0,L4:0};
-    for(const h of State.structures||[])if(h.type==='house'&&complete(h)){
+    for(const h of State.structures||[])if(h.type==='house'&&lived(h)){
       const lvl=window.ConquerSocialClasses?.tierOfHouse?.(h)??clamp(Math.floor(finite(h.houseLevel,1)),1,4);
       counts[classKey(lvl)]+=window.ConquerSocialClasses?.capacity?.(h)??lvl*3;
     }
@@ -457,7 +459,7 @@
       L2:Math.floor(pop.L2/3),L3:Math.floor(pop.L3/3),L4:pop.L4
     };
     const remaining={...limits},allocated={},assignedL1={};
-    const houses=(State.structures||[]).filter(s=>s.type==='house'&&complete(s)&&
+    const houses=(State.structures||[]).filter(s=>s.type==='house'&&lived(s)&&
       (window.ConquerSocialClasses?.tierOfHouse?.(s)??clamp(Math.floor(finite(s.houseLevel,1)),1,4))===1).sort((a,b)=>
       typeof peasantHash==='function'?
         peasantHash(String(a.id))-peasantHash(String(b.id)):

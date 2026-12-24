@@ -39,7 +39,12 @@ function inferHouseDoorSide(house){
   }
   return (peasantHash(house.id)&1)?1:-1;
 }
-function houseDoorInfo(house){
+// The doors of a house: one, or one per dwelling of a row (LOT-MERGE); the first is the household's.
+function houseDoors(house){
+  const main=houseDoorInfo(house);
+  return typeof houseRow==='function'&&houseRow(house)?[main,houseDoorInfo(house,main.dwelling?0:1)]:[main];
+}
+function houseDoorInfo(house,dwelling=null){
   const infillDoor=urbanDenseHouseDoorInfo(house);if(infillDoor)return infillDoor;
   if(!Number.isFinite(Number(house.doorSide)))house.doorSide=inferHouseDoorSide(house);
   const side=Number(house.doorSide)>=0?1:-1,ca=Math.cos(house.angle||0),sa=Math.sin(house.angle||0);
@@ -48,7 +53,8 @@ function houseDoorInfo(house){
   // The door takes the half of the facade away from an L4 corner turret.
   const turret=houseTurretInfo(house),hashSign=(peasantHash(house.id)&2)?1:-1;
   const lateralSign=turret&&turret.sx===hashSign?-hashSign:hashSign;
-  const lateralOffset=size.w*.24*lateralSign;
+  const row=typeof houseRow==='function'?houseRow(house):null,home=row?dwelling??(lateralSign>0?1:0):null;
+  const lateralOffset=row?(home?size.w/2-row.w[1]/2:row.w[0]/2-size.w/2)+row.w[home]*.24*lateralSign:size.w*.24*lateralSign;
   // Extensions and L4 turrets may cover the original base-wall entrance.
   // Put the door on the outermost exposed footprint along its outward ray.
   let reach=half;
@@ -77,7 +83,7 @@ function houseDoorInfo(house){
     if(!blocked)break;
     outside={x:outside.x+normal.x*.12,y:outside.y+normal.y*.12};
   }
-  return{surface,outside,tangent,normal,side,lateralSign};
+  return{surface,outside,tangent,normal,side,lateralSign,...(row?{dwelling:home}:{})};
 }
 function drawAutoStructure(s,preview=false){
   ctx.save();if(preview)ctx.globalAlpha=.58;else if(underConstruction(s))ctx.globalAlpha=.38;

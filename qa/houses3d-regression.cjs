@@ -39,10 +39,10 @@ vm.createContext(sandbox);
 const constant=(src,name)=>src.match(new RegExp('const '+name+'=[^;]+;'))[0];
 vm.runInContext([constant(core,'HOUSE_ROOF_PITCH'),constant(core,'HOUSE_FLOOR_BREAK'),constant(urban,'HOUSE_WINDOW_HALF_W'),
   constant(urban,'TURRET_WINDOW_HALF_W'),constant(urban,'HOUSE_DOOR_TOP'),
-  ...['houseLevel','houseDimensionScale','houseFootprintDimensions','housePlanType','houseTurretType','houseLocalToWorld',
+  ...['houseLevel','houseDimensionScale','houseRow','houseFootprintDimensions','housePlanType','houseTurretType','houseLocalToWorld',
     'houseFloorBreak','houseJetty','houseTurretInfo','houseStreetSide','houseCornerSide','houseFootprintParts',
     'houseBodyHeight','houseRoofSpan','housePartRidge'].map(n=>fnSource(core,n)),
-  ...['urbanHouseFaces','houseFacadePlan','houseFacadeDoorCut','houseFacadeChimneyCut','houseFacadeTurretCut','houseTurretFacade',
+  ...['urbanHouseFaces','houseFacadePlan','houseFacadeDoorCut','houseFacadeOneDoorCut','houseFacadeChimneyCut','houseFacadeTurretCut','houseTurretFacade',
     'urbanHouseDormers','urbanDormerSlots','urbanDormer'].map(n=>fnSource(urban,n)),
   fnSource(world,'addOutbuilding')].join('\n'),sandbox);
 

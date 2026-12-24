@@ -53,6 +53,8 @@ function changeHouseDensity(target,level){
   }
   const tierBefore=window.ConquerSocialClasses?.tierOfHouse?.(target)??houseLevel(target);
   target.houseLevel=level;
+  // A merged lot keeps two families of the new class (LOT-MERGE).
+  if(target.mergedLot)target.householdResidents=2*3*level;
   if(!target.auto)target.urbanRedeveloped=level>=3;
   // D-MIGR-261221: classes are fixed identities: the family moves out, a family of the new class comes.
   window.ConquerMigration?.onHouseLevelChanged?.(target,tierBefore,window.ConquerSocialClasses?.tierOfHouse?.(target)??level);
@@ -198,6 +200,7 @@ function deleteStructure(id){
   const target=State.structures.find(s=>s.id===id);if(!target)return;
   if(underConstruction(target)&&target.construction?.upgrade){
     const before=target.construction.upgrade.before,refund=refundableConstructionCost(target);
+    const absorbed=target.construction.upgrade.absorbed;
     const damage=target.siegeIntegrity?JSON.parse(JSON.stringify(target.siegeIntegrity)):null;
     refundCost(refund);
     for(const key of Object.keys(target))delete target[key];
@@ -205,6 +208,7 @@ function deleteStructure(id){
     if(damage)target.siegeIntegrity=damage; // Cancelling work never heals siege damage.
     if(target.type==='tower'){repositionSubtower(target);syncSubtowerTree(target.id)}
     if(target.type==='house')invalidateUrbanGeometry();
+    if(absorbed)window.ConquerLotMerge?.restore(target,absorbed); // both houses come back
     markStructureDirty(target);renderFunctionPanel();draw();return;
   }
   if(window.ConquerStorageYard?.is(target)&&!window.ConquerStorageYard.canRemove(target)){
@@ -308,6 +312,10 @@ function rotatePointStructure(target,steps=1){
   // resource cost, but never ignore nearby occupied geometry or terrain.
   const verdict=window.ConquerPlacement?.check(candidate,{ignoreId:target.id,checkCost:false,includeAuto:target.auto});
   if(verdict&&!verdict.ok){status('Rotation blocked: '+verdict.reason);return false}
+  // The long row of a merged lot (LOT-MERGE) must stay inside its parcel.
+  if(target.mergedLot&&!urbanLotFor(candidate,State.structures.filter(s=>s.type==='house'),undefined,true)){
+    status('Rotation blocked: the row would leave its lot');return false;
+  }
   applyStructureRotation(target,next);
   if(isPlacementFoundationBuilding(target)){
     const foundation=placementFoundationProfile(target);

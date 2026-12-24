@@ -212,6 +212,7 @@ function renderFunctionPanel(){
   // a merchant L3 house runs an advanced workshop with two hired L2 hands (D-SHOP-L3-261119).
   const commerce=window.ConquerCommerce;
   const houseTier=s.type==='house'?(window.ConquerSocialClasses?.tierOfHouse?.(s)??houseLevel(s)):0;
+  if(s.mergedLot&&!building)info.innerHTML+='<div class="legend live">Lotto unito · casa di due famiglie</div>';
   const shopState=shop=>commerce.WORKSHOP_STATES?.includes(shop.state)?shop.state:'closed';
   if(houseTier===2){
     const c=commerce?.state?.(),shop=c?.shops?.[s.id];

@@ -108,12 +108,12 @@ function civicAnnexPlacementCheck(s){
   if(parent.type==='townhall'){
     if(dist(s,parent)>TOWNHALL_ANNEX_RANGE)
       return{ok:false,reason:'Kitchen garden must remain within '+TOWNHALL_ANNEX_RANGE+'U of the town hall'};
-    if(urbanLots().some(lot=>urbanPolygonsOverlap(footprint,lot.points)))
+    if(urbanLots().some(lot=>urbanPolygonsOverlap(footprint,lot.core||lot.points)))
       return{ok:false,reason:'Kitchen garden cannot occupy an owned Voronoi lot'};
   }else if(parent.type==='market'){
     // Public market pieces grow near the square, but never claim a private parcel.
     if(dist(s,parent)>9)return{ok:false,reason:'Market annex must remain within 9U of its square'};
-    if(urbanLots().some(lot=>urbanPolygonsOverlap(footprint,lot.points)))
+    if(urbanLots().some(lot=>urbanPolygonsOverlap(footprint,lot.core||lot.points)))
       return{ok:false,reason:'Public market expansion cannot occupy an owned Voronoi lot'};
   }else{
     const lot=urbanLots().find(l=>l.civicId===parent.id);
@@ -122,7 +122,7 @@ function civicAnnexPlacementCheck(s){
     // must adjoin the parent's lot and never claim another owned lot.
     if(!urbanPolygonsOverlap(footprint,lot.points)&&!footprint.some(p=>urbanContains(lot.points,p,.6)))
       return{ok:false,reason:'Annex must adjoin the parent Voronoi lot'};
-    if(urbanLots().some(other=>other!==lot&&other.civicId!==parent.id&&urbanPolygonsOverlap(footprint,other.points)))
+    if(urbanLots().some(other=>other!==lot&&other.civicId!==parent.id&&urbanPolygonsOverlap(footprint,other.core||other.points)))
       return{ok:false,reason:'Annex cannot occupy another owned Voronoi lot'};
     // The churchyard fills the church lot around whatever is built there
     // (settlement-civic3d.js lot props), so annexes no longer avoid a reserved patch.
