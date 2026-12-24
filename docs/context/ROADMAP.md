@@ -1,5 +1,7 @@
 # Livello 1 — Roadmap sistemica
 
+> **Nota di allineamento 20/12/2026 (`main` `4042f54b`), nessuna priorità cambiata.** Il «Prossimo passo» qui sotto è fermo al 21/10. Da allora sono su `main` World 3D senza fallback 2.5D, figure, animali e veicoli in 8 viste, motore di formazione e IA di battaglia (#322, #331), heatmap e archetipi casa (#329). Restano aperti, verificati nel codice: consumo reale delle materie prime nelle botteghe (`settlement-commerce.js` legge solo la disponibilità 0..1 delle scorte), resa e occupazione nell'assedio (`settlement-siege.js`: «No automatic surrender in P0»), effetti degli eventi civili (skeleton senza scritture sullo stato) e demografia. La revisione delle priorità M0–M4 resta una decisione dell'utente da registrare in [DECISIONS](DECISIONS.md).
+
 ## Priorità consolidamento branch — decisione 03/11/2026
 
 Questa sequenza riguarda il recupero del lavoro Git e prevale sulle vecchie tabelle di consolidamento, senza cambiare le milestone M0–M5.
@@ -16,6 +18,7 @@ La priorità non annulla D-046 (figure 2D), D-049 (allocatore unico) né decide 
 - **Modalità Attacco approvata**, distinta dalla gestione diretta del feudo ma nello stesso mondo persistente finale. Skeleton isolato su feature/march-skeleton con route /march/: marcia, razzia parziale, ritiro, segnaposto di assedio/assalto e conquista facoltativa. **Non è l'integrazione World/Feudal**.
 - **Prossima integrazione, dopo i fondamenti condivisi:** ID e stato unici per compagnie e feudi; transazione di bottino/danni sul ledger e strutture reali; eventi di esito da Combat/Siege; ritiro e annessione volontaria; save/load unico. Milestone/ordine M0–M5 esistente invariati.
 - Limiti e criterio V1: [docs/march.md](../march.md).
+- **P2 WORLD — primo ciclo strategico (PRD #333, 15/12/2026):** ordine #334 motore di campagna → #335 risoluzione automatica delle battaglie → #336 assedio, resa e annessione → #337 avversario scriptato / #338 adattatore CAMPAL → #339 vista e ponte con l'insediamento → #340 aggancio al salvataggio (bloccata da #304). #334 è in main (PR #342, 21/12), #335 è in main (PR #345, 23/12), #336 è in main (PR #361, 23/12), #337 è in main (PR #366, 23/12), #338 nella PR #370 ([docs/campaign.md](../campaign.md), D-CAMPAIGN-261215, D-CAMPAIGN-SIEGE-261222, D-CAMPAIGN-OPPONENT-261223, D-CAMPAIGN-CAMPAL-261223). Milestone M0–M5 invariate.
 
 
 ## Priorità correnti — audit live 30/10/2026
@@ -28,7 +31,7 @@ La priorità non annulla D-046 (figure 2D), D-049 (allocatore unico) né decide 
 | **P1 economia** | Miniera `stone→metal`, officina Built Section→equipment, input botteghe L3, raccolti e magazzino assedio | Un solo addebito/ricavo reale, stock separati rappresentati coerentemente, save/load; **L1 cantieri già chiuso in #98** |
 | **P1 village** | [#111](https://github.com/erykwest/CONQUER/pull/111): pozzi secondari/centro designabile | QA World 3D e multi-centro; mantenere primo pozzo come fondatore unico |
 | **P2 campi** | [#110](https://github.com/erykwest/CONQUER/pull/110): livree e accampamento fortificabile | Verificare piazzamento del Builder, collisioni dopo resize e bivacco in partita reale; **non** confonderlo con assedio strategico |
-| **P2 assedio** | Blocco accessi→fame→resa e persistenza | Riusa #61 danni, #104 legno, portoni, incendi e presidi. **`No automatic surrender in P0` ancora nel codice** |
+| **P2 assedio** | Blocco accessi→fame→resa e persistenza | Riusa #61 danni, #104 legno, portoni, incendi e presidi. **`No automatic surrender in P0` ancora nel codice**. Nota 22/12/2026: la resa **astratta** di campagna è in main (#336, PR #361); quella **locale** dell'insediamento no |
 
 **Nuovo baseline:** 15 core Builder e 8 parziali su 23 ID ([owner](../feature-backlog.md)); [#98](https://github.com/erykwest/CONQUER/pull/98) L1 veri, [#99](https://github.com/erykwest/CONQUER/pull/99) routine, [#101](https://github.com/erykwest/CONQUER/pull/101) commercio e botteghe L3, [#105](https://github.com/erykwest/CONQUER/pull/105) unico sistema convogli, [#108](https://github.com/erykwest/CONQUER/pull/108) carri/carrozzieri 2D e [#103](https://github.com/erykwest/CONQUER/pull/103) centro di controllo **sono già su main**. Congelare duplicati `jobmanager`, vecchio `autonomous-urban-economy` e vecchie PR squash come nuovi lavori. Feudi, world map e navigazione rimangono orizzonte futuro.
 

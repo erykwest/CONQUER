@@ -282,6 +282,8 @@
   }
   // Until the game is loaded, then: seed the slot, or set the siege up and keep the HUD fresh.
   function boot(){
+    // A page script did not arrive: the boot guard (index.html) asks for a reload, nothing is seeded.
+    if(window.__CONQUER_SCRIPT_LOAD_FAILURES__?.length)return;
     if(!window.ConquerCombat||!State.structures||!document.body){setTimeout(boot,200);return}
     buildHud();
     const a=C().attackState();

@@ -1,7 +1,7 @@
 // Generated from content/codex/*.md. Do not edit; run node tools/export-codex-content.cjs.
 (function(root){root.ConquerWikiEditorial={
   "schemaVersion": 1,
-  "sourceDigest": "75738a27fdc0f86709b2c12807ae0f53ae5c199242d3491a7838315c7706b972",
+  "sourceDigest": "08900a16977165ae43922545c3f2cdd086705253e890fd32ae96c84d49ce5576",
   "pages": [
     {
       "id": "building:balivo",
@@ -220,7 +220,7 @@
       "blocks": [
         {
           "type": "paragraph",
-          "text": "La cava argilla è una variante della [[Cava Di Pietra|cava di pietra]]. L’argilla viene usata nelle [[Costruzioni|costruzioni]] in mattoni; il piazzamento richiede terreno basso e vicinanza ad acqua interna.",
+          "text": "La cava argilla è una variante della [[Cava Di Pietra|cava di pietra]]. Produce argilla per le [[Costruzioni|costruzioni]] in mattoni. In palude puoi costruirla su qualsiasi terreno asciutto e pianeggiante con spazio per tutta la cava (4×4 U). Negli altri biomi il centro deve trovarsi a quota zero, entro 6 U dalla riva di un fiume, torrente, stagno o lago.",
           "tokens": [
             {
               "text": "La cava argilla è una variante della "
@@ -230,20 +230,20 @@
               "id": "building:quarry"
             },
             {
-              "text": ". L’argilla viene usata nelle "
+              "text": ". Produce argilla per le "
             },
             {
               "text": "costruzioni",
               "id": "topic:construction"
             },
             {
-              "text": " in mattoni; il piazzamento richiede terreno basso e vicinanza ad acqua interna."
+              "text": " in mattoni. In palude puoi costruirla su qualsiasi terreno asciutto e pianeggiante con spazio per tutta la cava (4×4 U). Negli altri biomi il centro deve trovarsi a quota zero, entro 6 U dalla riva di un fiume, torrente, stagno o lago."
             }
           ]
         }
       ],
       "text": [
-        "La cava argilla è una variante della cava di pietra. L’argilla viene usata nelle costruzioni in mattoni; il piazzamento richiede terreno basso e vicinanza ad acqua interna."
+        "La cava argilla è una variante della cava di pietra. Produce argilla per le costruzioni in mattoni. In palude puoi costruirla su qualsiasi terreno asciutto e pianeggiante con spazio per tutta la cava (4×4 U). Negli altri biomi il centro deve trovarsi a quota zero, entro 6 U dalla riva di un fiume, torrente, stagno o lago."
       ],
       "related": [
         "category:building",
@@ -1429,6 +1429,47 @@
       "members": []
     },
     {
+      "id": "building:venue.chevalFrise",
+      "kind": "entry",
+      "title": "Cavallo di Frisia",
+      "aliases": [
+        "Cavallo di Frisia"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Cavallo di Frisia appartiene agli [[Edifici|edifici]] e alle opere dell’insediamento: una trave squadrata attraversata da punte incrociate, appuntite alle due estremità, che sta in piedi su qualunque lato la si rotoli. Sbarra un varco, una porta o una strada. Le [[Costruzioni|costruzioni]] dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco.",
+          "tokens": [
+            {
+              "text": "Cavallo di Frisia appartiene agli "
+            },
+            {
+              "text": "edifici",
+              "id": "category:building"
+            },
+            {
+              "text": " e alle opere dell’insediamento: una trave squadrata attraversata da punte incrociate, appuntite alle due estremità, che sta in piedi su qualunque lato la si rotoli. Sbarra un varco, una porta o una strada. Le "
+            },
+            {
+              "text": "costruzioni",
+              "id": "topic:construction"
+            },
+            {
+              "text": " dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Cavallo di Frisia appartiene agli edifici e alle opere dell’insediamento: una trave squadrata attraversata da punte incrociate, appuntite alle due estremità, che sta in piedi su qualunque lato la si rotoli. Sbarra un varco, una porta o una strada. Le costruzioni dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco."
+      ],
+      "related": [
+        "category:building",
+        "topic:construction"
+      ],
+      "members": []
+    },
+    {
       "id": "building:venue.festivalGround",
       "kind": "entry",
       "title": "Spiazzo per eventi",
@@ -1626,6 +1667,47 @@
       ],
       "text": [
         "Palco appartiene agli edifici e alle opere dell’insediamento. Le costruzioni dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco."
+      ],
+      "related": [
+        "category:building",
+        "topic:construction"
+      ],
+      "members": []
+    },
+    {
+      "id": "building:venue.stakeRow",
+      "kind": "entry",
+      "title": "Pali anti-carica",
+      "aliases": [
+        "Pali anti-carica"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Pali anti-carica appartiene agli [[Edifici|edifici]] e alle opere dell’insediamento: una fila di pali appuntiti piantati di sbieco in un basso argine, con le punte all’altezza del petto di un cavallo, rivolte verso il fronte. Si costruisce a tratti da 1,4 U, da uno a otto. Le [[Costruzioni|costruzioni]] dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco.",
+          "tokens": [
+            {
+              "text": "Pali anti-carica appartiene agli "
+            },
+            {
+              "text": "edifici",
+              "id": "category:building"
+            },
+            {
+              "text": " e alle opere dell’insediamento: una fila di pali appuntiti piantati di sbieco in un basso argine, con le punte all’altezza del petto di un cavallo, rivolte verso il fronte. Si costruisce a tratti da 1,4 U, da uno a otto. Le "
+            },
+            {
+              "text": "costruzioni",
+              "id": "topic:construction"
+            },
+            {
+              "text": " dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Pali anti-carica appartiene agli edifici e alle opere dell’insediamento: una fila di pali appuntiti piantati di sbieco in un basso argine, con le punte all’altezza del petto di un cavallo, rivolte verso il fronte. Si costruisce a tratti da 1,4 U, da uno a otto. Le costruzioni dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco."
       ],
       "related": [
         "category:building",
@@ -5992,6 +6074,92 @@
       "members": []
     },
     {
+      "id": "unit:crossbow",
+      "kind": "entry",
+      "title": "Balestriere",
+      "aliases": [
+        "Balestriere",
+        "Balestrieri"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Balestriere è un profilo presente nel [[Combattimento E Assedio|combattimento]]. Tira più vicino e più lentamente dell'[[Arciere]], ma con mira migliore; il dardo vola dritto e perfora un punto di armatura del bersaglio. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento.",
+          "tokens": [
+            {
+              "text": "Balestriere è un profilo presente nel "
+            },
+            {
+              "text": "combattimento",
+              "id": "topic:combat"
+            },
+            {
+              "text": ". Tira più vicino e più lentamente dell'"
+            },
+            {
+              "text": "Arciere",
+              "id": "unit:archer"
+            },
+            {
+              "text": ", ma con mira migliore; il dardo vola dritto e perfora un punto di armatura del bersaglio. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Balestriere è un profilo presente nel combattimento. Tira più vicino e più lentamente dell'Arciere, ma con mira migliore; il dardo vola dritto e perfora un punto di armatura del bersaglio. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+      ],
+      "related": [
+        "category:unit",
+        "unit:archer",
+        "topic:combat"
+      ],
+      "members": []
+    },
+    {
+      "id": "unit:horseArcher",
+      "kind": "entry",
+      "title": "Arciere a cavallo",
+      "aliases": [
+        "Arciere a cavallo",
+        "Arcieri a cavallo",
+        "Cavalleria leggera"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Arciere a cavallo è un profilo presente nel [[Combattimento E Assedio|combattimento]], per ora solo tra i nemici. Cavalleria leggera senza armatura: si muove veloce come la cavalleria, tira con l'arco a media distanza e si sottrae alla mischia invece di caricare come l'[[Arciere]] a piedi. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento.",
+          "tokens": [
+            {
+              "text": "Arciere a cavallo è un profilo presente nel "
+            },
+            {
+              "text": "combattimento",
+              "id": "topic:combat"
+            },
+            {
+              "text": ", per ora solo tra i nemici. Cavalleria leggera senza armatura: si muove veloce come la cavalleria, tira con l'arco a media distanza e si sottrae alla mischia invece di caricare come l'"
+            },
+            {
+              "text": "Arciere",
+              "id": "unit:archer"
+            },
+            {
+              "text": " a piedi. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Arciere a cavallo è un profilo presente nel combattimento, per ora solo tra i nemici. Cavalleria leggera senza armatura: si muove veloce come la cavalleria, tira con l'arco a media distanza e si sottrae alla mischia invece di caricare come l'Arciere a piedi. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+      ],
+      "related": [
+        "category:unit",
+        "topic:combat"
+      ],
+      "members": []
+    },
+    {
       "id": "unit:infantry",
       "kind": "entry",
       "title": "Fanteria",
@@ -6027,6 +6195,43 @@
       "members": []
     },
     {
+      "id": "unit:javelin",
+      "kind": "entry",
+      "title": "Fante leggero",
+      "aliases": [
+        "Fante leggero",
+        "Fanti leggeri",
+        "Giavellottiere",
+        "Giavellottieri"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Fante leggero è un profilo presente nel [[Combattimento E Assedio|combattimento]], per ora solo tra i nemici. Senza armatura, lancia giavellotti a corta distanza e combatte anche in mischia; tiene le distanze dalla fanteria nemica per restare a tiro senza farsi prendere. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento.",
+          "tokens": [
+            {
+              "text": "Fante leggero è un profilo presente nel "
+            },
+            {
+              "text": "combattimento",
+              "id": "topic:combat"
+            },
+            {
+              "text": ", per ora solo tra i nemici. Senza armatura, lancia giavellotti a corta distanza e combatte anche in mischia; tiene le distanze dalla fanteria nemica per restare a tiro senza farsi prendere. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Fante leggero è un profilo presente nel combattimento, per ora solo tra i nemici. Senza armatura, lancia giavellotti a corta distanza e combatte anche in mischia; tiene le distanze dalla fanteria nemica per restare a tiro senza farsi prendere. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+      ],
+      "related": [
+        "category:unit",
+        "topic:combat"
+      ],
+      "members": []
+    },
+    {
       "id": "unit:knight",
       "kind": "entry",
       "title": "Cavaliere",
@@ -6057,6 +6262,50 @@
       "related": [
         "category:unit",
         "topic:population",
+        "topic:combat"
+      ],
+      "members": []
+    },
+    {
+      "id": "unit:knightFoot",
+      "kind": "entry",
+      "title": "Cavaliere a piedi",
+      "aliases": [
+        "Cavaliere a piedi",
+        "Cavalieri a piedi",
+        "Cavaliere disarcionato"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Cavaliere a piedi è un profilo presente nel [[Combattimento E Assedio|combattimento]]. È il [[Cavaliere]] tirato giù dalla sella in battaglia: tiene i suoi punti ferita e la sua armatura, ma colpisce come un fante, cammina al passo dei fanti e non rimonta a cavallo. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento.",
+          "tokens": [
+            {
+              "text": "Cavaliere a piedi è un profilo presente nel "
+            },
+            {
+              "text": "combattimento",
+              "id": "topic:combat"
+            },
+            {
+              "text": ". È il "
+            },
+            {
+              "text": "Cavaliere",
+              "id": "unit:knight"
+            },
+            {
+              "text": " tirato giù dalla sella in battaglia: tiene i suoi punti ferita e la sua armatura, ma colpisce come un fante, cammina al passo dei fanti e non rimonta a cavallo. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Cavaliere a piedi è un profilo presente nel combattimento. È il Cavaliere tirato giù dalla sella in battaglia: tiene i suoi punti ferita e la sua armatura, ma colpisce come un fante, cammina al passo dei fanti e non rimonta a cavallo. Le statistiche descrivono il profilo e non costituiscono un costo di reclutamento."
+      ],
+      "related": [
+        "category:unit",
+        "unit:knight",
         "topic:combat"
       ],
       "members": []
@@ -6285,6 +6534,147 @@
       "members": []
     },
     {
+      "id": "upgrade:built.baseStyle.buttress",
+      "kind": "entry",
+      "title": "Sezione costruita · Base con contrafforti",
+      "aliases": [
+        "Sezione costruita · Base con contrafforti"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Sezione Costruita|Sezione costruita]] · Base con contrafforti appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: contrafforti a gradoni sul lato esterno, circa uno ogni unità. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata.",
+          "tokens": [
+            {
+              "text": "Sezione costruita",
+              "id": "building:built"
+            },
+            {
+              "text": " · Base con contrafforti appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": contrafforti a gradoni sul lato esterno, circa uno ogni unità. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Sezione costruita · Base con contrafforti appartiene ai miglioramenti delle fortificazioni: contrafforti a gradoni sul lato esterno, circa uno ogni unità. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:built"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:built.baseStyle.splayed",
+      "kind": "entry",
+      "title": "Sezione costruita · Base a scarpa",
+      "aliases": [
+        "Sezione costruita · Base a scarpa"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Sezione Costruita|Sezione costruita]] · Base a scarpa appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: una scarpa di 10° sul lato esterno, che sul pendio scende fino al terreno. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata.",
+          "tokens": [
+            {
+              "text": "Sezione costruita",
+              "id": "building:built"
+            },
+            {
+              "text": " · Base a scarpa appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": una scarpa di 10° sul lato esterno, che sul pendio scende fino al terreno. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Sezione costruita · Base a scarpa appartiene ai miglioramenti delle fortificazioni: una scarpa di 10° sul lato esterno, che sul pendio scende fino al terreno. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:built"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:built.baseStyle.standard",
+      "kind": "entry",
+      "title": "Sezione costruita · Base standard",
+      "aliases": [
+        "Sezione costruita · Base standard"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Sezione Costruita|Sezione costruita]] · Base standard appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: il muro scende a piombo fino a terra. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata.",
+          "tokens": [
+            {
+              "text": "Sezione costruita",
+              "id": "building:built"
+            },
+            {
+              "text": " · Base standard appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": il muro scende a piombo fino a terra. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Sezione costruita · Base standard appartiene ai miglioramenti delle fortificazioni: il muro scende a piombo fino a terra. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:built"
+      ],
+      "members": []
+    },
+    {
       "id": "upgrade:built.skin.arcade",
       "kind": "entry",
       "title": "Sezione costruita · Rivestimento porticato",
@@ -6369,6 +6759,100 @@
       ],
       "text": [
         "Sezione costruita · Rivestimento standard appartiene ai miglioramenti delle fortificazioni. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:built"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:built.upper.stone",
+      "kind": "entry",
+      "title": "Sezione costruita · P1 in pietra",
+      "aliases": [
+        "Sezione costruita · P1 in pietra"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Sezione Costruita|Sezione costruita]] · P1 in pietra appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: il piano superiore della sezione L2 è in muratura come il piano terra.",
+          "tokens": [
+            {
+              "text": "Sezione costruita",
+              "id": "building:built"
+            },
+            {
+              "text": " · P1 in pietra appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": il piano superiore della sezione L2 è in muratura come il piano terra."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Sezione costruita · P1 in pietra appartiene ai miglioramenti delle fortificazioni: il piano superiore della sezione L2 è in muratura come il piano terra."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:built"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:built.upper.timber",
+      "kind": "entry",
+      "title": "Sezione costruita · P1 a graticcio",
+      "aliases": [
+        "Sezione costruita · P1 a graticcio"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Sezione Costruita|Sezione costruita]] · P1 a graticcio appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: sulle sezioni costruite W1 in pietra a L2 il piano superiore è in legno e intonaco, a sbalzo sui due lati lunghi. Costa la sezione L1 più solo legno; il piano terra resiste come la pietra, il P1 brucia e, consumato, la sezione torna a L1.",
+          "tokens": [
+            {
+              "text": "Sezione costruita",
+              "id": "building:built"
+            },
+            {
+              "text": " · P1 a graticcio appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": sulle sezioni costruite W1 in pietra a L2 il piano superiore è in legno e intonaco, a sbalzo sui due lati lunghi. Costa la sezione L1 più solo legno; il piano terra resiste come la pietra, il P1 brucia e, consumato, la sezione torna a L1."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Sezione costruita · P1 a graticcio appartiene ai miglioramenti delle fortificazioni: sulle sezioni costruite W1 in pietra a L2 il piano superiore è in legno e intonaco, a sbalzo sui due lati lunghi. Costa la sezione L1 più solo legno; il piano terra resiste come la pietra, il P1 brucia e, consumato, la sezione torna a L1."
       ],
       "related": [
         "category:upgrade",
@@ -7077,6 +7561,194 @@
       ],
       "text": [
         "Torre · Garitta a falde appartiene ai miglioramenti delle fortificazioni. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:tower"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:tower.bartizanCount.1",
+      "kind": "entry",
+      "title": "Torre · Garitte: 1",
+      "aliases": [
+        "Torre · Garitte: 1"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Torre|Torre]] · Garitte: 1 appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: una sola garitta, su un angolo della torre: 3 tiratori in più sulla cima. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre.",
+          "tokens": [
+            {
+              "text": "Torre",
+              "id": "building:tower"
+            },
+            {
+              "text": " · Garitte: 1 appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": una sola garitta, su un angolo della torre: 3 tiratori in più sulla cima. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Torre · Garitte: 1 appartiene ai miglioramenti delle fortificazioni: una sola garitta, su un angolo della torre: 3 tiratori in più sulla cima. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:tower"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:tower.bartizanCount.2",
+      "kind": "entry",
+      "title": "Torre · Garitte: 2",
+      "aliases": [
+        "Torre · Garitte: 2"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Torre|Torre]] · Garitte: 2 appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: due garitte su angoli opposti, sulla diagonale della torre: 6 tiratori in più. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre.",
+          "tokens": [
+            {
+              "text": "Torre",
+              "id": "building:tower"
+            },
+            {
+              "text": " · Garitte: 2 appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": due garitte su angoli opposti, sulla diagonale della torre: 6 tiratori in più. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Torre · Garitte: 2 appartiene ai miglioramenti delle fortificazioni: due garitte su angoli opposti, sulla diagonale della torre: 6 tiratori in più. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:tower"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:tower.bartizanCount.3",
+      "kind": "entry",
+      "title": "Torre · Garitte: 3",
+      "aliases": [
+        "Torre · Garitte: 3"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Torre|Torre]] · Garitte: 3 appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: tre garitte, con un angolo lasciato libero: 9 tiratori in più. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre.",
+          "tokens": [
+            {
+              "text": "Torre",
+              "id": "building:tower"
+            },
+            {
+              "text": " · Garitte: 3 appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": tre garitte, con un angolo lasciato libero: 9 tiratori in più. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Torre · Garitte: 3 appartiene ai miglioramenti delle fortificazioni: tre garitte, con un angolo lasciato libero: 9 tiratori in più. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:tower"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:tower.bartizanCount.4",
+      "kind": "entry",
+      "title": "Torre · Garitte: 4",
+      "aliases": [
+        "Torre · Garitte: 4"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Torre|Torre]] · Garitte: 4 appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: una garitta per ogni angolo, come nelle torri costruite prima di questa scelta: 12 tiratori in più. È il valore predefinito. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre.",
+          "tokens": [
+            {
+              "text": "Torre",
+              "id": "building:tower"
+            },
+            {
+              "text": " · Garitte: 4 appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": una garitta per ogni angolo, come nelle torri costruite prima di questa scelta: 12 tiratori in più. È il valore predefinito. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Torre · Garitte: 4 appartiene ai miglioramenti delle fortificazioni: una garitta per ogni angolo, come nelle torri costruite prima di questa scelta: 12 tiratori in più. È il valore predefinito. Si sceglie nel pannello della torre, sotto lo stile delle garitte, e vale solo per le torri grandi (T3) quadrate o rotonde in pietra che hanno le garitte. Ogni garitta ospita 3 tiratori che colpiscono anche il piede della torre."
       ],
       "related": [
         "category:upgrade",
@@ -8134,6 +8806,382 @@
         "topic:fortifications",
         "topic:construction",
         "building:tower"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:tower.upInnerTower.off",
+      "kind": "entry",
+      "title": "Torre · Torretta centrale nessuna",
+      "aliases": [
+        "Torre · Torretta centrale nessuna"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Torre|Torre]] · Torretta centrale nessuna appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: la piazza merlata resta libera, senza torretta al centro.",
+          "tokens": [
+            {
+              "text": "Torre",
+              "id": "building:tower"
+            },
+            {
+              "text": " · Torretta centrale nessuna appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": la piazza merlata resta libera, senza torretta al centro."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Torre · Torretta centrale nessuna appartiene ai miglioramenti delle fortificazioni: la piazza merlata resta libera, senza torretta al centro."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:tower"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:tower.upInnerTower.round",
+      "kind": "entry",
+      "title": "Torre · Torretta centrale rotonda",
+      "aliases": [
+        "Torre · Torretta centrale rotonda"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Torre|Torre]] · Torretta centrale rotonda appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: una torretta cilindrica di un piano al centro della piazza, larga quanto una torre di un taglio più piccola, con tetto a cono. Si monta su torri in pietra W2 e W3 con merli o caditoie, di qualunque forma; esclude tetto interno, arma e fuoco di segnalazione.",
+          "tokens": [
+            {
+              "text": "Torre",
+              "id": "building:tower"
+            },
+            {
+              "text": " · Torretta centrale rotonda appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": una torretta cilindrica di un piano al centro della piazza, larga quanto una torre di un taglio più piccola, con tetto a cono. Si monta su torri in pietra W2 e W3 con merli o caditoie, di qualunque forma; esclude tetto interno, arma e fuoco di segnalazione."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Torre · Torretta centrale rotonda appartiene ai miglioramenti delle fortificazioni: una torretta cilindrica di un piano al centro della piazza, larga quanto una torre di un taglio più piccola, con tetto a cono. Si monta su torri in pietra W2 e W3 con merli o caditoie, di qualunque forma; esclude tetto interno, arma e fuoco di segnalazione."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:tower"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:tower.upInnerTower.square",
+      "kind": "entry",
+      "title": "Torre · Torretta centrale quadrata",
+      "aliases": [
+        "Torre · Torretta centrale quadrata"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Torre|Torre]] · Torretta centrale quadrata appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: una torretta quadrata di un piano al centro della piazza, larga quanto una torre di un taglio più piccola, con tetto a piramide. Si monta su torri in pietra W2 e W3 con merli o caditoie, di qualunque forma; esclude tetto interno, arma e fuoco di segnalazione.",
+          "tokens": [
+            {
+              "text": "Torre",
+              "id": "building:tower"
+            },
+            {
+              "text": " · Torretta centrale quadrata appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": una torretta quadrata di un piano al centro della piazza, larga quanto una torre di un taglio più piccola, con tetto a piramide. Si monta su torri in pietra W2 e W3 con merli o caditoie, di qualunque forma; esclude tetto interno, arma e fuoco di segnalazione."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Torre · Torretta centrale quadrata appartiene ai miglioramenti delle fortificazioni: una torretta quadrata di un piano al centro della piazza, larga quanto una torre di un taglio più piccola, con tetto a piramide. Si monta su torri in pietra W2 e W3 con merli o caditoie, di qualunque forma; esclude tetto interno, arma e fuoco di segnalazione."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:tower"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:tower.upper.stone",
+      "kind": "entry",
+      "title": "Torre · Piano alto in pietra",
+      "aliases": [
+        "Torre · Piano alto in pietra"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Torre|Torre]] · Piano alto in pietra appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: l'ultimo piano della torre è in muratura come quelli sottostanti, e la sommità può avere merli, caditoie o tetto a falde.",
+          "tokens": [
+            {
+              "text": "Torre",
+              "id": "building:tower"
+            },
+            {
+              "text": " · Piano alto in pietra appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": l'ultimo piano della torre è in muratura come quelli sottostanti, e la sommità può avere merli, caditoie o tetto a falde."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Torre · Piano alto in pietra appartiene ai miglioramenti delle fortificazioni: l'ultimo piano della torre è in muratura come quelli sottostanti, e la sommità può avere merli, caditoie o tetto a falde."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:tower"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:tower.upper.timber",
+      "kind": "entry",
+      "title": "Torre · Piano alto a graticcio",
+      "aliases": [
+        "Torre · Piano alto a graticcio"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Torre|Torre]] · Piano alto a graticcio (framed top) appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: sulle torri quadrate in pietra W3 dal livello 2, l'ultimo piano è in legno e intonaco, leggermente a sbalzo, sempre con il tetto a falde. I piani sotto costano pietra o argilla, quello alto solo legno; resiste come la pietra ma il piano in legno brucia e, consumato, la torre perde quel piano.",
+          "tokens": [
+            {
+              "text": "Torre",
+              "id": "building:tower"
+            },
+            {
+              "text": " · Piano alto a graticcio (framed top) appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": sulle torri quadrate in pietra W3 dal livello 2, l'ultimo piano è in legno e intonaco, leggermente a sbalzo, sempre con il tetto a falde. I piani sotto costano pietra o argilla, quello alto solo legno; resiste come la pietra ma il piano in legno brucia e, consumato, la torre perde quel piano."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Torre · Piano alto a graticcio (framed top) appartiene ai miglioramenti delle fortificazioni: sulle torri quadrate in pietra W3 dal livello 2, l'ultimo piano è in legno e intonaco, leggermente a sbalzo, sempre con il tetto a falde. I piani sotto costano pietra o argilla, quello alto solo legno; resiste come la pietra ma il piano in legno brucia e, consumato, la torre perde quel piano."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:tower"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:wall.baseStyle.buttress",
+      "kind": "entry",
+      "title": "Mura · Base con contrafforti",
+      "aliases": [
+        "Mura · Base con contrafforti"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Mura|Mura]] · Base con contrafforti appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: contrafforti a gradoni sul lato esterno, circa uno ogni unità. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata.",
+          "tokens": [
+            {
+              "text": "Mura",
+              "id": "building:wall"
+            },
+            {
+              "text": " · Base con contrafforti appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": contrafforti a gradoni sul lato esterno, circa uno ogni unità. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Mura · Base con contrafforti appartiene ai miglioramenti delle fortificazioni: contrafforti a gradoni sul lato esterno, circa uno ogni unità. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:wall"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:wall.baseStyle.splayed",
+      "kind": "entry",
+      "title": "Mura · Base a scarpa",
+      "aliases": [
+        "Mura · Base a scarpa"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Mura|Mura]] · Base a scarpa appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: una scarpa di 10° sul lato esterno, che sul pendio scende fino al terreno. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata.",
+          "tokens": [
+            {
+              "text": "Mura",
+              "id": "building:wall"
+            },
+            {
+              "text": " · Base a scarpa appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": una scarpa di 10° sul lato esterno, che sul pendio scende fino al terreno. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Mura · Base a scarpa appartiene ai miglioramenti delle fortificazioni: una scarpa di 10° sul lato esterno, che sul pendio scende fino al terreno. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:wall"
+      ],
+      "members": []
+    },
+    {
+      "id": "upgrade:wall.baseStyle.standard",
+      "kind": "entry",
+      "title": "Mura · Base standard",
+      "aliases": [
+        "Mura · Base standard"
+      ],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "[[Mura|Mura]] · Base standard appartiene ai [[Miglioramenti|miglioramenti]] delle [[Fortificazioni|fortificazioni]]: il muro scende a piombo fino a terra. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata.",
+          "tokens": [
+            {
+              "text": "Mura",
+              "id": "building:wall"
+            },
+            {
+              "text": " · Base standard appartiene ai "
+            },
+            {
+              "text": "miglioramenti",
+              "id": "category:upgrade"
+            },
+            {
+              "text": " delle "
+            },
+            {
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
+            },
+            {
+              "text": ": il muro scende a piombo fino a terra. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+            }
+          ]
+        }
+      ],
+      "text": [
+        "Mura · Base standard appartiene ai miglioramenti delle fortificazioni: il muro scende a piombo fino a terra. Le condizioni della struttura determinano le opzioni utilizzabili: la presenza nel catalogo non garantisce che ogni configurazione possa essere installata."
+      ],
+      "related": [
+        "category:upgrade",
+        "topic:fortifications",
+        "topic:construction",
+        "building:wall"
       ],
       "members": []
     },

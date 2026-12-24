@@ -46,7 +46,12 @@ try{
   const byKind=k=>open.figs.find(f=>f.key.startsWith('civ|veh|'+k+'|'));
   assert.equal(byKind('wagon').mirror,false,'eastbound wagon faces right');
   assert.ok(byKind('wagon').ox>0,'card shifted towards the team');
-  assert.equal(byKind('carriage').mirror,true,'westbound coach is mirrored');
+  // Westbound the coach faces left: the mirrored profile on a horizontal road, or (since the 8 views of
+  // PR #314) the turned view toward the left on a diagonal one (card shifted left). The view is the
+  // card key's field before the team animal and the wagon tilt, which PR #365 appended to the key
+  // (vehicleCardKey in settlement-vehicles.js; qa/vehicles-transport-art-regression.cjs reads them).
+  const coach=byKind('carriage'),coachView=coach.key.split('|').at(-3);
+  assert.ok(coach.mirror===true||(/^(NW|SW)$/.test(coachView)&&coach.ox<0),'westbound coach faces left: '+coachView+' ox '+coach.ox);
   assert.match(byKind('cart').key,/\|still\|/,'a stopped cart uses the still pose');
   assert.equal(open.escorts,2,'escorts stay soldier billboards');
   assert.ok(open.pixels>2000,'vehicle cards render on open ground: '+open.pixels);

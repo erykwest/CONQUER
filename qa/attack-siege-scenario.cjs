@@ -3,7 +3,7 @@
 // with layouts/TEST.json (Portoreale), the player's army (MARCH roster) deploys outside, the AI
 // garrison holds the castle. The script plays the commander: the spearmen take an assault tower to
 // the east wall (H2: a ladder must be refused), then the general assault; it waits for the outcome
-// and checks the handoff to MARCH and that the player's own settlement save is never touched.
+// and checks that the army shares its route searches, the handoff to MARCH and that the player's own settlement save is never touched.
 //   node qa/attack-siege-scenario.cjs
 //   env: QA_CHROME (Chrome/Chromium executable), ATTACK_SECONDS (wall-clock cap, default 600)
 const assert=require('node:assert/strict');
@@ -34,8 +34,8 @@ async function main(){
     page.on('pageerror',e=>errors.push(e.message));
     const base=`http://127.0.0.1:${server.address().port}`;
     const q='from=march&fief=hollowmere&spearmen=24&archers=12&knights=6&garrison=22&launch=qa-1';
-    await page.goto(base+'/assedio/?'+q);
-    await page.waitForURL(/index\.html\?.*assedio=1/);
+    await page.goto(base+'/assedio/?'+q,{waitUntil:'commit'});
+    await page.waitForURL(/index\.html\?.*assedio=1/,{waitUntil:'commit'});
     await page.waitForFunction(()=>window.ConquerCombat?.attackState?.()?.phase==='battle'&&window.ConquerCircle?.getStatus?.().ready,null,{timeout:90000});
     const setup=await page.evaluate(()=>{
       const C=window.ConquerCombat,A=window.ConquerAttack,a=C.attackState();
@@ -53,12 +53,17 @@ async function main(){
     const plan=await page.evaluate(()=>{
       const C=window.ConquerCombat,spear=C.army().filter(e=>e.combatKind==='infantry');
       C.selectUnits(spear);
+      // A route search around the castle costs up to a second: the men of one order share it.
+      const find=findPeasantPath;window.__searches=0;findPeasantPath=function(...a){if(String(a[2]).startsWith('army-'))window.__searches++;return find.apply(this,a)};
+      C.armyGroupMove({x:100,y:92});
+      const order={marching:spear.filter(e=>e.order).length,searches:window.__searches};window.__searches=0;
       const ladder=C.addStorm('ladder',{wallId:'wE',t:.45});
       const tower=C.addStorm('tower',{wallId:'wE',t:.45});
-      return{ladder:!!ladder,tower:tower&&{kind:tower.kind,level:tower.level},crew:C.army().filter(e=>e.assault===tower?.id).length,
+      return{order,ladder:!!ladder,tower:tower&&{kind:tower.kind,level:tower.level},crew:C.army().filter(e=>e.assault===tower?.id).length,
         idle:C.army().filter(e=>!e.assault).length}
     });
     console.log('plan',JSON.stringify(plan));
+    assert.equal(plan.order.marching,24);assert.ok(plan.order.searches<=2,'one move order for 24 men searches at most twice, not once a man: '+plan.order.searches);
     assert.equal(plan.ladder,false,'no ladder reaches the H2 walls');
     assert.equal(plan.tower?.level,2);assert.equal(plan.crew,24,'only the men selected go to the tower');assert.equal(plan.idle,18);
     // Headless Chrome renders the 3D world in software at a few frames a second: the battle is
@@ -89,13 +94,17 @@ async function main(){
       console.log('[ATTACK '+combat+'s]',JSON.stringify(s));
       if(s.phase==='ended')break;
     }
-    await page.evaluate(()=>draw());
+    const searches=await page.evaluate(()=>{draw();return window.__searches});
+    console.log('route searches in the battle',searches);
+    assert.ok(searches<=40,'the general assault does not search the same way every second: '+searches);
     await page.screenshot({path:path.join(out,'attack-siege.png')}).catch(()=>{});
     const end=await page.evaluate(()=>({a:window.ConquerCombat.attackState(),handoff:JSON.parse(localStorage.getItem('conquer.march.assaultOutcome')||'null'),
       own:localStorage.getItem('conquer.settlement.0.0'),archers:State.structures.filter(s=>s.type==='tower').reduce((n,t)=>n+(t.archerCount||0),0),hud:document.getElementById('attackHud')?.innerText||''}));
     console.log('end',JSON.stringify({result:end.a.outcome,handoff:!!end.handoff}));
     assert.equal(end.a.phase,'ended','the battle reaches an outcome');
+    // With the men-at-arms in, archers and knights waited at the closed gate for ever: no outcome.
     assert.ok(['victory','defeat'].includes(end.a.outcome.result));
+    assert.ok(combat<=600,'the assault is decided, no stalemate outside the gate');
     assert.deepEqual(end.handoff,end.a.outcome,'the outcome is handed to MARCH');
     assert.equal(end.own,'{"own":"settlement"}','the player\'s settlement save is untouched');
     if(end.a.outcome.result==='victory'){assert.equal(end.archers,0,'the tower archers surrender');assert.match(end.hud,/Vittoria/)}

@@ -170,7 +170,7 @@ console.log('PASS visual outline on houses and wood towers, not a permanent road
   console.log('PASS selection outline hides the perimeter behind the building volume and follows the civic level');
 }
 
-assert.match(population,/const base=w2s\(dot\.p,\.10\),scale=State\.view\.scale\*\.5/);
+assert.match(population,/const base=w2s\(dot\.p,dot\.z\?\?\.10\),scale=State\.view\.scale\*\.5/);
 assert.match(population,/function militaryScale\(\)\{[\s\S]*?return State\.view\.scale\*\.5;/);
 console.log('PASS civilians and troops zoom with full world projection');
 

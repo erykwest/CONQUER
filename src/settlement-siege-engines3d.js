@@ -8,6 +8,9 @@
 // (parts sort as units), plus crew anchors and the flying projectile for the
 // caller's sprites. Classic script; poses are pure functions of time.
 (function(){
+  // The assault towers are built in Blender on the wall walks of the stone tower grid
+  // (tools/blender/build_siege_engines.py WALLS; settlement-castle.js: H1 = 1.15, H2 = 2.35):
+  // rig.walk is the wall top each level's bridge lands on.
   const M=()=>window.ConquerSiegeModel;
   const clamp01=v=>Math.max(0,Math.min(1,v)),ease=window.ConquerUtil.smoothstep,easeIn=k=>k*k*k;
   const ph=(u,a,b)=>ease(clamp01((u-a)/(b-a))),lerp=(a,b,s)=>a+(b-a)*s;
@@ -83,7 +86,7 @@
   }
   // The ladder is sized for the game's low (H1) wall: patrols walk on its top,
   // structureHeight = 1.15 U. The assault tower comes in two levels: 'tower' for H1,
-  // 'tower2' (upgrade) for the high H2 wall (2.10 U) with archers on a fighting top.
+  // 'tower2' (upgrade) for the high H2 wall (2.35 U) with archers on a fighting top.
   const WALL_WALK=1.15;
   // Siege tower: the bridge drops forward into a crenel and rests on the wall
   // walk, holds, and is hauled up. state.bridge (0 up .. 1 down) overrides.

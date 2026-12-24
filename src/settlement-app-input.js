@@ -10,6 +10,13 @@ function flushCameraOrbit(){
   setCameraRotation(orbit.start+(clientX-orbit.x)/ORBIT_PX_PER_TURN,{pivot:orbit.pivot,anchor:orbit.anchor,snap});
   status('View rotation: '+cameraRotationDegrees()+'°'+(snap?' (15° snap)':' · +Ctrl = 15° steps'));
 }
+// Wheel, pan and orbit input waiting for its animation frame, applied now (simulationFrame calls
+// this before drawing, so a camera move is drawn in the frame it arrives in, once).
+function flushCameraInput(){
+  if(zoomFrame){cancelAnimationFrame(zoomFrame);flushWheelZoom()}
+  if(panFrame){cancelAnimationFrame(panFrame);flushCanvasPan()}
+  if(orbitFrame){cancelAnimationFrame(orbitFrame);flushCameraOrbit()}
+}
 function finishCameraOrbit(){
   if(!orbit)return;
   if(orbitPending){if(orbitFrame)cancelAnimationFrame(orbitFrame);flushCameraOrbit()}
@@ -199,7 +206,7 @@ canvas.addEventListener('pointerdown',e=>{
     if(!State.draft){
       const s=snapFn(p);
       State.draft={a:s.point,aSnap:s.structureId||null,aGatePort:s.gatePort||null,preview:null,previewSegments:null};
-      status(s.gatePort?'Main road: starts at the gate — choose point B':s.bridgeEnd?'Main road: starts at the bridge — choose point B':mainRoad?'Main road: point A set — choose point B':'Point A set — choose point B');
+      status(s.gatePort?'Main road: starts at the gate — choose point B':s.bridgeEnd?'Main road: starts at the bridge — choose point B':s.roadSnap?'Main road: starts on the road — choose point B':mainRoad?'Main road: point A set — choose point B':'Point A set — choose point B');
       draw();
     }else{
       const e2=snapFn(p),spec=currentLinearSpec();
@@ -207,16 +214,20 @@ canvas.addEventListener('pointerdown',e=>{
         // A gate mouth is reached exactly: a free leg, then a straight approach into the passage.
         const legs=manualRoadLegs(State.draft.a,e2.point,State.draft.aGatePort,e2.gatePort);
         const bad=legs.find(l=>dist(l.a,l.b)<spec.min-.001||dist(l.a,l.b)>spec.max+.001);
-        const blocked=legs.map(l=>window.ConquerPlacement?.check({type:'road',manualMain:true,width:spec.width,...l})).find(v=>v&&!v.ok);
+        // A leg across a wall opens a gate in it (ROAD-WALL-GATE): only other obstacles block it.
+        const blocked=legs.map(l=>{const r={type:'road',manualMain:true,width:spec.width,...l},plan=roadWallGatePlan(r);
+          return plan.blocked?{ok:false,reason:plan.blocked}:window.ConquerPlacement?.check(r,{ignoreIds:plan.ignoreIds})}).find(v=>v&&!v.ok);
         if(bad)status('Road to the gate: each leg must be '+spec.min+'–'+spec.max+'U');
         else if(blocked)status('Road blocked: '+blocked.reason);
-        else if(legs.every(l=>addManualMainRoad(l.a,l.b))){State.draft=null;status('Main road joined to the gate — choose next segment')}
+        else{const opened=addMainRoadThroughWalls(legs,spec.width);
+          if(opened!==false){State.draft=null;status('Main road joined to the gate'+roadWallGateNote(opened)+' — choose next segment')}}
       }else if(mainRoad){
         const n=normalizeLinear(State.draft.a,e2.point,spec,false);
         if(n&&n.length>=spec.min-.001){
-          if(addManualMainRoad(n.a,n.b)){
+          const opened=addMainRoadThroughWalls([{a:n.a,b:n.b}],spec.width);
+          if(opened!==false){
             State.draft=null;
-            status(e2.bridgeEnd?'Main road joined to the bridge — choose next segment':'Main road added — choose next segment');
+            status((e2.bridgeEnd?'Main road joined to the bridge':e2.roadSnap?'Main road joined to the road':'Main road added')+roadWallGateNote(opened)+' — choose next segment');
           }
         }else status('Segment too short');
       }else{
@@ -245,15 +256,17 @@ function flushCanvasPan(){
   panPending=null;
   State.view.x=pan.vx+clientX-pan.x;
   State.view.y=pan.vy+clientY-pan.y;
-  draw();
+  cameraChanged();
 }
 canvas.addEventListener('pointermove',e=>{
   if(orbit){
+    window.ConquerLOD?.noteCameraInput?.();
     orbitPending={clientX:e.clientX,snap:e.ctrlKey};
     if(!orbitFrame)orbitFrame=requestAnimationFrame(flushCameraOrbit);
     return
   }
   if(pan){
+    window.ConquerLOD?.noteCameraInput?.();
     panPending={clientX:e.clientX,clientY:e.clientY};
     if(!panFrame)panFrame=requestAnimationFrame(flushCanvasPan);
     return
@@ -315,7 +328,7 @@ canvas.addEventListener('pointermove',e=>{
   }
   if(State.tool.kind==='linear'&&!State.draft&&['wall','palisade','road'].includes(State.tool.linear)){
     // Light the wall-end (or bridge-end, for roads) magnet under the pointer before the first click too.
-    const road=State.tool.linear==='road',hover=(road?mainRoadSnapAnchor:snapAnchor)(p),lit=s=>s?.endpoint||s?.bridgeEnd?s.point:null;
+    const road=State.tool.linear==='road',hover=(road?mainRoadSnapAnchor:snapAnchor)(p),lit=s=>s?.endpoint||s?.bridgeEnd||s?.roadSnap?s.point:null;
     const was=lit(State.tool.linearHover),now=lit(hover);
     State.tool.linearHover=hover;
     if(!!was!==!!now||(was&&now&&dist(was,now)>1e-6))draw();
@@ -328,7 +341,8 @@ canvas.addEventListener('pointermove',e=>{
       const legs=manualRoadLegs(State.draft.a,snap.point,State.draft.aGatePort,snap.gatePort);
       State.draft.preview=null;State.draft.invalidPreview=null;
       State.draft.previewSegments=legs.map(l=>({type:'road',manualMain:true,width:spec.width,...l,length:dist(l.a,l.b)}));
-      const blocked=State.draft.previewSegments.map(s=>window.ConquerPlacement?.check(s)).find(v=>v&&!v.ok);
+      const blocked=State.draft.previewSegments.map(s=>{const plan=roadWallGatePlan(s);
+        return plan.blocked?{ok:false,reason:plan.blocked}:window.ConquerPlacement?.check(s,{ignoreIds:plan.ignoreIds})}).find(v=>v&&!v.ok);
       status(blocked?'Road blocked: '+blocked.reason:'Road magnet on the gate — click to confirm');
       draw();return;
     }
@@ -337,8 +351,14 @@ canvas.addEventListener('pointermove',e=>{
       if(n){
         State.draft.preview={type:State.tool.linear,width:spec.width,a:n.a,b:n.b,length:n.length,manualMain:true};
         State.draft.previewSegments=null;State.draft.invalidPreview=null;
-        const verdict=window.ConquerPlacement?.check(State.draft.preview);
-        status(verdict&&!verdict.ok?'Road blocked: '+verdict.reason:`${snap.bridgeEnd?'⛓ Bridge magnet · ':''}Main road: ${n.length.toFixed(2)}U — click to confirm`);
+        // Across a wall: the ghost shows the gate the road will open (ROAD-WALL-GATE).
+        const gatePlan=roadWallGatePlan(State.draft.preview);
+        const verdict=gatePlan.blocked?{ok:false,reason:gatePlan.blocked}:window.ConquerPlacement?.check(State.draft.preview,{ignoreIds:gatePlan.ignoreIds});
+        if(!gatePlan.blocked&&gatePlan.gates.length){State.draft.previewSegments=[State.draft.preview,...gatePlan.gates.map(g=>({...g,previewOnly:true}))];State.draft.preview=null}
+        const extra=gatePlan.drawbridges.length,cost=aggregateConstructionCost(gatePlan.gates);
+        if(extra)for(const [k,v] of Object.entries(window.ConquerCrossings?.DRAWBRIDGE_COST||{}))cost[k]=(cost[k]||0)+v*extra;
+        const gateNote=(gatePlan.gates.length||extra)&&!gatePlan.blocked?roadWallGateNote({gates:gatePlan.gates.length,drawbridges:gatePlan.gates.filter(g=>g.drawbridge).length+extra}).replace(/ opened/g,'')+' · '+costText(cost):'';
+        status(verdict&&!verdict.ok?'Road blocked: '+verdict.reason:`${snap.bridgeEnd?'⛓ Bridge magnet · ':snap.roadSnap?'⛓ Road magnet · ':''}Main road: ${n.length.toFixed(2)}U${gateNote} — click to confirm`);
         draw();
       }else{
         State.draft.preview=null;State.draft.invalidPreview={type:'road',a:State.draft.a,b:snap.point,width:spec.width};draw();
@@ -444,7 +464,7 @@ function finishCanvasPan(){
   // the final camera so subsequent frames have full coverage and zero offset.
   invalidateSceneCache();
   scheduleLocalSave(500);
-  draw();
+  cameraChanged();
 }
 canvas.addEventListener('pointerup',finishCanvasPan);
 canvas.addEventListener('pointercancel',finishCanvasPan);
@@ -465,20 +485,21 @@ function flushWheelZoom(){
   const after=w2s(before);
   State.view.x+=sx-after.x;State.view.y+=sy-after.y;
   sceneCacheZoomPreview=true;
-  draw();
+  cameraChanged();
   if(State.view.scale>=WEATHER_ZOOM_THRESHOLD)clearWeatherCloudLayer();
   clearTimeout(zoomSettleTimer);
   zoomSettleTimer=setTimeout(()=>{
     sceneCacheZoomPreview=false;
     zoomAnchor=null;
     invalidateSceneCache();
-    draw();
+    cameraChanged();
     drawWeatherOverlay();
     scheduleLocalSave(500);
   },120);
 }
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
+  window.ConquerLOD?.noteCameraInput?.();
   const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
   if(!sceneCacheZoomPreview||!zoomAnchor)zoomAnchor={sx,sy,before:s2w(sx,sy)};
   else{
@@ -504,7 +525,7 @@ function setBuildMasonryMaterial(next){
 for(const b of document.querySelectorAll('[data-build-masonry]'))b.onclick=()=>setBuildMasonryMaterial(b.dataset.buildMasonry);
 for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>setTool({kind:b.dataset.tool,label:b.textContent.trim(),el:b});
 for(const b of document.querySelectorAll('[data-tower]'))b.onclick=()=>{const level=State.buildLevels.tower,dummy={type:'tower',material:'stone',masonryMaterial:State.buildMasonryMaterial,shape:b.dataset.tower,level,...(b.dataset.tower==='round'?{r:Number(b.dataset.size)}:{size:Number(b.dataset.size)})};setTool({kind:'tower',material:'stone',shape:b.dataset.tower,size:Number(b.dataset.size),level,label:`${isOrientedTowerShape(b.dataset.tower)?orientedTowerLabel(dummy):b.dataset.tower+' tower '+b.dataset.size+'U'} · L${level} · ${buildDuration(dummy).toFixed(0)}d · ${costText(constructionCost(dummy))}`,el:b})};
-for(const b of document.querySelectorAll('[data-wood-tower]'))b.onclick=()=>{const style=b.dataset.woodTower,size=woodTowerSize(style),level=woodTowerLevel(style),woodRoof=style==='palisadeTower'?'open':'pitched',dummy={type:'tower',material:'wood',woodStyle:style,woodRoof,shape:'square',size,level};setTool({kind:'tower',material:'wood',woodStyle:style,woodRoof,shape:'square',size,level,label:`${style==='watchtower'?'Wood watchtower':style==='frameTower'?'Timber frame tower':'Wood tower'} · H${level} · ${buildDuration(dummy).toFixed(1)}d · ${costText(constructionCost(dummy))}`,el:b})};
+for(const b of document.querySelectorAll('[data-wood-tower]'))b.onclick=()=>{const style=b.dataset.woodTower,size=woodTowerSize(style),level=woodTowerLevel(style),woodRoof=style==='palisadeTower'?'open':'pitched',dummy={type:'tower',material:'wood',woodStyle:style,woodRoof,shape:'square',size,level};setTool({kind:'tower',material:'wood',woodStyle:style,woodRoof,shape:'square',size,level,label:`${style==='watchtower'?'Wood watchtower':style==='frameTower3'?'Framed top timber tower':style==='frameTower'?'Timber frame tower':'Wood tower'} · H${level} · ${buildDuration(dummy).toFixed(1)}d · ${costText(constructionCost(dummy))}`,el:b})};
 document.querySelector('[data-main-road]').onclick=e=>setTool({kind:'linear',linear:'road',label:'Main road — choose point A',el:e.currentTarget});
 for(const b of document.querySelectorAll('[data-terraform]'))b.onclick=()=>{
   const radius=Number(document.querySelector('[data-terraform-radius].active')?.dataset.terraformRadius)||4;
@@ -643,10 +664,13 @@ document.getElementById('confirmVillageBtn').onclick=()=>{
   closeVillageModal();
   // Report a failed placement in the persistent founding status below.
   connectBorderMainRoadsInFrames(mainSegments=>{
+    // No route reached a border (an isolated plateau): the village grows along its own main street.
+    const street=ensureVillageMainStreet();
     markDirty(true,['ground','base']);
     renderUI();
-    const connected=ensureRoadPlan().filter(r=>arterialRouteContinuous(r.id)).length;
-    status(`${name} founded — ${connected}/4 border main roads connected${mainSegments?` · ${mainSegments} segments`:''}${yard?' · Piazzale 2×2U':' · ⚠ PIAZZALE NON POSIZIONATO (7U occupate)'}`);
+    const plan=ensureRoadPlan(),connected=plan.filter(r=>arterialRouteContinuous(r.id)).length,cut=plan.filter(r=>r.unreachable).length;
+    const isolation=!cut?'':cut===plan.length?' · ⚠ villaggio isolato: i pendii chiudono ogni strada principale':` · ⚠ ${cut} confini oltre i pendii`;
+    status(`${name} founded — ${connected}/${plan.length} border main roads connected${mainSegments?` · ${mainSegments} segments`:''}${isolation}${street?' · strada maestra del villaggio':''}${yard?' · Piazzale 2×2U':' · ⚠ PIAZZALE NON POSIZIONATO (7U occupate)'}`);
     processVillageGrowth();draw();
   });
   markDirty(true,['ground','base']);

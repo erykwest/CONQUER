@@ -86,6 +86,29 @@
     }
     return selected;
   }
+  const postTiles=new Map();
+  // In World 3D the posts are meshes of the front pass (ConquerWorld3D.addMesh, depth-tested, the
+  // palette's own colours), queued with the vehicles before that pass; draw() then paints only their
+  // labels. Before, the ~700 triangles of each post were re-rasterised into its canvas tile at every
+  // camera change (pan included): ~2800 canvas fills per frame while the camera moved (09/12 profile).
+  const postMeshes=new Map();let meshesQueued=false,meshesOn=true;
+  function postMesh(sign){
+    const scatter=window.ConquerScatterModel,model=scatter?.assets?.signpost;if(!model)return null;
+    const h=typeof terrainElevation==='function'?terrainElevation(sign.point):0;
+    const key=[sign.point.x,sign.point.y,sign.angle,h].join('|'),hit=postMeshes.get(sign.edge);
+    if(hit&&hit.key===key&&hit.palette===scatter.palette)return hit.mesh;
+    const v=model.v,cs=Math.cos(sign.angle),sn=Math.sin(sign.angle),scale=1.6,P=[],pos=[],col=[];
+    for(let i=0;i<v.length;i+=3){const x=v[i]*scale,y=v[i+1]*scale,z=v[i+2]*scale;P.push([sign.point.x+x*cs-y*sn,sign.point.y+x*sn+y*cs,h+z])}
+    for(let i=0;i<model.c.length;i++){for(let k=0;k<3;k++)pos.push(...P[model.i[i*3+k]]);col.push(scatter.palette[model.c[i]])}
+    const mesh={pos,col,static:true,flat:true};postMeshes.set(sign.edge,{key,palette:scatter.palette,mesh});
+    return mesh;
+  }
+  function queuePostMeshes(){
+    const W=window.ConquerWorld3D;
+    if(!meshesOn||!W?.active?.()||!W.addMesh)return;
+    for(const sign of signs()){const m=postMesh(sign);if(m)W.addMesh(m)}
+    meshesQueued=true;
+  }
   function drawSign(sign){
     // Same signpost mesh the scatter props use (ConquerScatterModel.assets.signpost).
     const scatter=window.ConquerScatterModel,model=scatter?.assets?.signpost;if(!model)return;
@@ -103,10 +126,26 @@
     }
     tris.sort((a,b)=>a.depth-b.depth);
     ctx.save();
-    for(const t of tris){
-      ctx.fillStyle=t.fill;ctx.beginPath();
-      ctx.moveTo(t.a.x,t.a.y);ctx.lineTo(t.b.x,t.b.y);
-      ctx.lineTo(t.c.x,t.c.y);ctx.closePath();ctx.fill();
+    // ~700 triangles per post: rasterised once per view (CAMPAL-BATTLE profile), then blitted.
+    const V=State.view,key=[V.x,V.y,V.scale,V.rotation,V.plan,V.tilt,rot,h,sign.point.x,sign.point.y].join('|');
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const q of vs){if(q.x<minX)minX=q.x;if(q.x>maxX)maxX=q.x;if(q.y<minY)minY=q.y;if(q.y>maxY)maxY=q.y}
+    const tw=Math.ceil(maxX-minX)+4,th=Math.ceil(maxY-minY)+4;
+    const paintTris=g=>{for(const t of tris){
+      g.fillStyle=t.fill;g.beginPath();
+      g.moveTo(t.a.x,t.a.y);g.lineTo(t.b.x,t.b.y);
+      g.lineTo(t.c.x,t.c.y);g.closePath();g.fill();
+    }};
+    if(meshesQueued){/* the post is a World 3D mesh this frame: only the label below */}
+    else if(typeof document==='undefined'||!(tw>0&&th>0&&tw<2048&&th<2048))paintTris(ctx);
+    else{
+      let tile=postTiles.get(sign.edge);
+      if(!tile||tile.key!==key||tile.palette!==palette){
+        const canvas=document.createElement('canvas');canvas.width=tw;canvas.height=th;
+        const g=canvas.getContext('2d');g.translate(2-minX,2-minY);paintTris(g);
+        tile={key,canvas,palette};postTiles.set(sign.edge,tile);
+      }
+      ctx.drawImage(tile.canvas,minX-2,minY-2);
     }
     const p=w2s(sign.point,1.22),r=Math.max(10,10*State.view.scale);
     ctx.font='bold '+Math.max(10,Math.round(11*State.view.scale))+'px sans-serif';
@@ -138,20 +177,30 @@
       livery:j.kind==='merchant'?{main:'#79553b',alt:'#b08a65'}:null},j.path);
     drawConvoyStrip(j);
   }
+  const reversedCache=new WeakMap();
+  function reversed(path){let r=reversedCache.get(path);if(!r){r=path.slice().reverse();reversedCache.set(path,r)}return r}
   // Real lord convoys: on the road while the outward or return leg is still
   // inside the map (road length out of road + 40U beyond the border).
+  // Where a live lord convoy is on the map this moment: {path, distance} along the road in
+  // its travel direction, or null while it is beyond the border (or has no drivable road).
+  function liveConvoyLeg(j,day=State.clock.day){
+    if(!['outbound','returning'].includes(j?.status)||!j.edge)return null;
+    const route=routeFor(j.edge);if(!route)return null;
+    // From the keep through the streets to the border, then 40U beyond the map.
+    const path=j.drivePath||(j.drivePath=drivePath(j.kind,route)),length=pathLength(path);
+    const leg=Math.max(.001,(j.arrivalDay-j.actualDepartDay)),total=length+40;
+    const f=j.status==='outbound'?(day-j.actualDepartDay)/leg:(j.returnDay-day)/leg;
+    const distance=Math.max(0,Math.min(1,f))*total;
+    if(distance>length)return null;
+    // Coming home the convoy drives the outbound road backwards: give it the reversed road,
+    // so heading, lead wagon and escort order follow the travel direction (not the way out).
+    return j.status==='returning'?{path:reversed(path),distance:length-distance}:{path,distance};
+  }
   function drawLiveConvoys(){
     const c=convoys()?.state?.();if(!c)return;
     for(const j of Object.values(c.lordConvoys||{})){
-      if(!['outbound','returning'].includes(j.status)||!j.edge)continue;
-      const route=routeFor(j.edge);if(!route)continue;
-      // From the keep through the streets to the border, then 40U beyond the map.
-      const path=j.drivePath||(j.drivePath=drivePath(j.kind,route)),length=pathLength(path);
-      const leg=Math.max(.001,(j.arrivalDay-j.actualDepartDay)),total=length+40;
-      const f=j.status==='outbound'?(State.clock.day-j.actualDepartDay)/leg:(j.returnDay-State.clock.day)/leg;
-      const distance=Math.max(0,Math.min(1,f))*total;
-      if(distance>length)continue;
-      drawConvoyAt({id:j.id,kind:j.kind,path,distance,speed:1,qty:j.cargo?.[0]?.qty||0,vehicle:j.transport?.mode||'wagon',
+      const at=liveConvoyLeg(j);if(!at)continue;
+      drawConvoyAt({id:j.id,kind:j.kind,path:at.path,distance:at.distance,speed:1,qty:j.cargo?.[0]?.qty||0,vehicle:j.transport?.mode||'wagon',
         vehicles:j.transport?.wagons||1,guards:j.escorts?.requested||0,good:j.cargo?.[0]?.good||''});
     }
   }
@@ -164,7 +213,7 @@
     for(let i=count-1;i>=0;i--){
       const distBehind=Math.max(0,(j.distance||0)-i*1.95);
       const p=pointAlong(j.path,distBehind),scr=w2s(p,.15);
-      const art=j.vehicle==='cart'?'cart':'wagon';
+      const art=['cart','porter','mule'].includes(j.vehicle)?'cart':'wagon';
       const good=j.good==='stone'?'stone':j.good==='wood'?'logs':
         j.good==='food'?'sack':j.good==='metal'?'crate':j.good==='equipment'?'crate':'barrel';
       const cargo=j.good?[good,good,good]:['crate'];
@@ -190,13 +239,14 @@
     if(!well())return;
     drawConvoy();drawLiveConvoys();
     window.ConquerVehicles?.drawTrips?.();
+    queuePostMeshes();
     vehiclesDrawn=true;
   }
   function draw(){
     if(!well())return;
     for(const sign of signs())drawSign(sign);
     if(!vehiclesDrawn)drawVehicles();
-    vehiclesDrawn=false;
+    vehiclesDrawn=false;meshesQueued=false;
   }
   // Read-only road continuity validation: do not teleport across unfinished
   // arterial branches, or charge anything before route can be followed.
@@ -411,6 +461,6 @@
       refreshPanel();
     };
   }
-  window.ConquerRoadSignTests=Object.freeze({signs,hit,open,draw,drawVehicles,tick,
-    routeFor,drivePath,launch,launchCoach,restore,active:testRecord,refreshPanel});
+  window.ConquerRoadSignTests=Object.freeze({signs,hit,open,draw,drawVehicles,tick,_setMeshesForTest:on=>{meshesOn=!!on},
+    routeFor,drivePath,liveConvoyLeg,launch,launchCoach,restore,active:testRecord,refreshPanel});
 })();

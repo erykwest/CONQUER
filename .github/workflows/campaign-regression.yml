@@ -1,0 +1,59 @@
+name: Campaign engine regression
+
+# Abort superseded PR runs of this workflow (never cancel scheduled/main runs).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+on:
+  pull_request:
+    paths:
+      - 'march/campaign-*.js'
+      - 'qa/campaign-*.cjs'
+      # sources of the CAMPAL adapter (#338): the regiment battle runs headless, and is compared with the session tick
+      - 'src/combat-formation/**'
+      - 'src/settlement-combat.js'
+      - 'src/settlement-combat-rules.js'
+      - 'src/spatial-grid.js'
+      - 'qa/urban-regression.cjs'
+      - '.github/workflows/campaign-regression.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'march/campaign-*.js'
+      - 'qa/campaign-*.cjs'
+      # sources of the CAMPAL adapter (#338): the regiment battle runs headless, and is compared with the session tick
+      - 'src/combat-formation/**'
+      - 'src/settlement-combat.js'
+      - 'src/settlement-combat-rules.js'
+      - 'src/spatial-grid.js'
+      - 'qa/urban-regression.cjs'
+      - '.github/workflows/campaign-regression.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  campaign-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test campaign engine (P2-a/b/c, #334-#336)
+        run: node qa/campaign-regression.cjs
+      - name: Test battle resolution (P2-b, #335)
+        run: node qa/campaign-battle-regression.cjs
+      - name: Test campaign sieges (P2-c, #336)
+        run: node qa/campaign-siege-regression.cjs
+      - name: End-to-end campaign game (P2-c, #336)
+        run: node qa/campaign-e2e-regression.cjs
+      - name: Test scripted opponent (P2-d, #337)
+        run: node qa/campaign-opponent-regression.cjs
+      - name: Test CAMPAL adapter (P2-e, #338)
+        run: node qa/campaign-campal-regression.cjs
+      - name: MARCH skeleton unchanged
+        run: node qa/march-regression.cjs

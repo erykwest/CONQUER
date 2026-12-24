@@ -1,9 +1,9 @@
 // CONQUER interface v2 ("Isole"): floating wood-and-gold tablets over a full-bleed map.
 // Opt-in with ?ui=2 (persisted; ?ui=1 goes back). Reads the game only through window.ConquerGame.
 import { html, render, useState, useEffect, useRef } from '../vendor/htm-preact-3.1.1.js';
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3';
-import { createAlertCenter } from './alerts.js?v=alerts3';
-import { createWatchers } from './alert-watchers.js?v=alerts3';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a';
+import { createAlertCenter } from './alerts.js?v=alerts4';
+import { createWatchers } from './alert-watchers.js?v=alerts4';
 
 const STORE_KEY = 'conquer.ui.v2', MODE_KEY = 'conquer.ui.mode', DEV_KEY = 'conquer.dev';
 const params = new URLSearchParams(location.search);
@@ -26,6 +26,7 @@ const ICON = {
   production: 'M12 21V9M12 9c-3 0-5-2-5-5 3 0 5 2 5 5zM12 14c3 0 5-2 5-5-3 0-5 2-5 5z',
   well: 'M5 10h14M7 10v10h10V10M8 10V5h8v5',
   justice: 'M12 3v18M7 21h10M5 7h14M5 7l-2 6h4zM19 7l-2 6h4z',
+  fieldworks: 'M3 20h18M5 20l3-12M10 20l3-14M15 20l3-12M6.5 13l-2 1M11.5 12l-2 1M16.5 13l-2 1',
   terrain: 'M2 19l6-8 4 5 3-4 7 7zM14 6h6M17 3v6',
   delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
@@ -68,6 +69,7 @@ const INDUSTRIES = [
   ['windmill', '[data-industry="windmill"]', t => t.industry === 'windmill'],
   ['watermill', '[data-industry="watermill"]', t => t.industry === 'watermill']
 ];
+const WELL_UPGRADES = ['townhall', 'guild', 'bargello'];
 const CATALOG = [
   { id: 'select', hint: T.hints.select, press: '[data-tool="select"]', is: s => s.tool.kind === 'select' },
   { id: 'towers', hint: T.hints.point, press: '[data-tower="square"][data-size="1.5"]', is: s => s.tool.kind === 'tower',
@@ -80,7 +82,8 @@ const CATALOG = [
         opt(V.dee, '[data-tower="dee"][data-size="1.5"]', stone && t.shape === 'dee'),
         opt(V.watchtower, '[data-wood-tower="watchtower"]', t.woodStyle === 'watchtower'),
         opt(V.woodTower, '[data-wood-tower="palisadeTower"]', t.woodStyle === 'palisadeTower'),
-        opt(V.frameTower || 'Telaio H2', '[data-wood-tower="frameTower"]', t.woodStyle === 'frameTower')] }];
+        opt(V.frameTower || 'Telaio H2', '[data-wood-tower="frameTower"]', t.woodStyle === 'frameTower'),
+        opt(V.frameTower3 || 'Telaio H3', '[data-wood-tower="frameTower3"]', t.woodStyle === 'frameTower3')] }];
       if (stone && t.shape === 'square') rows.push({ label: O.size, options: ['1', '1.5', '2', '3'].map(n =>
         opt(n.replace('.', ',') + 'U', `[data-tower="square"][data-size="${n}"]`, Number(t.size) === Number(n))) });
       if (stone && t.shape === 'round') rows.push({ label: O.size, options: ['0.5', '0.75', '1'].map(n =>
@@ -153,13 +156,17 @@ const CATALOG = [
       return rows;
     } },
   { id: 'civic', hint: T.hints.point, press: '[data-civic="market"]', is: s => s.tool.kind === 'civic',
-    rows: s => [{ label: O.building, options: ['market', 'tavern', 'church', 'training', 'plaza', 'townhall', 'guild', 'bargello', 'balivo'].map(k =>
+    // Town hall, guild hall and bargello are well upgrades: they start from the well's inspector.
+    rows: s => WELL_UPGRADES.includes(s.tool.civic) ? [masonryRow(s)] : [{ label: O.building, options: ['market', 'tavern', 'church', 'training', 'plaza', 'balivo'].map(k =>
       opt(V[k], `[data-civic="${k}"]`, s.tool.civic === k)) }, masonryRow(s)] },
   { id: 'production', hint: T.hints.point, press: '[data-industry="loggingCamp"]', is: s => s.tool.kind === 'industry',
     rows: s => [{ label: O.building, wrap: true, options: INDUSTRIES.map(([k, selector, on]) => opt(V[k], selector, on(s.tool))) }, masonryRow(s)] },
   { id: 'well', hint: T.hints.point, press: '[data-well]', is: s => s.tool.kind === 'well', rows: s => [masonryRow(s)] },
   { id: 'justice', hint: T.hints.point, press: '[data-event-venue="pillory"]', is: s => s.tool.kind === 'event' && ['pillory', 'gallows', 'scaffold'].includes(s.tool.venue),
     rows: s => [{ label: O.building, options: ['pillory', 'gallows', 'scaffold'].map(k => opt(V[k], `[data-event-venue="${k}"]`, s.tool.venue === k)) }] },
+  // Field works against a charge (settlement-events3d.js): stake rows, chevaux de frise, the army camp.
+  { id: 'fieldworks', hint: T.hints.point, press: '[data-event-venue="stakeRow"]', is: s => s.tool.kind === 'event' && ['stakeRow', 'chevalFrise', 'armyCamp'].includes(s.tool.venue),
+    rows: s => [{ label: O.building, options: ['stakeRow', 'chevalFrise', 'armyCamp'].map(k => opt(V[k], `[data-event-venue="${k}"]`, s.tool.venue === k)) }] },
   { id: 'delete', hint: T.hints.delete, press: '[data-tool="delete"]', is: s => s.tool.kind === 'delete' }
 ];
 const activeEntry = snap => CATALOG.find(e => e.is(snap)) || CATALOG[0];
@@ -367,6 +374,22 @@ function WellPanel({ d, run }) {
       <input type="text" class="u2-name" key=${d.id + '|' + w.name} defaultValue=${w.name} maxlength="32" placeholder=${I.wellNamePlaceholder}
         aria-label=${I.wellName} onChange=${e => run('setWellName', e.currentTarget.value)} /></${Row}>`}`;
 }
+// Buildings that grow out of the selected one (well civics, civic annexes): started here,
+// not from the build palette. Each row: build button plus one button per standing child.
+function UpgradesPanel({ d, run, cmd }) {
+  const U = I.upgrades;
+  return html`<div class="u2-group"><span class="u2-label" data-tip=${U.title} data-tip-body=${d.type === 'well' ? U.wellHelp : U.annexHelp} tabindex="0">${U.title}<i aria-hidden="true">?</i></span>
+    ${d.upgrades.map(u => {
+      const name = u.kind === 'wellCivic' ? T.structures[u.key] : U.names[u.key] || u.key;
+      const label = name + (u.max > 1 ? ' ' + u.count + '/' + u.max : '');
+      const why = u.reason ? (u.reason === 'level' ? U.reasons.level(u.level) : U.reasons[u.reason]) : null;
+      const detail = [u.size, u.level ? 'L' + u.level : null].filter(Boolean).join(' · ');
+      const options = [{ label: U.build, disabled: !!u.reason, tip: name, tipBody: why || detail || null, v: 'build' },
+        ...u.children.map((id, i) => ({ label: u.children.length > 1 ? U.select + ' ' + (i + 1) : U.select, tip: name, v: id }))];
+      return html`<${Row} label=${label}>
+        <${Seg} options=${options} nowrap onPick=${o => o.v === 'build' ? run('startUpgrade', u.key) : cmd.select(o.v)} /></${Row}>`;
+    })}</div>`;
+}
 function Inspector({ snap, cmd }) {
   const d = snap.selection?.detail;
   if (!d) return null;
@@ -486,6 +509,7 @@ function Inspector({ snap, cmd }) {
             <option value="">${I.roomEmpty}</option>
             ${r.options.map(o => html`<option value=${o.value} disabled=${!o.allowed}>${T.functions[o.value] || o.value}</option>`)}
           </select></label>`)}</div>`}</div>`}
+    ${d.upgrades?.length > 0 && html`<${UpgradesPanel} d=${d} run=${run} cmd=${cmd} />`}
     ${d.legacy === 'crossing' && html`<${CrossingPanel} id=${d.id} />`}
     ${d.type === 'church' && html`<${InstitutionPanel} id=${d.id} api="ConquerChurch" />`}
     ${d.type === 'guild' && html`<${InstitutionPanel} id=${d.id} api="ConquerGuild" />`}
@@ -570,9 +594,11 @@ function CastleStores({ game }) {
       <${Stat} label=${M.autonomy} value=${M.days(l.autonomy)} tip=${TIP.autonomy + ' ' + M.dailyNeed + ': ' + num(l.daily) + '.'} />
       <${Stat} label=${M.capacity} value=${l.meals + ' · ' + l.soldiers + ' · ' + l.knights} tip=${TIP.capacity} />
       <${Stat} label=${M.water} value=${M.waterSource[l.water.source] + ' · ' + l.water.cisterns} tip=${TIP.water} />
+      ${l.shelter && html`<${Stat} label=${M.shelter} value=${l.shelter.capacity + ' / ' + l.shelter.need} tip=${TIP.shelter} />`}
     </div>
     ${l.shortfall > 0 && html`<p class="u2-warn">${M.shortfall(l.shortfall)}</p>`}
     ${l.thirst > 0 && html`<p class="u2-warn">${M.thirst(l.thirst)}</p>`}
+    ${l.shelter && l.shelter.missing > 0 && html`<p class="u2-warn">${M.shelterShort(l.shelter.missing, l.shelter.halls)}</p>`}
     ${l.stores.map(s => html`<div class="u2-store">
       <span class="u2-label">${M.stores[s.id]}</span>
       <div class="u2-meter" data-tip=${M.stores[s.id]} data-tip-body=${num(s.stock, 0) + ' / ' + num(s.cap, 0)}><${Bar} value=${s.stock} max=${s.cap} /></div>
@@ -603,9 +629,13 @@ const journalDate = e => {
 };
 // Alert buttons: action ids from alert-watchers.js → game commands.
 const ALERT_ACTIONS = {
+  // «Vai» on a threat: centre the map on the map point {x, y} carried by the alert.
+  focus: arg => window.ConquerGame?.commands?.focus?.(null, arg),
   readLetter: () => window.ConquerDiplomacy?.openLetter?.(),
   caravans: arg => window.ConquerDiplomacy?.openCaravans?.(arg || undefined)
 };
+// An entry can be shown on the map when its structure still exists or it carries a map point.
+const canFocus = e => (e.focusId != null && State.structures?.some(s => s.id === e.focusId)) || !!e.at;
 const runAlertAction = a => { const fn = a && ALERT_ACTIONS[a.id]; if (fn) { fn(a.arg); window.ConquerGame?.emit?.(); } };
 function Journal({ game }) {
   const [, force] = useState(0);
@@ -625,8 +655,8 @@ function Journal({ game }) {
         ${e.detail && html`<p>${e.detail}</p>`}
         <div class="u2-j-meta"><span>${A.categories[e.category] || e.category}</span><span>${A.phase[e.phase] || e.phase}</span>
           ${e.action?.id === 'caravans' && html`<button type="button" class="u2-mini" onClick=${() => runAlertAction(e.action)}>${e.action.label}</button>`}
-          ${e.focusId != null && State.structures?.some(s => s.id === e.focusId) && html`<button type="button" class="u2-mini" data-tip=${A.focus}
-            onClick=${() => game.commands.select(e.focusId)}><${Icon} name="target" size=${12} /></button>`}</div>
+          ${canFocus(e) && html`<button type="button" class="u2-mini" data-tip=${A.focus} aria-label=${A.focus}
+            onClick=${() => game.commands.focus(e.focusId, e.at)}><${Icon} name="target" size=${12} /></button>`}</div>
       </li>`)}</ol>`}`;
 }
 function JournalFooter() {
@@ -661,7 +691,7 @@ function Alerts({ openJournal, cmd }) {
         ${expanded && html`<div class="u2-alert-body">
           ${a.detail && html`<p>${a.detail}</p>`}
           <div class="u2-alert-actions">
-            ${a.focusId != null && State.structures?.some(s => s.id === a.focusId) && html`<button type="button" class="u2-mini" onClick=${() => cmd.select(a.focusId)}>${A.focus}</button>`}
+            ${canFocus(a) && html`<button type="button" class="u2-mini" onClick=${() => cmd.focus(a.focusId, a.at)}>${A.focus}</button>`}
             <button type="button" class="u2-mini" onClick=${openJournal}>${A.openJournal}</button>
           </div></div>`}
         ${a.remaining != null && html`<div class="u2-alert-timer"><i style=${'width:' + Math.round(a.remaining * 100) + '%'}></i></div>`}
@@ -777,7 +807,8 @@ function Toast({ snap }) {
 const alertCenter = createAlertCenter();
 const JOURNAL_KEY = 'conquer.journal.';
 let journalSeed = null, journalTimer = 0;
-const saveJournal = () => { if (journalSeed != null) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
+// A page whose own script did not arrive (index.html guard) never writes over the stored journal.
+const saveJournal = () => { if (journalSeed != null && !globalThis.__CONQUER_SCRIPT_LOAD_FAILURES__?.length) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
 function syncJournalStore() {
   const seed = typeof State !== 'undefined' ? State.seed : null;
   if (seed == null || String(seed) === journalSeed) return;
@@ -793,8 +824,8 @@ alertCenter.subscribe(() => {
 });
 addEventListener('pagehide', () => { clearTimeout(journalTimer); saveJournal(); });
 
-function App() {
-  const game = window.ConquerGame;
+// The watchers read the game once a second and feed the alert center (both interfaces).
+function useAlertWatchers(game) {
   useEffect(() => {
     const watchers = createWatchers(game, alertCenter, { structureNames: T.structures });
     const poll = () => { syncJournalStore(); watchers.poll(); };
@@ -803,6 +834,23 @@ function App() {
     window.ConquerAlerts = alertCenter;
     return () => clearInterval(timer);
   }, []);
+}
+
+// Classic interface (the default): the same notice stack over the map, and the event journal
+// as a floating card, so messages and alerts are not reserved to the opt-in UI v2.
+function LegacyAlerts() {
+  const game = window.ConquerGame;
+  useAlertWatchers(game);
+  const [journal, setJournal] = useState(false);
+  return html`
+    <${Alerts} cmd=${game.commands} openJournal=${() => setJournal(true)} />
+    ${journal && html`<${Card} title=${M.sections.journal} wide=${true} onClose=${() => setJournal(false)}
+      footer=${html`<${JournalFooter} />`}><${Journal} game=${game} /></${Card}>`}`;
+}
+
+function App() {
+  const game = window.ConquerGame;
+  useAlertWatchers(game);
   const [snap, setSnap] = useState(game.snapshot());
   const [mode, setModeState] = useState(['build', 'manage', 'defend'].includes(recall(MODE_KEY)) ? recall(MODE_KEY) : 'build');
   const setMode = m => { setModeState(m); remember(MODE_KEY, m); if (m !== 'build') game.commands.press('[data-tool="select"]'); };
@@ -848,4 +896,11 @@ if (enabled) {
   // The map now fills the window: let the game re-measure its canvases.
   if (typeof resize === 'function') resize();
   render(html`<${App} />`, root);
+} else if (window.ConquerGame && !window.__CONQUER_ASSET_LAB__ && document.getElementById('wrap')) {
+  // Legacy UI: only the alert overlay (#ui2 is pointer-transparent; body keeps no .ui2 class).
+  const root = document.createElement('div');
+  root.id = 'ui2';
+  root.className = 'u2-legacy';
+  document.getElementById('wrap').appendChild(root);
+  render(html`<${LegacyAlerts} />`, root);
 }
