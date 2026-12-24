@@ -4,7 +4,11 @@
 - [x] Livello 1, unità: bersagli per valore, minacce, picche ferme, fianchi.
 - [x] Livello 2, gruppo comandato: per le ali del generale IA e per gli ordini del giocatore a più reparti.
 - [x] Livello 3, avversario stratega (dottrina `auto`), attivo in CAMPAL · IA.
-- [x] Arena IA contro IA per misurare ogni livello (`qa/battle-ai-arena.cjs`).
+- [x] Arena IA contro IA per misurare ogni livello (`qa/battle-ai-arena.cjs`), anche con il maltempo (`--weather`).
+- [x] Gittata dell'IA accorciata dal meteo come nelle regole: con pioggia e neve i tiratori si fermavano fuori tiro.
+- [ ] Stratega e meteo: passo nel fango e nella neve nella previsione, vista ridotta con la nebbia anche per l'IA.
+- [ ] Stratega e artiglieria in campo: non la vede e non la evita.
+- [ ] Balestrieri aggressivi contro fanteria ferma, col sole: avanzano e arretrano al limite della gittata e tirano poco (già così prima dei tre livelli).
 - [ ] Prova giocata del product owner: difficoltà e leggibilità dello stratega.
 - [ ] Stratega nella battaglia di campagna (`march/campaign-campal.js`): oggi usa `attack`/`defend`. Cambia gli esiti già validati con la #370, da rimisurare.
 - [ ] Sola fanteria contro una difesa, e molta cavalleria contro un livello 2 che attacca: i casi in cui lo stratega rende meno.

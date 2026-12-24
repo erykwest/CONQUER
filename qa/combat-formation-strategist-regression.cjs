@@ -10,8 +10,8 @@ const A=src('formation-ai.js'),G=src('formation-group.js'),S=src('formation-stra
 const {test,done}=harness('combat-formation-strategist');
 
 const BIG={x0:-150,y0:-150,x1:150,y1:150};
-function setup(level=3){
-  const world=makeWorld({bounds:BIG,cell:1}),e=F.createEngine({world,seed:5}),ai=A.createBattleAI(e,{archerRange:()=>15});
+function setup(level=3,range=15){
+  const world=makeWorld({bounds:BIG,cell:1}),e=F.createEngine({world,seed:5}),ai=A.createBattleAI(e,{archerRange:()=>range});
   const groups=G.createGroups(e,ai),k=K.createCommander(e,ai,{groups});
   world.canRally=r=>ai.canRally(r);world.canRout=r=>k.canRout(r);
   ai.setLevel('blue',level);ai.setLevel('red',level);
@@ -154,7 +154,7 @@ test('forecast: even is even, two beat one, horse in the flank of a pinned enemy
   assert.deepEqual(f(L),f(L),'deterministic');
 });
 function field(o={}){
-  const s=setup(3),{e,ai,k}=s;
+  const s=setup(3,o.range),{e,ai,k}=s;
   for(let i=0;i<4;i++)foot(e,'F'+i,'blue',0,i*5-7.5);
   if(o.bows!==false)for(let i=0;i<2;i++)foot(e,'B'+i,'blue',-6,i*8-4,{n:12,f:6,cls:'archer'});
   horse(e,'H0','blue',-4,16);horse(e,'H1','blue',-4,-16);
@@ -175,6 +175,13 @@ test('strategist: with bows against an enemy who stands it shoots first; with a 
   assert.equal(k.info('blue').strategy.plan,'shoot',JSON.stringify(k.info('blue').strategy));
   const t=field({foes:7,bows:false,x:40});for(let i=0;i<7;i++)t.ai.setStance('r'+i,'aggressive');t.ai.setObjective('red',{x:0,y:0});t.step(9);
   assert.equal(t.k.info('blue').strategy.plan,'stand',JSON.stringify(t.k.info('blue').strategy));
+});
+test('strategist: when a storm cuts the bows short he does not count on shooting first',()=>{
+  const good=field({even:true,range:13}),bad=field({even:true,range:11});
+  assert.ok(good.groups.canFire());assert.ok(!bad.groups.canFire());
+  good.step(8);bad.step(8);
+  assert.ok('shoot' in good.k.info('blue').strategy.values,JSON.stringify(good.k.info('blue').strategy));
+  assert.ok(!('shoot' in bad.k.info('blue').strategy.values),JSON.stringify(bad.k.info('blue').strategy));
 });
 test('strategist: told only to defend (patience Infinity) it does not leave its ground for an even fight',()=>{
   const {e,ai,k,step}=field({bows:false,options:{patience:Infinity}});for(let i=0;i<4;i++)ai.setStance('r'+i,'hold');

@@ -148,6 +148,21 @@ test('battle AI in game: attack vs defend doctrines fight with the real rules; o
   const saved=C().serialize();
   assert.ok(saved.enemy.every(u=>!('fleeing' in u))&&saved.units.every(u=>!('fleeing' in u)),'fleeing is not saved');
 });
+test('rain shortens the bows (settlement-weather.js): the AI goes as near as they need, and they hit',()=>{
+  run(fs.readFileSync(__dirname+'/../src/settlement-weather.js','utf8'));
+  const lost=kind=>{
+    run("State.weatherOverride='"+kind+"'");
+    const foes=block('e',12,141,120).map(u=>({...u,faction:'dev_hostile',facing:Math.PI}));
+    reset(block('a',12,120,120,'archer'),foes);
+    for(const [p,id] of [['a','RA'],['e','RE']]){const r=FG().formRegiment(block(p,12,0,0).map(u=>u.id),{id,frontage:6,heading:p==='e'?Math.PI:0});assert.ok(r.ok,JSON.stringify(r))}
+    FG().ai().setStance(['RE'],'hold');FG().ai().setStance(['RA'],'aggressive');
+    const range=FG().ai().range(FG().engine().get('RA'));tick(600);
+    return{range,lost:12-(FG().engine().get('RE')?.alive||0)};
+  };
+  const sun=lost('sun'),rain=lost('rain'),storm=lost('storm');run("State.weatherOverride='sun'");
+  assert.deepEqual([sun.range,rain.range,storm.range],[15,13,11]);
+  assert.ok(sun.lost>=2,'sun '+sun.lost);assert.ok(rain.lost>=2,'rain '+rain.lost+' (they used to stop at 14.5 and never reach)');
+});
 test('a click on an enemy regiment: two regiments attack it as a commanded group, one alone locks on it',()=>{
   const foes=block('e',12,150,120).map(u=>({...u,faction:'dev_hostile',facing:Math.PI}));
   reset(block('a',12,120,116).concat(block('b',12,120,124)),foes);

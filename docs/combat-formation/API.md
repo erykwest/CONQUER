@@ -129,7 +129,9 @@ Decision D-BATTLE-AI-3-261223. Each level orders only through the one below it, 
 - `commander().configure(side, {doctrine:'auto', options:{patience, only}})`: `patience` is how many seconds it stands with nothing happening before it wants an attack (`Infinity`: a force that only defends); `only` holds it to one plan, for tests.
 - `commander().info(side).strategy`: the plan, its value and the ones it was compared with.
 
-Measure: `node qa/battle-ai-arena.cjs --a 3:auto --b 0:center_wings` fights AI against AI in the real engine and rules, mirrored armies, both sides of the field.
+Measure: `node qa/battle-ai-arena.cjs --a 3:auto --b 0:center_wings` fights AI against AI in the real engine and rules, mirrored armies, both sides of the field; `--weather rain` (or storm, snow, fog, wind) for the weather.
+
+`ai.range(regiment)` is the reach the AI counts on: the men's own profile less what the weather takes off it (`weatherCombat().range`), as in the rules; `ai.range()` is a bow's.
 
 ### Hooks in `settlement-combat.js` (guarded by `window.ConquerFormationGame?.`)
 

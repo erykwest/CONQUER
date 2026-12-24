@@ -40,6 +40,7 @@
     COMMIT_S:4           // a target given is kept at least this long while it is still worth striking
   });
   const bowish=c=>c==='archer'||c==='horseArcher';
+  const BOW_U=15;   // a bow's reach in good weather (settlement-combat-rules.js): the distances of CFG are for it
   const hyp=(x,y)=>Math.sqrt(x*x+y*y);   // Math.hypot is several times slower, and this runs for every pair
 
   // What a side knows: every enemy regiment one of its own sees (SIGHT_U, centre to centre), as it looked
@@ -152,6 +153,9 @@
     const post=(g,id,run=false)=>{const s=g.seats.get(id);return s?{x:s.x,y:s.y,h:heading(g),run}:null};
 
     // the horse keeps up with the line: at a trot when it is behind
+    // where the line stands while its bows shoot first: nearer when the weather shortens them. Nearer than
+    // CLOSE_U it is a melee: then they cannot shoot first.
+    const fireAt=()=>CFG.FIRE_U-(BOW_U-ai.range()),canFire=()=>fireAt()>=CFG.CLOSE_U;
     const trot=(g,r)=>{const s=g.seats.get(r.id);return post(g,r.id,!!s&&hyp(s.x-cx(r),s.y-cy(r))>6)};
 
     // bows: they stop and shoot as soon as something is in reach; else they follow the line
@@ -282,9 +286,9 @@
       const [r0,r1]=rows(g,line,M.front||1e9);
       const seat=(depth,u,bows=CFG.BOWS_U)=>{const w=seatRow(g,r0,u,depth);if(r1.length)seatRow(g,r1,u,depth-CFG.ROW_U);if(line!==m.bows)seatRow(g,m.bows,u,depth-bows-(r1.length&&bows===CFG.BOWS_U?2:0));if(line!==m.horse)horsePlaces(g,m.horse,line,w,M.hand||0);return w};
       if(g.state==='march'||g.state==='dress'){
-        const fire=M.fire&&g.state==='dress';
+        const fire=M.fire&&g.state==='dress',fireU=Math.max(CFG.CLOSE_U,fireAt());
         // (never a step back to keep the distance: it dresses where it stands)
-        seat(Math.max(front-(fire?CFG.FIRE_U:CFG.STANDOFF_U),Math.min(lead,front-CFG.CLOSE_U)),mid,fire?CFG.FIRE_BOWS_U:CFG.BOWS_U);
+        seat(Math.max(front-(fire?fireU:CFG.STANDOFF_U),Math.min(lead,front-CFG.CLOSE_U)),mid,fire?CFG.FIRE_BOWS_U:CFG.BOWS_U);
         for(const r of line)order(g,r,{stance:'defensive',mark:null,post:post(g,r.id)});
         if(line!==m.bows)bowsFollow(g,m.bows,foes,line);
         if(line!==m.horse){
@@ -410,7 +414,7 @@
       return list.length;
     }
     const info=g=>({id:g.id,side:g.side,owner:g.owner,mission:g.mission.type,target:g.mission.target??null,state:g.state,at:g.at&&{x:g.at.x,y:g.at.y},axis:g.axis&&{...g.axis},ids:[...g.ids]});
-    return{CFG,intel,log,assign,dissolve,attack,release,tick,
+    return{CFG,intel,log,canFire,assign,dissolve,attack,release,tick,
       get:id=>{const g=groups.get(id);return g?info(g):null},list:side=>[...groups.values()].filter(g=>!side||g.side===side).map(info),
       clear(side){for(const g of [...groups.values()])if(g.side===side&&g.owner!=='player')dissolve(g.id)}};
   }

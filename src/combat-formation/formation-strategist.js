@@ -152,13 +152,13 @@
       let c={x:0,y:0},e={x:0,y:0},n=0,m=0;
       for(const r of own){
         const x=cx(r),y=cy(r);c.x+=x*r.alive;c.y+=y*r.alive;n+=r.alive;
-        units.push({own:true,id:r.id,x,y,h:r.h,w:r.slots.width,d:r.slots.depth,men:r.alive,men0:r.men0,q:r.quality||1,heart:r.morale,breath:r.energy,cls:r.unitClass,brace:r.brace,levy:r.levy,reach:bowish(r.unitClass)?ai.range(r)-.5:0,xbow:bowish(r.unitClass)&&ai.range(r)<12&&r.unitClass==='archer'});
+        units.push({own:true,id:r.id,x,y,h:r.h,w:r.slots.width,d:r.slots.depth,men:r.alive,men0:r.men0,q:r.quality||1,heart:r.morale,breath:r.energy,cls:r.unitClass,brace:r.brace,levy:r.levy,reach:bowish(r.unitClass)?ai.range(r)-.5:0,xbow:bowish(r.unitClass)&&ai.range(r)<ai.range()-3&&r.unitClass==='archer'});
       }
       for(const k of foes){
         e.x+=k.x*k.alive;e.y+=k.y*k.alive;m+=k.alive;
         // the quality of an enemy is what it shows in worth(); his bows are taken for bows
         const base=k.alive*(k.cls==='cavalry'?1.6:1)*(.4+.6*k.morale);
-        units.push({own:false,id:k.id,x:k.x,y:k.y,h:k.h,w:k.w,d:k.d,men:k.alive,men0:k.men0,q:base>0?Math.max(.4,Math.min(2,k.worth/base)):1,heart:k.morale,breath:k.energy,cls:k.cls,brace:k.brace,levy:k.levy,reach:k.cls==='archer'?14.5:k.cls==='horseArcher'?9.5:0,xbow:false});
+        units.push({own:false,id:k.id,x:k.x,y:k.y,h:k.h,w:k.w,d:k.d,men:k.alive,men0:k.men0,q:base>0?Math.max(.4,Math.min(2,k.worth/base)):1,heart:k.morale,breath:k.energy,cls:k.cls,brace:k.brace,levy:k.levy,reach:k.cls==='archer'?ai.range()-.5:k.cls==='horseArcher'?Math.max(1,ai.range()-5.5):0,xbow:false});
       }
       c={x:c.x/n,y:c.y/n};e=m?{x:e.x/m,y:e.y/m}:null;
       return{side,own,foes,units,axis,c,e};
@@ -184,7 +184,7 @@
       const horse=u=>u.cls==='cavalry';
       out.push({name:'stand',parts:[{key:'army',ids,mission:{type:'hold',at:s.plan==='stand'&&s.at?s.at:p.c,axis:A,front}}],role:u=>horse(u)?'guard':'hold'});
       out.push({name:'centre',parts:[{key:'army',ids,mission:{type:'assault',at:h,front,now:fighting}}],role:u=>horse(u)?'strike':'attack'});
-      if(p.own.some(r=>bowish(r.unitClass))&&!fighting)
+      if(p.own.some(r=>bowish(r.unitClass))&&!fighting&&groups.canFire())
         out.push({name:'shoot',parts:[{key:'army',ids,mission:{type:'assault',at:h,front,fire:1e9}}],role:u=>horse(u)?'guard':bowish(u.cls)?'shoot':'cover'});
       const foot=p.own.filter(r=>!bowish(r.unitClass)&&r.unitClass!=='cavalry');
       if(foot.length>=3&&p.foes.length>=3&&!fighting){

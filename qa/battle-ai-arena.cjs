@@ -6,6 +6,7 @@
 //   node qa/battle-ai-arena.cjs [--a 3:auto] [--b 0:center_wings] [--armies mixed,campal]
 //                               [--seeds 4] [--jobs 6] [--seconds 240] [--json file] [--verbose]
 //                               [--ai dir]   take the formation-*.js files from another directory
+//                               [--weather rain]   sun (default), rain, storm, snow, fog, wind
 //
 // A contender is `level:doctrine`: level 0 = the AI before the three levels, 1 = unit, 2 = unit and
 // group, 3 = unit, group and strategist; doctrine = a doctrine of the general (formation-commander.js),
@@ -38,6 +39,8 @@ function loadGame(aiDir=process.env.ARENA_AI||''){
     .map(f=>aiDir&&f.includes('/formation-')?path.join(aiDir,path.basename(f)):path.join(root,f)).filter(f=>fs.existsSync(f));
   return new Function('require','__dirname','files',harness+`
     for(const f of files)run(fs.readFileSync(f,'utf8'));
+    // without --weather the file is not even loaded: the rules and the engine then take good weather
+    if(process.env.ARENA_WEATHER){run(fs.readFileSync(__dirname+'/../src/settlement-weather.js','utf8'));run('State.weatherOverride='+JSON.stringify(process.env.ARENA_WEATHER))}
     let T=1e6;sandbox.performance={now:()=>(T+=.0005)};
     run("var __s=1;Math.random=function(){__s=(__s+0x6d2b79f5)>>>0;let t=__s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}");
     return{W:context.window,seed:n=>run('__s='+(n>>>0)),tick(dt){T+=dt*1000;run('window.ConquerCombat.tick('+dt+')')},
@@ -116,6 +119,7 @@ if(process.send&&process.argv[2]==='--worker'){
   const arg=(k,d)=>{const i=process.argv.indexOf('--'+k);return i<0?d:process.argv[i+1]};
   const A=arg('a','3:auto'),B=arg('b','0:center_wings'),armies=arg('armies','mixed,campal,riders,foot,small').split(','),seeds=+arg('seeds','4'),first=+arg('first','1'),jobsN=Math.min(8,+arg("jobs","6")),seconds=+arg('seconds','240'),verbose=process.argv.includes('--verbose');
   if(arg('ai'))process.env.ARENA_AI=path.resolve(arg('ai'));
+  if(arg('weather'))process.env.ARENA_WEATHER=arg('weather');
   const queue=[];
   for(const b of B.split(','))for(const army of armies)for(let s=first;s<first+seeds;s++)for(const swap of [0,1])queue.push({army,seed:s,seconds,b,left:swap?b:A,right:swap?A:b,swap,verbose});
   const out=[],t0=Date.now();let live=0;

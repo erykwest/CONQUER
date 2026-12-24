@@ -89,10 +89,15 @@
     const doctrine={};             // side -> 'attack' | 'defend' (absent: the player commands)
     const log=[];
     let time=0,armyT=0,serial=0;
-    // Reach of a shooting regiment: its own men's ranged profile (crossbowmen 13, bowmen 15).
+    // what the weather takes off a bow's reach
+    const lost=()=>typeof weatherCombat==='function'?-weatherCombat().range:0;
+    // Reach of a shooting regiment: its own men's ranged profile (crossbowmen 10, bowmen 15), less what
+    // the weather takes off it in the rules (settlement-weather.js): else in the rain it stops, sure to be
+    // in reach, and its arrows never get there. Without a regiment: a bow's.
     const range=opts.archerRange||(r=>{
       const R=W.ConquerCombatRules,m=r?.members?.[0];
-      return (m&&R?.rangedProfile?R.rangedProfile(m):R?.PROFILES?.archer)?.range||15;
+      const own=(m&&R?.rangedProfile?R.rangedProfile(m):R?.PROFILES?.archer)?.range||15;
+      return Math.max(1,own-lost());
     });
 
     // Regiments that shoot and skirmish: foot archers (bows, crossbows, javelins) and horse archers.
@@ -579,7 +584,8 @@
         const meleeNear=nearest(r,enemies(r),o=>!o.routed&&!shooting(o.unitClass));
         // Keep away from melee, but not so far that the weapon never reaches: ELUSIVE_U for bows and
         // crossbows, 2.5 U front to front for javelins (range 7: the front ranks still throw).
-        const keep=meleeNear?Math.min(CFG.ELUSIVE_U,Math.max(1,range(r)-2.5)):0;
+        // With the reach cut by the weather it lets them come nearer by as much.
+        const keep=meleeNear?Math.max(1,Math.min(CFG.ELUSIVE_U,Math.max(1,range(r)-2.5))-lost()):0;
         // Horse archers (user, 23/12/2026: «a circa 80% della gittata per tirare e avere il tempo di
         // ripiegare senza essere caricata»): they stand at HA_STAND of their reach, centre to centre,
         // and ride off only when melee comes inside HA_FLEE of it, never in between: no back and forth.
