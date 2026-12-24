@@ -369,8 +369,11 @@
     // Same profile rule as melee (an outlaw bowman shot first must not get the realm archer's 100 hp).
     const v=ensure(target,profileKind(target)),p=rangedProfile(shooter);
     const die=roll(),aim=p.aim??PROFILES.archer.aim,armor=armorAgainst(v.armor,p);
-    return die===6||(die!==1&&die+aim>=6+armor);
+    return die===6||(die!==1&&die+aim+weatherAim()>=6+armor);
   }
+  // Weather on the bow (settlement-weather.js): range units and aim on the die.
+  const weatherAim=()=>typeof weatherCombat==='function'?weatherCombat().aim:0;
+  const weatherRange=()=>typeof weatherCombat==='function'?weatherCombat().range:0;
   function arrow(shooter,target,damage,flat=false){
     if(shots.length>150)shots.splice(0,shots.length-150);
     const shot={
@@ -401,12 +404,12 @@
   }
   const SLIT_COVER=.9,MERLON_COVER=.7,ROOF_COVER=.9;
   // A tower archer is an unarmoured archer (armour 0) before the slit's cover.
-  const postHit=()=>{const die=roll();return die===6||(die!==1&&die+PROFILES.archer.aim>=6)};
+  const postHit=()=>{const die=roll();return die===6||(die!==1&&die+PROFILES.archer.aim+weatherAim()>=6)};
   function shooterRange(shooter,target){
     const targetH=Number.isFinite(target.h)?target.h:target.height??0;
     // +1/-1 range for every relative altitude level. Positive downhill,
     // negative uphill, exactly symmetrical when shooter and target swap.
-    return Math.max(1,rangedProfile(shooter).range+shooter.h-targetH);
+    return Math.max(1,rangedProfile(shooter).range+weatherRange()+shooter.h-targetH);
   }
   // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD.
   const perf={shootGrid:true};
@@ -444,7 +447,7 @@
       const owner=shooter.owner;
       if(owner&&(!living(owner)||owner.defeated||owner.routing||owner.engaged||owner.climbing))continue;
       let target=null,best=Infinity;
-      const profile=rangedProfile(shooter),base=profile.range;
+      const profile=rangedProfile(shooter),base=profile.range+weatherRange();
       if(grid&&Number.isFinite(shooter.h)){
         target=grid.nearest(shooter.x,shooter.y,Math.max(1,base+shooter.h-lowH),(e,d2)=>{
           if(!e.post&&!living(e))return false;   // killed by an earlier shooter of this call

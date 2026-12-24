@@ -93,7 +93,7 @@
   // From a burning seat p (r: how far the fire reaches out from it, e.g. the burning
   // building's own size) to anything flammable within reach of its edge.
   function spreadFrom(p,heat,flam,reach,dt,skipId,r=0){
-    const rate=(wet()?.3:1)*heat*flam;
+    const rate=(wet()?.3:1)*(typeof weatherFireWind==='function'?weatherFireWind():1)*heat*flam;
     for(const t of State.structures){
       if(t.id===skipId||burning(t.id))continue;
       const list=parts(t);if(!list.length)continue;

@@ -5,6 +5,17 @@
 
 Con l'unione di `main`: percorsi condivisi dall'esercito (un ordine bloccava il gioco ~8 s), attesa dal lato giusto della porta chiusa anche per gli assalitori IA, assalto generale che non resta più bloccato fuori. Prove e limiti in [STATUS](STATUS.md).
 
+### 2026-12-23 — WEATHER-FX · Fango e neve rallentano mezzi e truppe (`feature/weather-mud`, PR 376)
+
+- Pioggia, temporale e neve rallentano carri, carrozze, muli e portatori, i convogli via terra (meteo del giorno di partenza) e la marcia dei reggimenti; la carica e le navi no. Valori provvisori, mai sotto 0,6.
+- DECISIONS: D-WEATHER-FX-261223 precisata (tutte le strade sterrate). ROADMAP invariata.
+
+### 2026-12-23 — WEATHER-FX · Il meteo conta in battaglia (`feature/weather-combat`, PR 375)
+
+- Nebbia, pioggia, temporale e neve accorciano la vista; vento, pioggia, temporale e neve accorciano il tiro degli archi; il temporale peggiora la mira. Il bagnato frena il fuoco, il vento lo spinge. Valori provvisori.
+- `qa/seasonal-solar-regression.cjs` esegue il fattore di vista invece di cercarne il testo; `wiki/catalog.json` rigenerato.
+- DECISIONS: aggiunta D-WEATHER-FX-261223. ROADMAP invariata.
+
 ### 2026-12-23 — SIEGE-STALL · Blocco all'inizio dell'assalto e inseguimento fuori dal castello (`feature/campal-artillery`, PR #380)
 
 - Gli assalitori di una scala, torre o ariete condividono la strada, cercata a fette nel tempo di gioco: l'inizio dell'assalto dell'ASSEDIO non ferma più la pagina (da 72 s reali a 0,25 s nel tick peggiore). Chi non ha una strada aspetta invece di comparire ai piedi della scala.
@@ -45,7 +56,6 @@ Con l'unione di `main`: percorsi condivisi dall'esercito (un ordine bloccava il 
 - Merge di `main` `41024e2d`: porta la correzione di `qa/figure-hands-feet-regression.cjs` (#373), che faceva cadere `settlement-qa` su questa PR. Poi merge di `main` `d0f532e8` (CIVIL-ROUTES, MATCH-REPLAY, #378 e altri): conflitti solo nei documenti e nei token di `index.html`.
 - ROADMAP e DECISIONS invariate.
 
-
 ### 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri (`fix/tower-top-openings`)
 
 - Le torri in pietra hanno feritoie e finestre anche all'ultimo piano, rimasto cieco da quando la griglia dei piani (#299) ne ha aggiunto uno. Vale per tutte le forme e per le L1. Ogni torre guadagna i posti da arciere di quel piano.
@@ -61,7 +71,6 @@ Con l'unione di `main`: percorsi condivisi dall'esercito (un ordine bloccava il 
 - `qa/vehicle-cards-browser.mjs` legge la vista della carrozza nel suo campo della chiave (rosso su `main` dalla #365). Nessun file di gioco cambiato. ROADMAP e DECISIONS invariate.
 
 ### 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (`feature/light-troops`)
-
 
 Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balestra era 13), giavellotto 7 (era 5), pietre dagli spalti 1.
 
