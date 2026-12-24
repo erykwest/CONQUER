@@ -35,7 +35,62 @@ function layLand(game){
 // repair and save nothing, so the stored game stays intact until the reload the alert asks for.
 // With no game to go back to, the entry opens on a State nobody has touched and startGame waits for beginGame.
 function startGame(){window.ConquerEconomy?.bind();if(ensureStaticLandscape())saveLocal();ensureBorderEntrySelection();renderUI();resize();fit();initSupabase();}
-if(!window.__CONQUER_SCRIPT_LOAD_FAILURES__?.length&&window.__CONQUER_ENTRY__!=='land'){const fresh=window.ConquerSaves&&takeNewGame();if(fresh)layLand(fresh);else loadLocal();startGame();}
+// The game opened from the public website (?launch=1): settlement-game-entry.js calls this once the player has chosen.
+function bootConquer(selection=null){
+  const guest=selection?.guest===true;
+  if(guest){
+    const id=String(selection.slot||'');
+    if(!/^[a-z0-9-]{12,60}$/i.test(id))throw new Error('Invalid guest save slot');
+    window.__CONQUER_GUEST_SLOT__=id;
+    State.user=null;
+    if(selection.mode==='resume')loadLocal();
+    else if(selection.mode==='new'){
+      const seed=Number(selection.seed);
+      if(!Number.isInteger(seed)||seed<1||seed>2147483647)throw new Error('Invalid world seed');
+      if(!['plains','hills','forest','swamp'].includes(selection.biome))throw new Error('Unsupported biome');
+      State.loadFailed=false;
+      layLand({seed,biome:selection.biome});
+      State.economy=null;State.diplomacy=null;
+      State.village={...State.village,name:null,founded:false,wellId:null,growthStep:0,nextGrowthDay:null,roadPlan:null};
+      State.resources={...PROVISIONAL_RESOURCES};
+      State.clock.day=.5;State.clock.speed=0; // Start the public Builder in daylight (12:00) rather than midnight.
+      // The modules that read State while the page loaded are told here, as in beginGame.
+      window.ConquerCombat?.restore(State.combat);window.__conquerHeraldry?.restore();window.__conquerHeraldryCanvas?.invalidate();
+    }else throw new Error('Invalid guest start mode');
+  }else loadLocal();
+  window.ConquerEconomy?.bind();
+  if(guest&&selection.mode==='resume'&&State.loadFailed)return false;
+  const landscapeBuilt=ensureStaticLandscape();
+  const persisted=landscapeBuilt||guest&&selection.mode==='new'?saveLocal():true;
+  if(guest&&persisted===false)return false; // Do not dismiss the splash when browser storage is full.
+  ensureBorderEntrySelection();renderUI();resize();fit();
+  if(!guest)initSupabase(); // Guest is always local singleplayer, never cloud or multiplayer.
+  if(window.ConquerGameEntry?.requested){
+    let exit=document.getElementById('conquerExitToSite');
+    if(!exit){
+      exit=document.createElement('button');
+      exit.type='button';
+      exit.id='conquerExitToSite';
+      exit.textContent='Back to website';
+      exit.setAttribute('aria-label','Save progress and return to the CONQUER website');
+      document.body.appendChild(exit);
+    }
+    exit.onclick=async()=>{
+      if(saveLocal()===false){alert('Your world could not be saved. Check storage and try again before leaving.');return;}
+      if(!guest&&State.user){
+        try{await saveCloud()}catch(error){console.warn('Exit cloud save failed',error)}
+        if(['cloud error','cloud save blocked'].includes(document.getElementById('saveState')?.textContent)){
+          alert('Cloud save is unavailable. A local copy was saved, but please retry syncing before leaving.');
+          return;
+        }
+      }
+      location.assign('./gamesite/play.html');
+    };
+  }
+  return true;
+}
+if(window.ConquerGameEntry?.requested){if(!window.__CONQUER_SCRIPT_LOAD_FAILURES__?.length)window.ConquerGameEntry.mount(bootConquer)}
+else if(!window.__CONQUER_SCRIPT_LOAD_FAILURES__?.length&&window.__CONQUER_ENTRY__!=='land'){const fresh=window.ConquerSaves&&takeNewGame();if(fresh)layLand(fresh);else loadLocal();startGame();}
 // The entry, on the first visit: the chosen land becomes the game without loading the page again. The modules that
 // read State while the page loads are told here. False: the browser refused the save.
 function beginGame(game){

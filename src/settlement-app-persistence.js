@@ -132,12 +132,12 @@ function localStorageBranch(){
 // send this one's saves elsewhere. The cloud holds one settlement only and stays with «main».
 const PLAY_KEY='conquer.play',NEW_GAME_KEY='conquer.play.new',MAIN_GAME='main',GAME_ID=/^g[0-9a-z]{8,20}$/;
 // A frame of the campaign (src/campaign-mode.js) shares this tab's sessionStorage but knows only the first village.
-let playedGame=(()=>{if(window.__CONQUER_CAMPAIGN__)return null;try{const id=sessionStorage.getItem(PLAY_KEY);return id===MAIN_GAME||GAME_ID.test(id||'')?id:null}catch{return null}})();
+let playedGame=(()=>{if(window.__CONQUER_CAMPAIGN__||window.__CONQUER_PUBLIC_LAUNCH__)return null;try{const id=sessionStorage.getItem(PLAY_KEY);return id===MAIN_GAME||GAME_ID.test(id||'')?id:null}catch{return null}})();
 // The entry opens the page only with ?ui=3 (in the address, or remembered by src/ui/shell.js), and not on the tab
 // that is already playing. window.__CONQUER_ENTRY__: 'title' over a loaded game; 'land' when State is only a
 // preview (no game yet, or the land being chosen). Nothing is saved from either (saveBlocked).
 window.__CONQUER_ENTRY__=(()=>{
-  if(playedGame||window.__CONQUER_ASSET_LAB__||window.__CONQUER_REPLAY__||window.__CONQUER_REGIONAL_DEMO__||window.__CONQUER_CAMP_MODE__||window.__CONQUER_ATTACK_MODE__||window.__CONQUER_CAMPAIGN__)return null;
+  if(playedGame||window.__CONQUER_PUBLIC_LAUNCH__||window.__CONQUER_ASSET_LAB__||window.__CONQUER_REPLAY__||window.__CONQUER_REGIONAL_DEMO__||window.__CONQUER_CAMP_MODE__||window.__CONQUER_ATTACK_MODE__||window.__CONQUER_CAMPAIGN__)return null;
   try{
     if((new URLSearchParams(location.search).get('ui')||localStorage.getItem('conquer.ui.v2'))!=='3')return null;
     playedGame=savedGames().find(g=>!g.broken)?.id||null;
@@ -190,6 +190,7 @@ function takeNewGame(){
   }catch{return null}
 }
 function localStorageKey(){
+  if(window.__CONQUER_GUEST_SLOT__&&/^[a-z0-9-]{12,60}$/i.test(window.__CONQUER_GUEST_SLOT__))return 'conquer.guest.'+window.__CONQUER_GUEST_SLOT__+'.schema'+LOCAL_STORAGE_SCHEMA+'.settlement.0.0';
   if(window.__CONQUER_REGIONAL_DEMO__)return 'conquer.regional-demo.sandbox';
   // Asset Lab sandbox: reads an empty slot, so the player's own settlement is never loaded or touched.
   if(window.__CONQUER_ASSET_LAB__)return 'conquer.assetlab.sandbox';
@@ -241,6 +242,22 @@ function autosaveHeld(seed=State.seed){return !!State.unsavedBattle&&String(Stat
 // The local save as a string (MATCH-REPLAY: a recording starts from this same snapshot).
 function localSavePayload(){return JSON.stringify({schema:LOCAL_STORAGE_SCHEMA,savedAt:Date.now(),ambientAutoV1:true,buildMasonryMaterial:State.buildMasonryMaterial,stonePaletteId:State.stonePaletteId,seed:State.seed,biome:State.biome,season:State.season,seasonOverride:State.seasonOverride||null,neighborBiomes:State.neighborBiomes,landscape:{version:LANDSCAPE_GENERATION_VERSION,relief:State.relief,environment:State.environment},structures:State.structures,resources:State.resources,economy:State.economy||null,diplomacy:State.diplomacy||null,siege:State.siege||null,policies:State.policies,heraldry:State.heraldry||null,village:State.village,clock:{day:State.clock.day,speed:0},view:State.view,combat:window.ConquerCombat?.serialize()||State.combat})}
 let localSaveTimer=null;
+// Guest slots are local identities for singleplayer worlds, not auth users.
+function updateGuestSaveIndex(){
+  const id=window.__CONQUER_GUEST_SLOT__;
+  if(!id)return;
+  const key='conquer.guest.slots.v1';
+  try{
+    const entries=JSON.parse(localStorage.getItem(key)||'[]');
+    if(!Array.isArray(entries))return;
+    const entry=entries.find(x=>x&&x.id===id);
+    if(!entry)return;
+    const name=State.village?.name||'New settlement';
+    if(entry.seed===State.seed&&entry.biome===State.biome&&entry.title===name)return;
+    entry.seed=State.seed;entry.biome=State.biome;entry.title=name;
+    localStorage.setItem(key,JSON.stringify(entries));
+  }catch(error){console.warn('Guest save slot metadata unavailable',error)}
+}
 function saveLocal(){
   if(window.__CONQUER_ASSET_LAB__)return;
   if(window.__CONQUER_REPLAY__)return;
@@ -255,6 +272,7 @@ function saveLocal(){
     window.__conquerAnalytics?.event?.('LOCAL_SAVE_ERROR',{message:String(error)},'error',30000);
     return false;
   }
+  if(window.__CONQUER_GUEST_SLOT__)updateGuestSaveIndex();
   if(window.__conquerPerf)window.__conquerPerf.lastSaveMs=performance.now()-t0;
   window.__conquerAnalytics?.measure('SAVE',performance.now()-t0);
   return true;
@@ -269,7 +287,7 @@ function loadLocal(){if(window.__CONQUER_REGIONAL_DEMO__)return;let raw=null;try
     window.ConquerEconomy?.syncBuilderResources?.();
   }else State.resources={...PROVISIONAL_RESOURCES};
   window.ConquerSiege?.syncAutoMastio?.();const savedLandscape=x.landscape;if(savedLandscape?.version===LANDSCAPE_GENERATION_VERSION&&Array.isArray(savedLandscape.relief?.hills)&&Array.isArray(savedLandscape.environment)){State.relief=savedLandscape.relief;State.environment=savedLandscape.environment;widenWatercourses();clearReliefBandCache()}else{State.relief=null;State.environment=[];ensureStaticLandscape();saveLocal()}window.ConquerStorageYard?.ensureForWell?.();ensureBorderEntrySelection();syncPrimaryRoadBridges();for(const structure of State.structures)if(window.ConquerIndustries?.is(structure))window.ConquerIndustries.normalizeFootprint(structure);if(State.village.founded)connectBorderMainRoadsInFrames(()=>{markDirty(true,['ground','base']);renderUI();draw()});rebuildSecondaryRoadsOnLoad();reconcileReactiveRoadNetwork();syncCompletedTowerWallColliders(true);reconcileGateMainConnections(true);reconcileSettlementAccessRoads(Infinity,true);invalidateSceneCache();['tax','rations'].forEach(k=>document.getElementById(k).value=State.policies[k])}}catch(err){console.warn('Local state ignored',err);if(raw)markLoadFailed(raw,err)}}
-async function initSupabase(){if(window.__CONQUER_ASSET_LAB__)return;if(window.__CONQUER_REPLAY__)return;if(window.__CONQUER_REGIONAL_DEMO__)return;if(window.__CONQUER_CAMP_MODE__){document.getElementById('dbNote').textContent='CAMP · Salvataggio locale separato';return;}if(window.__CONQUER_ATTACK_MODE__){document.getElementById('dbNote').textContent='ASSEDIO · Salvataggio locale separato';return;}if(window.__CONQUER_ENTRY__==='land'||playedGame&&playedGame!==MAIN_GAME)return;for(let i=0;i<30&&!window.__createSupabaseClient;i++)await new Promise(r=>setTimeout(r,50));if(!window.__createSupabaseClient)return;State.supabase=window.__createSupabaseClient(SUPABASE_URL,SUPABASE_KEY);const {data}=await State.supabase.auth.getSession();State.user=data?.session?.user||null;if(State.user){document.getElementById('dbNote').textContent='Supabase authenticated — loading cloud save.';document.getElementById('saveState').textContent='cloud loading';if(await loadCloud())document.getElementById('dbNote').textContent='Supabase authenticated — cloud save enabled.'}else document.getElementById('dbNote').textContent='Local autosave active. Sign-in can be added next; RLS already protects cloud rows.'}
+async function initSupabase(){if(window.__CONQUER_ASSET_LAB__)return;if(window.__CONQUER_REPLAY__)return;if(window.__CONQUER_GUEST_SLOT__)return;if(window.__CONQUER_REGIONAL_DEMO__)return;if(window.__CONQUER_CAMP_MODE__){document.getElementById('dbNote').textContent='CAMP · Salvataggio locale separato';return;}if(window.__CONQUER_ATTACK_MODE__){document.getElementById('dbNote').textContent='ASSEDIO · Salvataggio locale separato';return;}if(window.__CONQUER_ENTRY__==='land'||playedGame&&playedGame!==MAIN_GAME)return;for(let i=0;i<30&&!window.__createSupabaseClient;i++)await new Promise(r=>setTimeout(r,50));if(!window.__createSupabaseClient)return;State.supabase=window.__createSupabaseClient(SUPABASE_URL,SUPABASE_KEY);const {data}=await State.supabase.auth.getSession();State.user=data?.session?.user||null;if(State.user){document.getElementById('dbNote').textContent='Supabase authenticated — loading cloud save.';document.getElementById('saveState').textContent='cloud loading';if(await loadCloud())document.getElementById('dbNote').textContent='Supabase authenticated — cloud save enabled.'}else document.getElementById('dbNote').textContent='Local autosave active. Sign-in can be added next; RLS already protects cloud rows.'}
 // Cloud writes require a successful read, including a confirmed empty slot.
 let cloudLoadState='idle';
 function cloudReadFailed(error){
