@@ -1,4 +1,10 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — DEV-BATTLE-SAVE · Le battaglie DEV non sovrascrivono il salvataggio (`fix/dev-campal-save`)
+
+- Avviare CAMPAL o un'altra battaglia DEV salva prima l'insediamento, poi ferma ogni salvataggio automatico e il diario degli avvisi finché il giocatore non salva, non crea una nuova mappa o non carica la partita dal cloud.
+- Un errore del visore dei replay viene registrato come `CONQUER_REPLAY_FRAME_ERROR`: prima il `catch` lanciava un `ReferenceError`.
+- `save-safety` e `match-replay` estesi: falliscono sul codice di prima. BACKLOG: aggiunto il testo di conferma sbagliato di ASSEDIO. Profilo di dominio `engine/persistence` aggiornato. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-24 — ASSET-AUDIT-BALANCE · Audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`, PR #388)
 
 - Solo CI, nessun cambio nel gioco: i 6 job dell'audit completo hanno durate vicine; le famiglie Torri e Mura si dividono tra job vicini, con stati e livelli di una variante sempre insieme. Nessun controllo tolto, limite invariato.

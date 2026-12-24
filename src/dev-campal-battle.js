@@ -3,7 +3,7 @@
 // empty open field, the fixture of the PR #326 benchmark. Used by the DEV panel button and by
 // qa/symmetric-armies-scenario.cjs, so the game and the benchmark build the same battle.
 // It replaces the current combat roster, structures and terrain of the session (not saved
-// unless the player saves afterwards).
+// unless the player saves afterwards: holdAutosave, settlement-app-persistence.js).
 (function(){
   const GROUPS=Object.freeze([
     {label:'fanti_leva',role:'levySpear',kind:'infantry',blocks:5,size:20,cols:4,depth:2,centers:[-4.4,-2.2,0,2.2,4.4]},
@@ -126,6 +126,7 @@
   // Builds field, armies and regiments, centres the camera. Returns the roster description.
   function build(o={}){
     const groupsOf=sign=>o.groups?o.groups[sign<0?'D':'A']:GROUPS;
+    if(typeof holdAutosave==='function')holdAutosave();   // before anything of the settlement is replaced
     State.clock.speed=0;State.clock.day=20.45;
     State.daylightOverride='day';State.seasonOverride='summer';State.weatherOverride='sun';
     State.biome='test';State.environment=[];State.relief={hills:[],seed:12345};

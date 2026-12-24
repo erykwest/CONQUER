@@ -1,4 +1,18 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-24 — DEV-BATTLE-SAVE: le battaglie DEV non sovrascrivono più il salvataggio (`fix/dev-campal-save`, NON MERGE)
+
+- **Difetto (su main, trovato lavorando alla #339):** i layout CAMPAL, CAMPAL·IA, BALESTRE, LEGGERI, CARICHE, GIOSTRE e ARTIGLIERIA sostituiscono l'insediamento della sessione, ma l'autosalvataggio lo scriveva nella partita del giocatore. Misurato in Chrome con `layouts/TEST.json`: da 167 strutture a 1 in 0,8 s (il salvataggio già programmato; senza, ci arriva il ciclo ogni 5 s). Anche il diario degli avvisi riceveva quelli della battaglia.
+- **CODICE (su branch):**
+  - `ConquerCampalBattle.build()` chiama `holdAutosave()` (`settlement-app-persistence.js`): salva l'insediamento com'è, poi `saveLocal()` non scrive più. Vale per tutti i percorsi automatici, che passano da lì (ciclo, salvataggi programmati, camera, pannelli). L'indicatore resta «non salvato».
+  - Il diario degli avvisi (`src/ui/shell.js`), scritto anche alla chiusura della pagina, si ferma allo stesso modo.
+  - Il blocco finisce quando il giocatore salva (pulsante o Ctrl+S): da quel momento la battaglia è la sua partita e l'autosalvataggio riprende. Finisce anche con una nuova mappa o con il caricamento della partita dal cloud.
+  - Replay: `console.error('CONQUER_REPLAY_FRAME_ERROR',…)` ora è una stringa. Prima un errore del visore diventava un `ReferenceError` dentro il `catch`.
+- **Prove:**
+  - `qa/save-safety-regression.cjs` esegue il vero `build()` con il vero codice di salvataggio (locale; il ramo cloud di `saveCloud` non è eseguito). `qa/match-replay-regression.cjs` esegue la riga del `catch`. Entrambi falliscono sul codice di main.
+  - Passano le 87 regressioni node che leggono i file toccati o `index.html`.
+  - **Chrome, TEST poi CAMPAL:** dopo 12 s di battaglia, una rotazione della vista, un salvataggio programmato e la chiusura della pagina il salvataggio ha ancora 167 strutture, compresa la modifica fatta un attimo prima della battaglia. Dopo «Salva» contiene la battaglia.
+- **Non verificato:** il salvataggio cloud con un utente autenticato.
+
 ### 2026-12-24 — ASSET-AUDIT-BALANCE: audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`, PR #388, NON MERGE)
 
 - **CODICE (solo CI, su branch):** `shardIds` in `qa/asset-audit-scope.cjs` divide l'audit completo in 6 job di uguale durata, con i secondi misurati sui run (`COST`), invece che per numero di stati. Prima la famiglia Torri occupava da sola `browser (1/6)`, 27-39 minuti e a volte oltre il limite di 40.
