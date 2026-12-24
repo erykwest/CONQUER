@@ -1,7 +1,7 @@
 // Generated from content/codex/*.md. Do not edit; run node tools/export-codex-content.cjs.
 (function(root){root.ConquerWikiEditorial={
   "schemaVersion": 1,
-  "sourceDigest": "893399900e144698a1e2638b2778d2b47b7e61793dcf05a3c39f42089962ab25",
+  "sourceDigest": "96240c7ca26eca87688304cd10b6adbb32fdec391226e0522d71e430e67dcafe",
   "pages": [
     {
       "id": "building:balivo",
@@ -567,41 +567,81 @@
       "blocks": [
         {
           "type": "paragraph",
-          "text": "Fossato appartiene agli [[Edifici|edifici]] e alle opere dell’insediamento. Le [[Costruzioni|costruzioni]] dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco. In [[Combattimento E Assedio|assedio]] ferma arieti e torri mobili finché gli uomini non lo hanno riempito di fascine; all’ariete basta anche un ponte. Chi lo attraversa a piedi rallenta, di più se c’è acqua.",
+          "text": "Il fossato è uno scavo, asciutto o pieno d’acqua, che protegge le [[Mura|mura]] e fa parte delle [[Fortificazioni|fortificazioni]]. Si attraversa su un [[Ponte|ponte]] o sul [[Ponte Levatoio Della Porta|ponte levatoio della porta]].",
           "tokens": [
             {
-              "text": "Fossato appartiene agli "
+              "text": "Il fossato è uno scavo, asciutto o pieno d’acqua, che protegge le "
             },
             {
-              "text": "edifici",
-              "id": "category:building"
+              "text": "mura",
+              "id": "building:wall"
             },
             {
-              "text": " e alle opere dell’insediamento. Le "
+              "text": " e fa parte delle "
             },
             {
-              "text": "costruzioni",
-              "id": "topic:construction"
+              "text": "fortificazioni",
+              "id": "topic:fortifications"
             },
             {
-              "text": " dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco. In "
+              "text": ". Si attraversa su un "
+            },
+            {
+              "text": "ponte",
+              "id": "building:bridge"
+            },
+            {
+              "text": " o sul "
+            },
+            {
+              "text": "ponte levatoio della porta",
+              "id": "upgrade:gate.drawbridge"
+            },
+            {
+              "text": "."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "In [[Combattimento E Assedio|assedio]] ferma [[Ariete|arieti]] e [[Torre D’assedio|torri d’assedio]] finché gli uomini non lo riempiono di fascine; all’ariete basta anche un ponte. Chi lo attraversa senza ponte, da solo o in reggimento, rallenta: di più se c’è acqua.",
+          "tokens": [
+            {
+              "text": "In "
             },
             {
               "text": "assedio",
               "id": "topic:combat"
             },
             {
-              "text": " ferma arieti e torri mobili finché gli uomini non lo hanno riempito di fascine; all’ariete basta anche un ponte. Chi lo attraversa a piedi rallenta, di più se c’è acqua."
+              "text": " ferma "
+            },
+            {
+              "text": "arieti",
+              "id": "siege-engine:ram"
+            },
+            {
+              "text": " e "
+            },
+            {
+              "text": "torri d’assedio",
+              "id": "siege-engine:tower"
+            },
+            {
+              "text": " finché gli uomini non lo riempiono di fascine; all’ariete basta anche un ponte. Chi lo attraversa senza ponte, da solo o in reggimento, rallenta: di più se c’è acqua."
             }
           ]
         }
       ],
       "text": [
-        "Fossato appartiene agli edifici e alle opere dell’insediamento. Le costruzioni dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco. In assedio ferma arieti e torri mobili finché gli uomini non lo hanno riempito di fascine; all’ariete basta anche un ponte. Chi lo attraversa a piedi rallenta, di più se c’è acqua."
+        "Il fossato è uno scavo, asciutto o pieno d’acqua, che protegge le mura e fa parte delle fortificazioni. Si attraversa su un ponte o sul ponte levatoio della porta.",
+        "In assedio ferma arieti e torri d’assedio finché gli uomini non lo riempiono di fascine; all’ariete basta anche un ponte. Chi lo attraversa senza ponte, da solo o in reggimento, rallenta: di più se c’è acqua."
       ],
       "related": [
         "category:building",
-        "topic:construction"
+        "topic:construction",
+        "topic:fortifications",
+        "topic:combat"
       ],
       "members": []
     },
@@ -3726,41 +3766,59 @@
       "blocks": [
         {
           "type": "paragraph",
-          "text": "Il mantelletto appartiene alle [[Macchine Da Guerra|macchine da guerra]]. È uno scudo su ruote: chi gli sta dietro è riparato dalla maggior parte delle frecce che arrivano di fronte, non dai massi, e può prendere fuoco. In [[Combattimento E Assedio|assedio]] ripara gli arcieri che tirano alle mura e gli uomini che riempiono il [[Fossato|fossato]].",
+          "text": "Il mantelletto è una [[Macchine Da Guerra|macchina da guerra]]: uno scudo su ruote che gli assedianti spingono verso le mura. Ripara chi gli sta dietro dalla maggior parte delle frecce tirate di fronte, ma non dai massi.",
           "tokens": [
             {
-              "text": "Il mantelletto appartiene alle "
+              "text": "Il mantelletto è una "
             },
             {
-              "text": "macchine da guerra",
+              "text": "macchina da guerra",
               "id": "category:siege-engine"
             },
             {
-              "text": ". È uno scudo su ruote: chi gli sta dietro è riparato dalla maggior parte delle frecce che arrivano di fronte, non dai massi, e può prendere fuoco. In "
+              "text": ": uno scudo su ruote che gli assedianti spingono verso le mura. Ripara chi gli sta dietro dalla maggior parte delle frecce tirate di fronte, ma non dai massi."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "In [[Combattimento E Assedio|assedio]] protegge gli [[Arciere|arcieri]] fermi davanti a una porta chiusa e gli uomini che riempiono il [[Fossato|fossato]]. Può prendere fuoco e un masso lo distrugge.",
+          "tokens": [
+            {
+              "text": "In "
             },
             {
               "text": "assedio",
               "id": "topic:combat"
             },
             {
-              "text": " ripara gli arcieri che tirano alle mura e gli uomini che riempiono il "
+              "text": " protegge gli "
+            },
+            {
+              "text": "arcieri",
+              "id": "unit:archer"
+            },
+            {
+              "text": " fermi davanti a una porta chiusa e gli uomini che riempiono il "
             },
             {
               "text": "fossato",
               "id": "building:moat"
             },
             {
-              "text": "."
+              "text": ". Può prendere fuoco e un masso lo distrugge."
             }
           ]
         }
       ],
       "text": [
-        "Il mantelletto appartiene alle macchine da guerra. È uno scudo su ruote: chi gli sta dietro è riparato dalla maggior parte delle frecce che arrivano di fronte, non dai massi, e può prendere fuoco. In assedio ripara gli arcieri che tirano alle mura e gli uomini che riempiono il fossato."
+        "Il mantelletto è una macchina da guerra: uno scudo su ruote che gli assedianti spingono verso le mura. Ripara chi gli sta dietro dalla maggior parte delle frecce tirate di fronte, ma non dai massi.",
+        "In assedio protegge gli arcieri fermi davanti a una porta chiusa e gli uomini che riempiono il fossato. Può prendere fuoco e un masso lo distrugge."
       ],
       "related": [
         "category:siege-engine",
-        "topic:combat"
+        "topic:combat",
+        "building:moat"
       ],
       "members": []
     },
