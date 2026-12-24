@@ -130,3 +130,9 @@ Sono stati controllati i nomi delle branch di destinazione prima della rimozione
   | 6/6 | 7,4 - 9,4 - 12,7 | 12,0 | 13,6 |
 
   Copertura a confronto con sei run precedenti: stessi 847 asset e 2107 render, ognuno in un solo job, e 6344 controlli fissi, compresi i 15 `altezza-per-livello`. Cambia solo il numero di avvisi `danno-visibile`, scritti solo quando scattano: 19, contro 18-22 prima. La differenza che resta tra i job (7,5-13,6 minuti) viene in buona parte dal runner assegnato: lo stesso lavoro varia di circa il 40% da un run all'altro.
+
+## Refactor ECC — runner portabile (24/11/2026)
+
+Il runner sequenziale con rapporto JSON di questo refactor è stato sostituito il 24/12/2026, riunendo `main`, da quello parallelo della PR #381 (vedi «Suite completa in parallelo»): stesso file `tools/run-regressions.cjs`, stessa scoperta di tutti i `qa/*-regression.cjs`, tutti eseguiti anche dopo un fallimento. L'artifact `deterministic-regressions` non esiste più: esiti e durate sono nel log.
+
+Runtime integrity esegue anche `tools/runtime-contract.cjs` e i test Node di salvataggi/risorse; Panels browser verifica Builder legacy, UI2 e CAMP. I quattro shard dell'audit Asset Lab rimangono invariati. [Ledger di propagazione](REGRESSION.md).

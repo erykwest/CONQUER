@@ -1044,6 +1044,18 @@ Solo CSS (`settlement.css`, cache `buildericon-2`); verificato in browser su bar
 - Lab non aggiornato per questa modifica (richiesta esplicita di saltarlo).
 
 
+### 2026-12-24 — Riallineamento della PR #304 a `main` (`1027db51`, 90 commit; NON MERGE)
+
+- **Conflitti risolti in 14 file.** Struttura della #304 con dentro le novità di `main`: posti di salvataggio e ingresso (`?ui=3`), blocco delle battaglie DEV, replay, `/assedio`, guardia degli script mancanti.
+- **Salvataggi:** `savedAt`, nuovo in `main`, entra nella fotografia locale ma non nella riga cloud né nel confronto dopo l'invio. Senza questa eccezione ogni salvataggio cloud sarebbe risultato «unsaved»; lo prova un test nuovo in `tests/extended-save.test.mjs`.
+- **Interfaccia Smalti (`?ui=3`, #390):** lanciava gli strumenti con i selettori dei vecchi pulsanti e usava una costante spostata nel catalogo: non si apriva. Ora passa i comandi di `builder-catalog.js`. Provati nel browser tutti i 48 strumenti della barra; figure e comandi confrontati con `main`. L'unica voce in meno è l'addossato autonomo, già senza pulsante in `main`.
+- **Laboratorio e test:** `figures-lab.html` e cinque test nuovi di `main` caricano ora `settlement-path.js`, da cui i veicoli dipendono.
+- **CI:** resta il runner parallelo di `main` (PR #381) al posto di quello sequenziale della #304; il rapporto JSON non c'è più.
+
+### 2026-11-25 — Armonizzazione PR #287 e #304
+
+La #304 è il punto unico di integrazione del refactor: copre i comandi Builder, cache mesh e facciate della #287, più persistenza, percorsi e verifiche estese. Recuperati gate CI Builder e rapporto storico, con alias D-ARCH-261119. Riallineamento a main `f5ec5c41` con torre lignea H3 nel catalogo a comandi, nuovi rifugi/ispettore, pareti/scale, basi sui pendii e ghost 3D. Prove locali: 41 test Node, 29 regressioni mirate, sintassi di 199 file e browser classico/UI2/CAMP PASS, incluso l’addossato dall’ispettore. Palette GRAFICA di main preservata. Nessun merge su main. Le 19 CI verdi su `be9c8cb2` sono prova della revisione precedente; il consolidamento richiede nuova QA e CI sul proprio SHA, riportate nella PR #304.
+
 ### 2026-11-25 — SIEGE-HEIGHTS-261125: macchine d'assedio rigenerate (branch `fix/siege-heights`, NON MERGE)
 - Modello rigenerato in Blender 4.4 (cq_blender.py non è nel repo: usata la copia locale di autobuild/tools/blender). Solo tower2 diverso dal modello precedente; ram, catapult, trebuchet, mantlet, ladder, ballista, tower identici.
 - Piani: L1 base + ponte, senza parapetto posteriore; L2 base + un pianerottolo intermedio + ponte + cima. Cambia solo la geometria del telaio di tower e tower2, rig invariato.
@@ -1109,6 +1121,12 @@ Inspector legacy più corto (torre: da ~4000 a ~1200 caratteri), tasti piccoli, 
 - Locale/CAMP: un errore di scrittura mantiene l'indicatore di errore e `dirty`; nessun falso «saved». Errori cloud restituiti o lanciati restano gestiti.
 - Barra risorse: chiavi e valori dei salvataggi costruiti come nodi di testo, senza interpretazione HTML.
 - QA locale: 16 test Node (11 nuovi + 5 runtime); 15 suite di regressione PASS. Rapporto e limiti in [HARDENING-2026-11-19](../HARDENING-2026-11-19.md). CI remota da verificare nella PR; browser e database live non verificati.
+### 2026-11-24 — ECC-REFACTOR-02 · Refactor trasversale
+
+Implementato su `refactor/extended-ecc-20261124`, non ancora integrato. Snapshot di salvataggio condiviso e upload ordinati, restore comune, comandi Builder separati dai controlli e dal catalogo UI2, geometria percorsi comune, espansione mesh unica e rimozione del painter facciate senza chiamanti. Contratto di caricamento e runner QA portabile con report JSON. Conservate le feature correnti di main.
+
+41 test Node, sintassi di 197 file, browser legacy/UI2/CAMP, caratterizzazione percorsi e confronto byte di 77 modelli PASS. Confronto visivo main/refactor: 22 render identici. Prima CI 235/237; i due controlli sulla vecchia posizione del codice sono corretti e PASS nei rerun. CI integrale dello SHA finale e audit Lab consultabili nella [PR #304](https://github.com/erykwest/CONQUER/pull/304). Dettagli, evidenze e limiti in [rapporto](../EXTENDED-REFACTOR-2026-11-24.md) e [ledger](../REGRESSION.md). Nessun merge o deploy implicito.
+
 ### 2026-11-24 — CLAY-WATER-ACCESS · Acqua dolce e cava in palude
 
 Branch `fix/territory-clay-stone-access`, base main `fe665fe`. Il generatore cerca una sponda interna utilizzabile nella whitezone e aggiunge un piccolo stagno quando serve, preservando spazio asciutto per una cava 4×4U. In foresta può aprire una radura locale se manca spazio. La cava argilla può sorgere su qualsiasi terrazza asciutta edificabile del territorio Palude, anche lontano dalle rive. Acquitrini, boschi, strade ed edifici mantengono le collisioni.

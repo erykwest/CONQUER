@@ -62,12 +62,15 @@ const FAMILIES = [['fort', ['towers', 'walls', 'gates']], ['civic', ['well', 'ci
 const PICTURES = [
   ['tower="square"', 'pietra-quadrata-l3'], ['tower="round"', 'pietra-rotonda-l3-caditoie'], ['tower="dee"', 'torre-a-d-media-l2-merli'], ['tower="half"', 'semitorre-media-l3'],
   ['linear="wall"', 'muro-spesso-t3-h2'], ['linear="palisade"', 'palizzata-t2'], ['linear="built"', 'sezione-costruita-t2'], ['linear="longhouse"', 'long-house-w1'], ['wood-gate', 'porta-legno'], ['data-gate', 'porta-pietra-l2'],
-  ['civic="market"', 'market2'], ['civic="tavern"', 'tavern2'], ['civic="church"', 'church2'], ['loggingCamp', 'loggingCamp'], ['quarry"]:not', 'quarry'], ['="mine"', 'mine'], ['windmill', 'windmill'], ['watermill', 'watermill'],
+  ['civic="market"', 'market2'], ['civic="tavern"', 'tavern2'], ['civic="church"', 'church2'], ['loggingCamp', 'loggingCamp'], ['quarry"]$', 'quarry'], ['="mine"', 'mine'], ['windmill', 'windmill'], ['watermill', 'watermill'],
   ['gallows', 'justiceGallows'], ['stakeRow', 'fieldStakeRow'], ['chevalFrise', 'campCheval']
 ];
 const GLYPHS = [['data-well', 'well'], ['main-road', 'road'], ['crossing="dry"', 'moat'], ['crossing="water"', 'moat'], ['crossing=', 'bridge'], ['pier', 'pier'], ['quay', 'pier'], ['slopeway', 'stairs'], ['terraform="terrain"', 'hill'], ['terraform="walled"', 'stairs'], ['terraform="flat"', 'flat'],
   ['training', 'arms'], ['plaza', 'storage'], ['balivo', 'law'], ['pillory', 'law'], ['scaffold', 'law'], ['clay', 'clay'], ['armyCamp', 'fair'], ['wood-tower', 'tower'], ['linear=', 'fort']];
-const find = (list, selector) => list.find(([part]) => selector.includes(part))?.[1];
+// A choice of the catalogue is a plain command (builder-catalog.js). Written like the attributes of its button in the
+// classic menu, it is the name PICTURES and GLYPHS look for; $ is its end (the stone quarry is the one without a clay mode).
+const nameOf = command => Object.entries(command).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}${v === '' ? '' : `="${v}"`}]`).join('');
+const find = (list, command) => { const name = nameOf(command) + '$'; return list.find(([part]) => name.includes(part))?.[1]; };
 const RES_ICON = { gold: 'gold', food: 'food', wood: 'wood', stone: 'stone', clay: 'clay', metal: 'metal', equipment: 'arms', luxury: 'luxury' };
 const ALERT_ICON = [[/fire|incend/, 'fire'], [/food|cibo|starv|kitchen|cucin/, 'pot'], [/siege|combat|military|raid|host|ostil|threat|wolf|bear/, 'bell'], [/shelter|home|house/, 'roof'], [/letter|message|posta|messag|diplom/, 'dovecote'], [/caravan|trade|market/, 'cart'], [/construct|site|build/, 'hammer'], [/water|thirst|sete/, 'cistern']];
 
@@ -125,20 +128,20 @@ export function createSmalti(kit) {
   function cardsOf(fam, snap) {
     return FAMILIES.find(([k]) => k === fam)[1].map(id => CATALOG.find(e => e.id === id)).filter(Boolean).flatMap(entry => {
       const own = entry.is(snap), rows = entry.id !== 'well' && entry.rows ? entry.rows({ ...snap, tool: own && !WELL_UPGRADES.includes(snap.tool.civic) ? snap.tool : { kind: 'none' } }) : [];
-      if (!rows.length) return [{ key: entry.id, label: T.tools[entry.id], selector: entry.press, active: own }];
-      return rows[0].options.map(o => ({ key: entry.id + o.selector, label: entry.id === 'gates' ? (o.label === V.wood ? L.woodGate : L.stoneGate) : o.label, selector: o.selector, active: own && !!o.active }));
+      if (!rows.length) return [{ key: entry.id, label: T.tools[entry.id], command: entry.command, active: own }];
+      return rows[0].options.map(o => ({ key: entry.id + nameOf(o.command), label: entry.id === 'gates' ? (o.label === V.wood ? L.woodGate : L.stoneGate) : o.label, command: o.command, active: own && !!o.active }));
     });
   }
   function Build({ game, snap, cmd }) {
     const entry = activeEntry(snap), own = famOf(entry.id), [fam, setFam] = useState(own || 'fort'), [open, setOpen] = useState(true), shelf = useRef(null);
     useEffect(() => { if (own) { setFam(own); setOpen(true); } }, [own]);
-    const pick = k => { if (open && fam === k) { setOpen(false); cmd.press('[data-tool="select"]'); } else { setFam(k); setOpen(true); if (shelf.current) shelf.current.scrollLeft = 0; } };
+    const pick = k => { if (open && fam === k) { setOpen(false); cmd.builder({ tool: 'select' }); } else { setFam(k); setOpen(true); if (shelf.current) shelf.current.scrollLeft = 0; } };
     const cards = cardsOf(fam, snap), chosen = cards.find(c => c.active), all = entry.rows ? entry.rows(snap) : [], rows = entry.id === 'well' || WELL_UPGRADES.includes(snap.tool.civic) ? all : all.slice(1);
     return html`<${Wall} cls=${'build' + (open ? '' : ' low')}>
-      <div class="sm-tools"><button type="button" class=${entry.id === 'select' ? 'on' : ''} aria-label=${T.tools.select} data-tip=${T.tools.select} onClick=${() => cmd.press('[data-tool="select"]')}><${Ic} n="pick" s=${30} /></button><button type="button" aria-label=${T.undo} data-tip=${T.undo} onClick=${cmd.undo}><${Ic} n="undo" s=${24} /></button><button type="button" class=${entry.id === 'delete' ? 'on' : ''} aria-label=${T.tools.delete} data-tip=${T.tools.delete} data-tip-body=${T.hints.delete} onClick=${() => cmd.press('[data-tool="delete"]')}><${Ic} n="raze" s=${30} /></button></div>
+      <div class="sm-tools"><button type="button" class=${entry.id === 'select' ? 'on' : ''} aria-label=${T.tools.select} data-tip=${T.tools.select} onClick=${() => cmd.builder({ tool: 'select' })}><${Ic} n="pick" s=${30} /></button><button type="button" aria-label=${T.undo} data-tip=${T.undo} onClick=${cmd.undo}><${Ic} n="undo" s=${24} /></button><button type="button" class=${entry.id === 'delete' ? 'on' : ''} aria-label=${T.tools.delete} data-tip=${T.tools.delete} data-tip-body=${T.hints.delete} onClick=${() => cmd.builder({ tool: 'delete' })}><${Ic} n="raze" s=${30} /></button></div>
       <div class="sm-main"><div class="sm-tabs">${FAMILIES.map(([k]) => html`<button type="button" class=${open && fam === k ? 'on' : ''} aria-expanded=${open && fam === k} onClick=${() => pick(k)}><${Ic} n=${k} s=${26} />${L.cats[k]}</button>`)}</div>
-        ${open && html`<div class="sm-shelf"><div class="sm-cards" ref=${shelf} onWheel=${e => { if (shelf.current && !e.shiftKey) shelf.current.scrollLeft += e.deltaY; }}>${cards.map(c => { const pic = find(PICTURES, c.selector); return html`<button type="button" key=${c.key} class=${c.active ? 'on' : ''} aria-pressed=${c.active} onClick=${() => cmd.press(c.selector)}><span class="im">${pic ? html`<img src=${new URL('../assets/ui-smalti/' + pic + '.webp', HERE).href} alt="" />` : html`<${Ic} n=${find(GLYPHS, c.selector) || fam} s=${62} />`}</span><strong>${c.label}</strong></button>`; })}</div>
-          ${chosen && html`<div class="sm-cfg"><h2>${chosen.label}</h2>${rows.length ? rows.map(r => html`<${Row} label=${r.label}><${Seg} nowrap=${r.options.length < 5} options=${r.options} onPick=${o => cmd.press(o.selector)} /></${Row}>`) : html`<p>${entry.hint || L.noRows}</p>`}<${Cost} quote=${game.read.toolQuote()} /></div>`}</div>`}</div></${Wall}>`;
+        ${open && html`<div class="sm-shelf"><div class="sm-cards" ref=${shelf} onWheel=${e => { if (shelf.current && !e.shiftKey) shelf.current.scrollLeft += e.deltaY; }}>${cards.map(c => { const pic = find(PICTURES, c.command); return html`<button type="button" key=${c.key} class=${c.active ? 'on' : ''} aria-pressed=${c.active} onClick=${() => cmd.builder(c.command)}><span class="im">${pic ? html`<img src=${new URL('../assets/ui-smalti/' + pic + '.webp', HERE).href} alt="" />` : html`<${Ic} n=${find(GLYPHS, c.command) || fam} s=${62} />`}</span><strong>${c.label}</strong></button>`; })}</div>
+          ${chosen && html`<div class="sm-cfg"><h2>${chosen.label}</h2>${rows.length ? rows.map(r => html`<${Row} label=${r.label}><${Seg} nowrap=${r.options.length < 5} options=${r.options} onPick=${o => cmd.builder(o.command)} /></${Row}>`) : html`<p>${entry.hint || L.noRows}</p>`}<${Cost} quote=${game.read.toolQuote()} /></div>`}</div>`}</div></${Wall}>`;
   }
 
   // ---------- Governa: the existing pages on one sheet ----------
@@ -164,7 +167,7 @@ export function createSmalti(kit) {
   // ---------- Esercito: who is under arms, and the orders ----------
   function Army({ game, snap, cmd }) {
     // Entering takes up the game's order tool (choose men on the map, then send them); leaving puts it down.
-    useEffect(() => { if (Object.keys(game.read.army().count).length && (State.tool?.kind || 'select') === 'select') cmd.defense('orders'); return () => { if (State.tool?.kind === 'combat-orders') cmd.press('[data-tool="select"]'); }; }, []);
+    useEffect(() => { if (Object.keys(game.read.army().count).length && (State.tool?.kind || 'select') === 'select') cmd.defense('orders'); return () => { if (State.tool?.kind === 'combat-orders') cmd.builder({ tool: 'select' }); }; }, []);
     const picking = snap.tool.kind === 'combat-orders', a = game.read.army(), so = window.__CONQUER_BATTLE__ ? null : a.soldiers, k = window.__CONQUER_BATTLE__ ? null : a.knights, roles = ['fanti', 'arc', 'armi', 'leva', 'arcl', 'cav'];
     const orders = (list, cur, kind, label) => html`<div class="sm-ord" role="group" aria-label=${label}>${list.map(([v, tip, svg]) => html`<button type="button" class=${cur === v ? 'on' : ''} aria-pressed=${cur === v} aria-label=${tip} data-tip=${tip} onClick=${() => cmd.regimentOrder(kind, v)} ...${raw(svg)}></button>`)}</div>`;
     return html`<${Wall} cls="posts"><div class="sm-bar2"><h2><${Ic} n=${so ? 'barracks' : 'defend'} s=${30} />${so ? L.barracks : L.yourMen}</h2>${!so && html`<p>${L.men(Object.values(a.count).reduce((x, y) => x + y, 0))}</p>`}${so && html`<p>${L.posts(so.enlisted, so.posts)}<br />${L.free(so.free)}</p>
@@ -186,7 +189,7 @@ export function createSmalti(kit) {
 
   // ---------- before the village: the well comes first ----------
   function Found({ snap, cmd, setMode }) {
-    const held = snap.tool.kind === 'well', take = () => { setMode('build'); cmd.press('[data-well]'); };
+    const held = snap.tool.kind === 'well', take = () => { setMode('build'); cmd.builder({ well: '' }); };
     useEffect(() => { if ((State.tool?.kind || 'select') === 'select' && State.selectedId == null) take(); }, []);
     useEffect(() => {   // the game's own naming window, in the language of this frame
       const box = document.querySelector('#foundVillageModal .modal-card'), [title, text] = L.found.name; if (!box) return;

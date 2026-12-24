@@ -37,7 +37,7 @@ function world({outlaws=[],festival='joust',almshouse=true,nobleRooms=1}={}){
     calendarDateFromDay:day=>({month:0,year:1,day:day+1}),document:{getElementById:()=>null},
     ctx:{},w2s:p=>p,w2sRaw:p=>p,worldPointVisible:()=>true,performance:{now:()=>0}});
   for(const f of ['src/settlement-social-classes.js','src/settlement-economy.js','src/settlement-urban-economy.js',
-    'src/settlement-market-economy.js','src/settlement-commerce.js','src/settlement-vehicles.js',
+    'src/settlement-market-economy.js','src/settlement-commerce.js','src/settlement-path.js','src/settlement-vehicles.js',
     'src/settlement-migration.js','src/settlement-visitors.js'])
     vm.runInContext(read(f),ctx,{filename:f});
   const V=window.ConquerVisitors,C=window.ConquerCommerce,E=window.ConquerEconomy;

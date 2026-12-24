@@ -44,6 +44,11 @@ test('the crest opens the menu, and there are four modes', () => {
   assert.match(shell, /MODES = smalti \? \['build', 'manage', 'defend', 'army'\] : \['build', 'manage', 'defend'\]/);
   assert.deepEqual(Object.keys(T.smalti.modes), ['build', 'manage', 'defend', 'army']);
 });
+test('the build wall launches the commands of the catalogue, not the buttons of the classic menu', () => {
+  assert.doesNotMatch(smalti, /cmd\.press\(|\.selector\b|entry\.press/);
+  const names = shell.match(/import \{ ([^}]*) \} from '\.\/builder-catalog\.js/)[1].split(', ');
+  for (const name of ['CATALOG', 'WELL_UPGRADES', 'activeEntry']) assert.ok(names.includes(name), name);   // handed to createSmalti
+});
 test('round towers are priced by radius, as the build buttons do', () => assert.match(api, /\[t\.shape === 'round' \? 'r' : 'size'\]: t\.size/));
 test('structure descriptor: every choice() passes its options as a list', () => {
   // A stray third argument (#297) made describeStructure throw on every stone tower: no inspector in ?ui=2.

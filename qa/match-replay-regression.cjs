@@ -23,11 +23,12 @@ check('index.html: replay flag before the scripts, module loaded after the game,
 });
 check('persistence: the viewer has its own slot and never saves',()=>{
   assert.match(persistence,/if\(window\.__CONQUER_REPLAY__\)return 'conquer\.replay\.sandbox';/);
-  assert.match(persistence,/function saveLocal\(\)\{\n  if\(window\.__CONQUER_ASSET_LAB__\)return;\n  if\(window\.__CONQUER_REPLAY__\)return;/);
-  assert.match(persistence,/async function saveCloud\(\)\{if\(window\.__CONQUER_ASSET_LAB__\)return;if\(window\.__CONQUER_REPLAY__\)return;/);
+  assert.match(persistence,/function saveLocal\(snapshot=null\)\{\n  if\(window\.__CONQUER_ASSET_LAB__\)return;\n  if\(window\.__CONQUER_REPLAY__\)return;/);
+  assert.match(persistence,/async function saveCloud\(\)\{\n  if\(window\.__CONQUER_ASSET_LAB__\|\|window\.__CONQUER_REPLAY__\)return false;/);
   assert.match(persistence,/async function initSupabase\(\)\{if\(window\.__CONQUER_ASSET_LAB__\)return;if\(window\.__CONQUER_REPLAY__\)return;/);
-  assert.match(persistence,/function localSavePayload\(\)\{return JSON\.stringify\(\{schema:LOCAL_STORAGE_SCHEMA,/);
-  assert.match(persistence,/localStorage\.setItem\(localStorageKey\(\),localSavePayload\(\)\)/,'saveLocal writes the same payload');
+  assert.match(persistence,/function localSavePayload\(\)\{return captureSettlementSave\(\)\}/);
+  assert.match(persistence,/return window\.ConquerSaveSnapshot\.capture\(State,\{schema:LOCAL_STORAGE_SCHEMA,/);
+  assert.match(persistence,/localStorage\.setItem\(localStorageKey\(\),snapshot\?\?localSavePayload\(\)\)/,'saveLocal writes the same payload');
 });
 check('simulation: the viewer branch skips every tick; the recorder samples after the combat tick',()=>{
   const branch=simulation.indexOf('if(replay?.ready){'),tick=simulation.indexOf('}else if(State.clock.speed>0){');

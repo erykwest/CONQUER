@@ -4,7 +4,7 @@
 const fs=require('node:fs');
 const harness=fs.readFileSync(__dirname+'/urban-regression.cjs','utf8').split('let passed=0;')[0];
 const check=new Function('require','__dirname',harness+`
-for(const n of ['social-classes','economy','urban-economy','market-economy','commerce','vehicles','migration','placement','lot-merge'])run(moduleFile(n));
+for(const n of ['social-classes','economy','urban-economy','market-economy','commerce','path','vehicles','migration','placement','lot-merge'])run(moduleFile(n));
 run("function renderUI(){}");
 const persistence=moduleFile('app-persistence');
 run(persistence.slice(persistence.indexOf('function migrateStructures('),persistence.indexOf('\\nfunction ',persistence.indexOf('function migrateStructures(')+10)));

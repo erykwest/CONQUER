@@ -33,7 +33,7 @@ function world({commerce=true}={}){
   });
   const files=['src/settlement-economy.js',
     ...(commerce?['src/settlement-urban-economy.js','src/settlement-market-economy.js','src/settlement-commerce.js','src/settlement-convoys.js']:[]),
-    'src/settlement-storage-yard.js','src/settlement-vehicles.js','src/settlement-haulage.js'];
+    'src/settlement-storage-yard.js','src/settlement-path.js','src/settlement-vehicles.js','src/settlement-haulage.js'];
   for(const f of files)vm.runInContext(read(f),ctx,{filename:f});
   return{State,window,artwork,E:window.ConquerEconomy,C:window.ConquerCommerce,CV:window.ConquerConvoys,
     V:window.ConquerVehicles,H:window.ConquerHaulage};

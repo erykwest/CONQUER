@@ -96,8 +96,8 @@ assert.deepEqual(broken.space,{calls:[],prevented:false},'no keyboard shortcuts 
 // 3. Saves: blocked while a script is missing, even after a new map; the stored game is byte-identical.
 const persist=read('src/settlement-app-persistence.js');
 const guardSrc=persist.slice(persist.indexOf('function markLoadFailed('),persist.indexOf('let localSaveTimer='));
-const saveSrc=persist.match(/function saveLocal\(\)\{[\s\S]*?\n\}/)[0];
-const cloudSrc=persist.slice(persist.indexOf('async function saveCloud('),persist.indexOf("document.getElementById('saveBtn')"));
+const saveSrc=read('src/settlement-save-snapshot.js')+persist.match(/function reportLocalSaveFailure\(error\)\{[\s\S]*?\n\}/)[0]+persist.match(/function saveLocal\(snapshot=null\)\{[\s\S]*?\n\}/)[0];
+const cloudSrc=persist.slice(persist.indexOf('function captureSettlementSave('),persist.indexOf("document.getElementById('saveBtn')"));
 const good=JSON.stringify({seed:7,structures:[{id:'w',type:'well'}],village:{founded:true,name:'Prova'}});
 const store=new Map([['k',good]]),msgs=[],indicator={textContent:''};
 const ls={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k),

@@ -98,6 +98,7 @@ test('convoys draw the real mean: porter and mule cards, the ox wagon keeps its 
   const c=vm.createContext({window,State,Math,Number,Array,Object,Map,WeakMap,Set,String,U:12,
     terrainElevation:()=>0,underConstruction:()=>false,w2s:(p,z=0)=>({x:(p?.x||0)*5,y:(p?.y||0)*5-z*5}),w2sRaw:(p,z=0)=>({x:p.x*5,y:p.y*5-z*5}),
     rotateViewPoint:p=>p,drawSoldierFigure:()=>{},drawVillagerFigureUnmasked:d=>painted.push(d.view||'S'),withProjectionGroundZ:(z,f)=>f(),ctx:{}});
+  vm.runInContext(read('src/settlement-path.js'),c);
   vm.runInContext(read('src/settlement-vehicles.js'),c);
   const W2={WAGON_SCALE:1.6,DEPTH:{x:10,y:-16},wagonLayout:()=>({bed:[-105,105],chassis:{wheels:[]},horses:[{x:300}],front:440}),
     packExtent:()=>({x0:-260,x1:150}),drawWagon:(g,x,y,s,o)=>painted.push('wagon:'+o.teamSpecies+(o.covered?':tilt':'')),
@@ -133,6 +134,7 @@ test('the Asset Lab lists every new picture, drawn by the game painter',()=>{
   for(const id of ['transport:porter','transport:mule','transport:wagon','transport:coveredWagon','traveller2d'])assert.ok(cat.includes("'"+id+"'"),id);
   assert.match(cat,/\['mule','Mulo'\],\['ox','Bue'\]/);
   assert.match(cat,/V\.paintVehicle\(g,x,y,size/);
+  assert.ok(lab.includes('settlement-path.js')&&lab.indexOf('settlement-path.js')<lab.indexOf('settlement-vehicles.js'),'the Lab loads the path module the vehicles need');
   assert.ok(lab.indexOf('settlement-wagons.js')<lab.indexOf('settlement-vehicles.js'),'the Lab loads the vehicles painter after the wagons');
   const base=JSON.parse(read('qa/asset-audit-baseline.json')).entries;
   for(const id of ['transport:porter','transport:mule','transport:wagon','transport:coveredWagon','traveller2d','mule2d','ox2d'])
