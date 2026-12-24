@@ -39,7 +39,10 @@
 </script>
 <script src="./src/regional-biome-rules.js?v=hills-real-zone-1-flow-30-1-water-network-2"></script>
 <script src="./src/regional-demo.js?v=no-demo-overlay-1-water-network-1"></script>
+<script src="./src/campaign-mode.js?v=campaign1"></script>
 <script>
+// ?campaign=: without src/campaign-mode.js nothing protects the player's saves. Stop here: no script after this one, no cloud.
+if (new URLSearchParams(location.search).get('campaign') && !window.__CONQUER_CAMPAIGN__) { window.stop(); throw new Error('campaign: src/campaign-mode.js is missing'); }
 // ?assetlab=1: geometry sandbox for the Asset Lab (figures-lab.html) — no saves, no cloud, no telemetry.
 window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetlab') === '1';
 // ?assedio=1 (/assedio/): reverse siege — the player besieges an AI castle in its own save slot.
@@ -51,7 +54,7 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 // ?replay=<id>: MATCH-REPLAY viewer (src/match-replay.js) — its own save slot, no saves, no cloud.
 window.__CONQUER_REPLAY__ = new URLSearchParams(location.search).get('replay') || null;
 (() => {
-  if (!window.__CONQUER_ASSET_LAB__&&!window.__CONQUER_REGIONAL_DEMO__&&!window.__CONQUER_REPLAY__) import('https://esm.sh/@supabase/supabase-js@2.117.1')
+  if (!window.__CONQUER_ASSET_LAB__&&!window.__CONQUER_REGIONAL_DEMO__&&!window.__CONQUER_CAMPAIGN__&&!window.__CONQUER_REPLAY__) import('https://esm.sh/@supabase/supabase-js@2.117.1')
     .then(mod => { window.__createSupabaseClient = mod.createClient; })
     .catch(err => console.warn('Supabase unavailable; local persistence remains active.', err));
 
@@ -75,7 +78,7 @@ window.__CONQUER_REPLAY__ = new URLSearchParams(location.search).get('replay') |
 <link rel="stylesheet" href="./src/codex-host.css?v=wiki-1-flash1">
 </head>
 <body>
-<header><div class="brand">CONQUER</div><div class="sub">Settlement Builder / Castle Lab V0.43</div><div id="resources"></div><a href="./CONQUER_WORLD_LAB.html" style="color:#efc78d;white-space:nowrap;margin-right:12px">Mappa regionale</a><button id="codexBtn" type="button">Codex</button><button id="profileBtn" type="button">PROFILE</button></header>
+<header><div class="brand">CONQUER</div><div class="sub" style="flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Settlement Builder / Castle Lab V0.43</div><div id="resources"></div><a href="./CONQUER_WORLD_LAB.html" style="color:#efc78d;white-space:nowrap;margin-right:12px">Mappa regionale</a><a href="./march/campaign.html" style="color:#efc78d;white-space:nowrap;margin-right:12px">Campagna</a><button id="codexBtn" type="button">Codex</button><button id="profileBtn" type="button">PROFILE</button></header>
 <div id="wrap">
   <canvas id="c"></canvas>
   <svg id="weatherCloudLayer" aria-hidden="true" preserveAspectRatio="none"></svg>
@@ -540,7 +543,7 @@ window.__CONQUER_REPLAY__ = new URLSearchParams(location.search).get('replay') |
 <script src="./src/settlement-app-input.js?v=small-gate-1-wc1-longhouse1-mare-sites2-fisco1-wall-road-gate-1-mfix1-roadgate1-moatroad1-motioninput1-onedraw1"></script>
 <script src="./src/settlement-app-persistence.js?v=keep-entrance-1-wc1-longhouse1-mare-stonecolor1-sites2-fig3d-26111-fig3d-2611111-lhroof1-fisco1-a261113-combatai1-hardening261119-devlayout-xb1-break1-clash1-lt1-boot1-replay1-art9-devsave1-attack4"></script>
 <script src="./src/settlement-app-calendar-ui.js?v=economy-labour-1-autumn1-stonecolor1-upgrades1-a261113-mfix1-gore1-devmonth1-hardening261119-slim1-perf30-devlayout-devgrp1-onedraw1-civroutes1-art9"></script>
-<script src="./src/settlement-app-simulation.js?v=economy-convoys-1-wc1-circle3-sites2-milres1-fig3d-261111-perf30-onedraw1-replay1-devsave1-art9"></script>
+<script src="./src/settlement-app-simulation.js?v=economy-convoys-1-wc1-circle3-sites2-milres1-fig3d-261111-perf30-onedraw1-replay1-devsave1-art9-campaign1"></script>
 <script src="./src/settlement-circle.js?v=circle-2"></script>
 <script src="./src/settlement-lod.js?v=lod-3-motion-frame1-mag4-xb1-lt1"></script>
 <script src="./src/settlement-minimap.js?v=hill-quantities-2-marsh-1-knights2d-1-coast-holes-1-perf30"></script>

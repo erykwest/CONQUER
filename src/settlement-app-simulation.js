@@ -218,6 +218,8 @@ function simulationFrame(now){
         }
       }
     }
+    // CAMPAIGN (#339): the battle's referee and the day limit, on the seconds the combat tick really advanced (it takes at most .25).
+    window.ConquerCampaignMode?.tick(Math.min(.25,dt*State.clock.speed));
     // Sector occupation follows real combat positions, not fog or brush zones.
     // The circle controller throttles evaluations; errors cannot stop gameplay.
     try{

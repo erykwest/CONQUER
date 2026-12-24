@@ -377,8 +377,9 @@ test('rules: a horse killed under its rider (arrow, pike): thrown, 2 hp, never f
   let n=0;const N=4000;for(let i=0;i<N;i++)if(R.pikeHorse(mk({}),{id:'p'}))n++;
   near(n/N,R.PIKE_HORSE_P,.03,'pike kill rate');
   // arrows: of the hits on a mounted knight, ARROW_HORSE_P kill the horse instead of wounding him
+  // (about one shot in twelve hits: 15000 shots keep the .04 tolerance above 4 standard deviations; with 3000 it was 2)
   let killed=0,wounded=0;
-  for(let i=0;i<3000;i++){
+  for(let i=0;i<15000;i++){
     const kn=mk({x:10,y:10,h:0}),archer={id:'a',kind:'archer',faction:'realm',x:10,y:15,h:0,clock:99,reload:0};R.ensure(archer,'archer');
     calls.length=0;R._shootForTest(.1,[archer],[kn],()=>true);
     if(calls.length)killed++;else if(kn.stats.hp<kn.stats.maxHp)wounded++;

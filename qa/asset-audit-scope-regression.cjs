@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 const assert=require('node:assert/strict');
-const {planChanges,resolveTargets,formatOutput,REGISTRY_SOURCES,shardIds}=require('./asset-audit-scope.cjs');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {planChanges,resolveTargets,formatOutput,REGISTRY_SOURCES,COST,entryCost,shardIds,familyTimes}=require('./asset-audit-scope.cjs');
+const root=path.resolve(__dirname,'..');
 const mode=diff=>planChanges(diff).mode;
 assert.equal(mode('M\tsrc/assets/forest/tree_01_tonda.svg\n'),'incremental');
 assert.deepEqual(planChanges('M\tsrc/assets/forest/tree_01_tonda.svg\n').sources,
@@ -27,15 +29,55 @@ assert.equal(plan('A\tsrc/ui/new.js\n'),'full');
 assert.equal(plan('M\tsrc/ui/theme.css\nM\tsrc/settlement-world3d.js\n'),'full');
 assert.equal(plan('M\tsrc/ui/theme.css\nM\tsrc/assets/industry-models.js\n'),'incremental');
 assert.match(formatOutput(planChanges('M\tsrc/ui/theme.css\n')),/visual_needed=true\naudit_mode=smoke/);
-// Shards: whole families, every entry exactly once, balanced by rendered states.
-const big=[];
-for(let f=0;f<9;f++)for(let i=0;i<5;i++)big.push({id:'castle:f'+f+'-'+i,category:'Fortificazioni',family:'F'+f,states:Array(f%3+1).fill(0)});
-for(let i=0;i<40;i++)big.push({id:'model:m'+i,category:'C'+(i%6),family:'',states:null});
-const shards=[0,1,2,3].map(i=>shardIds(big,i,4));
-assert.deepEqual(shards.flat().sort(),big.map(x=>x.id).sort());
-for(const s of shards)for(let f=0;f<9;f++){const n=s.filter(id=>id.startsWith('castle:f'+f+'-')).length;assert.ok(n===0||n===5,'family split across shards')}
-const cost=s=>s.reduce((a,id)=>{const x=big.find(y=>y.id===id);return a+(x.states?x.states.length:1)},0);
-const costs=shards.map(cost);assert.ok(Math.max(...costs)-Math.min(...costs)<=15,JSON.stringify(costs));
+// Shards: every entry exactly once, the levels of a variant together, equal measured time.
+// A catalogue shaped like the real one: one tower family worth half of the work, 650 cheap views.
+const states=n=>[{id:'3d'},...Array.from({length:n},(_,i)=>({id:'s'+i}))],big=[];
+for(let i=0;i<650;i++)big.push({id:'model:m'+i,category:'C'+(i%9),family:'f'+(i%40),kind:'model',levelGroup:null,states:null});
+const castles=(family,n,captures)=>{for(let i=0;i<n;i++)big.push({id:'castle:'+family+'-'+i,category:'Fortificazioni',family,kind:'castle',
+  // Every third variant exists in two levels, listed far apart in the catalogue.
+  levelGroup:family+'#'+(i%3===0&&i>=n/2?i-3*Math.floor(n/6):i),states:states(captures+i%3)})};
+castles('Mura',36,7);castles('Torri',84,8);castles('Porte',13,10);castles('Torri su bordo collina',27,1);
+const N=6,shards=Array.from({length:N},(_,i)=>shardIds(big,i,N)),byId=new Map(big.map(x=>[x.id,x]));
+assert.deepEqual(shards.flat().sort(),big.map(x=>x.id).sort(),'every entry in exactly one shard');
+const where=new Map(shards.flatMap((ids,i)=>ids.map(id=>[id,i])));
+const levels=new Map();for(const x of big)if(x.levelGroup)levels.set(x.levelGroup,[...(levels.get(x.levelGroup)||[]),x.id]);
+assert.ok([...levels.values()].filter(g=>g.length>1).length>=10,'the fixture must contain variants with more levels');
+for(const [g,ids] of levels)assert.equal(new Set(ids.map(id=>where.get(id))).size,1,'levels of one variant split across shards: '+g);
+// A family is split only where a cut falls: its shards are neighbours, and never more than it needs.
+for(const f of new Set(big.map(x=>x.family))){
+  const at=[...new Set(big.filter(x=>x.family===f).map(x=>where.get(x.id)))].sort();
+  assert.equal(at.at(-1)-at[0]+1,at.length,'family scattered: '+f+' in '+at);
+}
+const seconds=shards.map((ids,i)=>ids.reduce((a,id)=>a+entryCost(byId.get(id)),0)+(i===N-1?COST.gallery:0));
+const mean=seconds.reduce((a,b)=>a+b,0)/N;
+assert.ok(Math.max(...seconds)<mean*1.1&&Math.min(...seconds)>mean*.9,'unbalanced shards (s): '+seconds.map(Math.round));
+// A capture weighs its measured seconds; a 3D mesh, a model or a file almost nothing.
+assert.equal(entryCost({category:'X',family:'Y',kind:'castle',states:states(2)}).toFixed(2),(2*COST.capture+COST.view).toFixed(2));
+assert.equal(entryCost({category:'X',family:'Y',kind:'model',states:null}),COST.view);
+assert.ok(COST.capture>20*COST.view);
+assert.deepEqual(shardIds(big,0,1),big.map(x=>x.id).sort());
+// The gallery test, counted in the last shard, must run there; the matrix must list every shard.
+const workflow=fs.readFileSync(path.join(root,'.github/workflows/asset-lab-regression.yml'),'utf8');
+const matrix=JSON.parse(/'list=(\["1\/[^']+\])'/.exec(workflow)[1]);
+assert.deepEqual(matrix,matrix.map((_,i)=>(i+1)+'/'+matrix.length),'the matrix must cover the whole catalogue');
+assert.ok(workflow.includes("matrix.shard == '"+matrix.at(-1)+"'\n        run: node qa/asset-catalog-browser.mjs"),'the gallery test runs in the last shard');
+// The audit engine itself says which entries it compares: same variant, other level.
+const engine={window:{ConquerAssetCatalog:{items:[
+  {id:'castle:a1',kind:'castle',mesh:{},spec:{type:'gate',level:1}},{id:'castle:a2',kind:'castle',mesh:{},spec:{type:'gate',level:2}},
+  {id:'castle:b2',kind:'castle',mesh:{},spec:{type:'gate',small:true,level:2}},{id:'castle:c',kind:'castle',mesh:{},spec:{type:'pit'}},
+  {id:'model:m',kind:'model'}]}},document:{getElementById:()=>null}};
+vm.runInNewContext(fs.readFileSync(path.join(root,'src/asset-audit.js'),'utf8'),engine);
+const [a1,a2,b2,c,m]=engine.window.ConquerAssetAudit.catalog().map(x=>x.levelGroup);
+assert.ok(a1&&a1===a2&&b2&&b2!==a1&&c===null&&m===null,'levelGroup joins the levels of one variant only');
+// Measured times in the report.
+assert.deepEqual(familyTimes([
+  {id:'model:m',category:'C',family:'F',kind:'model',state:null,ms:40},
+  {id:'castle:a',category:'T',family:'G',kind:'castle',state:'3d',ms:100},
+  {id:'castle:a',category:'T',family:'G',kind:'castle',state:'intact',ms:2000},
+  {id:'castle:b',category:'T',family:'G',kind:'castle',state:'intact',ms:3000},
+  {id:'castle:b',category:'T',family:'G',kind:'castle',state:'cutaway'}]),[
+  {family:'T|G',captures:3,views:1,entries:2,seconds:5.1,secondsPerCapture:1.67},
+  {family:'C|F',captures:0,views:1,entries:1,seconds:0,secondsPerCapture:null}]);
 assert.throws(()=>shardIds(big,4,4));
 assert.equal(mode('M\tsrc/settlement-castle3d.js\n'),'full');
 assert.equal(mode('M\tqa/asset-audit.mjs\n'),'full');
