@@ -31,7 +31,6 @@
   - **Controbatteria:** mangani e baliste del regno tirano anche ai trabucchi d'assedio nemici; un masso nel raggio o un dardo che li attraversa uccide serventi (`ConquerTrebuchets.crewHit`); senza serventi il trabucco si ferma.
   - **Serventi nel mondo 3D** («occhio all'occlusion dei serventi ... usa i capsuloidi come tutto il resto»): figure World3D con la profondità del capsuloide da persona, come soldati e lavoratori; mai disegnati in 2D sopra la scena 3D.
 
-
 ## D-REPLAY-261223 — Registrazione e replay della partita: si registra lo stato, non i comandi (23/12/2026)
 
 - **RICHIESTA del product owner (23/12/2026):** «possiamo creare un motore di registrazione della partita, ad esempio age of empires ce l'ha», «con la modalità camera libera sarebbe figo», «con la possibilità di vedere solo giocatore A, solo giocatore B, spegnere la nebbia di guerra e vedere liberamente tutto»; poi «ora il motore di registrazione partita».
