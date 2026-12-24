@@ -14,8 +14,8 @@ Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
   - [ ] Accesso e «Torna al sito»: quando ci saranno account e sito (bozza PR 292, da ridurre a sito e newsletter: l'ingresso ora è qui).
   - [ ] Copia di una partita su file, per non perderla se si puliscono i dati del browser.
   - [ ] **Colline lente:** la prima volta che la scena delle colline si disegna, alcuni semi (es. 101) chiedono circa 75.000 tracciati su una tela 4096×4096 e fermano lo schermo da 10 a 26 s su Iris Xe. Succede anche nella classica. Il modellino dell'ingresso non ne risente, l'entrata in partita sì.
-- [ ] **3. Battaglia:** scelta con schieramento, esito, replay (gli scontri si avviano già dall'ingresso).
-- [ ] **4. Campagna:** dipende da #339 (vista) e #340 (salvataggio).
+- [ ] **3. Battaglia:** scelta con schieramento, esito, replay (gli scontri si avviano già dall'ingresso). Aggiungere l'assedio al contrario (`/assedio/`, #384).
+- [ ] **4. Campagna:** la vista c'è (#385, `march/campaign.html`); manca la voce nell'ingresso e il salvataggio (#340).
 - [ ] **5. Multigiocatore:** dipende da server e lobby (MP-01…MP-06).
 
 ## 2026-12-24 — ASSET-AUDIT-BALANCE · Audit completo del Lab in CI
