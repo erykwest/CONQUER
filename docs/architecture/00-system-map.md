@@ -142,6 +142,7 @@ Il dettaglio e le proposte sono in [audit-refactoring.md](audit-refactoring.md).
 | [camp/index.html](../../camp/index.html) | 81 | Accampamenti e riserva, sottoinsieme del gioco (`<base href="../">`) |
 | [figures-lab.html](../../figures-lab.html) | 49 | Asset Lab: catalogo e audit dei modelli |
 | [march/index.html](../../march/index.html) | 2 | Prototipo MARCH con motore proprio (`march/engine.js`) |
+| [march/campaign.html](../../march/campaign.html) | 6 | Campagna (#339, 24/12/2026, PR #385): mappa strategica; insediamento e battaglie sono `index.html?campaign=settlement\|battle` in una cornice |
 | [crime/index.html](../../crime/index.html) | 2 | Prototipo CRIME con motore proprio (`crime/engine.js`) |
 | [wiki/index.html](../../wiki/index.html) | 4 | Codex Wiki |
 | [CONQUER_WORLD_LAB.html](../../CONQUER_WORLD_LAB.html), [lab/biome-sectors.html](../../lab/biome-sectors.html) | 3, 1 | Laboratori del territorio regionale |
@@ -158,7 +159,7 @@ Fuori dal runtime: `qa/` (343 file di regressione e benchmark), `tests/` (3), `t
   - i campi di `State`: conta come un solo simbolo;
   - un nome globale che lo stesso file ridichiara localmente da qualche parte: viene scartato.
 - **File non caricati da nessuna pagina:**
-  - `march/campaign-engine.js` e `campaign-scenarios.js`, usati solo da `qa/campaign-regression.cjs`;
+  - `march/campaign-engine.js` e `campaign-scenarios.js`, usati solo da `qa/campaign-regression.cjs` (dal 24/12/2026, #339, li carica `march/campaign.html`);
   - `settlement-cans.js`, usato solo da `qa/cans-regression.cjs`;
   - `gpu-visibility.js`, prototipo GPU usato dai probe in `qa/perf/`;
   - `figure-tile-worker.js`, worker avviato da `settlement-world3d.js`;

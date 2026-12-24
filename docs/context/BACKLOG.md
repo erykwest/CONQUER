@@ -71,9 +71,42 @@
 - [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
 - [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
 
+## 2026-12-24 — CAMPAIGN-06 · Vista della campagna e ponte con l'insediamento (P2-f #339, PRD #333)
+
+Branch `feature/campaign-view`, PR #385. Specifica: [docs/campaign.md](../campaign.md) («Vista e ponte (P2-f, #339)»), proposta tecnica `D-CAMPAIGN-VIEW-261224`.
+
+- [x] Pagina `march/campaign.html`: una partita intera contro l'avversario di #337, a clic, fino alla schermata finale.
+- [x] Visita alla capitale nel gioco vero e scambio di cibo, legno, oro e uomini, tutto o niente.
+- [x] Battaglia campale giocata nella pagina, con i passi di «Uso da #339».
+- [x] I salvataggi del giocatore non cambiano mai: vista copia-alla-scrittura in `src/campaign-mode.js`, provata in Node e nel browser.
+- [x] `main` `a174c600` (con #375 e #376) riunito nella branch: le prove passano e in battaglia i fattori del meteo sono neutri.
+- [ ] Merge della PR #385 su `main` (lo decide il product owner); al merge aggiornare STATUS, CHANGELOG, DECISIONS, ROADMAP, README e docs/campaign.md.
+- **APERTO (product owner):**
+  - [ ] **Difficoltà.** Dalla partenza ufficiale il miglior giocatore a regole vince 7 partite su 30 e 19 non finiscono in 150 giorni; un giocatore di buon senso, più semplice, 0 su 30. Con le scorte nemiche ridotte quest'ultimo vince 0 partite su 12 all'80%, 9 al 75% e 12 al 66%; il miglior giocatore non è stato provato con scorte ridotte (misure fatte in progettazione, con giocatori scriptati). Si tocca lo scenario?
+  - [ ] **Partite senza fine.** Basta «Abbandona la campagna», o servono resa, pareggio, limite di giorni?
+  - [ ] **Scala dello scambio.** Un insediamento ricco sposta molto l'equilibrio: 4000 oro, 2000 legno, 450 cibo e 200 uomini il primo giorno portano un giocatore scriptato da 0 vittorie e 19 sconfitte su 40 a 16 vittorie e nessuna sconfitta, con 24 partite senza fine. Uno come `TEST.json`, senza ordini, rende 64 oro nei primi giorni e poi più nulla (60 giorni misurati), contro i 490 di un'oste come quella di partenza (20 leve, 15 fanti, 15 arcieri). Resta 1:1? Si può mandare ciò che si aveva già?
+  - [ ] **Soldati pagati due volte** (15 oro in Caserma, poi il reggimento): va bene? Devono tornare?
+  - [ ] **Tempo:** un giorno di campagna per un giorno d'insediamento è il ritmo giusto?
+  - [ ] **Dopo #340** la campagna userà l'insediamento vero? L'assedio di Roccalta si vedrà dentro?
+  - [ ] **Equipaggiamento e cavalli** dall'insediamento: quando, e da dove?
+  - [ ] **Nebbia di guerra** sulla mappa e in battaglia?
+  - [ ] **CAMPAL:** cavalleria e arcieri più forti che in automatico; terreno ignorato; ritirata prima del contatto senza morti (costa la regione e 65 punti di morale); F5 per rifare una battaglia. Accettabile fino a #340?
+  - [ ] **Conquista:** occupa solo un esercito con più di 20 uomini e gli eserciti non si fondono, quindi tanti eserciti piccoli possono non riuscire a chiudere una partita vinta (le reclute rinforzano solo un esercito fermo in un proprio insediamento). Si aggiunge la fusione?
+  - [ ] **Meteo:** deve contare nelle battaglie di campagna, ora che conta in quelle del villaggio (#375, #376)? Oggi no: il motore di campagna non ha un meteo.
+- **Limiti e lavoro che resta:**
+  - [ ] Provare la pagina in Firefox e Safari: finora solo Chromium senza finestra.
+  - [ ] Sotto i 400 px di larghezza, con la riga di nota su una regione, il cartello di un esercito in marcia può ancora toccare un nome (da 6 a 8 posizioni su 160).
+  - [ ] Con la nuova interfaccia (`?ui=2`) l'intestazione è nascosta e il link «Campagna» non si vede: serve un ingresso anche lì, oppure si apre `march/campaign.html` a mano.
+  - [ ] Risolutore CAMPAL in un Worker (vedi CAMPAIGN-05): la pagina usa la battaglia giocata o l'automatico.
+- **Difetti già presenti, trovati qui e non riparati in #339:**
+  - [ ] **DEV:** la battaglia «Campal» del pannello sovrascrive il salvataggio locale. L'autosalvataggio ogni 5 s scrive il campo vuoto, mentre `src/dev-campal-battle.js` dice «not saved unless the player saves».
+  - [ ] **Replay:** in `src/settlement-app-simulation.js`, `console.error(CONQUER_REPLAY_FRAME_ERROR,err)` è senza virgolette: un errore del replay diventa un `ReferenceError` nel `catch`. Letto, non eseguito.
+  - [ ] **Assedio locale:** `ConquerSiege.transfer` crea merci: 3 trasferimenti da 50 legno danno 150 alla guarnigione e il castello resta a 200.
+  - [ ] **CI:** la guardia anti-orfani di `qa/ci-p1-regression.cjs` legge anche i filtri `paths`, e il `'qa/**'` di `domain-regressions.yml` li soddisfa tutti: un test può sparire dai workflow senza che lei se ne accorga. Per `qa/campaign-browser.mjs` c'è ora un controllo esplicito.
+
 ## 2026-12-23 — CAMPAIGN-05 · Battaglia CAMPAL come risolutore (P2-e #338, PRD #333)
 
-Branch `feature/campaign-campal`, PR #370. Specifica: [docs/campaign.md](../campaign.md) («Battaglia CAMPAL (P2-e, #338)»), proposta tecnica `D-CAMPAIGN-CAMPAL-261223`.
+In `main` dal 23/12/2026 (PR #370). Specifica: [docs/campaign.md](../campaign.md) («Battaglia CAMPAL (P2-e, #338)»), proposta tecnica `D-CAMPAIGN-CAMPAL-261223`.
 
 - [x] Adattatore `march/campaign-campal.js`: eserciti → scena, battaglia a reggimenti del gioco, stato finale → esito; in Node con seme fissato, senza toccare `src/` né il motore di campagna.
 - [x] Stessa suite di scenari di #335 in `scope: 'universal'` (semi 1, 2, 3 in CI, gli altri tre con `--full`).
@@ -91,7 +124,7 @@ Branch `feature/campaign-campal`, PR #370. Specifica: [docs/campaign.md](../camp
 - [ ] L'avversario (#337) stima le probabilità con il risolutore automatico: per le battaglie in CAMPAL servono probabilità sue, o i due risolutori vanno avvicinati.
 - [ ] Costo sopra i 500 uomini: da 1 a 2,5 s, molto di più con la macchina carica. Per la pagina serve un Worker o la battaglia giocata (#339).
 - [ ] Ferite, cavalli persi e stanchezza non tornano sulla mappa.
-- [ ] #339: far giocare la battaglia nella pagina con i passi di docs/campaign.md («Uso da #339»); salvare e ripristinare la sessione dell'insediamento.
+- [x] #339: battaglia giocata nella pagina con i passi di docs/campaign.md («Uso da #339»), PR #385: vedi CAMPAIGN-06. La sessione dell'insediamento non si salva né si ripristina: la battaglia ha una pagina sua.
 
 ## 2026-12-23 — CAMPAIGN-04 · Avversario scriptato (P2-d #337, PRD #333)
 
@@ -280,8 +313,8 @@ In `main` dal 23/12/2026 (PR #345). Specifica: [docs/campaign.md](../campaign.md
 - [x] Merge di PR #342 (#334) il 21/12; `main` riunita in questa branch e PR #345 portata su `main`.
 - [ ] Taratura dei numeri del risolutore (oggi a forze pari l'attaccante perde circa 3 volte su 4 in pianura).
 - [ ] Inseguimento e fuga prima della battaglia; perdita di bagagli e provviste nella ritirata.
-- [ ] Ritirata dentro le mura e guarnigione nelle campali. Con #336 (CAMPAIGN-03, su branch) la guarnigione combatte negli assalti; sortite e guarnigione nelle campali restano aperte.
-- [x] Profili per ruolo in CAMPAL e mappatura del morale (#338, su branch: valori di partenza per ruolo, arcieri di leva compresi, e morale sul reggimento; proposta tecnica, vedi CAMPAIGN-05).
+- [ ] Ritirata dentro le mura e guarnigione nelle campali. Con #336 (CAMPAIGN-03, in main) la guarnigione combatte negli assalti; sortite e guarnigione nelle campali restano aperte.
+- [x] Profili per ruolo in CAMPAL e mappatura del morale (#338, in main con la PR #370: valori di partenza per ruolo, arcieri di leva compresi, e morale sul reggimento; proposta tecnica, vedi CAMPAIGN-05).
 - [ ] Controllo d'autorità fra ospite e motore e verifica del seme degli esiti esterni di `applyBattle` (WORLD-08; oggi un `factionId` è rifiutato e il seme è solo dichiarato).
 - [ ] Difensore «per posizione» su terreno neutro (chi teneva la regione), se servirà: richiede un campo di stato.
 
@@ -299,8 +332,8 @@ Branch `feature/campaign-engine`, **MERGE PR #342 il 21/12/2026**. Specifica: [d
 - [x] #335 risoluzione automatica delle battaglie e applicazione degli esiti (in main, PR #345: vedi CAMPAIGN-02).
 - [x] #336 assedio astratto, resa, assalto e annessione volontaria (in main, PR #361: vedi CAMPAIGN-03).
 - [x] #337 avversario scriptato (in main, PR #366: vedi CAMPAIGN-04).
-- [x] #338 adattatore CAMPAL (PR #370: vedi CAMPAIGN-05).
-- [ ] #339 vista della campagna e ponte con l'insediamento.
+- [x] #338 adattatore CAMPAL (in main, PR #370: vedi CAMPAIGN-05).
+- [x] #339 vista della campagna e ponte con l'insediamento (PR #385, non ancora unita: vedi CAMPAIGN-06).
 - [ ] #340 aggancio al salvataggio (bloccata da #304).
 - [ ] **APERTO:** produzione delle scorte o rendita degli insediamenti; tempo di arruolamento; consumo delle guarnigioni (proposta per l'assedio in CAMPAIGN-03: solo sotto blocco); carri 1,5× (convogli); più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità.
 
