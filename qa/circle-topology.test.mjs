@@ -81,3 +81,13 @@ test('flat cuts cannot erase invariant sea barriers',()=>{
     fortifications:[rect(4.25,4,20,4.5),rect(4.25,19.5,20,20),rect(19.5,4,20,20)]};
   assert.equal(compute(src).compartments.length,1);
 });
+
+test('a walled ring is found on a 4x hex territory at the usual cell size',()=>{
+  // The build box of a 40000U2 hex territory: over the old limit of one million cells the detector threw.
+  const wall=(id,x0,y0,x1,y1)=>({id,polygon:[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}]});
+  const result=detectDefensiveCompartments({bounds:{minX:47,minY:47,maxX:375,maxY:375},cellSize:.25,
+    fortifications:[wall('n',200,200,220,201),wall('s',200,219,220,220),wall('w',200,200,201,220),wall('e',219,200,220,220)]});
+  assert.equal(result.compartments.length,1);
+  assert.ok(Math.abs(result.compartments[0].area-18*18)<25,'area '+result.compartments[0].area);
+  assert.ok(result.sectorAt({x:210,y:210}));
+});

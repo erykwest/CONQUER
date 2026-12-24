@@ -1175,6 +1175,15 @@ function drawForestGround(f,hulls=null){
 // Holes (clearings, grooves) change the layout: key it by their count, not just the id.
 function forestLayoutKey(f){return f.id+':'+(f.holes?.length||0)}
 function clearForestLayoutCache(){forestTreeLayoutCache.clear();forestGroundLayoutCache.clear();forestShrubLayoutCache.clear()}
+// A groove only removes the trees and bushes inside it: every attribute comes from the grid cell, so
+// the layouts for the new holes are the present ones filtered. Call it before the holes are added.
+function trimForestLayouts(f,cut){
+  const from=forestLayoutKey(f),to=f.id+':'+((f.holes?.length||0)+cut.length),hole={holes:cut};
+  for(const cache of [forestTreeLayoutCache,forestShrubLayoutCache]){
+    const list=cache.get(from);if(!list)continue;
+    cache.delete(from);cache.set(to,list.filter(t=>!forestHoleAt(hole,t.p)));
+  }
+}
 // Continuous woodland: a jittered grid over the map with fixed per-cell attributes, filtered by
 // containment, so carving a groove removes only the trees inside it instead of reshuffling all.
 const CONTINUOUS_FOREST_SPACING=4.4/Math.sqrt(2.5*1.3); // 1.3x the trees of the previous grid

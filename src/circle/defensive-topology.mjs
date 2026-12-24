@@ -23,28 +23,53 @@ function intersects(a,b,c,d) {
     Math.max(Math.min(a.x,b.x),Math.min(c.x,d.x)) <= Math.min(Math.max(a.x,b.x),Math.max(c.x,d.x))+EPS &&
     Math.max(Math.min(a.y,b.y),Math.min(c.y,d.y)) <= Math.min(Math.max(a.y,b.y),Math.max(c.y,d.y))+EPS;
 }
-function hitsCell(poly, left, top, step) {
+function edgeHitsCell(a, b, left, top, step) {
   const right=left+step, bottom=top+step;
-  const corners=[{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom}];
-  if (corners.some(p=>inside(p,poly))) return true;
-  if (poly.some(p=>p.x>=left-EPS&&p.x<=right+EPS&&p.y>=top-EPS&&p.y<=bottom+EPS)) return true;
-  for (let i=0;i<poly.length;i++) {
-    const a=poly[i], b=poly[(i+1)%poly.length];
-    for(let j=0;j<4;j++) if(intersects(a,b,corners[j],corners[(j+1)%4])) return true;
-  }
-  return false;
+  if(a.x>=left-EPS&&a.x<=right+EPS&&a.y>=top-EPS&&a.y<=bottom+EPS)return true;
+  const c0={x:left,y:top},c1={x:right,y:top},c2={x:right,y:bottom},c3={x:left,y:bottom};
+  return intersects(a,b,c0,c1)||intersects(a,b,c1,c2)||intersects(a,b,c2,c3)||intersects(a,b,c3,c0);
 }
 function boundsOf(poly) {
   const xs=poly.map(p=>p.x),ys=poly.map(p=>p.y);
   return {minX:Math.min(...xs),minY:Math.min(...ys),maxX:Math.max(...xs),maxY:Math.max(...ys)};
 }
+// Marks every cell the polygon touches: a corner inside it, or its outline in or across the cell.
+// Only the cells along each edge get the exact edge test. Any other cell has all its corners on one
+// side of the outline, the same as an untouched neighbour in its row, so the point-in-polygon test
+// runs once per stretch (a sea of hundreds of vertices took seconds on a 4x territory cell by cell).
 function rasterPoly(poly,mask,grid,value) {
   if (!Array.isArray(poly)||poly.length<3||!poly.every(point)) return;
   const {left,top,step,w,h}=grid, b=boundsOf(poly);
   const x0=Math.max(0,Math.floor((b.minX-left)/step)-1),x1=Math.min(w-1,Math.floor((b.maxX-left)/step)+1);
   const y0=Math.max(0,Math.floor((b.minY-top)/step)-1),y1=Math.min(h-1,Math.floor((b.maxY-top)/step)+1);
-  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) {
-    if(hitsCell(poly,left+x*step,top+y*step,step))mask[y*w+x]=value;
+  if(x1<x0||y1<y0)return;
+  const W=x1-x0+1,touched=new Uint8Array(W*(y1-y0+1));
+  for(let i=0;i<poly.length;i++){
+    const p=poly[i],q=poly[(i+1)%poly.length];
+    const ya=Math.max(y0,Math.floor((Math.min(p.y,q.y)-top)/step)-1),yb=Math.min(y1,Math.floor((Math.max(p.y,q.y)-top)/step)+1);
+    for(let y=ya;y<=yb;y++){
+      // Stretch of the edge within this row, one row of slack on both sides.
+      let lo=Math.min(p.x,q.x),hi=Math.max(p.x,q.x);
+      if(Math.abs(q.y-p.y)>step*1e-6){
+        const t0=(top+(y-1)*step-p.y)/(q.y-p.y),t1=(top+(y+2)*step-p.y)/(q.y-p.y);
+        const ta=Math.max(0,Math.min(t0,t1)),tb=Math.min(1,Math.max(t0,t1));
+        if(ta>tb)continue;
+        const xa=p.x+(q.x-p.x)*ta,xb=p.x+(q.x-p.x)*tb;lo=Math.min(xa,xb);hi=Math.max(xa,xb);
+      }
+      const ca=Math.max(x0,Math.floor((lo-left)/step)-1),cb=Math.min(x1,Math.floor((hi-left)/step)+1);
+      for(let x=ca;x<=cb;x++){
+        const at=(y-y0)*W+x-x0;
+        if(!touched[at]&&edgeHitsCell(p,q,left+x*step,top+y*step,step))touched[at]=1;
+      }
+    }
+  }
+  for(let y=y0;y<=y1;y++){
+    let known=false,filled=false;
+    for(let x=x0;x<=x1;x++){
+      if(touched[(y-y0)*W+x-x0]){mask[y*w+x]=value;known=false;continue}
+      if(!known){filled=inside({x:left+x*step+step/2,y:top+y*step+step/2},poly);known=true}
+      if(filled)mask[y*w+x]=value;
+    }
   }
 }
 function leftOf(index,grid){return grid.left+(index%grid.w+.5)*grid.step}
@@ -99,7 +124,8 @@ export function detectDefensiveCompartments(source={}) {
   if(!(Number.isFinite(step)&&step>0&&Number.isFinite(b.minX)&&Number.isFinite(b.minY)&&
     b.maxX>b.minX&&b.maxY>b.minY))throw new TypeError('Invalid circle grid');
   const w=Math.ceil((b.maxX-b.minX)/step),h=Math.ceil((b.maxY-b.minY)/step);
-  if(w*h>1_000_000)throw new RangeError('Circle grid too large');
+  // 4x hex territories (40000U2) need a grid of about 330U a side: 1.7M cells of .25U.
+  if(w*h>4_000_000)throw new RangeError('Circle grid too large');
   const grid={left:b.minX,top:b.minY,step,w,h};
   const naturalMask=new Uint8Array(w*h),blocked=new Uint8Array(w*h);
   for(const natural of source.natural||[])rasterPoly(natural.polygon,naturalMask,grid,1);
@@ -114,19 +140,23 @@ export function detectDefensiveCompartments(source={}) {
   blocked.set(naturalMask);
   for(const part of source.fortifications||[])rasterPoly(part.polygon,blocked,grid,1);
   const labels=new Int32Array(w*h).fill(-1),regions=[],queue=new Int32Array(w*h);
+  // Every free cell enters the queue once: each region keeps its own stretch of it (no array per
+  // cell, which cost most of the time on a 4x territory).
+  let write=0;
   for(let first=0;first<blocked.length;first++){
     if(blocked[first]||labels[first]!==-1)continue;
-    const code=regions.length,region={code,cells:[],edge:false,sumX:0,sumY:0};
-    let read=0,write=0;queue[write++]=first;labels[first]=code;
+    const code=regions.length,region={code,cells:null,edge:false,sumX:0,sumY:0},start=write;
+    let read=write;queue[write++]=first;labels[first]=code;
     while(read<write){
       const idx=queue[read++],x=idx%w,y=(idx/w)|0;
-      region.cells.push(idx);region.sumX+=x+.5;region.sumY+=y+.5;
+      region.sumX+=x+.5;region.sumY+=y+.5;
       if(x===0||y===0||x===w-1||y===h-1)region.edge=true;
-      const n=[x>0?idx-1:-1,x<w-1?idx+1:-1,y>0?idx-w:-1,y<h-1?idx+w:-1];
-      for(const next of n)if(next>=0&&!blocked[next]&&labels[next]===-1){
-        labels[next]=code;queue[write++]=next;
-      }
+      if(x>0&&!blocked[idx-1]&&labels[idx-1]===-1){labels[idx-1]=code;queue[write++]=idx-1}
+      if(x<w-1&&!blocked[idx+1]&&labels[idx+1]===-1){labels[idx+1]=code;queue[write++]=idx+1}
+      if(y>0&&!blocked[idx-w]&&labels[idx-w]===-1){labels[idx-w]=code;queue[write++]=idx-w}
+      if(y<h-1&&!blocked[idx+w]&&labels[idx+w]===-1){labels[idx+w]=code;queue[write++]=idx+w}
     }
+    region.cells=queue.subarray(start,write);
     regions.push(region);
   }
   const regionAt=(p)=>{

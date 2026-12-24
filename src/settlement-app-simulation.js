@@ -274,7 +274,7 @@ function simulationFrame(now){
     // pauses: every route that lands changes structures and woodland, and each redraw rebuilt the
     // 3D content (~0.6 s on a 40000 U² map). Requests (waves, effects) wait, the flag stays set;
     // the job's onDone draws the finished network once. Player input calls draw() directly.
-    const planningRoads=typeof foundingRoadJob!=='undefined'&&!!foundingRoadJob;
+    const planningRoads=typeof foundingRoadJob!=='undefined'&&(!!foundingRoadJob||planningFoundingDraft());
     // A camera move asks for a draw (cameraChanged): it is drawn at the 30 FPS cadence even when a
     // heavy scene has slowed the steady cadence to 24 or 15.
     if(!planningRoads&&((sceneDrawRequested&&now-simDrawAt>=VISUAL_FRAME_FAST_MS-FRAME_SLACK_MS)||now-simDrawAt>=adaptiveVisualFrameMs-FRAME_SLACK_MS)){
@@ -316,7 +316,7 @@ function simulationFrame(now){
     const ambientTransition=window.ConquerAmbientLight?.isTransitioning?.()||false;
     const animatedEffects=window.ConquerFire?.needsAnimation?.()||window.ConquerSiege?.needsAnimation?.()||window.ConquerCombatAnim?.active?.()||window.ConquerSoldiers?.needsAnimation?.();
     // Same pause as the running branch while the founding main roads are planned.
-    const planningRoads=typeof foundingRoadJob!=='undefined'&&!!foundingRoadJob;
+    const planningRoads=typeof foundingRoadJob!=='undefined'&&(!!foundingRoadJob||planningFoundingDraft());
     if(!planningRoads&&(sceneDrawRequested||((animatedCutaway||ambientTransition||animatedEffects)&&now-simDrawAt>=(ambientTransition?WEATHER_FRAME_MS:animatedEffects?VISUAL_FRAME_FAST_MS:84)-FRAME_SLACK_MS))){
       sceneDrawRequested=false;
       draw();

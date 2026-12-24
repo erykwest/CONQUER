@@ -1,4 +1,10 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — FOUNDING-AHEAD · Strade calcolate mentre si scrive il nome del villaggio (`3dworldvoronoi`)
+
+- Dal clic sul primo pozzo le strade maestre si calcolano dietro la finestra del nome, su una copia dello stato: niente viene costruito prima della conferma, Annulla scarta il calcolo, una conferma anticipata lo riprende da dov'era. Tracciati invariati.
+- I varchi delle strade nel bosco tolgono solo gli alberi e i cespugli che contengono, senza rigenerare tutto il bosco; con le strade già pronte la fondazione ridisegna la mappa una volta sola.
+- Mappe 4x: il riconoscimento delle cinte murarie superava il limite della griglia e non funzionava. Limite alzato, precisione invariata, rilevazione molto più veloce.
+
 ### 2026-12-24 — ATTACK-261117 · Assedio al contrario
 
 `feature/reverse-siege`: nuova pagina `/assedio/` dove il giocatore comanda l'esercito che assedia un castello difeso dall'IA (Portoreale, slot separato), riusando il motore d'assedio con i ruoli invertiti; collegata a MARCH («Assalto tattico ▸» e ritorno dell'esito con perdite reali). Piramide: STATUS, BACKLOG, DECISIONS (nuova D-ATTACK-261117), `docs/march.md`. ROADMAP invariata: è il passo «World → Combat» già previsto dallo skeleton MARCH, senza cambiare milestone.

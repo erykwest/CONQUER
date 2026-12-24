@@ -677,12 +677,16 @@ function arterialPolylineStillClear(points){
 }
 // changedSince(): true when the map changed while this route was being planned. The road is
 // then checked again just before the commit and dropped only if it is actually blocked.
-function* rebuildArterialWork(routeId,displaced=[],stillValid=()=>true,changedSince=()=>false){
-  const plan=arterialRoutePlan(routeId),pathWork=buildArterialRepairWork(routeId,displaced);
-  // The (river-aware) path search is cancellable at every cooperative step too.
-  let pathStep;
-  while(!(pathStep=pathWork.next()).done){if(!stillValid()||mainRoadRouteDeleted(routeId))return 0;yield}
-  const path=pathStep.value;
+// readyPath: a path already searched while the village was being named (planFoundingRoadsAhead).
+function* rebuildArterialWork(routeId,displaced=[],stillValid=()=>true,changedSince=()=>false,readyPath=null){
+  const plan=arterialRoutePlan(routeId);
+  let path=readyPath;
+  if(!path){
+    // The (river-aware) path search is cancellable at every cooperative step too.
+    const pathWork=buildArterialRepairWork(routeId,displaced);let pathStep;
+    while(!(pathStep=pathWork.next()).done){if(!stillValid()||mainRoadRouteDeleted(routeId))return 0;yield}
+    path=pathStep.value;
+  }
   if(!stillValid()||mainRoadRouteDeleted(routeId))return 0;
   if(!plan||!path||path.length<2)return 0;
 
@@ -2167,12 +2171,14 @@ function carveForestGroove(road){
     const key=[road.a.x,road.a.y,road.b.x,road.b.y].map(v=>Math.round(v*10)).join(',');
     if((f.grooves||[]).includes(key))continue;
     f.grooves=[...(f.grooves||[]),key];
-    f.holes=[...(f.holes||[]),...corridorHolePolygons(line,FOREST_GROOVE_HALF)];
+    const cut=corridorHolePolygons(line,FOREST_GROOVE_HALF);
+    if(typeof trimForestLayouts==='function')trimForestLayouts(f,cut);
+    f.holes=[...(f.holes||[]),...cut];
     carved=true;
   }
   if(carved){
     environmentRevision++;
-    if(typeof clearForestLayoutCache==='function')clearForestLayoutCache();
+    if(typeof trimForestLayouts!=='function'&&typeof clearForestLayoutCache==='function')clearForestLayoutCache();
     if(typeof invalidateSceneCache==='function')invalidateSceneCache('landscape');
   }
   return carved;
@@ -2529,8 +2535,73 @@ let foundingRoadJob=null;
 // Terraforming and earthworks bump reliefBandRevision (clearReliefBandCache) and may open a way
 // down the slopes, so processVillageGrowth plans the flagged routes again when it moves.
 let borderReachRelief=null;
+// ---- Main roads planned while the player types the village name ---------------------------------
+// The click on the first well fixes everything the routes depend on, so their search starts there
+// and runs in short slices behind the naming dialog. It works on a private copy of the village and
+// of the structures list (with the founding stockyard where it will be placed), swapped in only for
+// the length of a slice: nothing is built or saved until the name is confirmed. The confirmation
+// takes the plan over, finished or not (connectBorderMainRoadsInFrames); cancelling drops it.
+let foundingDraft=null;
+function planFoundingRoadsAhead(well){
+  foundingDraft=null;
+  if(!well||State.village.founded)return;
+  const d=foundingDraft={well,x:well.x,y:well.y,seed:State.seed,environment:State.environment,envRevision:environmentRevision,
+    relief:State.relief,reliefRevision:reliefBandRevision,paths:new Map(),done:false,adopted:false,
+    village:{...State.village,wellId:well.id,founded:true,roadPlan:null,roadPlanVersion:0,baseRoadAngle:null,
+      borderEntries:State.village.borderEntries?.map(e=>({...e}))},structures:State.structures.slice()};
+  function* work(){
+    const yard=window.ConquerStorageYard?.findNear?.(well);
+    if(yard)d.structures.push({...yard,id:'stockyard:'+well.id});
+    d.obstacles=foundingObstacles(d.structures);
+    yield;
+    const plan=ensureRoadPlan().filter(r=>!mainRoadRouteDeleted(r.id));
+    const reach=yield* borderReachabilityWork(well,plan.map(r=>r.edge));
+    for(const r of plan)if(!reach.has(r.edge))r.unreachable=true;
+    for(const r of plan){
+      if(!r.unreachable)d.paths.set(r.id,yield* buildArterialRepairWork(r.id));
+      yield;
+    }
+  }
+  const iterator=work();
+  // One step; before the confirmation it sees the private copies instead of the real State.
+  d.step=()=>{
+    if(d.adopted){d.done=!!iterator.next().done;return}
+    const village=State.village,structures=State.structures;
+    State.village=d.village;State.structures=d.structures;
+    try{d.done=!!iterator.next().done}finally{State.village=village;State.structures=structures}
+  };
+  const tick=()=>{
+    if(foundingDraft!==d||d.adopted||d.done)return;
+    if(State.pendingWellId!==well.id||!foundingDraftValid(d)){foundingDraft=null;releaseRoadRepairPointMemo();return}
+    const deadline=performance.now()+8;
+    try{do d.step();while(!d.done&&performance.now()<deadline)}
+    catch(err){foundingDraft=null;console.warn('CONQUER_FOUNDING_DRAFT',err);return} // planned after the confirmation, as before
+    if(!d.done)scheduleRoadSlice(tick);
+  };
+  setTimeout(tick,0);
+}
+// What a planned path had to avoid: if the same buildings stand in the same places, it needs no new check.
+function foundingObstacles(list){
+  return list.filter(s=>s.type!=='road'&&!s.primaryBridgeFor).map(s=>[s.id,s.type,s.x,s.y,s.w,s.h,s.angle,s.a?.x,s.a?.y,s.b?.x,s.b?.y].join(',')).join(';');
+}
+function foundingDraftValid(d){
+  return State.structures.includes(d.well)&&d.well.x===d.x&&d.well.y===d.y&&State.seed===d.seed&&
+    State.environment===d.environment&&environmentRevision===d.envRevision&&State.relief===d.relief&&reliefBandRevision===d.reliefRevision;
+}
+// The scene behind the naming dialog rests while the plan is computed: a redraw per slice doubled the time.
+function planningFoundingDraft(){return !!foundingDraft&&!foundingDraft.done&&State.pendingWellId===foundingDraft.well.id}
+function foundingRoadsReady(well){return !!foundingDraft?.done&&foundingDraft.well===well&&foundingDraftValid(foundingDraft)}
+// Hands the plan over to the village just founded: same targets, so the search can also go on.
+function takeFoundingDraft(well){
+  const d=foundingDraft;foundingDraft=null;
+  if(!d||d.well!==well||!d.village.roadPlan||!foundingDraftValid(d))return null;
+  const {borderEntries,roadPlan,roadPlanVersion,baseRoadAngle}=d.village;
+  Object.assign(State.village,{borderEntries,roadPlan,roadPlanVersion,baseRoadAngle});
+  d.adopted=true;return d;
+}
 function connectBorderMainRoadsInFrames(onDone=()=>{}){
   const village=State.village,well=State.structures.find(s=>s.id===village.wellId);
+  const draft=takeFoundingDraft(well);
   const plan=ensureRoadPlan();
   if(!well||!plan.length)return;
   const job={village};foundingRoadJob=job;
@@ -2543,7 +2614,10 @@ function connectBorderMainRoadsInFrames(onDone=()=>{}){
     // waits for them (processVillageGrowth). Routes that already have roads keep planning as before.
     const fresh=plan.filter(r=>!mainRoadRouteDeleted(r.id)&&!routeRoads(r.id).length);
     for(const r of plan)if(!fresh.includes(r))delete r.unreachable;
-    if(fresh.length){
+    if(draft){
+      while(!draft.done){if(!active())return changed;draft.step();yield}
+      borderReachRelief={village,revision:draft.reliefRevision};
+    }else if(fresh.length){
       const revision=reliefBandRevision,reach=yield* borderReachabilityWork(well,fresh.map(r=>r.edge));
       if(!active())return changed;
       for(const r of fresh){if(reach.has(r.edge))delete r.unreachable;else r.unreachable=true}
@@ -2556,6 +2630,8 @@ function connectBorderMainRoadsInFrames(onDone=()=>{}){
       let attempted=0;
       route.planningToBorder=true;
       try{
+        const ready=draft?.paths.get(route.id);
+        if(ready&&!arterialRouteContinuous(route.id))changed+=yield* rebuildArterialWork(route.id,[],active,()=>foundingObstacles(State.structures)!==draft.obstacles,ready);
         while(!route.unreachable&&active()&&!mainRoadRouteDeleted(route.id)&&!arterialRouteContinuous(route.id)){
           attempted++;
           const revision=navPerf.navInvalidations||0;
@@ -3408,6 +3484,7 @@ function resetLegacyVillageGrowth(){
 function openVillageModal(well){
   State.pendingWellId=well.id;const modal=document.getElementById('foundVillageModal'),input=document.getElementById('villageNameInput');
   modal.classList.add('open');input.value=State.village.name||'';setTimeout(()=>input.focus(),0);
+  planFoundingRoadsAhead(well);
 }
 function closeVillageModal(){document.getElementById('foundVillageModal').classList.remove('open');State.pendingWellId=null}
 
