@@ -1,4 +1,22 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — UI-SMALTI · Ingresso: titolo, tipo di partita, nuovo villaggio, partite salvate (`feature/ui-smalti`, NON MERGE)
+
+- Nuovi `src/ui/smalti-entry.js`, `smalti-entry.css`, `smalti-land.js` e sette immagini in `src/assets/ui-smalti/` (quattro terre dipinte dal gioco, villaggio e battaglia ripresi in gioco, titolo dal mockup approvato).
+- Più salvataggi: `ConquerSaves` in `settlement-app-persistence.js`. Avvio di una partita nuova: `layLand` e `beginGame` in `settlement-app-bootstrap.js`. Schermata di caricamento in `index.html`, solo con `?ui=3`.
+- Diario degli avvisi separato per partita (due partite possono avere lo stesso seme).
+- Test `qa/saved-games-regression.cjs`, nel workflow degli avvisi. DECISIONS: D-UI-SMALTI-261224 precisata. ROADMAP invariata.
+
+### 2026-12-24 — UI-SMALTI · Cornice Smalti in gioco con `?ui=3` (`feature/ui-smalti`, NON MERGE)
+
+- Nuovi `src/ui/smalti.js`, `smalti.css`, `smalti-icons.js` e le immagini `src/assets/ui-smalti/` (viste dei modelli dell'Asset Lab già usate nel mockup). `shell.js` sceglie la cornice; `game-api.js` aggiunge letture e comandi per costi, porte ed esercito.
+- Correzione: ispettore delle torri in `?ui=2`, rotto dal #297.
+- Test `qa/ui-smalti-regression.mjs` nel workflow degli avvisi. ROADMAP invariata.
+
+### 2026-12-24 — UI-SMALTI · Mockup dell'interfaccia completa e decisioni (`feature/ui-smalti`, NON MERGE)
+
+- Aggiunto il mockup navigabile `docs/mockups/smalti-completo.html` e la decisione D-UI-SMALTI-261224: merli del feudo sul muro in basso, menu dallo stemma, Difendi ed Esercito separati.
+- BACKLOG: voce UI-SMALTI con i cinque pezzi da portare nel gioco. ROADMAP invariata.
+
 ### 2026-12-24 — FOREST-HOLES · Ogni bosco ritaglia solo i varchi che lo toccano (`3dworldvoronoi`)
 
 - Ogni bosco ritagliava i varchi di tutte le strade maestre della mappa (centinaia), anche lontani. Ora solo quelli che raggiungono il suo contorno: pittura dei boschi circa 4-5 volte più rapida, texture del terreno identica.
@@ -114,6 +132,10 @@ Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balest
 
 Proiettili in volo: asta corta e scura con punta chiara, di lunghezza fissa per arma (freccia, quadrello, giavellotto), al posto della striscia chiara.
 Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta gittata, combattono anche in mischia) e arcieri a cavallo (veloci, tirano e non si fanno prendere). Per ora solo nemici IA; scenario LEGGERI nel Layout di prova. ROADMAP e DECISIONS invariati.
+
+### 2026-12-24 — CAMPAIGN-MAP-WIDTH · La mappa della campagna resta nel suo riquadro (`fix/campaign-map-overlap`)
+
+Con una finestra fra 851 e circa 1185 px la mappa copriva la colonna degli eserciti e il pulsante «Marcia». Ora si stringe con lo spazio (`march/campaign.html`); `qa/campaign-browser.mjs` controlla mappa e comandi a sette larghezze.
 
 ### 2026-12-24 — CAMPAIGN-06 · Vista della campagna e ponte con l'insediamento P2-f (`feature/campaign-view`, #339, PR #385, NON MERGE)
 

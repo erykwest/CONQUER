@@ -1,4 +1,23 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-24 — UI-SMALTI · Interfaccia «Smalti» nel gioco
+
+Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
+
+- [x] **1. Cornice in gioco** (`?ui=3`): barra, quadrante, stemma con menu, quattro modalità, muro con i merli del feudo, avvisi sul bordo.
+  - [x] Fondazione di un villaggio (provata con l'ingresso).
+  - [ ] Decreto della leva direttamente da Esercito (oggi il pulsante apre il Profilo).
+  - [ ] Merli, tetti ed equipaggiamento in Governa (oggi solo nel Profilo).
+  - [ ] Spaccato della torre nell'ispettore, come nel mockup.
+  - [ ] Messaggi del gioco ancora in inglese (`status()`).
+- [x] **2. Ingresso** (`?ui=3`): caricamento, titolo, tipo di partita, nuovo villaggio con seme, terra e minacce, più salvataggi, partenza di giorno.
+  - [ ] Opzioni nel titolo (volumi, sangue, schermo intero): oggi suoni e musica si accendono solo dal pannello DEV.
+  - [ ] Accesso e «Torna al sito»: quando ci saranno account e sito (bozza PR 292, da ridurre a sito e newsletter: l'ingresso ora è qui).
+  - [ ] Copia di una partita su file, per non perderla se si puliscono i dati del browser.
+  - [ ] **Colline lente:** la prima volta che la scena delle colline si disegna, alcuni semi (es. 101) chiedono circa 75.000 tracciati su una tela 4096×4096 e fermano lo schermo da 10 a 26 s su Iris Xe. Succede anche nella classica. Il modellino dell'ingresso non ne risente, l'entrata in partita sì.
+- [ ] **3. Battaglia:** scelta con schieramento, esito, replay (gli scontri si avviano già dall'ingresso). Aggiungere l'assedio al contrario (`/assedio/`, #384).
+- [ ] **4. Campagna:** la vista c'è (#385, `march/campaign.html`); manca la voce nell'ingresso e il salvataggio (#340).
+- [ ] **5. Multigiocatore:** dipende da server e lobby (MP-01…MP-06).
+
 ## 2026-12-24 — LOT-MERGE · Fusione dei lotti e terra di risulta
 
 - [x] Due lotti adiacenti si uniscono da soli quando il villaggio non trova posto per case nuove (D-LOT-MERGE-261224).
@@ -136,6 +155,7 @@ Branch `feature/campaign-view`, PR #385. Specifica: [docs/campaign.md](../campai
 - **Limiti e lavoro che resta:**
   - [ ] Provare la pagina in Firefox e Safari: finora solo Chromium senza finestra.
   - [ ] Sotto i 400 px di larghezza, con la riga di nota su una regione, il cartello di un esercito in marcia può ancora toccare un nome (da 6 a 8 posizioni su 160).
+  - [x] Fra 851 e circa 1185 px di larghezza la mappa copriva «Marcia» e la lista delle destinazioni: corretto in `fix/campaign-map-overlap`, con un controllo a sette larghezze nella prova del browser.
   - [ ] Con la nuova interfaccia (`?ui=2`) l'intestazione è nascosta e il link «Campagna» non si vede: serve un ingresso anche lì, oppure si apre `march/campaign.html` a mano.
   - [ ] Risolutore CAMPAL in un Worker (vedi CAMPAIGN-05): la pagina usa la battaglia giocata o l'automatico.
 - **Difetti già presenti, trovati qui e non riparati in #339:**
