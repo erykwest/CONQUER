@@ -83,6 +83,10 @@ Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balest
 Proiettili in volo: asta corta e scura con punta chiara, di lunghezza fissa per arma (freccia, quadrello, giavellotto), al posto della striscia chiara.
 Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta gittata, combattono anche in mischia) e arcieri a cavallo (veloci, tirano e non si fanno prendere). Per ora solo nemici IA; scenario LEGGERI nel Layout di prova. ROADMAP e DECISIONS invariati.
 
+### 2026-12-24 — CAMPAIGN-MAP-WIDTH · La mappa della campagna resta nel suo riquadro (`fix/campaign-map-overlap`)
+
+Con una finestra fra 851 e circa 1185 px la mappa copriva la colonna degli eserciti e il pulsante «Marcia». Ora si stringe con lo spazio (`march/campaign.html`); `qa/campaign-browser.mjs` controlla mappa e comandi a sette larghezze.
+
 ### 2026-12-24 — CAMPAIGN-06 · Vista della campagna e ponte con l'insediamento P2-f (`feature/campaign-view`, #339, PR #385, NON MERGE)
 
 - **Si gioca:** dal link «Campagna» nell'intestazione si apre `march/campaign.html`, la mappa della Valle del Guado contro l'avversario di #337: marce, arruolamenti, assedi, battaglie, fino a vittoria, sconfitta o abbandono (D-CAMPAIGN-VIEW-261224, proposta tecnica).
