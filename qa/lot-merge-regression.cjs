@@ -49,17 +49,50 @@ test('two neighbours on the same main road can join: one convex lot, larger than
 });
 test('each agreed condition is needed',()=>{
  village([['a',94],['b',98,{houseLevel:2}]]);assert.equal(why('a','b'),'ceti diversi');
- village([['a',95,{houseLevel:4}],['b',101,{houseLevel:4}]]);assert.match(why('a','b'),/nobili/);
+ village([['a',95,{houseLevel:4}],['b',101,{houseLevel:4}]]);assert.match(why('a','b'),/nobile/);
  village([['a',90],['b',98]]);assert.match(why('a','b'),/confine comune troppo corto/);
  village([['a',94],['b',98,{vacant:{tier:1,since:0,reason:'new'}}]]);assert.match(why('a','b'),/vuota/);
  village([['a',94],['b',98,{siegeIntegrity:{core:{hp:1,max:9}}}]]);assert.match(why('a','b'),/danneggiata/);
  // Merely looking at a house records its integrity at full health: that is not damage.
  village([['a',94],['b',98,{siegeIntegrity:{core:{hp:9,max:9},door:null}}]]);assert.equal(why('a','b'),'');
  village([['a',94],['b',98,{construction:{startedDay:9,completeDay:20}}]]);assert.match(why('a','b'),/non abitabile/);
- village([['a',94],['b',98,{auto:false}]]);assert.match(why('a','b'),/villaggio/);
  village(row4);begin('b','c');run('State.clock.day=20');assert.match(why('b','a'),/già unito/,'a lot joins once');
  // Across the road: no shared side, whatever the distance.
  village([['a',110],['b',110,{y:97.6,doorSide:1}]]);assert.match(why('a','b'),/confine comune/);
+});
+test('hand-placed houses follow the same rules, with works of their own',()=>{
+ for(const autos of [[false,false],[undefined,true]]){
+  village([['a',90],['b',98,{auto:autos[0],buildCost:{wood:20,gold:5}}],['c',102,{auto:autos[1]}],['d',110]]);
+  assert.equal(why('b','c'),'');const wood=run('window.ConquerEconomy.state().castle.wood'),before=json('State.structures');
+  assert.equal(begin('b','c'),true);const h=house('b');
+  assert.equal(h.auto,autos[0]);assert.equal(h.construction.version,undefined,'never a site of the lord');
+  assert.equal(people(),4*3);
+  run("deleteStructure('b')");assert.equal(run('window.ConquerEconomy.state().castle.wood'),wood,'nothing to refund');
+  assert.deepEqual(house('b'),before.find(s=>s.id==='b'));assert.deepEqual(house('c'),before.find(s=>s.id==='c'));
+  begin('b','c');assert.equal(house('b').mergedLot,undefined,'the cancelled pair is not reopened');
+ }
+});
+test('one family can take the neighbouring lots, again and again: same parcel rules, no row, one household',()=>{
+ village([['a',90],['n',94,{houseLevel:4}],['c',98],['d',102],['e',106]]);
+ const annex=(o,x)=>run("(()=>{const f=id=>State.structures.find(s=>s.id===id),p=window.ConquerLotMerge.annex(f('"+o+"'),f('"+x+"'));if(!p.ok)return p.reason;"+
+  "State.structures=State.structures.filter(s=>s.id!=='"+x+"');f('"+o+"').mergedLot=p.mergedLot;invalidateUrbanGeometry();return ''})()");
+ const pure=json('State.structures');run("window.ConquerLotMerge.annex(...['n','c'].map(id=>State.structures.find(s=>s.id===id)))");
+ assert.deepEqual(json('State.structures'),pure,'asking changes nothing');
+ const a0=lot('a').points,e0=lot('e').points,n0=house('n');let size=area(lot('n').points);
+ for(const [i,x] of ['c','d'].entries()){
+  assert.equal(annex('n',x),'');const l=lot('n');
+  assert.ok(convex(l.points));assert.ok(area(l.points)>size+10,'the noble plot grows');size=area(l.points);
+  assert.equal(house('n').mergedLot.sites.length,i+2);assert.equal(house('n').mergedLot.row,undefined);
+  for(const o of ['a','e'])assert.ok(overlap(l.points,lot(o).points)<1e-3);
+ }
+ assert.deepEqual(lot('a').points,a0,'the neighbours keep their borders');assert.deepEqual(lot('e').points,e0);
+ assert.deepEqual([house('n').x,house('n').y],[n0.x,n0.y],'his house stays where it is');
+ assert.equal(run("window.ConquerLotMerge.familiesOf(State.structures.find(s=>s.id==='n'))"),1);
+ assert.equal(run("window.ConquerSocialClasses.capacity(State.structures.find(s=>s.id==='n'))"),12,'one noble household');
+ const l=lot('n');run("State.structures=migrateStructures(JSON.parse(JSON.stringify(State.structures)));invalidateUrbanGeometry()");assert.deepEqual(lot('n'),l);
+ assert.match(why('n','e'),/già unito/,'he never shares a row');
+ // Two families in a row do not take a third lot.
+ village([...row4,['e',110]]);begin('b','c');run('State.clock.day=20;invalidateUrbanGeometry()');assert.match(annex('b','d'),/più famiglie/);
 });
 test('the two lots must face the same main road',()=>{
  village(row4);

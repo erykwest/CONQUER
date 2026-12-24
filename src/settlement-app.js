@@ -53,8 +53,9 @@ function changeHouseDensity(target,level){
   }
   const tierBefore=window.ConquerSocialClasses?.tierOfHouse?.(target)??houseLevel(target);
   target.houseLevel=level;
-  // A merged lot keeps two families of the new class (LOT-MERGE).
-  if(target.mergedLot)target.householdResidents=2*3*level;
+  // A row keeps its two families, of the new class (LOT-MERGE).
+  const families=window.ConquerLotMerge?.familiesOf(target)||1;
+  if(families>1)target.householdResidents=families*3*level;
   if(!target.auto)target.urbanRedeveloped=level>=3;
   // D-MIGR-261221: classes are fixed identities: the family moves out, a family of the new class comes.
   window.ConquerMigration?.onHouseLevelChanged?.(target,tierBefore,window.ConquerSocialClasses?.tierOfHouse?.(target)??level);
@@ -199,8 +200,8 @@ function commitStructuralLinearRoute(route,endSnapId,spec){
 function deleteStructure(id){
   const target=State.structures.find(s=>s.id===id);if(!target)return;
   if(underConstruction(target)&&target.construction?.upgrade){
-    const before=target.construction.upgrade.before,refund=refundableConstructionCost(target);
-    const absorbed=target.construction.upgrade.absorbed;
+    // A lot merge is private: the lord paid nothing, so nothing comes back to him.
+    const {before,absorbed,merge}=target.construction.upgrade,refund=merge?{}:refundableConstructionCost(target);
     const damage=target.siegeIntegrity?JSON.parse(JSON.stringify(target.siegeIntegrity)):null;
     refundCost(refund);
     for(const key of Object.keys(target))delete target[key];

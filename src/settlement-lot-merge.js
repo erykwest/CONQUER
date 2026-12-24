@@ -6,21 +6,26 @@
 // (settlement-core.js); trigger: processVillageGrowth (settlement-world.js).
 //
 // A merged house is ONE structure (the id of one of the two houses) with
-//   mergedLot = {version, sites:[the two former houses: id, x, y, w, h, angle], row:{w:[l,r],h}}
+//   mergedLot = {version, families:2, sites:[the two former houses: id, x, y, w, h, angle], row:{w:[l,r],h}}
 //   householdResidents = the people of both houses.
 // During the works construction.upgrade = {before, merge:true, absorbed}: cancelling them brings
 // both houses back (deleteStructure → restore). Once finished it is final.
+//
+// The same parcel serves ONE family that takes a neighbouring lot, any number of times and for any
+// class (nobles who buy and expand): annex(owner, other) says whether it can and gives the
+// mergedLot to store, {version, families:1, sites:[two or more]}, without a row: the owner's house
+// stays as it is. It changes nothing: who buys, when, and where the other family goes is the caller's.
 (() => {
   const RULES=Object.freeze({
     misses:3,        // growth pulses in a row that found no place for a new house
-    maxTier:3,       // L1–L3; nobles (L4) never merge
-    families:2
+    maxTier:3        // two families share a row on L1–L3; a noble takes the whole lot instead (annex)
   });
   const all=()=>State.structures||[];
   const tierOf=h=>window.ConquerSocialClasses?.tierOfHouse?.(h)??houseLevel(h);
   const residents=h=>window.ConquerSocialClasses?.capacity?.(h)??houseLevel(h)*3;
   const isMerged=h=>!!(typeof urbanMergedSites==='function'&&urbanMergedSites(h));
-  const familiesOf=h=>isMerged(h)?RULES.families:1;
+  // How many families a house is for: the only place that answers it.
+  const familiesOf=h=>isMerged(h)?Math.max(1,Math.floor(Number(h.mergedLot.families)||(h.mergedLot.row?2:1))):1;
   // Pairs whose works the lord cancelled: the village does not try them again.
   const pairKey=(a,b)=>[String(a.id),String(b.id)].sort().join('|');
   const refused=(a,b)=>!!State.village?.refusedMerges?.includes(pairKey(a,b));
@@ -39,17 +44,18 @@
   const trade=h=>herds(h)||(window.ConquerFishers?.isFisher?.(h)?1:0);
   // Why a house cannot take part on its own account (null: it can).
   function houseBlocker(h){
-    if(h?.type!=='house'||!h.auto)return'non è una casa del villaggio';
+    if(h?.type!=='house')return'non è una casa';   // hand-placed houses follow the same rules
     if(isMerged(h))return'lotto già unito';
     if(underConstruction(h)||h.destroyed||h.abandoned)return'casa non abitabile';
     // The record exists at full health too, once anyone has looked at the house (ConquerSiege.integrity).
     if(h.siegeIntegrity?.core&&Number(h.siegeIntegrity.core.hp)<Number(h.siegeIntegrity.core.max))return'casa danneggiata';
     if(h.vacant||residents(h)<=0)return'casa vuota';
-    if(tierOf(h)>RULES.maxTier)return'i nobili non uniscono i lotti';
+    if(tierOf(h)>RULES.maxTier)return'un nobile non divide il lotto con un\'altra famiglia';
     if(window.ConquerMigration?.state?.()?.travellers?.some(t=>t.kind!=='leave'&&String(t.houseId)===String(h.id)))return'famiglia in viaggio';
     return null;
   }
   function mainRoutes(lot,routes){return new Set(urbanLotRoadFrontages(lot).map(f=>routes.get(f.roadId)).filter(Boolean))}
+  const sitesOf=h=>urbanMergedSites(h)||[site(h)];
   const site=h=>({id:h.id,x:h.x,y:h.y,w:h.w,h:h.h,angle:h.angle||0});
   // Where the row stands: along the parcel's main-road side, as near as possible to the two old
   // houses and at their distance from the street. Spots are tried from the best one down.
@@ -81,34 +87,50 @@
     }
     return null;
   }
-  // Whether two houses can join their lots: {ok:true, keep, absorb, lot, gain} or {ok:false, reason}.
+  // The parcel `keep` would have with the lot of `other` too: {lot, area, gain, sites} or {reason}.
+  function join(keep,other,known=null){
+    const lots=known?.lots||urbanLots(),A=lots.find(l=>l.houseId===keep.id),B=lots.find(l=>l.houseId===other.id);
+    if(!A||!B)return{reason:'casa senza lotto'};
+    if(urbanSharedBoundary(A.points,B.points)<URBAN_MERGE.minShared-1e-6)return{reason:'confine comune troppo corto'};
+    const sites=[...sitesOf(keep),...sitesOf(other)],own=sites.map(s=>s.id);
+    const house={...keep,mergedLot:{version:1,families:1,sites}};
+    const list=all().filter(s=>s.type==='house'&&!own.includes(s.id)||(s.type==='tavern'||s.type==='church')&&!underConstruction(s)).concat(house);
+    const lot=urbanMergedLotFor(house,list,primaryRoadList(),false,sites.length===2?[A.points,B.points]:null);
+    const area=p=>Math.abs(urbanArea(p)),before=area(A.core||A.points)+area(B.core||B.points);
+    // A sliver given back to a neighbour is fine; a shape that costs the families land is not.
+    if(!lot||area(lot.core)<before*.98)return{reason:'la forma unita tocca altri lotti, strade o edifici'};
+    const paths=all().filter(s=>s.type==='road'&&!s.routeId&&!own.includes(s.accessFor));
+    if(urbanRoadsTouch(lot.core,paths)||
+      all().some(s=>s.type==='field'&&dist(s,house)<20&&urbanPolygonsOverlap(lot.core,fieldPoints(s))))
+      return{reason:'la forma unita tocca un accesso o un campo'};
+    return{lot,house,sites,area:before,gain:area(lot.points)-area(A.points)-area(B.points)};
+  }
+  // One family takes the neighbouring lot (nobles who expand), again and again if it likes:
+  // {ok:true, lot, area, gain, mergedLot} or {ok:false, reason}. Pure: nothing changes in the village.
+  function annex(owner,other){
+    const no=reason=>({ok:false,reason});
+    if(owner?.type!=='house'||other?.type!=='house'||owner.id===other.id)return no('servono due case');
+    if([owner,other].some(h=>underConstruction(h)||h.destroyed||h.abandoned))return no('casa non abitabile');
+    if(familiesOf(owner)!==1)return no('il lotto è già di più famiglie');
+    const j=join(owner,other);if(j.reason)return no(j.reason);
+    return{ok:true,lot:j.lot,area:j.area,gain:j.gain,mergedLot:j.house.mergedLot};
+  }
+  // Whether two families can join their lots in a row: {ok:true, keep, absorb, lot, gain} or {ok:false, reason}.
   function assess(a,b,known=null){
     const no=reason=>({ok:false,reason});
     if(!a||!b||a.id===b.id)return no('servono due case');
     for(const h of [a,b]){const why=houseBlocker(h);if(why)return no(why)}
     if(refused(a,b))return no('unione già annullata dal signore');
     if(tierOf(a)!==tierOf(b)||houseLevel(a)!==houseLevel(b))return no('ceti diversi');
-    const lots=known?.lots||urbanLots(),A=lots.find(l=>l.houseId===a.id),B=lots.find(l=>l.houseId===b.id);
-    if(!A||!B)return no('casa senza lotto');
-    if(urbanSharedBoundary(A.points,B.points)<URBAN_MERGE.minShared-1e-6)return no('confine comune troppo corto');
-    const routes=known?.routes||new Map(primaryRoadList(true).map(r=>[r.id,r.routeId]));
-    const ra=mainRoutes(A,routes),rb=mainRoutes(B,routes);
-    if(![...ra].some(r=>rb.has(r)))return no('non sulla stessa strada principale');
     const ta=ties(a),tb=ties(b);
     if(ta&&tb)return no('entrambe hanno una bottega o un incarico');
     const wa=trade(a),wb=trade(b);
     const keep=ta?a:tb?b:wa!==wb?(wa?a:b):String(a.id)<String(b.id)?a:b,absorb=keep===a?b:a;
-    const house={...keep,mergedLot:{version:1,sites:[site(keep),site(absorb)]}};
-    const sites=all().filter(s=>s.type==='house'&&s.id!==a.id&&s.id!==b.id||(s.type==='tavern'||s.type==='church')&&!underConstruction(s)).concat(house);
-    const lot=urbanMergedLotFor(house,sites,primaryRoadList(),false,[A.points,B.points]);
-    const area=p=>Math.abs(urbanArea(p)),before=area(A.points)+area(B.points);
-    // A sliver given back to a neighbour is fine; a shape that costs the two families land is not.
-    if(!lot||area(lot.core)<before*.98)return no('la forma unita tocca altri lotti, strade o edifici');
-    const others=all().filter(s=>s.type==='road'&&!s.routeId&&s.accessFor!==a.id&&s.accessFor!==b.id);
-    if(urbanRoadsTouch(lot.core,others)||
-      all().some(s=>s.type==='field'&&dist(s,house)<14&&urbanPolygonsOverlap(lot.core,fieldPoints(s))))
-      return no('la forma unita tocca un accesso o un campo');
-    return{ok:true,keep,absorb,house,lot,area:before,gain:area(lot.points)-before};
+    const j=join(keep,absorb,known);if(j.reason)return no(j.reason);
+    const lots=known?.lots||urbanLots(),routes=known?.routes||new Map(primaryRoadList(true).map(r=>[r.id,r.routeId]));
+    const [ra,rb]=[a,b].map(h=>mainRoutes(lots.find(l=>l.houseId===h.id),routes));
+    if(![...ra].some(r=>rb.has(r)))return no('non sulla stessa strada principale');
+    return{ok:true,keep,absorb,house:j.house,lot:j.lot,area:j.area,gain:j.gain};
   }
   // The same with the place of the row: what begin() needs.
   function plan(a,b){return settle(assess(a,b))}
@@ -133,11 +155,15 @@
     const {keep,absorb,spot}=p,before=structureUpgradeSnapshot(keep),absorbed=structureUpgradeSnapshot(absorb);
     const people=residents(keep)+residents(absorb),flocks=herds(keep)+herds(absorb),{row,...place}=spot;
     State.structures=State.structures.filter(s=>s.id!==absorb.id&&!(s.type==='road'&&(s.accessFor===keep.id||s.accessFor===absorb.id)));
-    Object.assign(keep,place,{householdResidents:people,mergedLot:{version:1,sites:[site(before),site(absorbed)],row,...(flocks>1?{herds:flocks}:{})}});
+    Object.assign(keep,place,{householdResidents:people,mergedLot:{version:1,families:2,sites:[site(before),site(absorbed)],row,...(flocks>1?{herds:flocks}:{})}});
     delete keep.siegeIntegrity;
     if(State.selectedId===absorb.id)State.selectedId=keep.id;
     invalidateUrbanGeometry();
+    if(!keep.auto&&houseLevel(keep)>=3)keep.urbanRedeveloped=true;   // streetfront houses, as in changeHouseDensity
+    // The families' own works, also for a hand-placed house: timed, never the lord's site.
+    const auto=keep.auto;keep.auto=true;
     beginStructureUpgrade(keep,before,null,BUILD_DAYS.house);
+    if(auto===undefined)delete keep.auto;else keep.auto=auto;
     if(keep.construction?.upgrade)Object.assign(keep.construction.upgrade,{merge:true,absorbed});
     if(typeof markStructureDirty==='function')markStructureDirty(keep);
     window.__conquerAnalytics?.event('LOT_MERGE',{keep:keep.id,absorb:absorb.id,gain:+p.gain.toFixed(2)});
@@ -163,14 +189,15 @@
     }
     return false;
   }
-  // Damaged save data never survive a load: without its two sites the house is an ordinary one.
+  // Damaged save data never survive a load: without its sites the house is an ordinary one.
   function normalize(h){
     const m=h?.mergedLot;if(!m)return h;
     const sites=Array.isArray(m.sites)?m.sites:[],w=m.row?.w;
-    const ok=h.type==='house'&&sites.length===2&&sites.every(s=>s&&s.id&&[s.x,s.y].every(Number.isFinite))&&
-      sites.some(s=>s.id===h.id)&&Array.isArray(w)&&w.length===2&&[...w,m.row.h].every(n=>Number.isFinite(n)&&n>.3&&n<4);
+    const row=!m.row||Array.isArray(w)&&w.length===2&&sites.length===2&&[...w,m.row.h].every(n=>Number.isFinite(n)&&n>.3&&n<4);
+    const ok=h.type==='house'&&sites.length>=2&&sites.every(s=>s&&s.id&&[s.x,s.y].every(Number.isFinite))&&
+      new Set(sites.map(s=>s.id)).size===sites.length&&sites.some(s=>s.id===h.id)&&row&&(m.row||familiesOf(h)===1);
     if(!ok)delete h.mergedLot;
     return h;
   }
-  window.ConquerLotMerge=Object.freeze({RULES,plan,candidates,begin,restore,grow,normalize,working,familiesOf,isMerged});
+  window.ConquerLotMerge=Object.freeze({RULES,plan,annex,candidates,begin,restore,grow,normalize,working,familiesOf,isMerged});
 })();

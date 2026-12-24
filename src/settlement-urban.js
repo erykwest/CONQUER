@@ -244,11 +244,11 @@ function urbanLotFor(house,houses,roads=primaryRoadList(),coreOnly=false){
   if(urbanMergedSites(house))return urbanMergedLotFor(house,houses,roads,coreOnly);
   return urbanSiteLot(house,urbanLotSites(houses),roads);
 }
-// LOT-MERGE (D-LOT-MERGE-261224): a merged house keeps the two original cottages' sites, so the
-// Voronoi borders of its neighbours stay exactly where they were.
+// LOT-MERGE (D-LOT-MERGE-261224): a house on a joined lot keeps the original houses' sites (two or
+// more), so the Voronoi borders of its neighbours stay exactly where they were.
 function urbanMergedSites(house){
   const sites=house?.type==='house'&&house.mergedLot?.sites;
-  return Array.isArray(sites)&&sites.length===2?sites:null;
+  return Array.isArray(sites)&&sites.length>=2?sites:null;
 }
 function urbanLotSites(houses){
   if(!houses.some(urbanMergedSites))return houses;
@@ -354,14 +354,15 @@ function urbanCellParcel(cell,site){
   return urbanLotHasMinimumSize(poly,site.angle||0)?poly:null;
 }
 // ---------- merged lots (LOT-MERGE, D-LOT-MERGE-261224)
-// A merged lot is the convex hull of the two original parcels (one parcel shape for every caller:
+// A merged lot is the convex hull of the original parcels (two, or more when one family keeps taking
+// neighbouring lots) (one parcel shape for every caller:
 // urbanContains and urbanClip take convex polygons), plus the leftover land around it: buildable
 // ground nobody owns where no house could stand, at most `reach` U deep. Everything stays inside
-// the two sites' own Voronoi area, so it can never overlap a neighbour's lot, present or future.
+// those sites' own Voronoi area, so it can never overlap a neighbour's lot, present or future.
 const URBAN_MERGE=Object.freeze({minShared:4,reach:2,step:.25,
   houseRow:3.3,        // furthest a new house can stand from a main road's axis (spawnHouse)
   plot:2});            // a free gap this wide along the road still takes a house: leave it
-// The part of a convex polygon nearer to `other` than to either site of the pair.
+// The part of a convex polygon nearer to `other` than to any of the lot's own sites (`pair`).
 function urbanForeignArea(poly,pair,other){
   let cut=poly;
   for(const s of pair){
@@ -380,7 +381,7 @@ function urbanRoadsTouch(poly,roads,pad=0){
   return roads.some(r=>Math.max(r.a.x,r.b.x)>=x0&&Math.min(r.a.x,r.b.x)<=x1&&Math.max(r.a.y,r.b.y)>=y0&&Math.min(r.a.y,r.b.y)<=y1&&
     roadTouchesPolygon(r,poly,pad));
 }
-// parcels: the two sites' parcels when the caller already has them.
+// parcels: the sites' own parcels when the caller already has them.
 function urbanMergedLotFor(house,houses,roads=primaryRoadList(),coreOnly=false,parcels=null){
   const own=urbanMergedSites(house).map(s=>s.id);
   const sites=urbanLotSites(houses.filter(h=>!own.includes(h.id)).concat(house));

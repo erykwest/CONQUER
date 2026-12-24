@@ -462,7 +462,7 @@ const StructureCommands=(()=>{
     if(house){
       const pop=housePopulationCapacity(s),level=houseLevel(s);
       d.facts.push({key:'household',value:pop.total},{key:'residents',value:pop.male+' · '+pop.female+' · '+pop.children});
-      if(s.mergedLot)d.facts.push({key:'mergedLot',value:'2 famiglie'});
+      if(s.mergedLot)d.facts.push({key:'mergedLot',value:window.ConquerLotMerge?.familiesOf(s)>1?'2 famiglie':s.mergedLot.sites.length+' lotti'});
       d.house={level,canDown:level>1,canUp:level<4};
     }
     const masonry=typeof masonryMaterial==='function'?masonryMaterial(s):null;
