@@ -38,7 +38,7 @@ for(const name of ['cans-regression.yml','circle-regression.yml','combat-regress
 const action=read('.github/actions/playwright-setup/action.yml');
 for(const item of ['playwright@1.56.1','actions/cache@v6','~/.cache/ms-playwright','~/.npm','npx playwright install chromium','npx playwright install-deps chromium','chromium.launch({headless:true})'])
  assert.ok(action.includes(item),'shared browser setup missing '+item);
-for(const name of ['asset-lab-regression.yml','converge-regression.yml','main-fixes-regression.yml','panels-browser-preview.yml','codex-wiki.yml']){
+for(const name of ['asset-lab-regression.yml','campaign-regression.yml','converge-regression.yml','main-fixes-regression.yml','panels-browser-preview.yml','codex-wiki.yml']){
  const s=f(name);
  assert.ok(s.includes('./.github/actions/playwright-setup'),name+' bypasses shared Chromium cache');
  assert.ok(s.includes('.github/actions/playwright-setup/action.yml'),name+' does not rerun when browser action changes');
@@ -103,7 +103,7 @@ console.log('PASS CI P2.4: six Codex checks retained by all-PR runtime owner, ro
 assert.ok(p24Runtime.includes("find src -type f \\( -name '*.js' -o -name '*.mjs' \\)")&&p24Runtime.includes("find api -maxdepth 1 -type f -name '*.js'"),
  'Runtime integrity must syntax-check src/**/*.js, src/**/*.mjs and api/*.js');
 // Browser workflows run weekly and on demand, so path filters cannot hide breakage forever.
-for(const name of ['main-fixes-regression.yml','panels-browser-preview.yml','converge-regression.yml','codex-wiki.yml','asset-lab-regression.yml']){
+for(const name of ['main-fixes-regression.yml','panels-browser-preview.yml','converge-regression.yml','codex-wiki.yml','asset-lab-regression.yml','campaign-regression.yml']){
  const s=f(name);
  assert.match(s,/^  workflow_dispatch:/m,name+' needs manual dispatch');
  assert.match(s,/^  schedule:\n    - cron: '/m,name+' needs a weekly schedule');
@@ -146,6 +146,8 @@ for(const file of fs.readdirSync(path.join(root,'qa')).filter(x=>/\.(cjs|mjs)$/.
  if(!qaRefRes.some(re=>re.test('qa/'+file)))orphans.push('qa/'+file);
 }
 assert.deepEqual(orphans,[],'QA scripts not run by any workflow (wire them or allowlist with a reason): '+orphans.join(', '));
+// The guard above reads path filters too, and 'qa/**' matches everything: a step that disappears must fail here.
+assert.match(f('campaign-regression.yml'),/^ +run: node qa\/campaign-browser\.mjs$/m,'campaign-regression.yml does not run the browser test of the campaign');
 for(const helper of orphanAllowlist.keys())assert.ok(fs.existsSync(path.join(root,'qa',helper)),'stale orphan allowlist entry qa/'+helper);
 console.log('PASS CI hardening: read-only permissions on '+workflows.length+' workflows; weekly browser runs; manual perf workflow; no orphan QA scripts.');
-console.log('PASS CI P1: '+workflows.length+' concurrent workflows; 6 cached browser jobs; no duplicate full deterministic runners; preserved risk, economy, runtime and governance tests.');
+console.log('PASS CI P1: '+workflows.length+' concurrent workflows; 8 cached browser jobs; no duplicate full deterministic runners; preserved risk, economy, runtime and governance tests.');
