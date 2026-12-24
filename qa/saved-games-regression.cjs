@@ -55,11 +55,11 @@ check('an untouched classic map is not a game; an unreadable save is shown, neve
   assert.equal(p.saves.current(),'main');assert.equal(p.saves.list().find(g=>g.id===A).broken,true);
   assert.equal(page({local:{[slot(A)]:'{broken'}}).entry,'land');
 });
-check('nothing is saved while a land is being chosen, nor from a battle; the title saves its own game',()=>{
+check('nothing is saved from the title, while a land is being chosen, or from a battle; a game in play saves',()=>{
   assert.equal(page().run('saveBlocked()'),true);
-  const p=page({local:{[MAIN]:save()}});assert.equal(p.run('saveBlocked()'),false);
+  const p=page({local:{[MAIN]:save()}});assert.equal(p.entry,'title');assert.equal(p.run('saveBlocked()'),true);
   p.ctx.window.__CONQUER_ENTRY__='land';assert.equal(p.run('saveBlocked()'),true);
-  p.ctx.window.__CONQUER_ENTRY__=null;p.ctx.window.__CONQUER_BATTLE__=true;assert.equal(p.run('saveBlocked()'),true);
+  p.ctx.window.__CONQUER_ENTRY__=null;assert.equal(p.run('saveBlocked()'),false);p.ctx.window.__CONQUER_BATTLE__=true;assert.equal(p.run('saveBlocked()'),true);
 });
 check('another tab cannot send this one\'s saves elsewhere, nor can leaving to the title',()=>{
   const p=page({session:{'conquer.play':A}});

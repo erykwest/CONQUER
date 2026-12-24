@@ -134,7 +134,7 @@ const PLAY_KEY='conquer.play',NEW_GAME_KEY='conquer.play.new',MAIN_GAME='main',G
 let playedGame=(()=>{try{const id=sessionStorage.getItem(PLAY_KEY);return id===MAIN_GAME||GAME_ID.test(id||'')?id:null}catch{return null}})();
 // The entry opens the page only with ?ui=3 (in the address, or remembered by src/ui/shell.js), and not on the tab
 // that is already playing. window.__CONQUER_ENTRY__: 'title' over a loaded game; 'land' when State is only a
-// preview (no game yet, or the land being chosen), and then nothing is ever saved (saveBlocked).
+// preview (no game yet, or the land being chosen). Nothing is saved from either (saveBlocked).
 window.__CONQUER_ENTRY__=(()=>{
   if(playedGame||window.__CONQUER_ASSET_LAB__||window.__CONQUER_REPLAY__||window.__CONQUER_REGIONAL_DEMO__||window.__CONQUER_CAMP_MODE__)return null;
   try{
@@ -224,7 +224,8 @@ function markLoadFailed(raw,err){
 }
 function saveBlocked(){
   if(window.__CONQUER_SCRIPT_LOAD_FAILURES__?.length)return true;   // a page script did not arrive (index.html guard): never save a half-built game
-  if(window.__CONQUER_ENTRY__==='land'||window.__CONQUER_BATTLE__)return true;   // the entry is showing a land nobody has chosen yet; a battle is never saved
+  // The title only shows the game (another tab may be playing it on), a land being chosen is nobody's, a battle is never saved.
+  if(window.__CONQUER_ENTRY__||window.__CONQUER_BATTLE__)return true;
   if(State.loadFailed&&State.loadFailed.seed!==State.seed)State.loadFailed=false;   // a new map was generated
   return !!State.loadFailed;
 }

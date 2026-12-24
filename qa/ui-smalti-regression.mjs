@@ -68,4 +68,12 @@ test('messages of the founding are told in Italian', () => {
   assert.equal(say('Rocca founded — 4/4 border main roads connected · 12 segments · Piazzale 2×2U'), 'Rocca è fondato: tutte le strade arrivano al confine.');
   assert.equal(say('Rocca founded — 3/4 border main roads connected · 9 segments · ⚠ 1 confini oltre i pendii'), 'Rocca è fondato: 3 strade su 4 arrivano al confine. Attenzione: 1 confini oltre i pendii');
 });
+test('the journal of a village is closed on the title and never written by a battle', () => {
+  assert.match(shell, /function syncJournalStore\(\) \{\s+if \(typeof State === 'undefined' \|\| window\.__CONQUER_BATTLE__\) return;/);
+  assert.match(shell, /const toTitle = [\s\S]*?saveJournal\(\); journalSeed = null;\s+window\.ConquerSaves\.leave\(\);/);
+});
+test('arms read from a save are checked before they become markup', () => {
+  const arms = new Function('window', entry.match(/const arms = .*;/)[0] + 'return arms;')({ ConquerHeraldryShapes: { DEFAULT: { pattern: 'pale', c1: '#111111', c2: '#222222', symbol: 'lion', c3: '#333333', c4: '#444444' } } });
+  assert.equal(arms({ c1: '"/><script>', c2: '#ABCDEF' }).c1, '#111111'); assert.equal(arms({ c2: '#ABCDEF' }).c2, '#ABCDEF'); assert.equal(arms(null).c4, '#444444');
+});
 console.log(n + ' UI-SMALTI checks passed');

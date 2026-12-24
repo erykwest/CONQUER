@@ -1,7 +1,7 @@
 # Livello 5 — Diario delle variazioni del contesto
 ### 2026-12-24 — UI-SMALTI · Ingresso: titolo, tipo di partita, nuovo villaggio, partite salvate (`feature/ui-smalti`, NON MERGE)
 
-- Nuovi `src/ui/smalti-entry.js`, `smalti-entry.css`, `smalti-land.js` e sette immagini in `src/assets/ui-smalti/` (quattro terre dipinte dal gioco; titolo, villaggio e battaglia dal mockup approvato).
+- Nuovi `src/ui/smalti-entry.js`, `smalti-entry.css`, `smalti-land.js` e sette immagini in `src/assets/ui-smalti/` (quattro terre dipinte dal gioco, villaggio e battaglia ripresi in gioco, titolo dal mockup approvato).
 - Più salvataggi: `ConquerSaves` in `settlement-app-persistence.js`. Avvio di una partita nuova: `layLand` e `beginGame` in `settlement-app-bootstrap.js`. Schermata di caricamento in `index.html`, solo con `?ui=3`.
 - Diario degli avvisi separato per partita (due partite possono avere lo stesso seme).
 - Test `qa/saved-games-regression.cjs`, nel workflow degli avvisi. DECISIONS: D-UI-SMALTI-261224 precisata. ROADMAP invariata.

@@ -813,7 +813,7 @@ let journalSeed = null, journalTimer = 0;
 // A page whose own script did not arrive (index.html guard) never writes over the stored journal.
 const saveJournal = () => { if (journalSeed != null && !globalThis.__CONQUER_SCRIPT_LOAD_FAILURES__?.length) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
 function syncJournalStore() {
-  if (typeof State === 'undefined') return;
+  if (typeof State === 'undefined' || window.__CONQUER_BATTLE__) return;   // a battle keeps no journal, least of all in a village's
   // One journal per game: the first village keeps the seed as its key, the others add their own id (two may share a seed).
   const id = window.ConquerSaves?.current() || 'main', seed = id === 'main' ? State.seed : id + '.' + State.seed;
   if (seed == null || String(seed) === journalSeed) return;
@@ -863,6 +863,8 @@ function Root() {
   const toTitle = anyway => {
     const battle = window.__CONQUER_BATTLE__, saved = battle || saveLocal() !== false;
     if (!saved && !anyway) return false;
+    // The journal closes with the game: on the title it may be deleted, and nothing may write it back.
+    clearTimeout(journalTimer); saveJournal(); journalSeed = null;
     window.ConquerSaves.leave();
     if (battle || !saved) { window.__CONQUER_ENTRY__ = 'land'; location.reload(); return true; }
     window.__CONQUER_ENTRY__ = 'title'; setEntry(true); return true;

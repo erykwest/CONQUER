@@ -19,7 +19,8 @@ const COLOURS = { rosso: '#b32628', azzurro: '#26559b', verde: '#2f6b40', nero: 
 const CHARGES = ['lion', 'eagle', 'griffin', 'bear', 'deer', 'fleur', 'crown', 'owl'];
 const LANDS = ['plains', 'hills', 'forest', 'swamp'], THREATS = ['easy', 'normal', 'hard'], SEED_MAX = 2147483647;
 const newSeed = () => 1 + Math.floor(Math.random() * (SEED_MAX - 1));
-const arms = h => ({ ...window.ConquerHeraldryShapes.DEFAULT, ...(h || {}) });
+// The arms of a saved game are drawn as markup: a colour that is not one falls back to the default.
+const arms = h => { const d = window.ConquerHeraldryShapes.DEFAULT, o = { ...d, ...(h || {}) }; for (const k of ['c1', 'c2', 'c3', 'c4']) if (!/^#[0-9a-f]{6}$/i.test(o[k])) o[k] = d[k]; return o; };
 const dateOf = day => { const c = calendarDateFromDay(day); return E.date(c.day, c.month, c.year); };
 const saves = () => window.ConquerSaves;
 // The veil of the combat fog is not drawn behind the title, nor where the first well is still to be placed.
