@@ -3073,7 +3073,7 @@
     // Gate door leaves, portcullis and torch brackets (gate fittings).
     // The Mastio's raised entrance: stair and drawbridge leaf (keep entrance).
     // Tower door torch brackets and the waving tower flags (tower fittings).
-    for(const source of [window.ConquerSiege,window.ConquerCombat,window.ConquerIndustries3D,window.ConquerGates,window.ConquerKeepEntrance,window.ConquerTrebuchets,window.ConquerTowerFittings]){
+    for(const source of [window.ConquerSiege,window.ConquerCombat,window.ConquerIndustries3D,window.ConquerGates,window.ConquerKeepEntrance,window.ConquerTrebuchets,window.ConquerTowerFittings,window.ConquerFieldArtillery]){
       try{for(const m of source?.dynamicMeshes?.()||[])dynamicQueue.push(m)}catch(e){console.error(e)}
     }
     // Event flags, bunting and banners wave in the wind (settlement-events3d.js).

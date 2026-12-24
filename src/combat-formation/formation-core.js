@@ -339,7 +339,9 @@
     if(this.routed)return this.run;
     const k=fatigueSpeed(this)*this.pace();
     if((this.charging||this.breaking)&&!this.retreating&&!this.walkCharge)return Math.max(this.run*fatigueSpeed(this),this.chargeSpeed*(fatigueLevel(this)===1?FATIGUE.TIRED_CHARGE:1));
-    return this.run*k;
+    // Mud or snow slow the march, not the charge (settlement-weather.js; cavalry as heavy in snow).
+    const ground=typeof weatherGroundFactor==='function'?weatherGroundFactor(this.unitClass==='cavalry'):1;
+    return this.run*k*ground;
   };
   // a formation's trait (FORM), 1 without one; the wedge is a cavalry formation
   RP.trait=function(k){return this.type==='wedge'&&this.unitClass!=='cavalry'?1:FORM[this.type]?.[k]??1};
@@ -1026,6 +1028,20 @@
       if(r.morale<=MORALE.ROUT)startRout(r,'morale');
       return true;
     }
+    // Knocked down by a blow from outside the engine (field artillery, 22/12/2026: the blast of a
+    // stone, a ballista bolt): the man goes down for o.down seconds (BREAK.DOWN_S by default) and lies
+    // where he fell, held like a man a horse ran into; the regiment is disordered for o.disorder
+    // seconds. Mounted men are not knocked down here (their horse is the rules' business). Event
+    // 'blast'. False for a man outside the regiments, dead, mounted or already down.
+    function knockDown(m,o={}){
+      const r=m&&m.regimentId!=null?get(m.regimentId):null;if(!r||r.unitClass==='cavalry')return false;
+      const i=r.members.indexOf(m);if(i<0||!r.living(m)||m.knockT>0)return false;
+      m.knockT=m.knockDur=Number.isFinite(o.down)&&o.down>0?o.down:BREAK.DOWN_S[0]+rng()*(BREAK.DOWN_S[1]-BREAK.DOWN_S[0]);
+      r.downBy[i]=o.by||null;r.trampleN[i]=0;r.downAny=true;r.vx[i]=0;r.vy[i]=0;
+      if(Number.isFinite(o.disorder)&&r.disorderT<o.disorder)r.disorderT=o.disorder;
+      api.events.push({type:'blast',unit:m,id:r.id,tick:tickCount});
+      return true;
+    }
     // The strength a cavalry regiment brings to a clash (BREAK.OVERRUN): pace x weight x heart x order.
     function clashStrength(r){
       return clamp(r.v/Math.max(1e-6,r.chargeSpeed),.15,1.2)*Math.sqrt(Math.max(1,r.alive))*(.4+.6*r.morale)*(r.disorderT>0?.6:1);
@@ -1651,7 +1667,7 @@
       orderMove,orderFace,orderWheel,orderHalt,orderGroup,orderDrag,orderCharge,orderRetreat,orderStop,orderRide,orderDisengage,setFormation,setFrontage,
       frontFromDrag,deployAlongLine,preview,slotOfMember,
       tick,metrics,rally:id=>{const r=get(id);return!!r&&r.routed&&rally(r)},rout:(id,cause)=>{const r=get(id);return!!r&&startRout(r,cause||'order')},
-      shakeMorale,detach,
+      shakeMorale,detach,knockDown,
       get tickCount(){return tickCount},
       owns:u=>!!u&&u.regimentId!=null&&byId.has(u.regimentId),
       state:id=>{const r=get(id);return r?{id:r.id,state:r.state,x:r.ax,y:r.ay,heading:r.h,frontage:r.slots.frontage,ranks:r.slots.ranks,
