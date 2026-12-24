@@ -12,6 +12,17 @@
 - Tolti i tiratori fissi, senza uomo e non colpibili, da porte merlate e sezioni edificate: tira solo chi c'è davvero. Un castello senza arcieri non ha più frecce gratis; l'ariete leggero riesce contro una porta indifesa.
 - BACKLOG: chiuso il tiratore fantasma. Profilo di dominio `military/siege` aggiornato. ROADMAP e DECISIONS invariate.
 
+### 2026-12-24 — LOT-MERGE · Due lotti vicini diventano uno (`feature/lot-merge`, PR 386, NON MERGE)
+
+- Nuova decisione D-LOT-MERGE-261224, con le condizioni approvate dal product owner: a villaggio saturo due case dello stesso ceto uniscono i lotti in una schiera di due abitazioni e recuperano la terra di risulta dietro.
+- Per i soli due lotti che si uniscono supera «preservare i confini Voronoi» di D-URB-HEAT-261112. Profilo di dominio Popolazione aggiornato. ROADMAP invariata.
+
+### 2026-12-24 — DEV-BATTLE-SAVE · Le battaglie DEV non sovrascrivono il salvataggio (`fix/dev-campal-save`)
+
+- Avviare CAMPAL o un'altra battaglia DEV salva prima l'insediamento, poi ferma ogni salvataggio automatico e il diario degli avvisi finché il giocatore non salva, non crea una nuova mappa o non carica la partita dal cloud.
+- Un errore del visore dei replay viene registrato come `CONQUER_REPLAY_FRAME_ERROR`: prima il `catch` lanciava un `ReferenceError`.
+- `save-safety` e `match-replay` estesi: falliscono sul codice di prima. BACKLOG: aggiunto il testo di conferma sbagliato di ASSEDIO. Profilo di dominio `engine/persistence` aggiornato. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-24 — ASSET-AUDIT-BALANCE · Audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`, PR #388)
 
 - Solo CI, nessun cambio nel gioco: i 6 job dell'audit completo hanno durate vicine; le famiglie Torri e Mura si dividono tra job vicini, con stati e livelli di una variante sempre insieme. Nessun controllo tolto, limite invariato.
@@ -95,6 +106,10 @@ Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balest
 
 Proiettili in volo: asta corta e scura con punta chiara, di lunghezza fissa per arma (freccia, quadrello, giavellotto), al posto della striscia chiara.
 Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta gittata, combattono anche in mischia) e arcieri a cavallo (veloci, tirano e non si fanno prendere). Per ora solo nemici IA; scenario LEGGERI nel Layout di prova. ROADMAP e DECISIONS invariati.
+
+### 2026-12-24 — CAMPAIGN-MAP-WIDTH · La mappa della campagna resta nel suo riquadro (`fix/campaign-map-overlap`)
+
+Con una finestra fra 851 e circa 1185 px la mappa copriva la colonna degli eserciti e il pulsante «Marcia». Ora si stringe con lo spazio (`march/campaign.html`); `qa/campaign-browser.mjs` controlla mappa e comandi a sette larghezze.
 
 ### 2026-12-24 — CAMPAIGN-06 · Vista della campagna e ponte con l'insediamento P2-f (`feature/campaign-view`, #339, PR #385, NON MERGE)
 

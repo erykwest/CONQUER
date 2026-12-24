@@ -179,7 +179,7 @@ function simulationFrame(now){
   // that animate only "while the game runs" (gaits, walking views) do so.
   const replay=window.__CONQUER_REPLAY__?window.ConquerReplay?.viewer:null;
   if(replay?.ready){
-    try{replay.frame(rawDtMs)}catch(err){console.error(CONQUER_REPLAY_FRAME_ERROR,err)}
+    try{replay.frame(rawDtMs)}catch(err){console.error('CONQUER_REPLAY_FRAME_ERROR',err)}
     if(sceneDrawRequested||now-simDrawAt>=adaptiveVisualFrameMs-FRAME_SLACK_MS){
       const t0=performance.now();sceneDrawRequested=false;draw();
       const drawMs=performance.now()-t0;simDrawEmaMs=simDrawEmaMs?simDrawEmaMs*.82+drawMs*.18:drawMs;

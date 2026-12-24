@@ -1006,8 +1006,11 @@ function chimneySpecs(s){
       return specs;
     }
     // L1 cottage: a single stack on a gable end (houseSideChimney), whatever the ridge length.
-    const side=houseSideChimney(s);if(side)return[side];
+    const side=houseSideChimneys(s);if(side.length)return side;
     const ca=Math.cos(s.angle||0),sa=Math.sin(s.angle||0),ridgeH=houseRidgeHeight(s);
+    // A row of two dwellings (LOT-MERGE): one hearth each, on the shared ridge.
+    if(houseRow(s))return houseFootprintParts(s).filter(p=>p.kind==='body').map((p,index)=>({
+      center:p.center,angle:s.angle||0,z0:ridgeH-.05,z1:ridgeH+.43,index}));
     const ridgeLength=Math.max(.5,Number(s.w)||1.5);
     const count=Math.max(1,Math.ceil(ridgeLength/CHIMNEY_SPACING));
     for(let i=0;i<count;i++){

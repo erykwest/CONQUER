@@ -19,6 +19,40 @@
 - **MISURE (pagina reale, passi fissi):** 8 uomini fermi 60 s davanti alla porta esterna dell'ASSEDIO: senza difensori 13–17 colpi → 0; con 6 arcieri nelle due torri accanto 33–43 → 21–25. Ariete leggero (6 uomini) contro la porta senza difensori: equipaggio perso in 3 prove su 3 → porta sfondata in 166 s, 6 vivi su 6.
 - **Prove:** 2 casi nuovi in `qa/combat-sectors-regression.cjs` (porta e sezioni vuote; arciere sulle mura e torre presidiata), falliscono sul codice precedente.
 
+### 2026-12-24 — LOT-MERGE: due lotti vicini si uniscono e recuperano la terra di risulta (`feature/lot-merge`, PR 386, NON MERGE)
+
+- **Prima:** ogni lotto è la cella di Voronoi della casa, tagliata a 3,4U. Dietro le case restava terra che nessuno poteva usare. A villaggio saturo la crescita tentava una casa nuova e falliva sempre.
+- **Cosa cambia** (decisione D-LOT-MERGE-261224): dopo tre impulsi senza posto, due famiglie vicine dello stesso ceto uniscono i lotti. Al posto delle due case nasce una schiera di due abitazioni, e il lotto si estende sulla terra di risulta dietro.
+- **CODICE:**
+  - `settlement-lot-merge.js` (`ConquerLotMerge`, nuovo): condizioni, scelta della coppia che recupera più terra, posto della schiera, cantiere, annullamento.
+  - `settlement-urban.js`: `urbanMergedLotFor` (inviluppo convesso dei due lotti, fascia di risulta dentro la sola area di Voronoi dei due centri). I vicini conservano i confini.
+  - `settlement-core.js` e `settlement-house3d.js`: pianta a schiera (`houseRow`), due porte, due camini, muro in comune cieco. Nessun modello nuovo.
+  - `settlement-world.js`: innesco in `processVillageGrowth`. `settlement-migration.js`: famiglie a coppie. Economia, botteghe, figure e assedio contano le famiglie anche durante i lavori. Un gregge o una barca restano alla casa che li aveva; due greggi restano due pastori.
+- **Regole aggiunte dal product owner lo stesso giorno:** le case piazzate a mano si uniscono come le altre, con lo stesso cantiere privato. I nobili si allargheranno comprando il lotto vicino: qui è pronta e provata la sola geometria (`ConquerLotMerge.annex`, più lotti per una famiglia), l'acquisto arriva con l'auto-upgrade.
+- **Misura** (tre villaggi saturi da 16 case, un pozzo, codice reale in Node): 12 fusioni, cioè 24 case su 48. Il lotto unito guadagna da 0 a 35% di terra, 16% di mediana. Restano escluse le coppie con confine corto o su strade diverse.
+- **Nel gioco (browser), partendo da villaggi già saturi:** unità rimosse, cibo e felicità L1 tenuti alti a mano.
+  - Terreno piatto: prima fusione al terzo impulso a vuoto; 52 abitanti prima, durante e dopo; con la fame le unioni si fermano; «Annulla cantiere» riporta le due case. Nessun errore in console.
+  - Bosco con rilievo e fiume (seme 4242): 5 fusioni in 45 giorni; nel frattempo è nata anche una casa nuova.
+- **Costo:** un impulso di crescita con ricerca della coppia dura 19–78 ms, ogni 2,5 giorni di gioco e solo a villaggio saturo. Il ricalcolo dei lotti passa da 27 a 49 ms con 5 lotti uniti (bosco, PC carico): avviene quando cambia il catasto, non a ogni frame.
+- **Limite:** non provata una partita intera dalla fondazione, con economia e assedi non toccati.
+- **Prove:** nuova `qa/lot-merge-regression.cjs` (16 controlli, in `domain-regressions.yml`); aggiornate le liste di funzioni di `house3d` e `houses3d`; `wiki/catalog.json` rigenerato. Suite completa (`tools/run-regressions.cjs --jobs 4`): 275 PASS su 276; è caduta `combat-formation-breakthrough-regression`, che controlla una frequenza casuale (10% ± 4, uscito 5,5%), non usa file di questo branch e passa 10 volte su 10 da sola.
+- **Dopo l'unione con main (`a174c600`: artiglieria, meteo):** conflitti solo nei documenti, nelle chiavi di cache di `index.html` e nel catalogo (rigenerato). PASS le 16 prove dedicate, `urban`, `weather-combat`, `rubble-crossing`, `codex-wiki` e `context-guard`. Nel gioco, villaggio nel bosco: 2 fusioni in 16 giorni, 52 abitanti prima e dopo, lotti uniti conservati nel salvataggio, nessun errore in console. Suite completa in CI (279 test, `settlement-qa`): PASS. Anche `camp/index.html` carica 13 dei file cambiati: chiavi di cache aggiornate. Seconda unione con main (`b38e9b30`: assedio al contrario, audit del Lab): stessi file in conflitto, nessuno nel codice del gioco; 14 test sui file toccati PASS, suite completa affidata alla CI.
+- **Asset Lab:** famiglia «Case a schiera (lotti uniti)», L1 e L2 su tre lotti, intatta e in cantiere. Audit della famiglia: 24 render, 0 errori, 0 avvisi; 24 voci aggiunte a `qa/asset-audit-baseline.json`, le altre invariate.
+
+### 2026-12-24 — DEV-BATTLE-SAVE: le battaglie DEV non sovrascrivono più il salvataggio (`fix/dev-campal-save`, NON MERGE)
+
+- **Difetto (su main, trovato lavorando alla #339):** i layout CAMPAL, CAMPAL·IA, BALESTRE, LEGGERI, CARICHE, GIOSTRE e ARTIGLIERIA sostituiscono l'insediamento della sessione, ma l'autosalvataggio lo scriveva nella partita del giocatore. Misurato in Chrome con `layouts/TEST.json`: da 167 strutture a 1 in 0,8 s (il salvataggio già programmato; senza, ci arriva il ciclo ogni 5 s). Anche il diario degli avvisi riceveva quelli della battaglia.
+- **CODICE (su branch):**
+  - `ConquerCampalBattle.build()` chiama `holdAutosave()` (`settlement-app-persistence.js`): salva l'insediamento com'è, poi `saveLocal()` non scrive più. Vale per tutti i percorsi automatici, che passano da lì (ciclo, salvataggi programmati, camera, pannelli). L'indicatore resta «non salvato».
+  - Il diario degli avvisi (`src/ui/shell.js`), scritto anche alla chiusura della pagina, si ferma allo stesso modo.
+  - Il blocco finisce quando il giocatore salva (pulsante o Ctrl+S): da quel momento la battaglia è la sua partita e l'autosalvataggio riprende. Finisce anche con una nuova mappa o con il caricamento della partita dal cloud.
+  - Replay: `console.error('CONQUER_REPLAY_FRAME_ERROR',…)` ora è una stringa. Prima un errore del visore diventava un `ReferenceError` dentro il `catch`.
+- **Prove:**
+  - `qa/save-safety-regression.cjs` esegue il vero `build()` con il vero codice di salvataggio (locale; il ramo cloud di `saveCloud` non è eseguito). `qa/match-replay-regression.cjs` esegue la riga del `catch`. Entrambi falliscono sul codice di main.
+  - Passano le 87 regressioni node che leggono i file toccati o `index.html`.
+  - **Chrome, TEST poi CAMPAL:** dopo 12 s di battaglia, una rotazione della vista, un salvataggio programmato e la chiusura della pagina il salvataggio ha ancora 167 strutture, compresa la modifica fatta un attimo prima della battaglia. Dopo «Salva» contiene la battaglia.
+- **Non verificato:** il salvataggio cloud con un utente autenticato.
+
 ### 2026-12-24 — ASSET-AUDIT-BALANCE: audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`, PR #388, NON MERGE)
 
 - **CODICE (solo CI, su branch):** `shardIds` in `qa/asset-audit-scope.cjs` divide l'audit completo in 6 job di uguale durata, con i secondi misurati sui run (`COST`), invece che per numero di stati. Prima la famiglia Torri occupava da sola `browser (1/6)`, 27-39 minuti e a volte oltre il limite di 40.
@@ -185,6 +219,13 @@
 
 - **CODICE:** `settlement-combat-rules.js`: profili `javelin` (gittata 5, ricarica 10/3 s, combat 2, armatura 0) e `horseArcher` (gittata 10, ricarica 7/3 s, combat 1, armatura 0), kind `archer`. `formation-core.js`: classe `horseArcher` (velocità della cavalleria, fatica di Coffee Battles horse_archer), fuori dalla logica dei cavalieri (carica, impatto, invischiamento, disarcionamento); `formation-game.js`: classe dal profilo. `formation-ai.js`/`formation-commander.js`: `horseArcher` si comporta come un reggimento di tiro; distanza di sottrazione alla mischia legata alla gittata (giavellotti 2,5 U fronte a fronte) e portata misurata fronte a fronte per armi corte (≤ 6). Figure: `javelinman` (scudo tondo, due giavellotti); arciere a cavallo = arte approvata del messaggero con arco e faretra (`settlement-mounted2d.js` `bow`, solo nella vista di profilo; le altre viste restano il messaggero). Scenario `LEGGERI` nel Layout di prova (IA contro IA, schermagliatori nemici in attitudine aggressiva). Codex: `Fante leggero.md`, `Arciere a cavallo.md`.
 - **Prove:** nuovo `qa/light-troops-regression.cjs` (in `combat-regression.yml`); combat-formation ai/game/combat/movement, crossbow, symmetric-armies-scenario, codex-wiki/obsidian/vault-import PASS; commander PASS (il caso «cost» è rumore di tempistica in locale). In gioco (LEGGERI, 120 s): arcieri a cavallo avanzano, 83 frecce, mai in mischia, nessuna perdita; giavellottieri 61 lanci, arretrano, alcuni raggiunti dalla controcarica.
+
+### 2026-12-24 — CAMPAIGN-MAP-WIDTH: la mappa della campagna non copre più «Marcia» (`fix/campaign-map-overlap`, NON MERGE)
+
+- **Difetto (trovato sul sito dopo il merge della #385):** con una finestra larga fra 851 e circa 1185 px la mappa usciva dal suo riquadro e copriva la colonna degli eserciti; a 1024 px il pulsante «Marcia» non si poteva cliccare, a 900 px nemmeno la lista delle destinazioni. L'altezza minima di 330 px, con le proporzioni fisse 1,95, imponeva 643 px di larghezza.
+- **CODICE:** `max-width:100%` su `#map` in `march/campaign.html`. Quando lo spazio manca la mappa resta alta 330 px e si stringe.
+- **Prove:** `qa/campaign-browser.mjs` controlla sette larghezze da 1366 a 390 px: mappa dentro il riquadro, nessun pulsante o lista sotto un altro elemento. Senza la correzione fallisce a 1180, 1024 e 900 px. A 1366, 1024, 900, 851 e 390 px le regioni non si toccano e non sono tagliate.
+- **Non verificato:** Firefox e Safari.
 
 ### 2026-12-24 — CAMPAIGN-06: vista della campagna e ponte con l'insediamento P2-f (`feature/campaign-view`, #339, PR #385, NON MERGE)
 

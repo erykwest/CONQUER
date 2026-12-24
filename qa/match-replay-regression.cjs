@@ -34,6 +34,11 @@ check('simulation: the viewer branch skips every tick; the recorder samples afte
   assert.ok(branch>0&&tick>branch,'viewer branch before the simulation');
   assert.ok(simulation.indexOf('window.ConquerReplay?.tick?.();')>simulation.indexOf('window.ConquerCombat.tick(dt*State.clock.speed)'),'sample after the combat tick');
 });
+check('simulation: a viewer frame that throws is logged and does not stop the loop',()=>{
+  const line=simulation.match(/^ *try\{replay\.frame\(rawDtMs\)\}catch.*$/m)[0],logged=[],err=new Error('broken sample');
+  vm.runInNewContext(line,{replay:{frame(){throw err}},rawDtMs:16,console:{error:(...a)=>logged.push(a)}});
+  assert.equal(logged.length,1);assert.equal(logged[0][0],'CONQUER_REPLAY_FRAME_ERROR');assert.equal(logged[0][1],err);
+});
 check('combat, renderer, gore, trebuchets: replay hooks',()=>{
   assert.match(combat,/readState:\(\)=>\(\{combat,selected,selectedIds,selectionDrag,view:replayView\}\)/);
   assert.match(combat,/if\(replayView\?\.side===1\)return hostileObservers\(\);/);

@@ -67,6 +67,23 @@ try{
   const saves=await stored(),untouched=async when=>assert.equal(await stored(),saves,'the saves of the player changed: '+when);
   assert.equal(await text('#day'),'1');
   log('B1 page open, saves photographed ('+saves.length+' characters)');
+  // Every width: the map stays in its panel, and no button or list lies under something else (it once covered «Marcia»).
+  for(const width of [1366,1180,1024,900,851,700,390]){
+    await page.setViewportSize({width,height:800});
+    const hidden=await page.evaluate(()=>{
+      const bad=[],map=document.getElementById('map'),m=map.getBoundingClientRect(),panel=map.closest('.panel'),p=panel.getBoundingClientRect();
+      if(m.left<p.left||m.right>p.right-parseFloat(getComputedStyle(panel).paddingRight)+1)bad.push('map '+Math.round(m.width)+' px wide in a panel of '+Math.round(p.width));
+      for(const e of document.querySelectorAll('main button,main select')){
+        if(!e.offsetParent||map.contains(e))continue;
+        e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();
+        for(const at of [.1,.5,.9]){const top=document.elementFromPoint(r.left+r.width*at,r.top+r.height/2);if(!e.contains(top)){bad.push(e.textContent.trim().slice(0,30)+' under '+(top?.closest('[id]')?.id||top?.tagName));break;}}
+      }
+      scrollTo(0,0);return bad;
+    });
+    assert.deepEqual(hidden,[],'layout at '+width+' px');
+  }
+  await page.setViewportSize({width:1366,height:768});
+  log('B1 PASS: map and buttons at seven widths');
 
   // ---- B2. what the settlement earns pays a recruitment that was impossible: nothing is credited by the test
   const levy='#regionPanel [data-do=recruit][data-role=levySpear][data-settlement=roccalta]',cost=C.CONFIG.roles.levySpear.cost.gold;
