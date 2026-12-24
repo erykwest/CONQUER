@@ -1,4 +1,12 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-23 — WEATHER-FX · Meteo con effetti di gioco (D-WEATHER-FX-261223)
+
+- [x] Battaglia: vista, gittata, mira, fuoco (PR 375, su branch).
+- [x] Fango e neve su mezzi, convogli via terra e truppe in marcia (PR 376, su branch).
+- [ ] Mostrare al giocatore perché i carri rallentano (`weatherGroundLabel()` non è ancora usato).
+- [ ] Barche in porto con temporale o vento forte; piccioni fermi con nebbia o temporale.
+- [ ] Cantieri e lavoro all'aperto; abitanti (freddo senza legna, feste rimandate, meno arrivi in inverno).
+
 ## 2026-12-22 — ASSEDIO · Scenario DEV d'assedio completo
 
 - [x] Scenario `ASSEDIO` nel menu DEV: castello a doppia cerchia (interna = 1/4 dell'area), 300 invasori dal confine est, marcia, campo, trabucchi, ariete, torri d'assedio, scale; 60 difensori più la leva.
@@ -37,7 +45,6 @@
 - [ ] `laborAllocation` (`settlement-economy.js`) senza cache, ricalcolata più volte per frame dai disegni (`drawWorkers`, turni dei campi): ~3% nel villaggio TEST.
 - [ ] `archerSlots` (`settlement-siege.js`): la chiave `slotKey` serializza tutta la torre e scorre tutte le strutture a ogni disegno, per ogni torre: ~0,75% nel villaggio TEST.
 - [ ] Scheduler a registro per il ciclo (ritmi dichiarati, misura per sistema): utile per i ritmi, non per saltare i moduli inattivi, che non costano.
-
 
 ## 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri
 
@@ -2879,6 +2886,8 @@ Fonti precise: [ECONOMY](sources/ECONOMY-2026-10-12.md), [VISUAL/AUDIO](sources/
 ## Nota voice — meteo con effetti reali su cantieri e lavoratori
 
 > Requisito progettuale da sviluppare, **non implementazione confermata**.
+>
+> **Ambito deciso il 23/12/2026 (D-WEATHER-FX-261223):** sì a cantieri, movimento/logistica e combattimento/abitanti (priorità a quest'ultimo); no a previsioni ed economia stagionale.
 
 - **Meteo simulato:** condizioni meteorologiche variabili (sereno, pioggia, pioggia intensa, neve, gelo, vento forte) con durata e stagionalità, collegate al calendario già presente.
 - **Impatto prioritario sui cantieri:** il maltempo deve **rallentare l'avanzamento effettivo** delle costruzioni e prolungare i tempi di completamento, senza limitarsi a effetti grafici. Intensità e tipo di fenomeno determinano penalità differenti; eventi estremi possono sospendere temporaneamente specifici lavori all'aperto.

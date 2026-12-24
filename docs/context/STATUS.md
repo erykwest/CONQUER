@@ -1,4 +1,18 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-23 — WEATHER-FX, secondo blocco: fango e neve rallentano (`feature/weather-mud`, PR 376, impilata sulla 375)
+
+- **CODICE (su branch):** `weatherGroundFactor(heavy)` in `settlement-weather.js`, letto dalla velocità dei mezzi (`settlement-vehicles.js`), dai giorni di viaggio via terra (`settlement-convoys.js`, meteo del giorno di partenza) e dalla marcia dei reggimenti (`formation-core.js`; la carica non rallenta). `weatherGroundLabel()` è pronto ma nessun pannello lo mostra ancora.
+- **Prove:** `qa/weather-combat-regression.cjs` esteso PASS. Non visto un convoglio muoversi dal vivo sotto la pioggia.
+- **CI della PR, corretta il 23/12:** i rossi di `integrity` e `camp-smoke` venivano dalla #375 e arrivano già corretti da lì; aggiunte le voci di contesto mancanti.
+
+### 2026-12-23 — WEATHER-FX, primo blocco: il meteo conta in battaglia (`feature/weather-combat`, PR 375)
+
+- **CODICE (su branch):** `settlement-weather.js` espone `weatherCombat()` (vista, gittata e mira per tipo di meteo), `weatherGroundWet()` e `weatherFireWind()`. Li leggono `combatVisionFactor` (`settlement-combat.js`), i tiri di `settlement-combat-rules.js` e la propagazione di `settlement-fire.js`. Valori provvisori, decisione D-WEATHER-FX-261223.
+- **Prove:** nuovo `qa/weather-combat-regression.cjs` PASS. Non provata una battaglia completa con la nebbia.
+- **CI della PR, corretta il 23/12:**
+  - `qa/seasonal-solar-regression.cjs` cercava il testo esatto di `combatVisionFactor`, che ora moltiplica anche per il meteo. Il test esegue la funzione: un terzo del raggio di notte, per il fattore del meteo, e nessun cambiamento dove `settlement-weather.js` non è caricato. Fallisce se la notte viene ignorata.
+  - `wiki/catalog.json` rigenerato (`node tools/export-codex.cjs`): cambia solo `sourceDigest`.
+
 ### 2026-12-23 — SIEGE-STALL: blocco all'inizio dell'assalto e inseguimento fuori dal castello (`feature/campal-artillery`, PR #380, NON MERGE)
 
 - **Blocco, causa misurata (profiler di Chrome, ASSEDIO):** quando il regista ordina l'assalto, ~170 uomini chiedono insieme la strada verso scale, torri e ariete; ognuno faceva per intero la propria ricerca a griglia, 1-2 s l'una, senza limiti. 42 ricerche = 72 s reali per 0,4 s di gioco. Il 45% del tempo era in `ConquerCoast.shore()`, che riscriveva tutta la costa in JSON a ogni punto campionato.
@@ -67,6 +81,7 @@
 
 ### 2026-12-21 — FORMATION-MOVE: controlli di segmento della mischia e dei fanti più leggeri (`perf/formation-movement`, NON MERGE)
 
+
 ### 2026-12-23 — FRAMED-TOP-STOREY: il graticcio delle torri W3 torna a un solo piano (`fix/framed-top-one-storey`)
 
 - **Causa:** la stessa di TOWER-TOP-OPENINGS. `towerTimberFloorZ` contava i livelli e non i piani: con la griglia del #299 il legno copriva due piani (circa 2,6 U), con un solaio a metà parete.
@@ -75,6 +90,7 @@
 - **Non cambia:** altezza, tetto, costi, incendio (brucia un piano, la torre perde un livello) e numero di posti da arciere, ora tutti dietro una feritoia disegnata.
 - **Limite noto, già presente prima:** con mura della stessa altezza (L2 con mura H2) la porta si apre sul piano in legno e resta nascosta dietro lo sbalzo.
 - **Prove:** `qa/tower-openings-regression.cjs` e `qa/tower-framed-top-regression.cjs` estese: falliscono su `main`, passano sul branch. Render del motore confrontati con `main` su 7 casi e 3 rotazioni.
+
 
 ### 2026-12-22 — LOOP-PROFILE: costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`, PR #360)
 
@@ -119,6 +135,7 @@
   - **Prove in locale (SwiftShader):** ordine vecchio su `main` `d8f85767`: velocità tornata a 1 e da 13.351 a 14.598 pixel diversi fra foto uguali. Ordine nuovo: 0 pixel diversi in 4 confronti a scala 1,6 e in 3 a scala 6. Pose dal worker 54 e 52, come nei run verdi della CI: la copertura non cala.
 - **`browser`, sempre rosso su `main` dalla #365:** `qa/vehicle-cards-browser.mjs` cercava la vista della carrozza in fondo alla chiave, dove ora ci sono animale e telone. Ripresa la correzione `c9e3c53d` della #360, identica, per non creare un conflitto con quella PR.
 - Nessun file di gioco toccato.
+
 
 ### 2026-12-23 — LIGHT-TROOPS: fanteria leggera (giavellotti) e arcieri a cavallo (`feature/light-troops`)
 
