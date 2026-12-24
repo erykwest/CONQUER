@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-24 — DEV-BATTLE-SAVE · Layout DEV e partita del giocatore
+
+- [x] Le battaglie DEV (CAMPAL e le altre di `src/dev-campal-battle.js`) non finiscono nel salvataggio se il giocatore non salva (`fix/dev-campal-save`, su branch).
+- [x] Errore del visore dei replay registrato con il suo nome invece di un `ReferenceError` (stessa branch).
+- [ ] Il layout ASSEDIO chiede conferma con «non salvata finché non salvi», ma `ConquerSiegeScenario.load()` carica TEST sopra la partita locale e poi salva la scena. Correggere il testo della conferma o tenere da parte la partita.
+
 ## 2026-12-23 — WEATHER-FX · Meteo con effetti di gioco (D-WEATHER-FX-261223)
 
 - [x] Battaglia: vista, gittata, mira, fuoco (PR 375, su branch).
