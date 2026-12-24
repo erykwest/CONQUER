@@ -13,6 +13,24 @@
 - Tolti i tiratori fissi, senza uomo e non colpibili, da porte merlate e sezioni edificate: tira solo chi c'è davvero. Un castello senza arcieri non ha più frecce gratis; l'ariete leggero riesce contro una porta indifesa.
 - BACKLOG: chiuso il tiratore fantasma. Profilo di dominio `military/siege` aggiornato. ROADMAP e DECISIONS invariate.
 
+### 2026-12-24 — UI-SMALTI · Ingresso: titolo, tipo di partita, nuovo villaggio, partite salvate (`feature/ui-smalti`, NON MERGE)
+
+- Nuovi `src/ui/smalti-entry.js`, `smalti-entry.css`, `smalti-land.js` e sette immagini in `src/assets/ui-smalti/` (quattro terre dipinte dal gioco, villaggio e battaglia ripresi in gioco, titolo dal mockup approvato).
+- Più salvataggi: `ConquerSaves` in `settlement-app-persistence.js`. Avvio di una partita nuova: `layLand` e `beginGame` in `settlement-app-bootstrap.js`. Schermata di caricamento in `index.html`, solo con `?ui=3`.
+- Diario degli avvisi separato per partita (due partite possono avere lo stesso seme).
+- Test `qa/saved-games-regression.cjs`, nel workflow degli avvisi. DECISIONS: D-UI-SMALTI-261224 precisata. ROADMAP invariata.
+
+### 2026-12-24 — UI-SMALTI · Cornice Smalti in gioco con `?ui=3` (`feature/ui-smalti`, NON MERGE)
+
+- Nuovi `src/ui/smalti.js`, `smalti.css`, `smalti-icons.js` e le immagini `src/assets/ui-smalti/` (viste dei modelli dell'Asset Lab già usate nel mockup). `shell.js` sceglie la cornice; `game-api.js` aggiunge letture e comandi per costi, porte ed esercito.
+- Correzione: ispettore delle torri in `?ui=2`, rotto dal #297.
+- Test `qa/ui-smalti-regression.mjs` nel workflow degli avvisi. ROADMAP invariata.
+
+### 2026-12-24 — UI-SMALTI · Mockup dell'interfaccia completa e decisioni (`feature/ui-smalti`, NON MERGE)
+
+- Aggiunto il mockup navigabile `docs/mockups/smalti-completo.html` e la decisione D-UI-SMALTI-261224: merli del feudo sul muro in basso, menu dallo stemma, Difendi ed Esercito separati.
+- BACKLOG: voce UI-SMALTI con i cinque pezzi da portare nel gioco. ROADMAP invariata.
+
 ### 2026-12-24 — LOT-MERGE · Due lotti vicini diventano uno (`feature/lot-merge`, PR 386, NON MERGE)
 
 - Nuova decisione D-LOT-MERGE-261224, con le condizioni approvate dal product owner: a villaggio saturo due case dello stesso ceto uniscono i lotti in una schiera di due abitazioni e recuperano la terra di risulta dietro.

@@ -20,6 +20,34 @@
 - **MISURE (pagina reale, passi fissi):** 8 uomini fermi 60 s davanti alla porta esterna dell'ASSEDIO: senza difensori 13–17 colpi → 0; con 6 arcieri nelle due torri accanto 33–43 → 21–25. Ariete leggero (6 uomini) contro la porta senza difensori: equipaggio perso in 3 prove su 3 → porta sfondata in 166 s, 6 vivi su 6.
 - **Prove:** 2 casi nuovi in `qa/combat-sectors-regression.cjs` (porta e sezioni vuote; arciere sulle mura e torre presidiata), falliscono sul codice precedente.
 
+### 2026-12-24 — UI-SMALTI: ingresso con `?ui=3` — titolo, tipo di partita, nuovo villaggio, partite salvate (`feature/ui-smalti`, NON MERGE)
+
+- **Caricamento:** con `?ui=3` `index.html` mostra dal primo istante un muro che sale con i file arrivati, al posto della pagina classica a metà. Lo toglie `shell.js`; se un file dell'ingresso manca, propone di ricaricare o di aprire la classica.
+- **Titolo:** sotto c'è l'ultima partita, già caricata e ferma, di giorno. «Continua» entra subito. Chi non ha partite vede un'immagine.
+- **Tipo di partita:** solo Villaggio e Battaglia, le due cose che si possono giocare oggi.
+- **Nuovo villaggio:** stemma, seme, quattro terre, tre livelli di minacce (`ConquerThreats`). Il modellino è dipinto dai dati veri del generatore (`smalti-land.js`): la terra mostrata è quella che si gioca. Si comincia alle 8, col pozzo in mano e una guida; la finestra del nome è in italiano.
+- **Battaglia:** avvia gli scontri di `dev-campal-battle.js` (campo aperto, con un generale, balestre, cariche, artiglieria). Non si salva e non tocca i villaggi. Mancano esito e replay.
+- **Salvataggi** (`ConquerSaves` in `settlement-app-persistence.js`): il villaggio di sempre resta in `conquer.settlement.0.0`; ogni partita nuova ha `….slot.<id>`. La scheda ricorda in `sessionStorage` quale partita sta giocando, quindi F5 e «Interfaccia classica» riaprono quella. Il cloud resta legato solo al villaggio di sempre. Il salvataggio ha un campo in più, `savedAt`.
+- **Regola da non rompere:** finché l'ingresso è aperto (`__CONQUER_ENTRY__`) e durante una battaglia `saveBlocked()` ferma ogni salvataggio. Mentre si sceglie la terra (`'land'`) `State` è una bozza: per tornare a una partita si ricarica la pagina.
+- **Classica e `?ui=2`:** nessun ingresso, stesso avvio e stessa chiave.
+- **Assedio e campagna (#384, #385):** `/assedio/` non apre l'ingresso e tiene il suo posto; dal suo menu si torna al titolo. La cornice della campagna resta classica e conosce solo il villaggio di sempre, qualunque partita stia giocando la scheda.
+- **Nebbia:** resta attiva come da D-FOG; con Smalti il velo non viene disegnato dietro il titolo e finché non c'è un villaggio.
+- **Prove:** `qa/saved-games-regression.cjs` (13) e `qa/ui-smalti-regression.mjs` (13). Nel gioco vero, in Chrome: prima visita dal caricamento alla fondazione; ritorno con Portoreale (chiave del villaggio identica byte per byte mentre se ne sceglie, crea e fonda un altro); due partite, F5, classica, eliminazione, memoria del browser piena; battaglia avviata e lasciata; un file mancante; sette misure di finestra da 1920×1080 a 390×844; `?ui=1` e `?ui=2` senza ingresso; `/assedio/` nelle due interfacce; campagna aperta da una scheda che gioca un altro villaggio. Non eseguiti in locale: audit del Lab, test di browser della CI.
+- **Non provato:** touch, Firefox e Safari, accesso cloud.
+
+### 2026-12-24 — UI-SMALTI: cornice «Smalti» in gioco con `?ui=3` (`feature/ui-smalti`, NON MERGE)
+
+- **Attivazione:** `?ui=3` (ricordata nel browser; `?ui=1` o «Interfaccia classica» nel menu tornano indietro). La classica resta quella predefinita; `?ui=2` non cambia. I file di Smalti si caricano solo con `?ui=3`.
+- **Cosa c'è:** barra con risorse vere, quadrante con ora e stagione, gonfalone con lo stemma della partita che apre il menu (anche con Esc), quattro modalità, avvisi sul bordo sinistro, minimappa, muro in basso con i merli di `crenelStyle`.
+  - **Costruisci:** gli strumenti di `CATALOG` per famiglie, con immagine, opzioni e costo (`read.toolQuote`).
+  - **Governa:** le pagine di `ManageCard` su un foglio solo.
+  - **Difendi:** allarme, arcieri per torre, porte, pattuglie, nebbia, zone, secchi.
+  - **Esercito:** caserma (arruola, congeda), uomini per ruolo con il loro stendardo, cavalieri, atteggiamento e formazione dei reggimenti scelti (`read.army`, `commands.regimentOrder`). Aprendola si prende lo strumento «Ordini» del gioco, per scegliere gli uomini sulla mappa.
+- **Corretto:** `describeStructure` andava in errore su ogni torre in pietra dal #297 (un argomento di troppo nella scelta delle garitte), quindi in `?ui=2` l'ispettore delle torri non si apriva.
+- **Prove:** `qa/ui-smalti-regression.mjs` (8). Nel gioco vero, su TEST · Portoreale in Chrome headless a 1440×860 e 1280×640: strumenti di ogni famiglia, prezzi uguali a quelli del gioco, ispettore, menu, stemma, merli, arcieri, porta, allarme, arruolamento, sette pagine di governo, velocità, minimappa. In CAMPAL: un reggimento scelto con un clic riceve atteggiamento e formazione. Controllate anche `?ui=1` e `?ui=2`.
+- **Non provato:** touch e schermi sotto 1280 px (la cornice in partita).
+- **Mockup:** `docs/mockups/smalti-completo.html`.
+
 ### 2026-12-24 — LOT-MERGE: due lotti vicini si uniscono e recuperano la terra di risulta (`feature/lot-merge`, PR 386, NON MERGE)
 
 - **Prima:** ogni lotto è la cella di Voronoi della casa, tagliata a 3,4U. Dietro le case restava terra che nessuno poteva usare. A villaggio saturo la crescita tentava una casa nuova e falliva sempre.

@@ -529,7 +529,7 @@ const StructureCommands=(()=>{
         }
         if(variantSchema(s)?.bartizan){
           const off=!towerBartizanAllowed(s);
-          d.controls.push(choice('bartizan','setTowerBartizan','setTowerBartizanCount',[{value:'none',word:'none'},{value:'battlement',word:'battlement',disabled:off},{value:'pitched',word:'spire',disabled:off}],structureVariant(s,'bartizan')));
+          d.controls.push(choice('bartizan','setTowerBartizan',[{value:'none',word:'none'},{value:'battlement',word:'battlement',disabled:off},{value:'pitched',word:'spire',disabled:off}],structureVariant(s,'bartizan')));
           const noBz=towerBartizan(s)==='none';
           d.controls.push(choice('bartizanCount','setTowerBartizanCount',['1','2','3','4'].map(v=>({value:v,label:v,disabled:noBz})),structureVariant(s,'bartizanCount')));
         }

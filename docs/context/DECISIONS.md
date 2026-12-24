@@ -14,6 +14,22 @@
   - Porta aperta: l'ariete non la batte, gli uomini entrano. Una porta chiusa davanti a chi arriva lo ferma. Chi aspetta alla porta prende il posto dei caduti all'ariete.
 - **NON DECISO:** macchine costruite al campo e spinte fino alle mura; mantelletto con balista.
 
+## D-UI-SMALTI-261224 — Interfaccia «Smalti»: dal titolo al gioco (24/12/2026)
+
+- **RICHIESTA del product owner (23–24/12/2026):** interfaccia completa «da t0 appena apro il sito», anche passando da Steam; unire l'ingresso al restyle in gioco; «una schermata di selezione del tipo di partita»; poi «commit push e poi si parte: portalo nel gioco vero».
+- **Riferimento visivo:** [docs/mockups/smalti-completo.html](../mockups/smalti-completo.html), file unico da aprire nel browser. È un mockup: numeri, mondi online e scontro sono di esempio.
+- **DECISO dal product owner (24/12/2026):**
+  - il bordo del muro in basso segue lo stile dei merli del feudo (`State.policies.crenelStyle`), con i merli piatti come predefinito;
+  - lo stemma in alto a sinistra apre il **menu**, non l'araldica;
+  - due palette distinte: **Difendi** (icona della torre) ed **Esercito** (icona dell'elmo).
+- **SCELTE DELL'AGENTE, DA CONFERMARE:** l'araldica diventa la voce «Stemma» del menu; niente pulsante «Menu» nella barra; il tipo di partita si sceglie dopo «Nuova partita» e «Continua» lo salta; nel gioco Smalti si attiva con `?ui=3` e l'interfaccia classica resta quella predefinita finché non è completa.
+  - ingresso (24/12): al primo rilascio si vedono solo Villaggio e Battaglia; ogni partita ha il suo posto e il villaggio di sempre non cambia chiave; aprire un'altra partita ricarica la pagina, perché `generateNewMap` non azzera tutto (politiche, incendi, convogli); la terra si sceglie su un modellino dei dati veri, non sulla scena completa, che su certe colline è lenta.
+- **APERTO:**
+  - lingua: WEB-D02 vuole il sito in inglese, Smalti è in italiano;
+  - mostrare anche Campagna e Multigiocatore «in arrivo» (WEBSITE-SRS §2 vieta di promettere funzioni solo progettate);
+  - la battaglia per l'ospite senza account: WEB-D05 prevede solo il villaggio;
+  - l'ingresso della bozza PR #292 (`gamesite`): di là sono stati ripresi i posti separati e la partenza di giorno, non il codice. Resta da decidere se ridurre la bozza a sito e newsletter.
+
 ## D-LOT-MERGE-261224 — Fusione di due lotti adiacenti e recupero della terra di risulta (24/12/2026)
 
 - **RICHIESTA del product owner (24/12/2026):** «una dinamica precisa: se ci sono le caratteristiche (che definiamo assieme) per cui 2 lotti adiacenti si possono fondere e anche riempire spazi residuali che prima erano di risulta». Condizioni proposte e approvate lo stesso giorno («Sì, procedi»).

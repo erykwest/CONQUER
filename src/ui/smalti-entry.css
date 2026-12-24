@@ -1,0 +1,60 @@
+/* The entry of «Smalti» (smalti-entry.js): title, kind of game, new village, saved games. The top edge, the wall and
+   the dialogs are those of smalti.css; the page is drawn for 1500×790 and shrinks with --sm-z like the frame. */
+body.sm-entry #conquerMinimap,body.sm-entry #regimentPanel{display:none!important}
+#ui2 .sm-en{pointer-events:auto;overflow:hidden auto;background:#23291C;color:var(--io)}#ui2 .sm-en.on-title{background:none}
+#ui2 .sm-en h2{font:700 25px/1.1 var(--u2-body)}.sm-en small{display:block}
+#ui2 .sm-en .main{background:var(--t1);color:var(--t1x)}#ui2 .sm-en .main:hover{background:var(--io);color:#fff}
+#ui2 .sm-en .sm-bar{padding-right:0}#ui2 .sm-en .sm-bar h1{margin-right:auto;max-width:none}#ui2 .sm-en .en-back{padding:0 22px;font-size:18px}
+
+/* ---- title ---- */
+.en-title{position:absolute;inset:0;display:flex;flex-direction:column;overflow:auto;color:#fff;background:#23291C 50% 60%/cover}.en-title.live{background:none}
+.en-title::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#15171Ab8,#15171A5c 34%,#15171A00 62%);pointer-events:none}.en-title>*{position:relative}
+.en-title .hd{display:flex;gap:30px;padding-left:64px;flex:none}.en-gon{display:block;flex:none}.en-gon svg{display:block;width:100%;height:auto}
+#ui2 .sm .en-title h1{font:600 clamp(74px,15vh,136px)/1 'Grenze Gotisch','Palatino Linotype',serif;margin-top:clamp(22px,6vh,62px);letter-spacing:-1px;-webkit-text-stroke:7px var(--io);paint-order:stroke fill}
+.en-menu{display:grid;gap:7px;justify-items:start;margin:auto 0;padding:18px 0;color:var(--io)}
+#ui2 .sm .en-menu button{height:50px;min-width:318px;padding:0 44px 0 64px;background:var(--sm-p);clip-path:polygon(0 0,100% 0,calc(100% - 16px) 50%,100% 100%,0 100%);font-weight:600;font-size:22px;display:flex;flex-direction:column;justify-content:center;line-height:1.15;transition:padding .16s}
+#ui2 .sm .en-menu .main{height:84px;min-width:400px;background:var(--t1);color:var(--t1x);font-size:33px}.en-menu .main small{font-size:18px;font-weight:500}
+#ui2 .sm .en-menu button:hover,#ui2 .sm .en-menu button:focus-visible{background:var(--t2);color:var(--t2x);padding-left:78px;outline:0;box-shadow:none}
+#ui2 .sm .en-title .ver{flex:none;text-align:right;padding:0 24px 18px;font-size:17px}
+
+/* ---- the kinds of game: standards on the top edge ---- */
+.en-stds{position:absolute;left:152px;right:22px;top:48px;bottom:18px;display:flex;gap:14px;z-index:3}
+#ui2 .sm .en-stds button{flex:1 1 0;height:calc(100% - 28px);background:var(--sm-p);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 46px),0 100%);display:flex;flex-direction:column;padding-bottom:74px;transition:height .28s cubic-bezier(.3,1.5,.5,1)}
+#ui2 .sm .en-stds button:hover,#ui2 .sm .en-stds button:focus-visible{height:100%;outline:0;box-shadow:none}
+.en-stds .pic{flex:1;min-height:90px;background:var(--sm-p2) 50%/cover}#ui2 .sm .en-stds h2{font-size:33px;line-height:1;padding:15px 20px 14px;background:var(--sm-p2)}
+#ui2 .sm .en-stds button:hover h2,#ui2 .sm .en-stds button:focus-visible h2{background:var(--t1);color:var(--t1x)}
+#ui2 .sm .en-stds p{padding:13px 20px 0;font-size:20px;line-height:1.25;min-height:64px}.en-stds small{padding:8px 20px 0;font-size:17px;color:var(--sm-mu)}
+
+/* ---- a new village ---- */
+.en-arms{position:absolute;left:20px;top:192px;width:332px;z-index:4;background:var(--sm-p);padding:14px 16px 17px;outline:1px solid var(--io)}
+.en-arms fieldset{border:0;margin:0;padding:0;min-width:0}.en-arms legend{font-weight:600;font-size:16px;padding:10px 0 5px}.en-arms fieldset>div{display:flex;flex-wrap:wrap;gap:4px}.en-arms .two{display:flex;gap:26px}.en-arms .two fieldset>div{flex-wrap:nowrap}
+#ui2 .sm .en-arms button{flex:none;width:34px;height:34px;outline:1px solid var(--io);outline-offset:-1px;display:grid;place-items:center;overflow:hidden;background:var(--sm-p2)}.en-arms button>*{width:34px;height:34px;display:block}.en-arms svg{width:34px;height:34px}
+#ui2 .sm .en-arms button:hover{outline-width:3px;outline-offset:-3px}#ui2 .sm .en-arms .on{box-shadow:0 0 0 2px var(--sm-p),0 0 0 4px var(--io);z-index:1}#ui2 .sm .en-arms button:focus-visible{outline:3px solid var(--t2);outline-offset:-3px}
+.en-mid{position:absolute;left:352px;right:0;top:64px;bottom:262px;display:grid;place-content:center;justify-items:center;gap:8px}
+.en-land{position:relative;width:min(860px,calc(100vw/var(--sm-z,1) - 400px),calc((100vh/var(--sm-z,1) - 430px)*1.72));aspect-ratio:100/58}.en-land canvas{width:100%;height:100%;display:block}
+.en-land p{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--io);color:#fff;padding:9px 18px 11px!important;font-weight:600;font-size:19px;white-space:nowrap}
+.en-seed{display:flex;align-items:stretch;height:42px}.en-seed label{background:var(--sm-p);padding:0 12px;display:flex;align-items:center;font-weight:600;font-size:18px}
+body.ui3 #ui2 .en-seed input{width:146px;font:600 20px var(--u2-body);border:solid var(--io);border-width:0 1px;padding:0 10px;height:auto}#ui2 .sm .en-seed button{padding:0 16px;background:var(--sm-p);font-weight:600;font-size:18px}#ui2 .sm .en-seed button:hover{background:var(--t2);color:var(--t2x)}
+.en-err{min-height:30px}.en-err:not(:empty){background:var(--sm-p);color:var(--sm-al);font-weight:600;padding:4px 12px!important}
+#ui2 .sm .en-wall{left:0;right:0;max-width:none}#ui2 .sm .en-wall .sm-body{height:auto;min-height:232px;overflow:visible}.en-wall section{padding:14px 18px 16px}#ui2 .sm .en-wall h2{font-size:21px;margin-bottom:9px}
+.en-cards{display:flex;gap:3px}#ui2 .sm .en-cards button{width:158px;padding:9px 8px 11px;display:flex;flex-direction:column;align-items:center;text-align:center;background:var(--sm-p2);min-height:158px}.en-cards img{width:134px;height:78px}
+.en-cards b,.en-opts b{font-weight:600;font-size:19px;line-height:1.2;margin-top:2px}.en-cards small,.en-opts small{font-size:16px;line-height:1.15}
+#ui2 .sm .en-cards button:hover,#ui2 .sm .en-opts button:hover{background:var(--sm-p);outline:1px solid var(--io);outline-offset:-1px}#ui2 .sm .en-cards .on,#ui2 .sm .en-opts .on{background:var(--t2);color:var(--t2x);box-shadow:inset 0 0 0 2px var(--io)}
+.en-opts{display:grid;gap:3px;width:300px}#ui2 .sm .en-opts button{height:50px;padding:0 14px;background:var(--sm-p2);display:flex;flex-direction:column;justify-content:center;line-height:1.15}
+.en-go{margin-left:auto;background:var(--sm-p2);width:316px;flex:none;display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:16px 20px 18px}.en-go p{font-size:17px;line-height:1.28}.en-go .en-bad{color:var(--sm-al);font-weight:600}
+#ui2 .sm .en-go .main{min-height:64px;font-size:25px;font-weight:600;text-align:center}
+
+/* ---- lists: battles, saved games ---- */
+.en-list{max-width:940px;margin:0 auto;padding:100px 24px 40px 160px;box-sizing:content-box}
+.en-list article{display:flex;align-items:center;gap:20px;background:var(--sm-p);padding:0 14px 0 20px;min-height:104px;margin-bottom:8px}.en-list .en-gon{align-self:flex-start}.en-list article>div{flex:1;min-width:0;padding:12px 0}#ui2 .sm .en-list h2{font-size:29px;overflow:hidden;text-overflow:ellipsis}.en-list p{font-size:18px;line-height:1.3}
+#ui2 .sm .en-list article>button,#ui2 .sm .en-list .wide{flex:none;min-height:46px;padding:0 18px;background:var(--sm-p2);font-weight:600;font-size:19px}#ui2 .sm .en-list article>button:not(.main):hover,#ui2 .sm .en-list .wide:hover{background:var(--t2);color:var(--t2x)}#ui2 .sm .en-list article>.main{background:var(--t1)}#ui2 .sm .en-list article>.main:hover{background:var(--io)}
+.en-list .note{color:#EEF0EC;margin-top:16px!important}
+
+/* Low windows: the arms go beside the gonfalon. Narrow ones: one column. */
+@media (max-height:800px) and (min-width:1101px){.en-arms{left:148px;top:78px;padding:6px 14px 13px}.en-arms h2{display:none}.en-arms legend{padding:5px 0 3px}.en-mid{left:490px}.en-land{width:min(860px,calc(100vw/var(--sm-z,1) - 540px),calc((100vh/var(--sm-z,1) - 420px)*1.72))}}
+@media (max-width:1100px){
+  .en-arms,.en-mid,#ui2 .sm .en-wall{position:relative;inset:auto;width:auto}.sm-en.on-new{display:flex;flex-direction:column}.on-new .sm-bar,.on-new .sm-val{flex:none}.en-mid{order:1;padding:80px 16px 20px 150px}.en-arms{order:2;margin:0 16px 14px}#ui2 .sm .en-wall{order:3}.en-land{width:min(640px,calc(100vw/var(--sm-z,1) - 180px))}
+  #ui2 .sm .en-wall .sm-body{flex-wrap:wrap}.en-wall section{flex:1 1 auto}.en-cards{flex-wrap:wrap}#ui2 .sm .en-cards button{flex:1 1 130px}.en-opts,.en-go{width:100%}}
+@media (max-width:820px){
+  .en-title .hd{padding-left:20px;gap:16px}.en-title .hd .en-gon{width:92px!important}#ui2 .sm .en-title h1{font-size:64px}#ui2 .sm .en-menu button{padding-left:22px}#ui2 .sm .en-menu .main{min-width:330px}
+  .en-stds{position:relative;inset:auto;flex-direction:column;padding:190px 14px 24px}#ui2 .sm .en-stds button{height:auto;flex:none;max-width:none;padding-bottom:56px}.en-stds .pic{flex:none;height:150px}.en-mid{padding:190px 14px 20px}.en-land{width:calc(100vw/var(--sm-z,1) - 28px)}.en-list{padding:190px 14px 30px}.en-list article{flex-wrap:wrap;padding-bottom:14px;gap:8px 14px}.en-list article>div{flex:1 1 60%}}
