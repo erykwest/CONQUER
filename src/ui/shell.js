@@ -920,7 +920,7 @@ if (enabled) {
   document.body.classList.add('ui2');
   if (smalti) {
     // A file that does not arrive must not leave the loading wall up for ever.
-    const [{ createSmalti }, entry] = await Promise.all([import('./smalti.js?v=smalti2'), import('./smalti-entry.js?v=entry1')]).catch(error => {
+    const [{ createSmalti }, entry] = await Promise.all([import('./smalti.js?v=smalti2'), import('./smalti-entry.js?v=entry2')]).catch(error => {
       const box = document.getElementById('smBoot'), E = T.entry;
       if (box) { box.setAttribute('role', 'alert'); box.innerHTML = '<div style="font-size:32px;font-weight:700"></div><div></div><p></p>'; box.children[0].textContent = E.failed; box.children[1].textContent = E.failedSub;
         for (const [label, act] of [[E.retry, () => location.reload()], [E.classic, () => { location.search = '?ui=1'; }]]) box.lastChild.append(Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: act, style: 'font:inherit;padding:8px 18px;margin:0 6px;cursor:pointer' })); }
