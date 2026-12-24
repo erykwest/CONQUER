@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CONQUER — Assedio</title>
+<script>
+// /assedio/: the reverse siege runs in the real game (index.html?assedio=1), never in a copy of
+// its page. The query (fief, from, troops) travels along.
+(() => {
+  const q = new URLSearchParams(location.search);
+  q.set('assedio', '1');
+  location.replace('../index.html?' + q.toString());
+})();
+</script>
+</head>
+<body style="background:#16120d;color:#efe4cc;font-family:system-ui,sans-serif">
+<p>Apertura dell'assedio… <a href="../index.html?assedio=1" style="color:#efc78d">continua</a></p>
+</body>
+</html>
