@@ -93,6 +93,8 @@
   function start(opts={}){
     if(rec)return {ok:false,reason:'già in registrazione'};
     if(window.__CONQUER_REPLAY__)return {ok:false,reason:'nel replay non si registra'};
+    // The recording keeps the save, not the outline of a regional territory: the viewer would lay it on the square map.
+    if(typeof localShape==='function'&&localShape())return {ok:false,reason:'il replay non funziona ancora sui territori esagonali'};
     if(typeof localSavePayload!=='function')return {ok:false,reason:'salvataggio non disponibile'};
     let base;try{base=localSavePayload()}catch(e){return {ok:false,reason:'salvataggio non riuscito: '+e.message}}
     rec={

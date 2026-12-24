@@ -1,5 +1,6 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+
 ## D-UI-SMALTI-261224 — Interfaccia «Smalti»: dal titolo al gioco (24/12/2026)
 
 - **RICHIESTA del product owner (23–24/12/2026):** interfaccia completa «da t0 appena apro il sito», anche passando da Steam; unire l'ingresso al restyle in gioco; «una schermata di selezione del tipo di partita»; poi «commit push e poi si parte: portalo nel gioco vero».

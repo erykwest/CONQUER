@@ -1438,6 +1438,13 @@ Su richiesta utente, avviata la variante concentrica TEST per 300 s simulati, co
 - PASS `qa/region-tokens-regression.cjs` (budget triangoli, crescita L1→L4, appoggio a terra, colore proprietario, sprite e formazione, presenza nel Lab). Verificati nell'Asset Lab (Territorio › Mappa regionale (token)/(truppe)) e in anteprime Workbench; audit Lab sulle 11 voci: 0 errori, 0 avvisi, aggiunte alla baseline (le altre voci invariate: le 201 differenze del run completo vengono dalla base `3dregionmap`). **Non ancora collegati** a `lab/3dregionmap.js`: posizionamento per territorio e tinta del proprietario da fare.
 - Riallineato (rebase) su `origin/3dregionmap` 21a79db, che ha aggiunto i segnaposto dei marker (`src/regional-map3d-placeholders.js`). Token resi 1:1 con i tipi di marker: `pier` → `port`, mappa `markers` nel registro (village → village1–4 per livello, castle, port, ship), `team` = araldica c1 di default `#b32628`; sprite delle truppe ricotte nei colori araldici di default c1/c2 (rosso/oro, elmo del regno) con `heraldry` nel registro, così il marker `troops` le ricolora con i propri `colors`. PASS region-tokens, regional-map3d-placeholders e regional-map3d; audit Lab sulle 11 voci 0 errori/0 avvisi, baseline aggiornata (voce `pier` rimossa).
 
+### 2026-12-24 — Riallineamento della PR #281 a `main` (NON MERGE)
+
+- **Conflitti risolti in 7 file:** struttura di `main` con dentro le modifiche della #281.
+- **Regole di `main` scritte per la mappa quadrata, adattate al territorio esagonale:** verifica dei bordi raggiungibili (la fondazione andava in errore), nebbia di guerra, case a schiera, acqua dolce garantita, cespugli di costa, monti, boschi e pendii, arrivo e partenza di famiglie e visitatori senza confini di terra. Sulla mappa quadrata non cambia nulla.
+- **Limite:** il replay rifiuta di registrare su un territorio esagonale, perché la registrazione non ne conserva la forma.
+- **Prove:** nuovi `qa/hex-main-rules-regression.cjs` e `qa/hex-founding-border-regression.cjs` (dalla #313). Nel browser, senza errori: gioco normale, fronte misto, territorio esagonale, World Lab e Atlas 3D; villaggio fondato sulla mappa quadrata con le stesse strade collegate di `main`.
+
 ### 2026-11-17 — LOCAL-HEX-01: mappa locale con il contorno del territorio esagonale
 
 - Branch `feature/local-hex-shape`, dipendente da `3dregionmap` (non da main). Quando il World Lab apre un territorio, il payload porta ora `shape`: il poligono Voronoi reale della cella e quelli dei vicini **fisici** (lati condivisi).

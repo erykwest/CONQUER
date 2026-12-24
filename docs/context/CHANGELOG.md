@@ -789,6 +789,10 @@ Regole della mischia corrette: ogni nemico a contatto attacca, l'energia si cons
 - Riallineati su `3dregionmap` con i segnaposto dei marker: un token per tipo (`pier` rinominato `port`), colori del proprietario dall'araldica c1/c2, sprite delle truppe ricotte in rosso/oro di default.
 - Nuovo kit Blender `build_region_tokens.py` → `region-token-models.js`: villaggio in quattro stati L1–L4 come le case del gioco, castello, molo e nave stilizzati (33–188 triangoli), nel catalogo dell'Asset Lab; le truppe riusano le figure del gioco cotte in sprite (`tools/bake-region-troops.mjs`). Test `qa/region-tokens-regression.cjs`, baseline audit estesa alle 11 voci. Non ancora collegati al renderer region3d. Roadmap e decisioni invariate.
 
+### 2026-12-24 — Territori esagonali · Riallineamento a `main`
+
+Fondazione, nebbia di guerra, case a schiera, acqua dolce, cespugli e viaggiatori rispettano il bordo del territorio esagonale. Il replay non si registra ancora su queste mappe.
+
 ### 2026-11-17 — LOCAL-HEX-01: contorno esagonale ereditato dalla mappa regionale
 
 - `feature/local-hex-shape` (da `3dregionmap`): nuovo `src/regional-local-shape.js`, payload `shape` dal World Lab, zona edificabile poligonale, bordo offset 50U, biomi dai vicini fisici, ingressi stradali e uscite marine sul bordo poligonale. Test `qa/local-hex-shape-regression.cjs`; `wiki/catalog.json` rigenerato. Nuova decisione D-LOCAL-HEX-261117 in DECISIONS; ROADMAP invariata.

@@ -94,6 +94,12 @@
   function entryNear(p){
     const list=(State.village?.borderEntries||[]).filter(e=>Number.isFinite(e?.x)&&Number.isFinite(e?.y));
     if(list.length)return list.reduce((a,b)=>Math.hypot(b.x-p.x,b.y-p.y)<Math.hypot(a.x-p.x,a.y-p.y)?b:a);
+    // A hex territory among waters has no land entry either: its own border, not the square canvas around it.
+    const shape=typeof localShape==='function'?localShape():null;
+    if(shape)return shape.outer.map((a,i)=>{
+      const b=shape.outer[(i+1)%shape.outer.length],dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));
+      return{x:a.x+dx*t,y:a.y+dy*t};
+    }).reduce((a,b)=>Math.hypot(b.x-p.x,b.y-p.y)<Math.hypot(a.x-p.x,a.y-p.y)?b:a);
     const W=typeof WORLD==='number'?WORLD:200,c={x:p.x,y:p.y};
     const d=[[p.x,{x:0,y:p.y}],[W-p.x,{x:W,y:p.y}],[p.y,{x:p.x,y:0}],[W-p.y,{x:p.x,y:W}]].sort((a,b)=>a[0]-b[0]);
     return d[0]?.[1]||c;

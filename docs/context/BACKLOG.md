@@ -1033,6 +1033,15 @@ Implementato nel branch `fix/territory-clay-stone-access`. Nuove mappe con acqua
 - [ ] Costo di ridisegno con molti villaggi reali (~56 triangoli ciascuno, tutti L1): oggi 0 simboli reali, da misurare quando il World Lab li espone.
 - [ ] Truppe ordinate in profondità con alberi e canneti (oggi stanno sulla tela dei marker, sopra la vegetazione).
 
+## 2026-12-24 — PR #281 · Da correggere prima del merge
+
+Trovati dalla revisione del riallineamento. Vengono dalla ricerca delle strade con i fiumi della #281, non dall'unione, e toccano anche la mappa quadrata; i primi due sono anche nella #313.
+
+- [ ] **Ponte cancellato:** riparare una strada maestra (basta costruirci sopra un edificio) toglie il suo ponte sul fiume e non lo rifà fino al caricamento successivo. `primaryRoadBridgesWork` conta come già presente il ponte della strada che sta per essere sostituita.
+- [ ] **Guado senza ponte:** se un nodo del percorso cade esattamente sulla linea del torrente, l'attraversamento non viene contato (`riverCenterlineCross`).
+- [ ] **Blocco di alcuni secondi:** un edificio su una strada che deve attraversare un affluente fa ripartire tre ricerche complete e sincrone (`minimalCrossingRoadLeg`).
+- [ ] **Replay sui territori esagonali:** conservare la forma del territorio nella registrazione.
+
 ### 2026-11-17 — LOCAL-HEX-01 · Mappa locale ereditata dal territorio esagonale
 
 **IMPLEMENTATO SU BRANCH `feature/local-hex-shape` (base `3dregionmap`), NON MERGE.** Dettagli in [STATUS](STATUS.md).

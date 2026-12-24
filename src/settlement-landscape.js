@@ -406,7 +406,7 @@ function cliffBorderBushLayout(){
   const key=[State.seed,reliefBandRevision,(State.structures||[]).length].join('|');
   if(cliffBushLayoutCache?.key===key)return cliffBushLayoutCache.list;
   const list=[],water=(State.environment||[]).filter(f=>['sea','pond','river','stream','marsh'].includes(f.type));
-  const blocked=p=>p.x<1||p.y<1||p.x>WORLD-1||p.y>WORLD-1||terrainSlopeKind(p)==='steep'||
+  const blocked=p=>!inWorldZone(p,-1)||terrainSlopeKind(p)==='steep'||
     water.some(f=>{try{return environmentContains(f,p,.4)}catch{return false}})||
     (State.structures||[]).some(s=>Number.isFinite(s.x)?Math.hypot(s.x-p.x,s.y-p.y)<2.2:(s.a&&s.b&&pointSegmentDistance(p,s.a,s.b)<1.4));
   for(const level of reliefLevels()){
@@ -638,7 +638,7 @@ function mountainBushLayout(f){
   const add=(p,z)=>out.push({p,z,width:.8+rnd()*.7,scale:.75+rnd()*.35,shape:Math.floor(rnd()*7),flip:rnd()<.5});
   for(let y=b.minY;y<=b.maxY;y+=step)for(let x=b.minX;x<=b.maxX;x+=step){
     const p={x:x+(rnd()-.5)*step*.9,y:y+(rnd()-.5)*step*.9},r=rnd();
-    if(!pointInPolygon(p,f.points)||p.x<1||p.y<1||p.x>WORLD-1||p.y>WORLD-1)continue;
+    if(!pointInPolygon(p,f.points)||!inWorldZone(p,-1))continue;
     const z=mountainSurfaceZ(f,p);
     if(z<.05||z>top)continue;
     // Sparser higher up: dense below the tree line, thinning towards the snow.
@@ -1112,7 +1112,7 @@ function forestEdgeBushLayout(){
   const key=[State.seed,(State.environment||[]).length,(State.structures||[]).length,reliefBandRevision].join('|');
   if(forestEdgeBushCache?.key===key)return forestEdgeBushCache.list;
   const list=[],water=(State.environment||[]).filter(f=>['sea','pond','river','stream','marsh'].includes(f.type));
-  const blocked=p=>p.x<1||p.y<1||p.x>WORLD-1||p.y>WORLD-1||terrainSlopeKind(p)==='steep'||
+  const blocked=p=>!inWorldZone(p,-1)||terrainSlopeKind(p)==='steep'||
     water.some(f=>{try{return environmentContains(f,p,.4)}catch{return false}})||
     (State.structures||[]).some(s=>Number.isFinite(s.x)?Math.hypot(s.x-p.x,s.y-p.y)<2.2:(s.a&&s.b&&pointSegmentDistance(p,s.a,s.b)<1.4));
   for(const f of State.environment||[]){
