@@ -50,7 +50,7 @@ Questi sono **rapporti di velocità strategica**: non stabiliscono né una dista
 
 1. **World/Feudal:** la mappa 9×7 è *solo un mock*. In futuro servirà un adapter che legga ID, coordinate, terreno percorribile, proprietari e scorte dai feudi reali, senza generare una seconda mappa.
 2. **Combat:** il roster V0 è un dato di scenario, non un insieme di unità e perdite reali; non esiste ancora il passaggio World → Combat.
-3. **Siege:** nessun risultato inventato: il comando «Esito assalto: successo (TEST)» sostituisce temporaneamente l'evento verificato di un assalto nel sistema già esistente ConquerSiege/ConquerCombat. Attesa, fame e resa automatica rimangono assenti.
+3. **Siege:** nessun risultato inventato. Dal 17/11/2026 (branch `feature/reverse-siege`, D-ATTACK-261117) il pulsante **«Assalto tattico ▸»** apre `/assedio/`: la battaglia si gioca nel motore ConquerCombat/ConquerSiege con il giocatore al comando degli assedianti e l'IA che difende, e l'esito (vittoria, sconfitta, ritirata, con le perdite reali) torna a MARCH tramite `ConquerMarch.applyAssaultOutcome`. Il castello è per ora Portoreale (`layouts/TEST.json`) per tutti i feudi. Il comando «Esito assalto: successo (TEST)» resta come scorciatoia di sviluppo. Attesa, fame e resa automatica rimangono assenti.
 4. **Economia:** scorte e danni delle fixture appartengono solo allo scenario MARCH; in produzione l'autorità sarebbe il ledger del feudo e l'integrità localizzata delle strutture. Non duplicare stock reali in un secondo motore.
 5. **Camp/strutture:** bivacco, accampamento e macchine d'assedio devono riusare i sottosistemi già presenti e il lavoro dedicato, non queste fixture.
 
@@ -62,6 +62,20 @@ Questi sono **rapporti di velocità strategica**: non stabiliscono né una dista
 - **raid-resolved** registra delta di inventario e danni strutturali/civili in una transazione del feudo; **operation-withdrawn** cancella solo i comandi dell'operazione, non i suoi effetti.
 - **assault-resolved(victory)** non cambia owner; **fief-annexed** è un comando esplicito successivo.
 - Persistenza e velocità del mondo condivise, inclusa simulazione fuori vista; il layer MARCH legge e invia ordini, non ricrea l'economia.
+
+## Evoluzione P2: motore di campagna (15/12/2026)
+
+Lo skeleton descritto sopra resta il **prototipo V0, invariato** (`march/engine.js`, `march/ui.js`, `qa/march-regression.cjs`). Il contratto proposto prende forma nel nuovo **motore di campagna** `march/campaign-engine.js` (P2-a, issue #334, PRD #333), in main con PR #342 (21/12/2026):
+
+- la *Company* diventa l'**esercito** (fazione, regione, reggimenti, provviste, morale, ordine); i feudi `player|enemy` diventano **insediamenti** con `factionId`, guarnigione e scorte;
+- marcia fra regioni a punti interi con i rapporti di velocità di questa pagina: applicati fanteria 1× e cavalleria 2× (l'esercito va al passo del più lento); carri 1,5× definiti ma non usati (nessun convoglio), messaggeri non simulati;
+- un allarme `region-invaded` per **invasione distinta**, emesso subito (messaggero non ancora simulato);
+- conquista sempre **volontaria**: il proprietario cambia solo con il seam `transferSettlement`, che chiamerà l'annessione di #336;
+- `movement-arrived` già emesso; `raid-resolved`, `siege-started`, `assault-resolved`, `operation-withdrawn` e `fief-annexed` erano nomi riservati a #336, che ora li emette (vedi sotto).
+- Battaglie (P2-b, #335, PR #345, in main): `battle-resolved` e `army-retreated` ora sono emessi (risoluzione automatica nella fase dopo il movimento, sconfitto in ritirata o distrutto); una battaglia vinta non cambia mai proprietario: la conquista resta volontaria.
+- Assedio di campagna (P2-c, #336, PR #361): la *MilitaryOperation* prende forma nello stato v2. `id`/`targetFiefId` → `settlementId` (un assedio per insediamento, `settlement.siege`); `companyId` → gli eserciti con ordine `siege` (anche più d'uno); `stage` → `siege.stage`; `startedAtDay` → `startedDay`; `siegeRef` → seam futuro verso ConquerSiege. Stadi V0: `approach` = INVASO (derivato, non salvato), `raiding` = **rinviato** (nessuna razzia prima della breccia), `siege` = `blockade` (fame e resa per soglia configurabile), `breached` = `surrendered` | `stormed` (resa o assalto vinto, **senza** cambio di proprietario), `conquer` = comando `conquer` con `occupy` (annessione: `fief-annexed`, poi `settlement-transferred`) o `sack` (saccheggio: `raid-resolved`, proprietario invariato), `withdraw` = `withdraw` in ogni fase, con effetti che restano (`operation-withdrawn`). Il «reportAssaultVictory» di V0 diventa l'esito di un assalto, automatico o esterno (`battle-outcome` con `settlementId`). I cinque nomi di questa pagina sono emessi; nuovo solo `settlement-surrendered`. Lo skeleton V0 qui sopra resta invariato.
+
+Specifica completa, API, scenario e limiti: [campaign.md](campaign.md).
 
 ## Criteri di accettazione per la V1 integrata
 

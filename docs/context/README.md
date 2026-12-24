@@ -1,5 +1,7 @@
 # CONQUER — Piramide di contesto
 
+**Website SRS v0.3 (19/11/2026, solo design):** [Sito pubblico CONQUER](../WEBSITE-SRS.md) — identita medievale sobria e moderna, inglese, prototipo giocabile nel browser, login facoltativo con account unico sito/gioco e Guest solo Builder singleplayer con splash screen e seed casuale; milestone W-M0 UX/feasibility prima dell'implementazione. Decisioni D-WEB-261119 e D-WEB-GUEST-261119.
+
 **Remote control multi-campagna (13/11/2026, solo design):** [Main page, lobby, KPI e comando remoto](../REMOTE-CONTROL-SCOPE.md) — futura UI web/mobile per posta, diplomazia, spedizioni, tributi, mappa regionale e gestione senza Builder. Non implementato su `main`. Decisione D-RC-261113.
 
 
@@ -19,8 +21,12 @@
 
 **Nuovo filone MARCH (30/10/2026):** [specifica modalità attacco](../march.md). Skeleton su branch feature/march-skeleton: prototipo locale su fixture, non world map/feudi integrati. Il ritiro lascia danni e bottino persistenti nello scenario, la conquista è volontaria.
 
+**Filone P2 WORLD (PRD #333, 15/12/2026):** motore di campagna → [docs/campaign.md](../campaign.md). In main #334 (motore), #335 (battaglie), #336 (assedi), #337 (avversario) e #338 (battaglia CAMPAL, PR #370); #339 (pagina `march/campaign.html` e ponte con l'insediamento) nella PR #385. Segue #340 (salvataggio).
 
-> **Riferimento tecnico corrente: 30/10/2026, `main` `cf569992` — [AUDIT-2026-10-30](AUDIT-2026-10-30.md)**. Riconcilia 53 branch e 3 PR ancora aperte (#109/#110/#111), **15 core Builder su 23**, PR #98–108 economiche, #103 pannelli MERGED. Le note del 21/22/23 ottobre sono **snapshot storici**, non stato live. Usare [STATUS](STATUS.md), [BACKLOG](BACKLOG.md) e [ROADMAP](ROADMAP.md) aggiornati prima di proporre nuovo lavoro.
+
+> **Stato corrente (20/12/2026, `main` `4042f54b`):** lo stato live è nelle prime voci di [STATUS](STATUS.md) e [CHANGELOG](CHANGELOG.md), mantenute dal guard «Context sync» su ogni PR. Il 20/12 i registri sono stati ripuliti dalla duplicazione introdotta il 04/12 (merge #327) e le voci «NON MERGE» già integrate riportano ora la PR di merge. Le priorità di [ROADMAP](ROADMAP.md) restano quelle del 05/11 e vanno riviste (nota in testa alla roadmap).
+
+> **Ultimo audit completo (snapshot storico): 30/10/2026, `main` `cf569992` — [AUDIT-2026-10-30](AUDIT-2026-10-30.md)**. Riconcilia 53 branch e 3 PR ancora aperte (#109/#110/#111), **15 core Builder su 23**, PR #98–108 economiche, #103 pannelli MERGED. Le note del 21/22/23 ottobre sono **snapshot storici**, non stato live. Usare [STATUS](STATUS.md), [BACKLOG](BACKLOG.md) e [ROADMAP](ROADMAP.md) aggiornati prima di proporre nuovo lavoro.
 
 
 > **Riesame corrente 23/10/2026:** [AUDIT-2026-10-23](AUDIT-2026-10-23.md) — quattro nuove PR mergiate (#76, #79, #80, #81), gate e Asset Lab su main, altre PR aperte. Il riepilogo del 22/10 rimane baseline storica.
@@ -33,6 +39,12 @@
 > Snapshot iniziale: **16 ottobre 2026**. **Audit stato Git aggiornato al 21 ottobre 2026**, base `main` [7d9328a](https://github.com/erykwest/CONQUER/commit/7d9328ace504234ad34e0b4d89a662af456832e2). La cronologia Git e i test hanno sempre precedenza sulle sintesi.
 
 **Snapshot storico (NON lo stato corrente):** [AUDIT-2026-10-21.md](AUDIT-2026-10-21.md) — merge #44/#48/#53/#54/#57–58/#63–69/#70/#71/#73, PR ancora aperte #55/#61/#65/#72 e limiti della QA. **Workflow PR automatico:** [PR-WORKFLOW.md](PR-WORKFLOW.md), [Action Context sync](../../.github/workflows/context-governance.yml); aggiornamenti obbligatori di STATUS/BACKLOG/CHANGELOG per le PR operative su qualsiasi branch.
+
+## Accesso progressivo al contesto
+
+[**Mappa dei domini del gioco**](domains/AGENTS.md) — World, Settlement, Military, Engine, Interface, Development. Seleziona il dominio e scendi nelle sue istruzioni prima di consultare il dettaglio storico. La struttura è logica e documentale, non sposta file sorgente né route pubbliche.
+
+Per un intervento locale, usa questa pagina come indice: conferma HEAD e PR aperte, leggi le istruzioni `AGENTS.md` del percorso toccato e cerca nella piramide le sezioni complete pertinenti a ID backlog, decisioni, moduli e test. Non caricare automaticamente tutti i registri storici. Per lavori trasversali, esplora ogni dominio interessato; per un audit/riesame completo, amplia la lettura a tutti i livelli. La gerarchia di seguito è un ordine di autorità e navigazione, non un obbligo di lettura integrale per ogni patch. Procedura: [PROTOCOL.md](PROTOCOL.md) e [AGENTS.md](../../AGENTS.md).
 
 ## Leggere in quest'ordine
 

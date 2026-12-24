@@ -24,6 +24,16 @@ assert.ok(C.rockAt({x:100,y:154}),'rocks on the headland, at the shore');
 assert.ok(C.rockAt({x:100,y:155})&&!C.rockAt({x:100,y:152}),'the band runs along the coast, 2.6U on land and 1.2U into the sea');
 assert.ok(!C.rockAt({x:30,y:149})&&C.kindAt({x:30,y:149})==='beach','a bay is beach');
 assert.equal(C.kindAt({x:30,y:140}),null,'inland is neither');
+// Asked for every point of a route search: the coast is not written out as text each time, and a new coastline still counts.
+{
+  const real=JSON.stringify;let n=0;vm.runInContext('JSON',ctx).stringify=(...x)=>{n++;return real(...x)};
+  for(let i=0;i<500;i++)C.rockAt({x:i%200,y:149});
+  assert.equal(n,0,'the shore is remembered without writing it out');
+  const flat=coast.map(p=>({x:p.x,y:150}));sea.coastline=flat;
+  assert.ok(!C.rockAt({x:100,y:154})&&C.kindAt({x:100,y:149})==='beach','another coastline: no headland any more');
+  sea.coastline=coast;assert.ok(C.rockAt({x:100,y:154}),'the first coastline again');
+  vm.runInContext('JSON',ctx).stringify=real;
+}
 const tris=C.meshes()[0].col.length;
 assert.ok(tris>0,'boulders on the rocky stretch');
 State.structures.push({id:'q',type:'quay',a:{x:96,y:154},b:{x:104,y:154}});

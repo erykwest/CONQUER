@@ -77,8 +77,16 @@ assert.equal(call('visualCycleFrac()'),.5,'DEV force day uses noon');
 assert.equal(call('solarIsNight()'),false,'DEV day has full sunlight');
 state.daylightOverride=null;
 state.season='summer';
-assert.match(combat,/function combatVisionFactor\(\)\{\s*return solarIsNight\(\)\?1\/3:1;/,
- 'unit and tower vision observe the new shared solar night');
+// The factor itself is run, not matched as text: a third of the daytime radius at night, times the
+// weather's sight factor (D-WEATHER-FX-261223), and unchanged where the weather script is not loaded.
+const visionStart=combat.indexOf('function combatVisionFactor()'),visionEnd=combat.indexOf('function combatVisionRadius(',visionStart);
+assert.ok(visionStart>=0&&visionEnd>visionStart,'combat keeps one shared vision factor');
+const vision=(night,sight)=>vm.runInNewContext(combat.slice(visionStart,visionEnd)+';combatVisionFactor()',
+  {solarIsNight:()=>night,...(sight===undefined?{}:{weatherCombat:()=>({sight})})});
+for(const sight of [undefined,1,.45]){
+  assert.equal(vision(false,sight),sight??1,'daytime vision only follows the weather');
+  assert.equal(vision(true,sight),1/3*(sight??1),'unit and tower vision observe the new shared solar night');
+}
 assert.match(camp,/const night=\(\)=>solarIsNight\(\)/,'encampments obey seasonal sunset');
 assert.match(wolves,/const isNight=\(\)=>solarIsNight\(\)/,'wolf hostility obeys seasonal sunset');
 assert.match(render,/\.\.\.solarHours\(\)/,'ambient renderer consumes shared seasonal timetable');

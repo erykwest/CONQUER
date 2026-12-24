@@ -4,14 +4,58 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>CONQUER — Settlement Builder</title>
+<script>
+// Script-load guard (BOOT-SCRIPTS-261223). A page script that does not arrive (dropped or refused
+// connection) never runs, and the classic scripts after it still run without its globals: without the
+// economy module a founded village never got its charter and its well stayed a building site; without
+// the world module placing a well threw. Own scripts that fail are listed here, a blocking alert asks
+// for a reload, and the bootstrap, keyboard shortcuts, saves and alert journal stay off (saveBlocked()).
+(() => {
+  const failed = window.__CONQUER_SCRIPT_LOAD_FAILURES__ = [];
+  const show = () => {
+    let box = document.getElementById('scriptLoadError');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'scriptLoadError'; box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(14,10,6,.88);color:#efd1a6;font:16px/1.5 system-ui,sans-serif';
+      const panel = document.createElement('div'); panel.style.cssText = 'max-width:520px;margin:20px;padding:26px 30px;border:1px solid #8a6a3e;background:#221a10';
+      const title = document.createElement('h2'); title.textContent = 'Caricamento incompleto'; title.style.cssText = 'margin:0 0 10px;font-size:22px';
+      const text = document.createElement('p'); text.id = 'scriptLoadErrorText'; text.style.cssText = 'margin:0 0 18px';
+      const reload = document.createElement('button'); reload.type = 'button'; reload.textContent = 'Ricarica la pagina';
+      reload.style.cssText = 'font:inherit;padding:8px 18px;cursor:pointer'; reload.onclick = () => location.reload();
+      panel.append(title, text, reload); box.append(panel); document.body.append(box);
+    }
+    const game = document.getElementById('wrap'); if (game) game.inert = true;
+    document.getElementById('scriptLoadErrorText').textContent = (failed.length === 1 ? 'Un file del gioco non è arrivato' : failed.length + ' file del gioco non sono arrivati') +
+      ' (' + failed.join(', ') + '). La partita non parte e non salva nulla, quella salvata resta intatta: ricarica la pagina.';
+  };
+  window.addEventListener('error', e => {
+    const el = e.target, src = el && el.tagName === 'SCRIPT' && el.getAttribute('src');
+    if (!src || !src.startsWith('./src/')) return;   // runtime errors, images, styles and third-party modules are not boot files
+    const name = src.slice(2).split('?')[0];
+    if (!failed.includes(name)) failed.push(name);
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show, { once: true });
+  }, true);
+})();
+</script>
 <script src="./src/regional-biome-rules.js?v=hills-real-zone-1-flow-30-1-water-network-2"></script>
 <script src="./src/regional-local-shape.js?v=hex-shape-4"></script>
 <script src="./src/regional-demo.js?v=no-demo-overlay-1-water-network-1-hex-shape-4"></script>
+<script src="./src/campaign-mode.js?v=campaign1"></script>
 <script>
+// ?campaign=: without src/campaign-mode.js nothing protects the player's saves. Stop here: no script after this one, no cloud.
+if (new URLSearchParams(location.search).get('campaign') && !window.__CONQUER_CAMPAIGN__) { window.stop(); throw new Error('campaign: src/campaign-mode.js is missing'); }
 // ?assetlab=1: geometry sandbox for the Asset Lab (figures-lab.html) — no saves, no cloud, no telemetry.
 window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetlab') === '1';
+// ?assedio=1 (/assedio/): reverse siege — the player besieges an AI castle in its own save slot.
 (() => {
-  if (!window.__CONQUER_ASSET_LAB__&&!window.__CONQUER_REGIONAL_DEMO__) import('https://esm.sh/@supabase/supabase-js@2.117.1')
+  const q = new URLSearchParams(location.search);
+  window.__CONQUER_ATTACK_MODE__ = q.get('assedio') === '1' && !q.get('replay') && !window.__CONQUER_ASSET_LAB__;
+  window.__CONQUER_ATTACK_FIEF__ = /^[a-z0-9-]{1,32}$/.test(q.get('fief') || '') ? q.get('fief') : 'portoreale';
+})();
+// ?replay=<id>: MATCH-REPLAY viewer (src/match-replay.js) — its own save slot, no saves, no cloud.
+window.__CONQUER_REPLAY__ = new URLSearchParams(location.search).get('replay') || null;
+(() => {
+  if (!window.__CONQUER_ASSET_LAB__&&!window.__CONQUER_REGIONAL_DEMO__&&!window.__CONQUER_CAMPAIGN__&&!window.__CONQUER_REPLAY__) import('https://esm.sh/@supabase/supabase-js@2.117.1')
     .then(mod => { window.__createSupabaseClient = mod.createClient; })
     .catch(err => console.warn('Supabase unavailable; local persistence remains active.', err));
 
@@ -25,19 +69,18 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
     .catch(err => console.warn('polygon-clipping unavailable; viewer fallback remains active.', err));
 })();
 </script>
-<link rel="stylesheet" href="./src/settlement.css?v=dev-scroll-mills-1-profile-codex-1-sites2">
+<link rel="stylesheet" href="./src/settlement.css?v=buildericon-3-slim1-cv1-row1-row2-sb1-devgrp2-flash1-replay1">
 <link rel="stylesheet" href="./src/settlement-minimap.css?v=minimap-1">
 <link rel="stylesheet" href="./src/settlement-diplomacy.css?v=knights2d-1-floors1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="./src/ui/theme.css?v=ui2-quickfix-3-alerts3">
+<link rel="stylesheet" href="./src/ui/theme.css?v=ui2-quickfix-3-alerts5">
 <link rel="stylesheet" href="./src/settlement-panels.css?v=circle-zones-macrotowers-261109-wallpatrol2">
-<link rel="stylesheet" href="./src/codex-host.css?v=wiki-1">
+<link rel="stylesheet" href="./src/codex-host.css?v=wiki-1-flash1">
 </head>
 <body>
-<header><div class="brand">CONQUER</div><div class="sub">Settlement Builder / Castle Lab V0.43</div><div id="resources"></div><a href="./CONQUER_WORLD_LAB.html" style="color:#efc78d;white-space:nowrap;margin-right:12px">Mappa regionale</a><button id="codexBtn" type="button">Codex</button><button id="profileBtn" type="button">PROFILE</button></header>
+<header><div class="brand">CONQUER</div><div class="sub" style="flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Settlement Builder / Castle Lab V0.43</div><div id="resources"></div><a href="./CONQUER_WORLD_LAB.html" style="color:#efc78d;white-space:nowrap;margin-right:12px">Mappa regionale</a><a href="./march/campaign.html" style="color:#efc78d;white-space:nowrap;margin-right:12px">Campagna</a><button id="codexBtn" type="button">Codex</button><button id="profileBtn" type="button">PROFILE</button></header>
 <div id="wrap">
-  <canvas id="gpuCanvas" aria-hidden="true"></canvas>
   <canvas id="c"></canvas>
   <svg id="weatherCloudLayer" aria-hidden="true" preserveAspectRatio="none"></svg>
   <canvas id="weatherCanvas" aria-hidden="true"></canvas>
@@ -53,12 +96,11 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
     <h3>Semitorri e torri a D</h3>
     <div class="grid"><button data-tower="half" data-size="1">] piccola</button><button data-tower="half" data-size="1.5">] media</button><button data-tower="dee" data-size="1.5">D media</button><button data-tower="dee" data-size="2">D grande</button></div>
     <h3>Wooden towers</h3>
-    <div class="grid"><button data-wood-tower="watchtower">Watchtower<br><span class="small">1×1 · H1</span></button><button data-wood-tower="palisadeTower">Wood tower<br><span class="small">1.5×1.5 · H1</span></button><button data-wood-tower="frameTower">Frame tower<br><span class="small">1.5×1.5 · H2</span></button></div>
+    <div class="grid"><button data-wood-tower="watchtower">Watchtower<br><span class="small">1×1 · H1</span></button><button data-wood-tower="palisadeTower">Wood tower<br><span class="small">1.5×1.5 · H1</span></button><button data-wood-tower="frameTower">Frame tower<br><span class="small">1.5×1.5 · H2</span></button><button data-wood-tower="frameTower3">Framed top tower<br><span class="small">1.5×1.5 · H3</span></button></div>
     <h3>Tower height</h3>
     <div class="grid"><button data-tower-level="1" class="active">1 level</button><button data-tower-level="2">2 levels</button><button data-tower-level="3">3 levels</button><button data-tower-level="4" title="Only the square stone W2 tower rises to 4 levels">4 levels (W2)</button></div>
     <h3>Linear castle</h3>
-    <div class="grid3"><button data-linear="wall">Wall</button><button data-linear="palisade">Palisade</button><button data-linear="built">Built section</button><button data-linear="builtWide">Wide hall</button><button data-linear="longhouse">Longhouse<br><span class="small">W1 · wood · P0</span></button><button data-linear="longhouseWide">Wide longhouse<br><span class="small">W2 · wood · P0</span></button><button data-linear="leanTo">Lean-to<br><span class="small">W1 · against H2 wall</span></button></div>
-<div class="grid3" hidden><button data-lean-material="wood">Legno · paglia</button><button data-lean-material="stone">Pietra</button><button data-lean-material="brick">Mattoni</button></div>
+    <div class="grid3"><button data-linear="wall">Wall</button><button data-linear="palisade">Palisade</button><button data-linear="built">Built section</button><button data-linear="builtWide">Wide hall</button><button data-linear="longhouse">Longhouse<br><span class="small">W1 · wood · P0</span></button><button data-linear="longhouseWide">Wide longhouse<br><span class="small">W2 · wood · P0</span></button></div>
     <h3>Wall / palisade depth</h3>
     <div class="grid3"><button data-wall-tier="1">T1 · .2U</button><button data-wall-tier="2" class="active">T2 · .5U</button><button data-wall-tier="3">T3 · 1U</button></div>
     <h3>Wall height</h3>
@@ -87,9 +129,10 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
       <button data-civic="tavern">Tavern<br><span class="small">Double T</span></button>
       <button data-civic="church">Church<br><span class="small">Large · L1–L3</span></button>
       <button data-civic="plaza">Piazza<br><span class="small">3 levels · 3 variants</span></button>
-      <button data-civic="townhall">Town hall<br><span class="small">Near a well · L1–L3</span></button>
-      <button data-civic="guild">Guild hall<br><span class="small">Near a well · L1–L3</span></button>
-        <button data-civic="bargello">Bargello<br><span class="small">Quarter well · L1–L2</span></button>
+      <!-- Well upgrades: started from the well's inspector, kept hidden as legacy tool handlers. -->
+      <button data-civic="townhall" hidden>Town hall<br><span class="small">Near a well · L1–L3</span></button>
+      <button data-civic="guild" hidden>Guild hall<br><span class="small">Near a well · L1–L3</span></button>
+      <button data-civic="bargello" hidden>Bargello<br><span class="small">Quarter well · L1–L2</span></button>
         <button data-civic="balivo">Bailiff's palace<br><span class="small">Countryside · L1–L2</span></button>
       <button data-civic="training">Training field<br><span class="small">5×4U</span></button>
     </div>
@@ -99,9 +142,9 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
       <button data-storage-yard>Piazzale · magazzino<br><span class="small">2×2U · espandibile</span></button>
       <button data-industry="loggingCamp">Logging<br><span class="small">2×2U · L1×2</span></button>
       <button data-industry="quarry">Stone quarry<br><span class="small">3×3U · L2×2</span></button>
-      <button data-industry="quarry" data-extraction-mode="clay">Clay pit<br><span class="small">4×4U · H0 · ≤6U acqua</span></button>
+      <button data-industry="quarry" data-extraction-mode="clay">Clay pit<br><span class="small">4×4U · palude o riva interna</span></button>
       <button data-industry="mine">Mine<br><span class="small">1×1U · L2×2</span></button>
-      <button data-industry="windmill">Windmill<br><span class="small">2×2U · H+1</span></button>
+      <button data-industry="windmill">Windmill<br><span class="small">2×2U · hill H+1+</span></button>
       <button data-industry="watermill">Watermill<br><span class="small">2×2U · river bank</span></button>
       <button data-event-venue="streetSpot">Pulpito<br><span class="small">1.6×1.6U · artisti di strada</span></button>
       <button data-event-venue="stage">Palco<br><span class="small">2.4×1.2U · artisti / annunci</span></button>
@@ -111,8 +154,10 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
       <button data-event-venue="gallows">Forca<br><span class="small">2×1.5U · piazza o margine · giustizia</span></button>
       <button data-event-venue="scaffold">Patibolo<br><span class="small">2.5×2U · piazza maggiore · giustizia</span></button>
       <button data-event-venue="armyCamp">Accampamento militare<br><span class="small">lotto secondo l'esercito · fortificabile</span></button>
+      <button data-event-venue="stakeRow">Pali anti-carica<br><span class="small">1.4U per tratto · 1–8 tratti · contro la cavalleria</span></button>
+      <button data-event-venue="chevalFrise">Cavallo di Frisia<br><span class="small">1.4×0.6U · sbarra varchi e strade</span></button>
     </div>
-    <div class="legend">Click centre → move mouse to rotate → click again to build. Whole footprint in the whitezone. Windmill at H+1; watermill wheel aligned to river/stream; logging within 10U of forest; stone quarry (3×3U) must partially overlap a rocky slope; clay pit (4×4U) requires its centre at H0 within 6U of river, stream or lake shoreline (not sea); mine (1×1U) must have its centre directly on the rocky slope.</div>
+    <div class="legend">Click centre → move mouse to rotate → click again to build. Whole footprint in the whitezone. Windmill at H+1; watermill wheel aligned to river/stream; logging within 10U of forest; stone quarry (3×3U) must partially overlap a rocky slope; clay pit (4×4U) can stand on any dry, level swamp site or at H0 within 6U of a river, stream or pond/lake bank; mine (1×1U) must have its centre directly on the rocky slope.</div>
     <hr/>
     <div class="legend">Wood towers: watchtower 1×1 H1 · medium 1.5×1.5 H1 with open/pitched roof variant.<br>Wood gate: 1.5×1U · fixed H1 · flat roof.<br>Wall: T1 0.2U · T2 0.5U · T3 1U · 1–8U long<br>Palisade: T1 stakes · T2 inner walkway · T3 inner 45° earthwork · fixed height · 1–8U long<br>Built section: 1U wide · 1–4U long<br>Click A → move for preview → click B.<br>Endpoints snap to tower/gate boundaries.<br><br><b>Build times</b>: tower 4 / 7 / 11d · gate 9d · well 2d · walls and built sections scale with length.<br><br>Player construction removes overlapping auto-spawned houses, fields and road segments.</div>
     <hr/>
@@ -124,56 +169,49 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
     <div id="functionInfo"></div>
     <div id="functionSlots"></div>
   </aside>
-
-  <aside id="policy" class="panel">
-    <h2>Settlement</h2>
-    <div class="kv"><span>Village</span><b id="villageLabel">—</b></div>
-    <div class="kv"><span>World cell</span><b id="cellLabel">0, 0</b></div>
-    <div class="kv"><span>Seed</span><b id="seedLabel">—</b></div>
-    <div class="kv"><span>Biome</span><b id="biomeLabel">Pianura</b></div>
-    <select id="biomeSelect" aria-label="Biome">
-      <option value="test" selected hidden disabled>TEST</option>
-      <option value="plains">Pianura</option>
-      <option value="hills">Colline</option>
-      <option value="valley" hidden disabled>Vallata</option>
-      <option value="river" hidden disabled>Fiume</option>
-      <option value="forest">Foresta</option>
-      <option value="mountains" hidden disabled>Montagne</option>
-      <option value="sea" hidden disabled>Mare</option>
-      <option value="swamp">Palude</option>
-      <option value="lake" hidden disabled>Lago</option>
-    </select>
-    <div class="kv"><span>Build area</span><b>100×100U</b></div>
-    <div class="kv"><span>World buffer</span><b>200×200U</b></div>
-    <div class="kv"><span>Growth pulse</span><b>~2.5 days</b></div>
-    <div class="kv"><span>Road model</span><b>radial / border-linked</b></div>
-    <div class="kv"><span>Time</span><b>paused on load</b></div>
-    <h3>Nuove case private · spawn automatico</h3>
-    <div class="grid"><button type="button" data-private-masonry="stone" aria-pressed="true" class="active">🪨 Pietra</button><button type="button" data-private-masonry="brick" aria-pressed="false">🧱 Argilla</button></div>
-    <div class="legend">La preferenza vale solo per le nuove case generate automaticamente. Non modifica gli edifici già presenti.</div>
-    <h3>Policies</h3>
-    <div class="policy"><span>Tax</span><input id="tax" type="range" min="0" max="100" value="25"></div>
-    <div class="policy"><label for="rations">Rations</label><select id="rations" aria-label="Lord's castle food order"><option value="market">Market only</option><option value="half">Half castle rations</option><option value="full">Full castle rations</option></select></div>
-    <details id="economyDetails" class="economy-details" open>
-      <summary>Economy · Production and Market</summary>
-      <div id="economyOverview" aria-live="off">Economy initializes when the settlement loads.</div>
-    </details>
-    <h3>Forze nobiliari</h3>
-    <div class="legend" id="knightRoster">Cavalieri 0/0 · Occorrono Noble room e Stalla</div>
-    <button class="full" id="recruitKnight" type="button" disabled>⚔ Recluta cavaliere a cavallo</button>
-    <button class="full" id="caravanOpen" type="button">📦 Carovane (0)</button>
-    <h3>Persistence</h3>
-    <button class="full" id="saveBtn">Save settlement</button>
-    <div class="legend" id="dbNote" style="margin-top:8px">Local autosave active. Supabase sync activates when an authenticated session exists.</div>
-  </aside>
   <div id="profileOverlay" class="profile-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="profileTitle">
     <section class="profile-window">
       <div class="profile-titlebar"><h2 id="profileTitle">PROFILE <small>· Partita corrente</small></h2><button type="button" id="profileClose" aria-label="Chiudi">✕</button></div>
-      <nav class="profile-tabs" aria-label="Profilo partita"><button type="button" class="active" data-profile-tab="general">GENERALE</button><button type="button" data-profile-tab="heraldry">ARALDICA</button><button type="button" data-profile-tab="environment">AMBIENTE</button><button type="button" data-profile-tab="jobs">JOB MANAGER</button><button type="button" data-profile-tab="trade">TRADE</button><button type="button" data-profile-tab="erario">ERARIO</button><button type="button" data-profile-tab="control">CENTRO DI CONTROLLO</button><button type="button" id="profileCodexBtn" aria-haspopup="dialog">CODEX / WIKI</button></nav>
+      <nav class="profile-tabs" aria-label="Profilo partita"><button type="button" class="active" data-profile-tab="general">GENERALE</button><button type="button" data-profile-tab="governance">GOVERNO</button><button type="button" data-profile-tab="heraldry">ARALDICA</button><button type="button" data-profile-tab="environment">AMBIENTE</button><button type="button" data-profile-tab="jobs">JOB MANAGER</button><button type="button" data-profile-tab="trade">TRADE</button><button type="button" data-profile-tab="erario">ERARIO</button><button type="button" data-profile-tab="control">CENTRO DI CONTROLLO</button><button type="button" id="profileCodexBtn" aria-haspopup="dialog">CODEX / WIKI</button></nav>
       <section class="profile-section" id="profileGeneral">
         <h3>DATI DELLA PARTITA</h3>
-        <div class="profile-facts"><div>Insediamento <strong id="profileVillage">—</strong></div><div>Seed <strong id="profileSeed">—</strong></div><div>Bioma <strong id="profileBiome">—</strong></div><div>Giorno <strong id="profileDay">—</strong></div><div>Cella mondo <strong>0, 0</strong></div></div>
+        <div class="profile-facts"><div>Insediamento <strong id="villageLabel">—</strong></div><div>Seed <strong id="seedLabel">—</strong></div><div>Bioma <strong id="biomeLabel">Pianura</strong></div><div>Giorno <strong id="profileDay">—</strong></div><div>Cella mondo <strong id="cellLabel">0, 0</strong></div></div>
         <p class="profile-help">Questi dati appartengono alla partita, non all'account del giocatore.</p>
+        <h3>BIOMA DI TEST</h3>
+        <select id="biomeSelect" aria-label="Biome">
+          <option value="test" selected hidden disabled>TEST</option>
+          <option value="plains">Pianura</option>
+          <option value="hills">Colline</option>
+          <option value="valley" hidden disabled>Vallata</option>
+          <option value="river" hidden disabled>Fiume</option>
+          <option value="forest">Foresta</option>
+          <option value="mountains" hidden disabled>Montagne</option>
+          <option value="sea" hidden disabled>Mare</option>
+          <option value="swamp">Palude</option>
+          <option value="lake" hidden disabled>Lago</option>
+        </select>
+        <h3>PARAMETRI DELLA MAPPA</h3>
+        <div class="profile-facts"><div>Area edificabile <strong>100×100U</strong></div><div>Buffer mondo <strong>200×200U</strong></div><div>Impulso di crescita <strong>~2.5 giorni</strong></div><div>Modello stradale <strong>radiale / collegato ai bordi</strong></div><div>Tempo <strong>in pausa al caricamento</strong></div></div>
+        <h3>GRAFICA</h3>
+        <button class="full" id="graficaOpen" type="button" data-profile-tab="grafica">🎨 Apri palette GRAFICA</button>
+        <h3>SALVATAGGIO</h3>
+        <button class="full" id="saveBtn">Save settlement</button>
+        <div class="legend" id="dbNote" style="margin-top:8px">Local autosave active. Supabase sync activates when an authenticated session exists.</div>
+      </section>
+      <section class="profile-section" id="profileGovernance" hidden>
+        <h3>POLITICHE</h3>
+        <div class="policy"><span>Tax</span><input id="tax" type="range" min="0" max="100" value="25"></div>
+        <div class="policy"><label for="rations">Rations</label><select id="rations" aria-label="Lord's castle food order"><option value="market">Market only</option><option value="half">Half castle rations</option><option value="full">Full castle rations</option></select></div>
+        <h3>NUOVE CASE PRIVATE · SPAWN AUTOMATICO</h3>
+        <div class="grid"><button type="button" data-private-masonry="stone" aria-pressed="true" class="active">🪨 Pietra</button><button type="button" data-private-masonry="brick" aria-pressed="false">🧱 Argilla</button></div>
+        <div class="legend">La preferenza vale solo per le nuove case generate automaticamente. Non modifica gli edifici già presenti.</div>
+        <h3>FORZE NOBILIARI</h3>
+        <div class="legend" id="knightRoster">Cavalieri 0/0 · Occorrono Noble room e Stalla</div>
+        <div class="grid"><button id="recruitKnight" type="button" disabled>⚔ Recluta cavaliere a cavallo</button><button id="caravanOpen" type="button">📦 Carovane (0)</button></div>
+        <details id="economyDetails" class="economy-details" open>
+          <summary>Economy · Production and Market</summary>
+          <div id="economyOverview" aria-live="off">Economy initializes when the settlement loads.</div>
+        </details>
       </section>
       <section class="profile-section" id="profileEnvironment" hidden><h3>PIETRA DEL TERRITORIO</h3><p class="profile-help">La pietra è scelta casualmente quando generi una nuova mappa. La modifica è globale, solamente estetica e si salva con la partita.</p><div id="stonecolorChoices" class="stonecolor-choices" role="group" aria-label="Tonalità della pietra"></div></section>
       <section class="profile-section" id="profileControl" hidden><nav id="controlNav" class="cp-nav" role="tablist" aria-label="Settori della gestione dell’insediamento"></nav><div id="controlBody" class="cp-body" aria-live="off"></div></section>
@@ -211,152 +249,152 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
   <div id="devTools">
     <button id="devToggle" type="button" aria-expanded="false">DEV ▾</button>
     <div id="devPanel" hidden>
-      <div class="dev-section"><span class="dev-label">COSTRUZIONE · DEV</span><div class="dev-row">
-        <button type="button" data-dev-build="freeBuild" aria-pressed="false">Free build</button>
-        <button type="button" data-dev-build="fastBuild" aria-pressed="false">Fast build</button>
-      </div><span class="dev-hint">Free: nessun consumo di risorse o salario. Fast: istantaneo quando i materiali sono disponibili. Entrambi: gratis e istantaneo. Solo sessione corrente.</span></div>
-      <div class="dev-section"><span class="dev-label">MAPPA</span><button class="full" id="newMapBtn" title="Generate a new seeded landscape">🗺️ Genera nuova mappa</button></div>
-      <div class="dev-section">
-        <span class="dev-label">ANTEPRIMA GRAFICA · solo estetica</span>
-        <div class="dev-row" role="group" aria-label="Palette grafica globale">
-          <button type="button" data-visual-palette="stone" aria-pressed="true" title="Pietra e tetti in antracite">Stone</button>
-          <button type="button" data-visual-palette="clay" aria-pressed="false" title="Mattoni, piani terra L2–L4 in laterizio e tetti in tegola">Clay</button>
+      <details class="dev-group" data-dev-group="build" open><summary>Costruzione e mappa</summary>
+        <div class="dev-row">
+          <button type="button" data-dev-build="freeBuild" aria-pressed="false" title="Nessun consumo di risorse o salario (solo sessione)">Free build</button>
+          <button type="button" data-dev-build="fastBuild" aria-pressed="false" title="Istantaneo quando i materiali ci sono (solo sessione)">Fast build</button>
         </div>
-        <span class="dev-hint">Stone: visualizza i materiali effettivi. Clay: forza il colore mattone su tutta la scena. Il comando DEV non modifica costi né materiali.</span>
-      </div>
-      <div class="dev-section" id="devShips">
-        <span class="dev-label">NAVI · test</span>
+        <div class="dev-row"><button type="button" class="full" id="newMapBtn" title="Nuovo paesaggio casuale">🗺️ Nuova mappa</button></div>
+        <div class="dev-row dev-row-pick"><select id="devLayoutName" aria-label="Layout di prova"><option value="TEST">TEST · Portoreale (castello, porto, navi)</option><option value="CAMPAL">CAMPAL · Battaglia campale (245 contro 245, 28 reggimenti)</option><option value="CAMPAL_AI">CAMPAL·IA · Battaglia campale con IA di battaglia (attacco contro difesa)</option><option value="BALESTRE">BALESTRE · Balestrieri e arcieri contro armigeri e cavalieri</option><option value="LEGGERI">LEGGERI · Giavellottieri e arcieri a cavallo nemici (IA contro IA)</option><option value="CARICHE">CARICHE · Cavalleria contro picchieri, leve e cavalleria (sfondamento)</option><option value="GIOSTRE">GIOSTRE · Cavalleria contro cavalleria: alla pari, travolgimento, mischia vorticosa, cede prima</option><option value="ASSEDIO">ASSEDIO · Portoreale assediata (300 invasori contro 60 difensori e la leva, doppia cerchia)</option><option value="ARTIGLIERIA">ARTIGLIERIA · Mangani, trabucchi e baliste (massi, fuoco, dardi) in campale</option></select><button id="devLayoutLoad" type="button" title="Sostituisce la partita locale con il layout salvato in layouts/ (CAMPAL: la battaglia costruita da src/dev-campal-battle.js)">Carica</button></div>
+        <div class="dev-row"><button id="devCutawayAll" type="button" class="full" title="Cutaway su sezioni costruite, portali in pietra e torri T2/T3 (T1 escluse)">Cutaway ALL</button></div>
+      </details>
+      <details class="dev-group" data-dev-group="urban"><summary>Heatmap urbane</summary>
+        <span class="dev-label">Sola lettura</span>
+        <div class="dev-row"><select id="devHeatmap" aria-label="Canale heatmap" class="full">
+          <option value="off" selected>Nessuna</option><option value="demandL1">Domanda L1</option><option value="demandL2">Domanda L2</option><option value="demandL3">Domanda L3</option><option value="demandL4">Domanda L4</option><option value="prestige">Prestigio</option><option value="security">Sicurezza</option><option value="crime">Criminalità</option><option value="tiers">Ceto per casa</option><option value="density">Densità per casa</option>
+        </select></div>
+        <span class="dev-hint" id="devHeatmapLegend"></span>
+        <span class="dev-hint">Sorgenti dalle strutture: pozzi e piazze, mercato, edifici civici, castello, strade, campi, industrie, botteghe. Colori normalizzati tra minimo e massimo del canale.</span>
+      </details>
+      <details class="dev-group" data-dev-group="combat"><summary>Combattimento</summary>
+        <span class="dev-label">Assedio sulla selezione</span>
+        <div class="dev-row">
+          <button type="button" data-siege-test="axe">Ascia</button>
+          <button type="button" data-siege-test="ram">Ariete</button>
+          <button type="button" data-siege-test="trebuchet">Trabucco</button>
+        </div>
+        <div class="dev-row"><button type="button" class="full" id="devCombatFog" aria-pressed="true" title="Nebbia di guerra del combattimento: accesa nel gioco; spegnerla vale per la sessione">🌫 Nebbia ON</button></div>
+        <div class="dev-row" id="devGore"><button type="button" class="full" id="goreToggle" aria-pressed="true" title="Sangue, frecce, cadaveri e mutilazioni (svaniscono in 2 giorni). Preferenza salvata nel browser">🩸 Gore ON</button></div>
+      </details>
+      <details class="dev-group" data-dev-group="replay" id="devReplay"><summary>Replay</summary>
+        <div class="dev-row"><button type="button" class="full" id="devReplayRecord" aria-pressed="false" title="Registra la partita da ora: uomini, mura, fuoco e macchine d'assedio, da rivedere con la camera libera">⏺ Registra</button></div>
+        <div id="devReplayList" class="replay-list">Nessun replay registrato</div>
+        <div class="dev-row"><label class="full replay-import">⬆ Importa un file .conquer-replay<input type="file" id="devReplayImport" accept=".conquer-replay,application/gzip,application/json" hidden></label></div>
+      </details>
+      <details class="dev-group" data-dev-group="ships"><summary>Navi</summary>
         <div class="dev-row">
           <select id="devShipKind" aria-label="Tipo di nave"><option value="barca">Barca da pesca</option><option value="cargo">Barca da carico</option><option value="caravella">Caravella</option><option value="cocca" selected>Cocca</option><option value="nave">Nave latina</option></select>
           <select id="devShipFlag" aria-label="Bandiera"><option value="merchant|player">Mercantile · nostro regno</option><option value="player|player">Regno del giocatore</option><option value="foreign|azure">Regno d’Azzurro</option><option value="foreign|vert">Regno di Verde</option><option value="foreign|sable">Regno di Nero</option><option value="merchant|azure">Mercantile · Azzurro</option></select>
         </div>
-        <div class="dev-row"><button type="button" id="devShipSpawn" title="Ormeggia al primo attracco libero, altrimenti alla fonda al largo">⚓ Fai arrivare</button><button type="button" id="devShipClear" title="Togli tutte le navi di test">Togli tutte</button></div>
-        <div class="dev-row"><button type="button" id="devShipRaise" title="I gabbieri salgono e alzano le vele">Alza vele</button><button type="button" id="devShipLower" title="I gabbieri salgono e abbassano le vele">Abbassa vele</button></div>
-        <div class="dev-row"><button type="button" class="full" id="devShipBattle" title="La nave scelta (con la sua bandiera) attacca una nave straniera dello stesso tipo alla fonda: arcieri, abbordaggio, incendio, affondamento">⚔ Battaglia navale</button></div>
+        <div class="dev-row"><button type="button" id="devShipSpawn" title="Ormeggia al primo attracco libero, altrimenti alla fonda al largo">⚓ Arriva</button><button type="button" id="devShipClear" title="Togli tutte le navi di test">Togli tutte</button></div>
+        <div class="dev-row"><button type="button" id="devShipRaise" title="I gabbieri alzano le vele">Alza vele</button><button type="button" id="devShipLower" title="I gabbieri abbassano le vele">Abbassa vele</button></div>
+        <div class="dev-row"><button type="button" class="full" id="devShipBattle" title="La nave scelta attacca una nave straniera dello stesso tipo alla fonda">⚔ Battaglia navale</button></div>
         <span class="dev-hint" id="devShipReadout">Nessuna nave · servono il bioma Mare e, per ormeggiare, un molo.</span>
-      </div>
-      <div class="dev-section">
-        <span class="dev-label">LUCE</span>
+      </details>
+      <details class="dev-group" data-dev-group="env"><summary>Luce, stagione, meteo</summary>
         <div class="dev-row">
-          <button data-light-override="day" title="Force day">☀︎ Giorno</button>
-          <button data-light-override="night" title="Force night">☾ Notte</button>
+          <button data-light-override="day" title="Forza giorno">☀︎ Giorno</button>
+          <button data-light-override="night" title="Forza notte">☾ Notte</button>
         </div>
-      </div>
-      <div class="dev-section">
-        <span class="dev-label">STAGIONE</span>
         <div class="dev-row dev-row-4">
           <button data-season="summer" title="Estate">☀️</button>
           <button data-season="autumn" title="Autunno">🍁</button>
           <button data-season="winter" title="Inverno">❄️</button>
           <button data-season="spring" title="Primavera">🌸</button>
         </div>
-      </div>
-      <div class="dev-section">
-        <span class="dev-label">DIAGNOSTICA</span>
-        <div id="rendererReadout" class="dev-hint" title="Active rendering backend">Renderer in avvio…</div>
-        <div id="analyticsReadout" class="dev-hint" title="Background simulation analytics">Analytics in avvio…</div>
         <div class="dev-row">
-          <button id="analyticsExportBtn" type="button" title="Export simulation diagnostics as JSON">Export JSON</button>
-          <button id="analyticsClearBtn" type="button" title="Clear in-memory diagnostics">Clear log</button>
-        </div>
-      </div>
-      <div class="dev-section">
-        <span class="dev-label">ASSET PIPELINE</span>
-        <div class="dev-row"><button type="button" onclick="window.open('./figures-lab.html','_blank','noopener')" title="Apri il catalogo visivo di tutti gli asset">🗂 Asset Lab</button></div>
-        <div id="assetCompileReadout" class="dev-hint">Non compilato</div>
-        <div id="castleCacheReadout" class="dev-hint">Castle bitmap: —</div>
-        <div class="dev-row">
-          <button id="assetCompileBtn" type="button" title="Prerender and validate every structural asset at all 24 angles">Prerender + test</button>
-          <button id="assetExportBtn" type="button" title="Export the latest asset QA report">Export QA</button>
-        </div>
-        <div class="dev-row">
-          <button id="castleCacheToggle" type="button" title="Enable or disable the castle body composite bitmap cache">Castle cache ON</button>
-          <button id="castleCacheBenchmark" type="button" title="Benchmark direct castle rendering against a warm bitmap cache">A/B benchmark</button>
-        </div>
-        <div class="dev-row">
-          <button id="assetCacheClearBtn" type="button" title="Clear structural and composite bitmap caches">Clear asset cache</button>
-        </div>
-      </div>
-      <div class="dev-section">
-        <span class="dev-label">METEO</span>
-        <div class="dev-row dev-row-weather">
-          <button data-weather-override="sun" title="Force sun / disable weather effects">☀️</button>
-          <button data-weather-override="rain" title="Force rain">🌧️</button>
-          <button data-weather-override="snow" title="Force snow">🌨️</button>
-          <button data-weather-override="storm" title="Force thunderstorm">🌩️</button>
-          <button data-weather-override="wind" title="Force wind">🍃</button>
-          <button data-weather-override="fog" title="Force fog">🌫️</button>
-        </div>
-        <span class="dev-hint">Nessuna selezione = procedurale</span>
-      </div>
-      <div id="devSound" class="dev-section dev-sound">
-        <span class="dev-label">SOUND · MIXER 4 LAYER</span>
-        <div class="dev-row">
-          <button type="button" id="soundEnable">🔇 Audio OFF</button>
-          <label class="sound-master">Master <input id="soundMaster" type="range" min="0" max="100" value="75" aria-label="Volume master"><output id="soundMasterValue">75%</output></label>
-        </div>
-        <div class="sound-channel" data-sound-layer="environment"><span>1 Ambiente</span><input type="range" min="0" max="100" aria-label="Volume ambiente"><output>65%</output><button type="button" aria-label="Mute ambiente">On</button><button type="button" data-sound-test title="Test bus">▶</button></div>
-        <div class="sound-channel" data-sound-layer="local"><span>2 Locale</span><input type="range" min="0" max="100" aria-label="Volume locale"><output>75%</output><button type="button" aria-label="Mute locale">On</button><button type="button" data-sound-test title="Test bus">▶</button></div>
-        <div class="sound-channel" data-sound-layer="effects"><span>3 Effetti</span><input type="range" min="0" max="100" aria-label="Volume effetti"><output>80%</output><button type="button" aria-label="Mute effetti">On</button><button type="button" data-sound-test title="Test bus">▶</button></div>
-        <div class="sound-channel" data-sound-layer="notifications"><span>4 Notifiche</span><input type="range" min="0" max="100" aria-label="Volume notifiche"><output>85%</output><button type="button" aria-label="Mute notifiche">On</button><button type="button" data-sound-test title="Test bus">▶</button></div>
-        <div class="sound-zoom-settings">
-          <span class="dev-label">AUDIO LOCALE · SOGLIE ZOOM</span>
-          <label>Attiva <input id="soundZoomOn" type="range" min="20" max="80" step="1" value="30"><output id="soundZoomOnValue">30%</output></label>
-          <label>Disattiva <input id="soundZoomOff" type="range" min="15" max="75" step="1" value="25"><output id="soundZoomOffValue">25%</output></label>
-          <span class="dev-hint">Isteresi per evitare accensione/spegnimento continuo</span>
-        </div>
-        <div class="sound-equalizers">
-          <span class="dev-label">EQUALIZZATORE PER LAYER</span>
-          <details data-sound-eq="environment"><summary>1 · Ambiente</summary></details>
-          <details data-sound-eq="local"><summary>2 · Locale</summary></details>
-          <details data-sound-eq="effects"><summary>3 · Effetti</summary></details>
-          <details data-sound-eq="notifications"><summary>4 · Notifiche</summary></details>
-        </div>
-        <label class="sound-normalize"><input id="soundNormalize" type="checkbox" checked> Normalizzazione LUFS (picchi protetti)</label>
-        <div class="sound-music">
-          <span class="dev-label">MUSIC · COLONNA SONORA</span>
-          <div class="dev-row"><button id="musicEnable" type="button">♫ Musica OFF</button>
-            <label class="sound-master">Volume <input id="musicVolume" type="range" min="0" max="100" value="40"><output id="musicVolumeValue">40%</output></label></div>
-          <label><input id="musicAuto" type="checkbox" checked> Playlist automatica stagionale</label>
-          <label><input id="musicNormalize" type="checkbox" checked> Normalizzazione musicale LUFS</label>
-          <select id="musicTrack" aria-label="Seleziona brano musicale"></select>
-          <div class="dev-row"><button id="musicListen" type="button">▶ Ascolta</button>
-            <button id="musicNext" type="button">⏭ Prossimo</button><button id="musicStop" type="button">■ Stop</button></div>
-          <details class="sound-music-eq">
-            <summary>Equalizzatore musicale · 3 bande</summary>
-            <div id="musicEq"></div>
-            <button type="button" id="musicEqReset">EQ flat (0 dB)</button>
-          </details>
-          <span id="musicReadout" class="dev-hint">9 brani stagionali · 3 primavera, 2 estate, 2 autunno, 2 inverno</span>
-        </div>
-        <div class="sound-preview">
-          <select id="soundPreviewClip" aria-label="File audio da ascoltare">
-            <option value="spring">Primavera · bosco</option>
-            <option value="summer">Estate · cicale</option>
-            <option value="wind">Vento</option>
-            <option value="rain">Pioggia · compressa</option>
-            <option value="thunder">Tuono</option>
-            <option value="market">Mercato</option>
-            <option value="tavern">Taverna</option>
-            <option value="choir">Chiesa · coro</option>
-            <option value="bells">Campane</option>
-            <option value="chopping">Taglialegna</option>
-            <option value="mining">Minatori</option>
-            <option value="pickaxe">Piccone</option>
-            <option value="marching">Marcia</option>
-            <option value="training">Addestramento</option>
+          <select id="devMonth" aria-label="Mese" title="Vai al primo giorno del mese">
+            <option value="0">Gennaio</option><option value="1">Febbraio</option><option value="2">Marzo</option>
+            <option value="3">Aprile</option><option value="4">Maggio</option><option value="5">Giugno</option>
+            <option value="6">Luglio</option><option value="7">Agosto</option><option value="8">Settembre</option>
+            <option value="9">Ottobre</option><option value="10">Novembre</option><option value="11">Dicembre</option>
           </select>
-          <div class="dev-row"><button type="button" id="soundPreviewPlay">▶ Ascolta file</button><button type="button" id="soundPreviewStop">■ Stop preview</button></div>
         </div>
-        <span id="soundReadout" class="dev-hint" role="status">Audio in attesa</span>
-        <span class="dev-hint">Attiva 30% · disattiva 25% · selezione sempre attiva. ▶ prova ogni canale senza MP3.</span>
-      </div>
-      <div class="dev-section">
-        <span class="dev-label">CUTAWAY</span>
-        <div class="dev-row"><button id="devCutawayAll" type="button" title="Toggle cutaway on eligible built sections, stone gatehouses and T2/T3 towers">Cutaway ALL</button></div>
-        <div class="dev-row"><select id="devLayoutName" aria-label="Layout di prova"><option value="TEST">TEST · Portoreale (castello, porto, navi)</option></select><button id="devLayoutLoad" type="button" title="Sostituisce la partita locale con il layout salvato in layouts/">Carica layout</button></div>
-        <span class="dev-hint">T1 towers are excluded.</span>
-      </div>
+        <div class="dev-row dev-row-weather" title="Meteo forzato · nessuna selezione = procedurale">
+          <button data-weather-override="sun" title="Sole">☀️</button>
+          <button data-weather-override="rain" title="Pioggia">🌧️</button>
+          <button data-weather-override="snow" title="Neve">🌨️</button>
+          <button data-weather-override="storm" title="Temporale">🌩️</button>
+          <button data-weather-override="wind" title="Vento">🍃</button>
+          <button data-weather-override="fog" title="Nebbia">🌫️</button>
+        </div>
+      </details>
+      <details class="dev-group" data-dev-group="gfx"><summary>Grafica</summary>
+        <div class="dev-row" role="group" aria-label="Palette grafica globale">
+          <button type="button" data-visual-palette="stone" aria-pressed="true" title="Materiali effettivi">Stone</button>
+          <button type="button" data-visual-palette="clay" aria-pressed="false" title="Forza mattone e tegola su tutta la scena (solo estetica)">Clay</button>
+        </div>
+        <div class="dev-row"><button type="button" class="full" onclick="window.open('./figures-lab.html','_blank','noopener')" title="Catalogo visivo di tutti gli asset">🗂 Asset Lab</button></div>
+      </details>
+      <details class="dev-group" data-dev-group="audio"><summary>Audio e musica</summary>
+        <div id="devSound" class="dev-sound">
+          <div class="dev-row">
+            <button type="button" id="soundEnable">🔇 Audio OFF</button>
+            <label class="sound-master">Master <input id="soundMaster" type="range" min="0" max="100" value="75" aria-label="Volume master"><output id="soundMasterValue">75%</output></label>
+          </div>
+          <div class="sound-channel" data-sound-layer="environment"><span>1 Ambiente</span><input type="range" min="0" max="100" aria-label="Volume ambiente"><output>65%</output><button type="button" aria-label="Mute ambiente">On</button><button type="button" data-sound-test title="Test bus">▶</button></div>
+          <div class="sound-channel" data-sound-layer="local"><span>2 Locale</span><input type="range" min="0" max="100" aria-label="Volume locale"><output>75%</output><button type="button" aria-label="Mute locale">On</button><button type="button" data-sound-test title="Test bus">▶</button></div>
+          <div class="sound-channel" data-sound-layer="effects"><span>3 Effetti</span><input type="range" min="0" max="100" aria-label="Volume effetti"><output>80%</output><button type="button" aria-label="Mute effetti">On</button><button type="button" data-sound-test title="Test bus">▶</button></div>
+          <div class="sound-channel" data-sound-layer="notifications"><span>4 Notifiche</span><input type="range" min="0" max="100" aria-label="Volume notifiche"><output>85%</output><button type="button" aria-label="Mute notifiche">On</button><button type="button" data-sound-test title="Test bus">▶</button></div>
+          <div class="sound-zoom-settings">
+            <span class="dev-label">Soglie zoom audio locale</span>
+            <label>Attiva <input id="soundZoomOn" type="range" min="20" max="80" step="1" value="30"><output id="soundZoomOnValue">30%</output></label>
+            <label>Disattiva <input id="soundZoomOff" type="range" min="15" max="75" step="1" value="25"><output id="soundZoomOffValue">25%</output></label>
+          </div>
+          <div class="sound-equalizers">
+            <span class="dev-label">Equalizzatore</span>
+            <details data-sound-eq="environment"><summary>1 · Ambiente</summary></details>
+            <details data-sound-eq="local"><summary>2 · Locale</summary></details>
+            <details data-sound-eq="effects"><summary>3 · Effetti</summary></details>
+            <details data-sound-eq="notifications"><summary>4 · Notifiche</summary></details>
+          </div>
+          <label class="sound-normalize"><input id="soundNormalize" type="checkbox" checked> Normalizzazione LUFS (picchi protetti)</label>
+          <div class="sound-music">
+            <span class="dev-label">Musica</span>
+            <div class="dev-row"><button id="musicEnable" type="button">♫ Musica OFF</button>
+              <label class="sound-master">Volume <input id="musicVolume" type="range" min="0" max="100" value="40"><output id="musicVolumeValue">40%</output></label></div>
+            <label><input id="musicAuto" type="checkbox" checked> Playlist automatica stagionale</label>
+            <label><input id="musicNormalize" type="checkbox" checked> Normalizzazione musicale LUFS</label>
+            <select id="musicTrack" aria-label="Seleziona brano musicale"></select>
+            <div class="dev-row"><button id="musicListen" type="button">▶ Ascolta</button>
+              <button id="musicNext" type="button">⏭ Prossimo</button><button id="musicStop" type="button">■ Stop</button></div>
+            <details class="sound-music-eq">
+              <summary>Equalizzatore musicale · 3 bande</summary>
+              <div id="musicEq"></div>
+              <button type="button" id="musicEqReset">EQ flat (0 dB)</button>
+            </details>
+            <span id="musicReadout" class="dev-hint">9 brani stagionali · 3 primavera, 2 estate, 2 autunno, 2 inverno</span>
+          </div>
+          <div class="sound-preview">
+            <select id="soundPreviewClip" aria-label="File audio da ascoltare">
+              <option value="spring">Primavera · bosco</option>
+              <option value="summer">Estate · cicale</option>
+              <option value="wind">Vento</option>
+              <option value="rain">Pioggia · compressa</option>
+              <option value="thunder">Tuono</option>
+              <option value="market">Mercato</option>
+              <option value="tavern">Taverna</option>
+              <option value="choir">Chiesa · coro</option>
+              <option value="bells">Campane</option>
+              <option value="chopping">Taglialegna</option>
+              <option value="mining">Minatori</option>
+              <option value="pickaxe">Piccone</option>
+              <option value="marching">Marcia</option>
+              <option value="training">Addestramento</option>
+            </select>
+            <div class="dev-row"><button type="button" id="soundPreviewPlay">▶ Ascolta file</button><button type="button" id="soundPreviewStop">■ Stop preview</button></div>
+          </div>
+          <span id="soundReadout" class="dev-hint" role="status">Audio in attesa</span>
+        </div>
+      </details>
+      <details class="dev-group" data-dev-group="diag"><summary>Diagnostica</summary>
+        <div id="rendererReadout" class="dev-hint" title="Backend di rendering attivo">Renderer in avvio…</div>
+        <div id="analyticsReadout" class="dev-hint" title="Analytics simulazione">Analytics in avvio…</div>
+        <div class="dev-row">
+          <button id="analyticsExportBtn" type="button" title="Esporta diagnostica in JSON">Export JSON</button>
+          <button id="analyticsClearBtn" type="button" title="Svuota il log in memoria">Clear log</button>
+        </div>
+      </details>
     </div>
   </div>
   <section id="conquerMinimap" aria-label="Minimappa navigabile">
@@ -367,19 +405,19 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 </div>
 <!-- Ordered classic modules: shared global lexical runtime, no build step. -->
 <script src="./src/settlement-util.js?v=util-1-a261113"></script>
-<script src="./src/settlement-core.js?v=hill-quantities-2-valley-hills-alias-1-slopes-merge-1-wc1-hoard1-hardening2-dove1-bell1-portico6-longhouse1-mare-stonecolor1-sites2-upgrades1-milres1-regional-water-1-main-95e8dd2-merge-ecdd630-a261113-lhex2"></script>
+<script src="./src/settlement-core.js?v=hill-quantities-2-valley-hills-alias-1-slopes-merge-1-wc1-hoard1-hardening2-dove1-bell1-portico6-longhouse1-mare-stonecolor1-sites2-upgrades1-milres1-regional-water-1-main-95e8dd2-merge-ecdd630-a261113-moatroad1-framed2-shingle1-slim1-lotmerge1-lhex2"></script>
 <script src="./src/settlement-stonecolor.js?v=stonecolor1-stonecolor2"></script>
-<script src="./src/settlement-tower-shapes.js?v=dee-slits-1"></script>
-<script src="./src/settlement-civic-annexes.js?v=civil-annex-1-wc1-barg1-gilda1"></script>
+<script src="./src/settlement-tower-shapes.js?v=dee-slits-1-grid1"></script>
+<script src="./src/settlement-civic-annexes.js?v=civil-annex-1-wc1-barg1-gilda1-lotmerge1"></script>
 <script src="./src/assets/civic-models.js?v=civic3d-1-wc1-barg1"></script>
 <script src="./src/settlement-mesh3d.js?v=normals-1-a261113"></script>
 <script src="./src/settlement-civic3d.js?v=civic3d-1-wc1-floors1-court2-p0-stonecolor2-barg1-a261113-mfix1"></script>
-<script src="./src/assets/event-models.js?v=army-camp-1"></script>
-<script src="./src/settlement-events3d.js?v=army-camp-1-a261113-outlaws2"></script>
+<script src="./src/assets/event-models.js?v=army-camp-1-spikes1"></script>
+<script src="./src/settlement-events3d.js?v=army-camp-1-a261113-outlaws2-spikes1-wind1"></script>
 <script src="./src/settlement-quay.js?v=quay-berth-1-stonecolor1-lhex1"></script>
 <script src="./src/settlement-slopeways.js?v=slopeways-2-stonecolor2"></script>
 <script src="./src/assets/waterside-models.js?v=waterside1"></script>
-<script src="./src/settlement-coast.js?v=waves2-stonecolor1-stonecolor2-water-surface-3-coast-ends-1-a261113-lhex2"></script>
+<script src="./src/settlement-coast.js?v=ragcoast3-waves2-stonecolor1-stonecolor2-water-surface-3-coast-ends-1-a261113-stall1-lhex2"></script>
 <script src="./src/settlement-gulls.js?v=gulls1"></script>
 <script src="./src/settlement-pier.js?v=devpier1-moli1-lhex1"></script>
 <script src="./src/assets/shipyard-models.js?v=yard5"></script>
@@ -392,149 +430,172 @@ window.__CONQUER_ASSET_LAB__ = new URLSearchParams(location.search).get('assetla
 <script src="./src/settlement-fleet.js?v=wind1-moli1-fig3d-26111-fig3d-2611111-lhex2"></script>
 <script src="./src/settlement-sea-convoys.js?v=seanav1"></script>
 <script src="./src/assets/fishing-models.js?v=seanav1"></script>
-<script src="./src/settlement-fishers.js?v=seanav2-moli1"></script>
-<script src="./src/settlement-events-people.js?v=people-1-a261113"></script>
-<script src="./src/settlement-court-people.js?v=court-3-p0-a261113-mfix1"></script>
+<script src="./src/settlement-fishers.js?v=lotmerge1-seanav2-moli1-fmemo1"></script>
+<script src="./src/settlement-events-people.js?v=people-1-a261113-wardrobe1"></script>
+<script src="./src/settlement-court-people.js?v=court-3-p0-a261113-mfix1-wardrobe1"></script>
 <script src="./src/settlement-staff-people.js?v=staff-1"></script>
-<script src="./src/settlement-events-joust.js?v=joust-2-a261113"></script>
-<script src="./src/settlement-webgpu.js?v=webgpu-2"></script>
-<script src="./src/settlement-world.js?v=mountains-scale-130-1-organic-relief-2-hills-real-zone-1-hill-quantities-2-valley-hills-alias-1-coastal-shores-2-coastal-hills-1-wooded-relief-1-landscape-order-1-sporadic-hills-1-swamp-balance-1-marsh-1-primary-t-2-streams-0-3-1-bridge-magnet-1-wc1-mare-regional-eight-coast-3-mountains-irregular-3-water-network-1-water-surface-3-plains-woods-20-1-merge-ecdd630-wall-road-gate-1-p261116-mfix2-lhex5"></script>
+<script src="./src/settlement-events-joust.js?v=joust-2-a261113-wardrobe1"></script>
+<script src="./src/settlement-world.js?v=mountains-scale-130-1-organic-relief-2-hills-real-zone-1-hill-quantities-2-valley-hills-alias-1-coastal-shores-2-coastal-hills-1-wooded-relief-1-landscape-order-1-sporadic-hills-1-swamp-balance-1-marsh-1-primary-t-2-streams-0-3-1-bridge-magnet-1-wc1-mare-regional-eight-coast-3-mountains-irregular-3-water-network-1-water-surface-3-plains-woods-20-1-merge-ecdd630-wall-road-gate-1-p261116-mfix2-moatroad1-freshwater-261124-star1-migr1-lotmerge1-lhex5"></script>
 <script src="./src/settlement-hydrology.js?v=retain-inland-reach-1-organic-relief-2-coastal-shores-2-landscape-order-1-flow-30-1-primary-t-2-streams-0-3-1-network-2-sea-delta-30-4-lhex2"></script>
 <script src="./src/settlement-regional-landscape.js?v=hills-real-zone-1-hill-quantities-2-valley-hills-alias-1-coastal-shores-2-coastal-hills-1-wooded-relief-1-landscape-order-1-sporadic-hills-1-organic-coast-1-swamp-balance-1-marsh-1-streams-0-3-1-regional-coast-3-mountains-uniform-4-water-network-2-coast-ends-1-plains-woods-20-1-lhex6"></script>
-<script src="./src/settlement-castle.js?v=stair-hl-1-floors1-longhouse2-mare-stonecolor2-merge-ecdd630-p261116-mfix2"></script>
-<script src="./src/settlement-terraforming.js?v=terraform-blockers-flat-cut-1-stonecolor2-merge-ecdd630-lhex1"></script>
-<script src="./src/settlement-landscape.js?v=shore-below-relief-1-canopy-query-2-shrubs-half-1-upright-shrubs-flip-1-real-forest-shrubs-1-trees-250-underbrush-1-wooded-relief-1-marsh-1-woodland-density-2-refactor-1-mare-autumn1-bark1-stonecolor1-regional-water-1-water-surface-3-merge-ecdd630-p261116-lhex1"></script>
-<script src="./src/settlement-castle-placement.js?v=small-gate-1-longhouse1-mare-sites2-upgrades1-merge-ecdd630-wall-road-gate-1-q261116"></script>
-<script src="./src/settlement-castle-structures.js?v=tower-hoarding-2-dove1-bell1-longhouse1-mare-lhroof1-mfix1"></script>
-<script src="./src/settlement-buildings.js?v=wood3d-4-wc1-barg1"></script>
-<script src="./src/settlement-social-classes.js?v=civictiers-2"></script>
+<script src="./src/settlement-castle.js?v=nooverhang1-stair-hl-1-floors1-longhouse2-mare-stonecolor2-merge-ecdd630-p261116-mfix2-grid3-mtl1-frame1"></script>
+<script src="./src/settlement-terraforming.js?v=terraform-blockers-flat-cut-1-stonecolor2-merge-ecdd630-mtl1-lhex1"></script>
+<script src="./src/settlement-landscape.js?v=mtnbush1-mtnfacet3-forestedge3-ragged3-shore-below-relief-1-canopy-query-2-shrubs-half-1-upright-shrubs-flip-1-real-forest-shrubs-1-trees-250-underbrush-1-wooded-relief-1-marsh-1-woodland-density-2-refactor-1-mare-autumn1-bark1-stonecolor1-regional-water-1-water-surface-3-merge-ecdd630-p261116-crags2-lhex1"></script>
+<script src="./src/settlement-castle-placement.js?v=small-gate-1-longhouse1-mare-sites2-upgrades1-merge-ecdd630-wall-road-gate-1-q261116-roadgate1-moatroad1"></script>
+<script src="./src/settlement-castle-structures.js?v=tower-hoarding-2-dove1-bell1-longhouse1-mare-lhroof1-mfix1-combatai1-brz3d3-chim1-lotmerge1"></script>
+<script src="./src/settlement-buildings.js?v=wood3d-4-wc1-barg1-lotmerge1"></script>
+<script src="./src/settlement-social-classes.js?v=civictiers-2-migr1"></script>
 <script src="./src/settlement-urban-heatmaps.js?v=urbheat-skeleton-1"></script>
+<script src="./src/settlement-heatmap-overlay.js?v=heatoverlay-1"></script>
 <script src="./src/settlement-civic-event-effects.js?v=civicevent-skeleton-1"></script>
-<script src="./src/settlement-urban.js?v=case-l4-4-stonecolor2-lhex1"></script>
+<script src="./src/settlement-urban.js?v=case-l4-4-stonecolor2-lotmerge1-lhex1"></script>
 <script src="./src/settlement-fields.js"></script>
 <script src="./src/settlement-boundaries.js?v=forest-shrub-cache-1-bark1"></script>
-<script src="./src/settlement-industries.js?v=industry-1-stonecolor1-lhex1"></script>
+<script src="./src/settlement-industries.js?v=industry-1-stonecolor1-freshwater-261124-lhex1"></script>
 <script src="./src/assets/industry-models.js?v=ind-1"></script>
 <script src="./src/settlement-industries3d.js?v=ind-1-stonecolor1-stonecolor2"></script>
 <script src="./src/assets/construction-models.js?v=cantiere-case-3"></script>
 <script src="./src/settlement-construction-props.js?v=dee-scaffold-1-stonecolor2-barg1"></script>
 <script src="./src/settlement-construction-assembly.js?v=wood3d-3-longhouse1-mare-stonecolor2-milres1"></script>
-<script src="./src/settlement-placement.js?v=canopy-query-1-wall-slopes-1-wc1-mare-sites2-merge-ecdd630-lhex1"></script>
+<script src="./src/settlement-placement.js?v=canopy-query-1-wall-slopes-1-wc1-mare-sites2-merge-ecdd630-moatroad1-lhex1"></script>
 <script src="./src/settlement-collapse.js?v=collapse-1"></script>
-<script src="./src/settlement-siege.js?v=keep-entrance-2-circle3-hoard1-p0-infirmary1-dove1-portico6-prepared1-milres1-barg1-wallpatrol1-slots1-a261113-q261116"></script>
+<script src="./src/settlement-siege.js?v=lotmerge1-keep-entrance-2-circle3-hoard1-p0-infirmary1-dove1-portico6-prepared1-milres1-barg1-wallpatrol1-slots1-a261113-q261116-combatai1-slim1-m2-mtl1"></script>
 <script src="./src/settlement-infirmary.js?v=infirmary-1-a261113"></script>
-<script src="./src/settlement-soldiers.js?v=milres1-wallpatrol1-a261113"></script>
+<script src="./src/settlement-soldiers.js?v=milres1-wallpatrol1-a261113-upg2-slim1-msgcard1-perf30"></script>
 <script src="./src/settlement-earthworks.js?v=knights2d-1"></script>
-<script src="./src/settlement-fire.js?v=keep-entrance-2-hoard1-barg1"></script>
-<script src="./src/settlement-crossings.js?v=drawbridge-window-mask-v5-stonecolor2-stonecolor2-sites2-upgrades1"></script>
-<script src="./src/settlement-gate-fittings.js?v=timber-gate-2-upgrades1"></script>
+<script src="./src/settlement-fire.js?v=keep-entrance-2-hoard1-barg1-sling1-reload20-wind1"></script>
+<script src="./src/settlement-crossings.js?v=drawbridge-window-mask-v5-stonecolor2-stonecolor2-sites2-upgrades1-wallmoat1-moatroad1-moatwiden1"></script>
+<script src="./src/settlement-gate-fittings.js?v=timber-gate-2-upgrades1-pending1"></script>
+<script src="./src/settlement-tower-fittings.js?v=tower-fittings-2"></script>
 <script src="./src/settlement-keep-entrance.js?v=keep-entrance-4-upgrades1"></script>
-<script src="./src/settlement-population.js?v=milres1"></script>
+<script src="./src/settlement-population.js?v=milres1-lotmerge1"></script>
 <script src="./src/settlement-population-fields.js?v=livestock-tiers-1"></script>
-<script src="./src/settlement-population-navigation.js?v=keep-entrance-2-circle3-portico6-mare-fig3d-26111-fig3d-2611111"></script>
-<script src="./src/settlement-population-routines.js?v=economy-commerce-1-portico6-mare-fig3d-26111-fig3d-2611111"></script>
+<script src="./src/settlement-population-navigation.js?v=keep-entrance-2-circle3-portico6-mare-fig3d-26111-fig3d-2611111-movelag1-civroutes1-art9-stall1"></script>
+<script src="./src/settlement-population-routines.js?v=economy-commerce-1-portico6-mare-fig3d-26111-fig3d-2611111-shopl3a-civroutes1-art9"></script>
 <script src="./src/settlement-population-female.js?v=economy-routines-1"></script>
 <script src="./src/settlement-population-male.js?v=economy-routines-1"></script>
-<script src="./src/settlement-population-residents.js?v=economy-commerce-1"></script>
-<script src="./src/settlement-wardrobe.js?v=wardrobe-1-court1-a261113"></script>
-<script src="./src/settlement-population-figures.js?v=keep-entrance-2-fig3d-26111-fig3d-2611111-outlaws3"></script>
-<script src="./src/settlement-population-garrisons.js?v=wall-stairs-1-floors1-cells1-p0-milres1-wallpatrol1"></script>
-<script src="./src/settlement-animals.js?v=knights2d-1-legcap1-a261113"></script>
-<script src="./src/settlement-livestock.js?v=fishers1"></script>
+<script src="./src/settlement-population-residents.js?v=economy-commerce-1-shopl3a"></script>
+<script src="./src/settlement-wardrobe.js?v=wardrobe-1-court1-a261113-ladies2-civil1"></script>
+<script src="./src/settlement-population-figures.js?v=keep-entrance-2-fig3d-26111-fig3d-2611111-outlaws3-hands3-footviews1-civil1-work1-labnopeople1-perf30-heraldic2-wind1-xb1-lt1-2-3-art9"></script>
+<script src="./src/settlement-combat-appearance.js?v=troop-roles-1-perf30-xb1-lt1-art9"></script>
+<script src="./src/settlement-population-garrisons.js?v=wall-stairs-1-floors1-cells1-p0-milres1-wallpatrol1-xb1"></script>
+<script src="./src/assets/animal-views.js?v=animal-views-1"></script>
+<script src="./src/settlement-animals.js?v=knights2d-1-legcap1-a261113-msgcard1-animalviews1-horsekill1-cargoart1"></script>
+<script src="./src/settlement-livestock.js?v=nofields1"></script>
   <script src="./src/settlement-snow-tracks.js?v=winter-footsteps-1"></script>
-<script src="./src/settlement-architecture.js?v=keep-entrance-3-hoard1-portico6-prepared1-longhouse1-mfix6"></script>
-<script src="./src/settlement-weather.js?v=refactor-1"></script>
+<script src="./src/settlement-gore.js?v=gore-1-perf30-blackblue-zr3-decals1-corpse3d1-movebudget1-review2-pursuit1-xb1-lt1-replay1-art10"></script>
+<script src="./src/settlement-architecture.js?v=keep-entrance-3-hoard1-portico6-prepared1-longhouse1-mfix6-grid1-framed3-plinth1-gable1-topslit1-frame1-art10"></script>
+<script src="./src/settlement-weather.js?v=refactor-1-combat1-mud1"></script>
 <script src="./src/settlement-music-catalog.js?v=music-1"></script>
 <script src="./src/settlement-music.js?v=music-1"></script>
 <script src="./src/settlement-sound-catalog.js?v=sound-2"></script>
 <script src="./src/settlement-sound.js?v=sound-2"></script>
 <script src="./src/settlement-sound-bridge.js?v=sound-2"></script>
 <script src="./src/settlement-ambient-light.js?v=ambient-light-1"></script>
-<script src="./src/settlement-render.js?v=keep-entrance-2-floors1-court1-longhouse2-mare-stonecolor2-sites2-milres1-fig3d-261111-a261113-mfix1"></script>
+<script src="./src/settlement-render.js?v=keep-entrance-2-floors1-court1-longhouse2-mare-stonecolor2-sites2-milres1-fig3d-261111-a261113-mfix1-gore1-pghost1-msgcard1-lodframe1-migr1-art2"></script>
 <script src="./src/assets/hoarding-models.js?v=tower-hoarding-2"></script>
 <script src="./src/assets/wall-stair-models.js?v=wall-stairs-1"></script>
-<script src="./src/settlement-wall-stairs.js?v=wall-stairs-1-stonecolor2-upgrades1-a261113"></script>
+<script src="./src/settlement-wall-stairs.js?v=wall-stairs-landing5-a261124"></script>
 <script src="./src/assets/belfry-models.js?v=bell1"></script>
 <script src="./src/assets/mews-models.js?v=mews1"></script>
 <script src="./src/assets/pyre-models.js?v=milres1"></script>
 <script src="./src/assets/dovecote-models.js?v=dovecote-1"></script>
 <script src="./src/assets/garderobe-models.js?v=latrine-w1-3"></script>
 <script src="./src/settlement-room-exterior.js?v=room-exterior-1-bell1-milres1-a261113"></script>
-<script src="./src/settlement-castle3d.js?v=tower-hoarding-2-dove1-bell1-portico6-mfix1"></script>
+<script src="./src/settlement-castle3d.js?v=tower-hoarding-2-dove1-bell1-portico6-mfix1-brz3d3-plinth1-shingle1"></script>
 <script src="./src/settlement-wagons3d.js?v=scatter-1"></script>
 <script src="./src/assets/scatter-model.js?v=riverbank1"></script>
-<script src="./src/settlement-scatter.js?v=marsh-reeds4-riverbank1-stonecolor1-stonecolor2-a261113-lhex3"></script>
+<script src="./src/settlement-scatter.js?v=marsh-reeds4-riverbank1-stonecolor1-stonecolor2-a261113-wallprops6-labnoscatter1-lhex3"></script>
 <script src="./src/assets/furniture-model.js?v=cutaway-furniture-1-infirmary1-dove1"></script>
 <script src="./src/assets/art-models.js?v=arte-2"></script>
 <script src="./src/art-colors.js?v=arte-2"></script>
-<script src="./src/settlement-cutaway-furniture.js?v=small-gate-1-floors1-infirmary1-dove1-portico6-stonecolor2-arte1-a261113-mfix2"></script>
-<script src="./src/assets/wood-fort-models.js?v=wood3d-6-longhouse1-lhroof1"></script>
+<script src="./src/settlement-cutaway-furniture.js?v=small-gate-1-floors1-infirmary1-dove1-portico6-stonecolor2-arte1-a261113-mfix2-grid1"></script>
+<script src="./src/assets/wood-fort-models.js?v=wood3d-6-longhouse1-lhroof1-brz3d3"></script>
 <script src="./src/settlement-wood3d.js?v=wood3d-6-bell1-longhouse2-lhroof1-a261113"></script>
 <script src="./src/assets/house-models.js?v=house3d-4"></script>
-<script src="./src/settlement-house3d.js?v=house3d-1-stonecolor2-a261113"></script>
-<script src="./src/settlement-world3d.js?v=canopy-callback-1-shrubs-half-1-upright-shrubs-flip-1-keep-entrance-1-wc1-floors1-house3d-portico6-longhouse2-mare-autumn1-stonecolor1-stonecolor2-milres1-regional-water-1-main-95e8dd2-merge-ecdd630-a261113-mfix3-lhex3"></script>
-<script src="./src/settlement-assets.js?v=lhroof1-merge-ecdd630"></script>
+<script src="./src/settlement-house-archetypes.js?v=arch-3"></script>
+<script src="./src/settlement-house3d.js?v=house3d-4-rules261209-lotmerge1"></script>
+<script src="./src/settlement-graphics.js?v=graphics5"></script>
+<script src="./src/settlement-world3d.js?v=mtngrad1-mtnbush1-mtnfacet3-ragcoast1-forestedge1-ragged3-canopy-callback-1-shrubs-half-1-upright-shrubs-flip-1-keep-entrance-1-wc1-floors1-house3d-portico6-longhouse2-mare-autumn1-stonecolor1-stonecolor2-milres1-regional-water-1-main-95e8dd2-merge-ecdd630-a261113-mfix3-brz3d2-no25d1-framed1-wallsheds4-leanframe3-bifora2-crags1-msgcard1-wagon1-footviews1-perf30-gore3d1-corpse3d2-atlas4k1-tilemips1-hicards1-fallcards1-tier2-review1-review2-postmesh1-rollfall1-mtl1-wk0-wk1-wk2-trav1-topslit1-frame1-art10-lotmerge1-lhex3"></script>
 <script src="./src/settlement-facade-polish.js?v=portico6-mare"></script>
-<script src="./src/settlement-economy.js?v=subpalettes-l2-garrisons-261109-upgrades1-milres1-fisco1-chiesa1-scol1-gilda1-a261113"></script>
+<script src="./src/settlement-economy.js?v=subpalettes-l2-garrisons-261109-upgrades1-milres1-fisco1-chiesa1-scol1-gilda1-a261113-migr1-lotmerge1"></script>
 <script src="./src/settlement-storage-yard.js?v=stockyard-1-upgrades1-a261113"></script>
 <script src="./src/settlement-forestry.js?v=forestry-l1-1-mfix1"></script>
 <script src="./src/settlement-urban-economy.js?v=economy-commerce-1"></script>
 <script src="./src/settlement-market-economy.js?v=economy-commerce-1"></script>
-<script src="./src/settlement-commerce.js?v=economy-commerce-1-seaconvoy1-fisco1-gilda1-outlaws1"></script>
+<script src="./src/settlement-commerce.js?v=economy-commerce-1-seaconvoy1-fisco1-gilda1-outlaws1-shopl3a-cargo1-visit1-lotmerge1"></script>
 <script src="./src/settlement-treasury.js?v=fisco1-a261113-outlaws1"></script>
-<script src="./src/settlement-church.js?v=chiesa-1-a261113"></script>
+<script src="./src/settlement-church.js?v=chiesa-1-a261113-visit1"></script>
 <script src="./src/settlement-educated.js?v=scol1"></script>
 <script src="./src/settlement-guild.js?v=gilda1-a261113"></script>
-<script src="./src/settlement-shop-cutaway.js?v=shop-cutaway-1-stonecolor2-a261113"></script>
-<script src="./src/settlement-convoys.js?v=economy-convoys-1-seaconvoy1"></script>
-<script src="./src/settlement-wagons.js?v=economy-convoys-1"></script>
-<script src="./src/settlement-vehicles.js?v=economy-vehicles-1-haulage1"></script>
-<script src="./src/settlement-haulage.js?v=haulage-l1-market-1-a261113"></script>
-<script src="./src/settlement-road-sign-tests.js?v=economy-vehicles-1"></script>
-<script src="./src/settlement-app.js?v=wall-slopes-1-wc1-longhouse1-mare-sites2-upgrades1-barg1-wall-road-gate-1-lhex1"></script>
-<script src="./src/settlement-app-rooms.js?v=keep-entrance-1-wc1-hoard1-floors1-portico6-longhouse1-mare-sites2-upgrades1-milres1-barg1-chiesa1-gilda1-wallpatrol1-a261113"></script>
+<script src="./src/settlement-shop-cutaway.js?v=shop-cutaway-1-stonecolor2-a261113-l2shop1-shopl3a-l2rooms1"></script>
+<script src="./src/settlement-convoys.js?v=economy-convoys-1-seaconvoy1-cargo1-mud1-mudui1"></script>
+<script src="./src/settlement-wagons.js?v=economy-convoys-1-cargoart1"></script>
+<script src="./src/settlement-vehicles.js?v=economy-vehicles-1-haulage1-wagon2-drv1-cargo1-cargoart1-mud1"></script>
+<script src="./src/settlement-haulage.js?v=haulage-l1-market-1-a261113-cargo1"></script>
+<script src="./src/settlement-migration.js?v=migr1-lotmerge1-lhex1"></script>
+<script src="./src/settlement-visitors.js?v=visit1"></script>
+<script src="./src/settlement-lot-merge.js?v=lotmerge1"></script>
+<script src="./src/settlement-road-sign-tests.js?v=economy-vehicles-1-perf30-postmesh1-cargo1"></script>
+<script src="./src/settlement-app.js?v=wall-slopes-1-wc1-longhouse1-mare-sites2-upgrades1-barg1-wall-road-gate-1-lean1-migr1-lotmerge1-lhex1"></script>
+<script src="./src/settlement-app-rooms.js?v=keep-entrance-1-wc1-hoard1-floors1-portico6-longhouse1-mare-sites2-upgrades1-milres1-barg1-chiesa1-gilda1-wallpatrol1-a261113-upg2-wallmoat1-l2shop1-shopl3a-freshwater-261124-slim1-m2-roof1-cv1-row1-lotmerge1"></script>
 <script src="./src/settlement-alarm-bells.js?v=bell1-a261113"></script>
-<script src="./src/settlement-structure-commands.js?v=keep-entrance-3-wc1-hoard1-floors1-bell1-longhouse1-mare-sites2-upgrades1-milres1-lhroof1-barg1-wallpatrol2-insp1"></script>
+<script src="./src/settlement-structure-commands.js?v=keep-entrance-3-wc1-hoard1-floors1-bell1-longhouse1-mare-sites2-upgrades1-milres1-lhroof1-barg1-wallpatrol2-insp1-upg2-lean1-lotmerge1"></script>
 <script src="./src/settlement-cutaway-floors.js?v=floors1"></script>
-<script src="./src/settlement-app-input.js?v=small-gate-1-wc1-longhouse1-mare-sites2-fisco1-wall-road-gate-1-mfix1-lhex4"></script>
-<script src="./src/settlement-app-persistence.js?v=keep-entrance-1-wc1-longhouse1-mare-stonecolor1-sites2-fig3d-26111-fig3d-2611111-lhroof1-fisco1-a261113"></script>
-<script src="./src/settlement-app-calendar-ui.js?v=economy-labour-1-autumn1-stonecolor1-upgrades1-a261113-mfix1"></script>
-<script src="./src/settlement-app-simulation.js?v=economy-convoys-1-wc1-circle3-sites2-milres1-fig3d-261111"></script>
+<script src="./src/settlement-app-input.js?v=small-gate-1-wc1-longhouse1-mare-sites2-fisco1-wall-road-gate-1-mfix1-roadgate1-moatroad1-motioninput1-onedraw1"></script>
+<script src="./src/settlement-app-persistence.js?v=keep-entrance-1-wc1-longhouse1-mare-stonecolor1-sites2-fig3d-26111-fig3d-2611111-lhroof1-fisco1-a261113-combatai1-hardening261119-devlayout-xb1-break1-clash1-lt1-boot1-replay1-art9-devsave1-attack4-lotmerge1"></script>
+<script src="./src/settlement-app-calendar-ui.js?v=economy-labour-1-autumn1-stonecolor1-upgrades1-a261113-mfix1-gore1-devmonth1-hardening261119-slim1-perf30-devlayout-devgrp1-onedraw1-civroutes1-art9"></script>
+<script src="./src/settlement-app-simulation.js?v=economy-convoys-1-wc1-circle3-sites2-milres1-fig3d-261111-perf30-onedraw1-replay1-devsave1-art9-campaign1"></script>
 <script src="./src/settlement-circle.js?v=circle-2"></script>
-<script src="./src/settlement-lod.js?v=lod-1"></script>
-<script src="./src/settlement-minimap.js?v=hill-quantities-2-marsh-1-knights2d-1-coast-holes-1-lhex1"></script>
-<script src="./src/settlement-app-bootstrap.js?v=refactor-2"></script>
+<script src="./src/settlement-lod.js?v=lod-3-motion-frame1-mag4-xb1-lt1"></script>
+<script src="./src/settlement-minimap.js?v=hill-quantities-2-marsh-1-knights2d-1-coast-holes-1-perf30-lhex1"></script>
+<script src="./src/settlement-app-bootstrap.js?v=refactor-2-boot1"></script>
 <script src="./src/settlement-music-dev.js?v=music-1"></script>
 <script src="./src/settlement-sound-dev.js?v=sound-2"></script>
 <script src="./src/settlement-wallwalk.js?v=keep-entrance-3"></script>
-<script src="./src/settlement-wall-patrols.js?v=wallpatrol3"></script>
-<script src="./src/settlement-lean-to.js?v=leanto1"></script>
-<script src="./src/settlement-mounted2d.js?v=knights2d-1"></script>
-<script src="./src/settlement-combat-anim.js?v=anim-1-outlaws3"></script>
-<script src="./src/settlement-work-anim.js?v=work-1-fig3d-26111-fig3d-2611111-a261113"></script>
-<script src="./src/settlement-combat-rules.js?v=knights2d-1-render-split1-outlaws1-outlaws3"></script>
-<script src="./src/settlement-combat-render.js?v=combat-render-1-milres1-outlaws1-outlaws3"></script>
-<script src="./src/settlement-combat.js?v=zones-hd-off-1-circle-macro-261109-milres1-fig3d-261111-fisco1-outlaws1-threats1"></script>
-<script src="./src/settlement-wolves.js?v=outlaws1-threats1"></script>
+<script src="./src/settlement-wall-patrols.js?v=wallpatrol3-footviews1"></script>
+<script src="./src/settlement-lean-to.js?v=leanto3-max4"></script>
+<script src="./src/settlement-wall-sheds.js?v=wallsheds6"></script>
+<script src="./src/assets/mounted-views.js?v=mounted-views-7"></script>
+<script src="./src/settlement-mounted2d.js?v=knights2d-1-hands1-msgcard2-wagon2-drv1-break1-horsekill1-cargoart1-lt1"></script>
+<script src="./src/settlement-combat-anim.js?v=anim-1-outlaws3-gore1-hands1-footviews1-perf30d-zr3-rot1-maakit1-prefetch2-hicards1-fallcards1-tier2-review2-archer1-rollfall1-mtl1-wk0-wk1-xb1-break1-unhorse1-horsekill1-lt1-2"></script>
+<script src="./src/settlement-work-anim.js?v=work-1-fig3d-26111-fig3d-2611111-a261113-hands1-work1"></script>
+<script src="./src/spatial-grid.js?v=mtl1"></script>
+<script src="./src/unit-store.js?v=mtl1"></script>
+<script src="./src/settlement-combat-rules.js?v=knights2d-1-render-split1-outlaws1-outlaws3-combatai1-gore1-perf30-blackblue-heraldic1-pursuit1-mtl1-xb1-regmorale1-charge1-break1-unhorse1-horsekill1-clash1-fatigue2-lt1-2-rng1-prj1-art9-weather1-attack4"></script>
+<script src="./src/settlement-combat-render.js?v=combat-render-1-milres1-outlaws1-outlaws3-combatai1-msgcard2-viewat1-footviews1-perf30c-zr1-rotbudget1-knightcard2-effects1-heraldic2-wind1-wk2-xb1-break1-unhorse1-horsekill1-lt1-prj1-replay1-art9-attack4-lhex1"></script>
+<script src="./src/combat-formation/formation-core.js?v=formation1-regmorale1-charge1-break1-unhorse1-clash1-fatigue2-form1-lt1-art9-mud1"></script>
+<script src="./src/combat-formation/formation-ai.js?v=battleai4-xb1-regmorale1-charge1-break1-unhorse1-clash1-fatigue2-form1-lt1-2-rng1-art9"></script>
+<script src="./src/combat-formation/formation-commander.js?v=battlecmd3-regmorale1-lt1-art9"></script>
+<script src="./src/combat-formation/formation-game.js?v=formation1-cmd2-regmorale1-charge1-break1-unhorse1-horsekill1-clash1-fatigue1-form1-lt1-art9"></script>
+<script src="./src/combat-formation/formation-panel.js?v=battleai5-form1-mudui1"></script>
+<script src="./src/dev-campal-battle.js?v=campal1-cmd1-mtl1-xb1-break1-clash1-joust2-form1-lt1-art10-devsave1"></script>
+<script src="./src/settlement-combat.js?v=zones-hd-off-1-circle-macro-261109-milres1-fig3d-261111-fisco1-outlaws1-threats1-movelag1-combatai1-mtl1-xb1-regmorale1-break1-unhorse1-form1-replay1-art10-stall1-weather1-attack4"></script>
+<script src="./src/settlement-wolves.js?v=outlaws1-threats1-animalviews1-snap1-art10"></script>
+<script src="./src/dev-siege-scenario.js?v=assedio5-art4"></script>
 <script src="./src/settlement-outlaws.js?v=outlaws2-outlaws3-threats1-lhex1"></script>
-<script src="./src/settlement-threats.js?v=threats1"></script>
-<script src="./src/settlement-trebuchets.js?v=treb1-261111-fig3d-261111"></script>
+<script src="./src/settlement-threats.js?v=threats2"></script>
+<script src="./src/settlement-trebuchets.js?v=treb1-261111-fig3d-261111-sling1-blackblue-replay1-art9"></script>
+<script src="./src/settlement-field-artillery.js?v=art7"></script>
+<script src="./src/settlement-attack.js?v=attack4"></script>
 <script src="./src/heraldry-symbols.js"></script>
-<script src="./src/heraldry-shapes.js"></script>
-<script src="./src/settlement-heraldry.js?v=profile-jobs-trade-stonecolor2-fisco1"></script>
-<script src="./src/ui/game-api.js?v=ui2-quickfix-3-scol1-wallpatrol2-a261113"></script>
-<script src="./src/settlement-builder-ux.js?v=army-camp-2-longhouse1-barg1"></script>
-<script src="./src/assets/siege-engines-model.js?v=siege-2"></script>
-<script src="./src/settlement-siege-engines3d.js?v=siege-2-a261113"></script>
-<script src="./src/settlement-siege-assault.js?v=siege-1-a261113"></script>
-<script src="./src/settlement-siege-preview.js?v=timber-gate-1-hoard1-dove1-milres1-a261113"></script>
-<script src="./src/settlement-asset-stage.js?v=assetlab-audit-2-infirmary1-dove1-portico6-longhouse1-lhroof1"></script>
-<script src="./src/settlement-tower-weapons.js?v=siege-1"></script>
-<script src="./src/settlement-diplomacy.js?v=economy-convoys-1-wc1-dove1-a261113-doorstep1"></script>
-<script src="./src/settlement-panels.js?v=circle-zones-macrotowers-261109-fisco1-chiesa1-scol1-gilda1-wallpatrol2-a261113"></script>
+<script src="./src/heraldry-shapes.js?v=wk1"></script>
+<script src="./src/settlement-heraldry.js?v=profile-jobs-trade-stonecolor2-fisco1-wk0"></script>
+<script src="./src/ui/game-api.js?v=ui2-quickfix-3-scol1-wallpatrol2-a261113-alerts4"></script>
+<script src="./src/settlement-builder-ux.js?v=buildericon-2-freshwater-261124"></script>
+<script src="./src/assets/siege-engines-model.js?v=siege-5-landings"></script>
+<script src="./src/settlement-siege-engines3d.js?v=siege-3-h2grid-art1"></script>
+<script src="./src/settlement-siege-assault.js?v=siege-1-a261113-h2grid"></script>
+<script src="./src/settlement-siege-preview.js?v=timber-gate-1-hoard1-dove1-milres1-a261113-blackblue"></script>
+<script src="./src/settlement-asset-stage.js?v=assetlab-audit-2-infirmary1-dove1-portico6-longhouse1-lhroof1-l2shop1-shopl3a-arch2-lotmerge1"></script>
+<script src="./src/settlement-tower-weapons.js?v=siege-1-art1"></script>
+<script src="./src/settlement-diplomacy.js?v=economy-convoys-1-wc1-dove1-a261113-doorstep1-msgcard1"></script>
+<script src="./src/settlement-panels.js?v=mtngrad1-circle-zones-macrotowers-261109-fisco1-chiesa1-scol1-gilda1-wallpatrol2-a261113-m2-cv1"></script>
 <script src="./src/codex-catalog.js?v=codex-1"></script>
 <script src="./src/settlement-codex.js?v=codex-1-barg1"></script>
-<script src="./src/codex-host.js?v=wiki-1-profile-codex-1"></script>
-<script type="module" src="./src/ui/shell.js?v=ui2-insp-2-wallpatrol2-a261113-alerts3"></script>
+<script src="./src/dev-fps-counter.js?v=fps2"></script>
+<script src="./src/match-replay.js?v=replay1-lhex1"></script>
+<script src="./src/codex-host.js?v=wiki-1-profile-codex-1-flash1"></script>
+<script type="module" src="./src/ui/shell.js?v=ui2-insp-2-wallpatrol2-a261113-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-4-upg2-fieldworks1-wallmoat1-l2shop1-boot1-devsave1-lotmerge1"></script>
 </body>
 </html>

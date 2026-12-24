@@ -7,7 +7,7 @@ const page=await browser.newPage({viewport:{width:1280,height:900}});
 const errors=[];
 page.on('pageerror',e=>errors.push(String(e.stack||e)));
 try{
-  await page.goto((process.env.CONQUER_QA_URL||'http://127.0.0.1:4173')+'/?renderer=canvas2d',{waitUntil:'domcontentloaded',timeout:60000});
+  await page.goto((process.env.CONQUER_QA_URL||'http://127.0.0.1:4173')+'/',{waitUntil:'domcontentloaded',timeout:60000});
   await page.waitForFunction(()=>!!window.ConquerCombat&&!!document.querySelector('#builder.ux-builder'),{timeout:15000});
   const dom=await page.evaluate(()=>({
     combat:!!document.getElementById('combatControls'),
@@ -49,13 +49,17 @@ try{
   assert.equal(devAndSnow.light,null,'Default daylight follows the procedural clock');
   assert.equal(devAndSnow.season,null,'Default season follows the calendar');
   assert.equal(devAndSnow.weather,null,'Default weather remains procedural');
-  assert.equal(devAndSnow.fog,false,'Combat fog must start disabled');
+  assert.equal(devAndSnow.fog,true,'Combat fog of war must start enabled (turning it off is a DEV switch)');
   assert.equal(devAndSnow.tracksReady,true,'Snow footprint module must be loaded');
   assert.ok(devAndSnow.footprints>=6,'Four world units of movement must leave a winter trail');
 
   // Procedural defaults must not prevent explicit DEV overrides or toggling
   // back to automatic behaviour. Exercise the actual controls.
   await page.locator('#devToggle').click();
+  // Since PR #327 the DEV panel has collapsible sections and light, season and weather sit in the
+  // "Luce, stagione, meteo" one, closed by default: open it as a player would.
+  const envGroup=page.locator('#devPanel details[data-dev-group="env"]');
+  if(!await envGroup.evaluate(d=>d.open))await envGroup.locator('summary').click();
   for(const [selector,key,forced] of [
     ['[data-light-override="day"]','daylightOverride','day'],
     ['[data-season="summer"]','seasonOverride','summer'],
@@ -66,10 +70,19 @@ try{
     await page.locator(selector).click();
     assert.equal(await page.evaluate(k=>State[k],key),null);
   }
+  // Fog of war: ON in combat; the DEV switch (Combattimento group) turns it off for the session and
+  // back on (15/12/2026).
+  const combatGroup=page.locator('#devPanel details[data-dev-group="combat"]');
+  if(!await combatGroup.evaluate(d=>d.open))await combatGroup.locator('summary').click();
+  await page.locator('#devCombatFog').click();
+  assert.equal(await page.evaluate(()=>window.ConquerCombat.serialize().fog),false,'DEV switch turns the fog off');
+  assert.equal(await page.locator('#devCombatFog').getAttribute('aria-pressed'),'false');
+  await page.locator('#devCombatFog').click();
+  assert.equal(await page.evaluate(()=>window.ConquerCombat.serialize().fog),true,'DEV switch turns the fog back on');
   await page.locator('#devToggle').click();
 
 
-  // Exercise actual Canvas house drawing with multiple streetfront modules.
+  // Exercise the actual house rendering (World 3D) with multiple streetfront modules.
   // A standalone geometry VM test cannot detect missing canvas integration.
   const denseBrowser=await page.evaluate(()=>{
     const oldStructures=State.structures,oldCache=urbanLotCache,oldSelected=State.selectedId;
@@ -83,10 +96,10 @@ try{
       State.structures=[...oldStructures,house,road];
       urbanLotCache=[lot];State.selectedId=house.id;
       const l3=urbanDenseParts(house),n3=urbanDenseBuildingCount(house);
-      drawHouse(house); // real roof, chimney, turret/facade canvas routines
+      invalidateSceneCache();draw(); // the real World 3D frame builds the house meshes
       house.houseLevel=4;
       const l4=urbanDenseParts(house),n4=urbanDenseBuildingCount(house);
-      drawHouse(house);
+      invalidateSceneCache();draw();
       return{n3,n4,l3Bodies:l3.filter(x=>x.kind==='body').length,
         l4Turrets:l4.filter(x=>x.kind==='turret').length,
         physicalParts:l4.every(part=>!!part.points?.length)};

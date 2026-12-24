@@ -42,6 +42,39 @@ function currentWeather(){
   weatherCacheValue={kind,seed,...WEATHER_STYLE[kind]};
   return weatherCacheValue;
 }
+// Weather in battle (D-WEATHER-FX-261223). sight: factor on every combat sight radius (towers,
+// soldiers, forest edge); range: units added to a bow's range; aim: added to the shot die.
+// Moderate on purpose: no weather stops a fight. Values provisional.
+const WEATHER_COMBAT={
+  sun:{sight:1,range:0,aim:0},clear:{sight:1,range:0,aim:0},
+  wind:{sight:1,range:-1,aim:0},
+  rain:{sight:.8,range:-2,aim:0},
+  storm:{sight:.6,range:-4,aim:-1},
+  snow:{sight:.75,range:-1,aim:0},
+  fog:{sight:.45,range:0,aim:0}
+};
+function weatherCombat(){
+  try{return WEATHER_COMBAT[currentWeather().kind]||WEATHER_COMBAT.clear}catch{return WEATHER_COMBAT.clear}
+}
+// Wet ground and roofs: rain, storm and snow. Fire spread and siege engines already read it.
+function weatherGroundWet(){
+  try{const k=currentWeather().kind;return k==='rain'||k==='storm'||k==='snow'}catch{return false}
+}
+// Wind fans a fire: x1 in still air, up to x1.8 in a gale (a storm is also wet, so it nets lower).
+function weatherFireWind(){
+  try{return 1+.8*Math.max(0,Math.min(1,Number(currentWeather().wind)||0))}catch{return 1}
+}
+// Mud and snow on the move (D-WEATHER-FX-261223): factor on the pace of carts, convoys and marching
+// troops. Every road is dirt for now (product owner, 23/12/2026: no paving yet), so rain makes mud
+// everywhere. heavy: wheeled carts, wagons and coaches, which snow bogs down more than porters and
+// pack mules. Values provisional, never below 0.6.
+const WEATHER_GROUND={rain:{light:.8,heavy:.8},storm:{light:.7,heavy:.7},snow:{light:.85,heavy:.65}};
+function weatherGroundFactor(heavy=false){
+  try{const g=WEATHER_GROUND[currentWeather().kind];return g?(heavy?g.heavy:g.light):1}catch{return 1}
+}
+function weatherGroundLabel(){
+  try{const k=currentWeather().kind;return k==='snow'?'neve':k==='rain'||k==='storm'?'fango':''}catch{return ''}
+}
 function weatherNoise(seed,index){return weatherHash01(seed^Math.imul(index+1,0x85ebca6b))}
 let cloudLayerKey='';
 function clearWeatherCloudLayer(){

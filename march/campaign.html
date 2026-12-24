@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CONQUER — Campagna</title>
+<style>
+:root{color-scheme:dark;--ink:#efe4cf;--muted:#b2aa95;--line:#695a40;--panel:#1a241f;--gold:#d6b978;--red:#e08a7a;--green:#9fc7a0}
+*{box-sizing:border-box}body{margin:0;background:#101714;color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Georgia,serif;font-weight:normal}h1{font-size:1.5rem;letter-spacing:.08em}h2{font-size:1.25rem}h3{font-size:1.02rem;margin:14px 0 6px}
+a{color:var(--gold);text-decoration:none}a:hover{text-decoration:underline}:focus-visible{outline:2px solid #f6dba5;outline-offset:2px}
+header{padding:9px clamp(12px,2.5vw,36px);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;align-items:center;background:#17201b}
+header nav{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;justify-content:flex-end}#frame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;background:#101714}.notice{color:var(--muted);font-size:.82rem;margin-bottom:10px}small,.muted{color:var(--muted)}.eyebrow{color:var(--gold);font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;font-weight:700}
+main{max-width:1450px;margin:auto;padding:12px clamp(10px,2.5vw,36px) 30px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}.stat{background:#263229;border:1px solid #465444;padding:5px 10px;border-radius:4px}
+.stat strong{display:block;font-size:1.1rem;color:var(--gold);white-space:nowrap}.stat span{font-size:.75rem;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr);gap:14px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:14px;min-width:0}aside{display:grid;gap:14px}
+.map-header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;align-items:center;margin-bottom:10px}.daybar{margin:0}
+#map{position:relative;aspect-ratio:1.95;min-height:330px;max-width:100%;background:#0c1412;border:1px solid #52604d;border-radius:4px;overflow:hidden}
+#map svg{position:absolute;inset:0;width:100%;height:100%}#map line{stroke:#7a6950;stroke-width:5;vector-effect:non-scaling-stroke}#map line.route{stroke:#f0d58c;stroke-width:4;stroke-dasharray:9 6}
+.road{position:absolute;transform:translate(-50%,-50%);font-size:.7rem;color:#cdbf9d;background:#0c1412;padding:0 4px;border-radius:3px;z-index:1;pointer-events:none}
+.region{position:absolute;transform:translate(-50%,-50%);width:clamp(76px,19%,128px);padding:4px 2px 5px;border:3px solid var(--main);border-radius:6px;color:#f7ecd2;cursor:pointer;font:inherit;line-height:1.2;text-align:center;box-shadow:0 0 0 1px var(--alt)}
+.region.foe{border-radius:0}.region b{display:block;font-weight:650;font-size:.86rem}.region span{display:block;font-size:.73rem;color:#dfd3b4}.region em{display:block;font-style:normal;font-size:.72rem;font-weight:700;color:#ffd9a0}
+.region.plains{background:#465a3a}.region.forest{background:#274636}.region.hills{background:#5a5238}.region.marsh{background:#33515a}.region.mountains{background:#4d4c50}
+.region[aria-pressed=true]{outline:3px solid #f6dba5;outline-offset:3px}
+.host{position:absolute;z-index:2;transform:translate(-50%,-50%);border:2px solid var(--alt);background:var(--main);color:#fff;font:700 .76rem/1.2 system-ui,sans-serif;padding:3px 7px;border-radius:11px;cursor:pointer;white-space:nowrap;min-height:24px}
+.host.foe{border-radius:0}.host[aria-pressed=true]{outline:3px solid #f6dba5;outline-offset:1px}
+.legend{display:flex;gap:4px 16px;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:.78rem}.swatch{width:12px;height:12px;display:inline-block;vertical-align:-1px;margin-right:5px;border:1px solid var(--alt);background:var(--main);border-radius:6px}.swatch.foe{border-radius:0}
+#status{padding:9px 11px;border:1px solid #637257;background:#28382b;border-radius:4px;margin:10px 0;color:#e4e6cb;min-height:42px}#status p+p{margin-top:3px}
+.good{color:var(--green)}.bad{color:var(--red)}
+.buttons{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+button.action{background:#3c4b3d;border:1px solid #809074;color:#f3eedc;padding:9px 12px;border-radius:3px;cursor:pointer;font:inherit;font-weight:650}
+button.action:hover:not(:disabled){background:#56684e}button.action:disabled{opacity:.45;cursor:not-allowed}
+button.action.primary{background:#6e633d;border-color:#c7aa67}button.action.warn{background:#563c34;border-color:#b17e6b}button.action.ghost{background:transparent;border-color:var(--line)}
+.hosts{display:grid;gap:5px;margin:8px 0}.pick{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:#263229;border:1px solid #465444;color:var(--ink);padding:6px 9px;border-radius:3px;cursor:pointer;font:inherit;font-size:.88rem}
+.pick[aria-pressed=true]{border-color:var(--gold);background:#3a3a26}.pick span+span{color:var(--muted);text-align:right}
+.facts{font-size:.88rem;display:grid;gap:2px}.why{font-size:.8rem;color:#dcb98a}
+select{background:#263229;color:var(--ink);border:1px solid #809074;border-radius:3px;padding:8px;font:inherit;max-width:100%}label.all{display:flex;gap:8px;align-items:center;font-size:.88rem;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:.86rem}td,th{padding:5px 6px 5px 0;border-bottom:1px solid #334138;text-align:left;vertical-align:middle;font-weight:normal}td:last-child{text-align:right;padding-right:0}
+.recruit button.action{padding:6px 10px}
+#diary{padding:0;margin:8px 0 0;list-style:none;max-height:240px;overflow:auto}#diary li{padding:5px 0;border-bottom:1px solid #334138;font-size:.86rem;display:flex;gap:10px}#diary li span{color:var(--muted);white-space:nowrap}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--gold);border-radius:6px;padding:18px;width:min(620px,calc(100vw - 20px));max-height:calc(100vh - 20px)}dialog::backdrop{background:#000a}
+.versus{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.versus>div{border:1px solid #465444;border-top:4px solid var(--main);padding:9px;font-size:.88rem}
+@media(max-width:850px){.layout{grid-template-columns:minmax(0,1fr)}.daybar{position:fixed;left:0;right:0;bottom:0;background:var(--panel);padding:8px 12px;z-index:3;border-top:1px solid var(--line)}main{padding-bottom:84px}}
+@media(max-width:560px){body{font-size:14px}.stats{grid-template-columns:repeat(3,1fr)}.stats .wide{display:none}.panel{padding:10px}#map{aspect-ratio:auto;height:330px}.region{width:80px;padding:2px 1px}.region b{font-size:.76rem}.region span{font-size:.68rem}.host{padding:3px 5px}.road{padding:0 1px}.daybar button.action{flex:1;padding:9px 6px}h1{font-size:1.2rem}}
+</style>
+</head>
+<body>
+<header><div><div class="eyebrow">CONQUER / World layer</div><h1>CAMPAGNA</h1></div><nav aria-label="Navigazione"><small id="homeNote"></small><button id="toSettlement" class="action" type="button" data-do="enter">Entra nell'insediamento</button><a href="../index.html">Lascia la campagna</a></nav></header>
+<main>
+<p class="notice" id="notice">La campagna vive in questa scheda: resta se ricarichi la pagina, è persa se chiudi la scheda. L'insediamento che visiti da qui è una copia: il tuo salvataggio non cambia mai.</p>
+<div class="stats" id="stats"></div>
+<div class="layout">
+<section class="panel" aria-labelledby="mapTitle"><div class="map-header"><div><h2 id="mapTitle"></h2><small id="goal"></small></div>
+<div class="buttons daybar"><button id="endDay" class="action primary" type="button">Fine giornata</button><button id="advance" class="action" type="button">Avanza fino al prossimo evento</button></div></div>
+<div id="map" role="group" aria-label="Mappa della campagna"></div>
+<div class="legend" id="legend"></div>
+<div id="status" role="status" aria-live="polite"></div>
+</section>
+<aside>
+<section class="panel" id="armyPanel" aria-label="Eserciti"></section>
+<section class="panel" id="regionPanel" aria-label="Regione"></section>
+</aside>
+</div>
+<section class="panel" style="margin-top:14px"><h2>Diario</h2><ol id="diary"></ol>
+<div class="buttons"><button id="abandon" class="action ghost" type="button">Abbandona la campagna</button></div></section>
+</main>
+<dialog id="battle" aria-labelledby="battleTitle"></dialog>
+<dialog id="ending" aria-labelledby="endingTitle"></dialog>
+<dialog id="loading" aria-labelledby="loadingText"><p id="loadingText"></p><div class="buttons"><button type="button" class="action ghost" data-do="cancel">Torna alla mappa</button></div></dialog>
+<script src="./campaign-engine.js"></script>
+<script src="./campaign-scenarios.js"></script>
+<script src="./campaign-opponent.js"></script>
+<script src="./campaign-campal.js"></script>
+<script src="./campaign-view.js"></script>
+<script src="./campaign-ui.js"></script>
+</body>
+</html>

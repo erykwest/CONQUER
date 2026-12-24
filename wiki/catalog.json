@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "9fd9bde79eac7022a92861c2cbd085dfce91ff30aa6aa1986d5f1e93d92d887d",
+  "sourceDigest": "2e5f5ea0c89c5b6f1e72f48e8de657871fea200bd10e5b20caa60c85e72d25d2",
   "catalog": {
     "schemaVersion": 1,
     "categories": [
@@ -173,6 +173,15 @@
             "skin": [
               "standard",
               "arcade"
+            ],
+            "baseStyle": [
+              "standard",
+              "buttress",
+              "splayed"
+            ],
+            "upper": [
+              "stone",
+              "timber"
             ]
           },
           "geometry": {
@@ -1510,10 +1519,20 @@
               "battlement",
               "pitched"
             ],
+            "bartizanCount": [
+              "1",
+              "2",
+              "3",
+              "4"
+            ],
             "roofShape": [
               "pyramid",
               "gable",
               "hip"
+            ],
+            "upper": [
+              "stone",
+              "timber"
             ],
             "hoarding": [
               "off",
@@ -1530,6 +1549,11 @@
             "innerRoof": [
               "off",
               "on"
+            ],
+            "upInnerTower": [
+              "off",
+              "round",
+              "square"
             ],
             "machicolationStyle": [
               "standard",
@@ -1882,6 +1906,54 @@
         }
       },
       {
+        "id": "building:venue.chevalFrise",
+        "key": "chevalFrise",
+        "label": "chevalFrise",
+        "category": "building",
+        "status": "partial",
+        "source": {
+          "file": "src/settlement-events3d.js",
+          "symbol": "VENUES.chevalFrise"
+        },
+        "properties": {
+          "w": 1.4,
+          "h": 0.6
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [
+            {
+              "kind": "provider",
+              "source": {
+                "file": "src/settlement-placement.js",
+                "symbol": "placement validation"
+              }
+            }
+          ],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": "constructionCost",
+          "time": "buildDuration",
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "context-required",
+            "value": null
+          },
+          "time": {
+            "status": "context-required",
+            "value": null
+          }
+        }
+      },
+      {
         "id": "building:venue.festivalGround",
         "key": "festivalGround",
         "label": "festivalGround",
@@ -2127,6 +2199,54 @@
         }
       },
       {
+        "id": "building:venue.stakeRow",
+        "key": "stakeRow",
+        "label": "stakeRow",
+        "category": "building",
+        "status": "partial",
+        "source": {
+          "file": "src/settlement-events3d.js",
+          "symbol": "VENUES.stakeRow"
+        },
+        "properties": {
+          "w": 1.4,
+          "h": 0.6
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [
+            {
+              "kind": "provider",
+              "source": {
+                "file": "src/settlement-placement.js",
+                "symbol": "placement validation"
+              }
+            }
+          ],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": "constructionCost",
+          "time": "buildDuration",
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "context-required",
+            "value": null
+          },
+          "time": {
+            "status": "context-required",
+            "value": null
+          }
+        }
+      },
+      {
         "id": "building:venue.streetSpot",
         "key": "streetSpot",
         "label": "streetSpot",
@@ -2240,6 +2360,11 @@
               "standard",
               "machicolation",
               "hoarding"
+            ],
+            "baseStyle": [
+              "standard",
+              "buttress",
+              "splayed"
             ]
           },
           "geometry": {
@@ -5345,12 +5470,13 @@
         "properties": {
           "kind": "combat-profile",
           "statistics": {
-            "hp": 100,
+            "hp": 6,
             "combat": 1,
             "armor": 0,
             "aim": 2,
             "front": 1,
-            "range": 15
+            "range": 15,
+            "dmg": 1
           }
         },
         "relations": [],
@@ -5392,11 +5518,12 @@
         "properties": {
           "kind": "combat-profile",
           "statistics": {
-            "hp": 45,
-            "combat": 4,
+            "hp": 14,
+            "combat": 2,
             "armor": 1,
             "aim": null,
-            "front": 1
+            "front": 1,
+            "dmg": 2
           }
         },
         "relations": [],
@@ -5438,11 +5565,12 @@
         "properties": {
           "kind": "combat-profile",
           "statistics": {
-            "hp": 30,
+            "hp": 16,
             "combat": 3,
             "armor": 3,
             "aim": null,
-            "front": 1
+            "front": 1,
+            "dmg": 1
           }
         },
         "relations": [],
@@ -5666,6 +5794,106 @@
         }
       },
       {
+        "id": "unit:crossbow",
+        "key": "crossbow",
+        "label": "crossbow",
+        "category": "unit",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-combat-rules.js",
+          "symbol": "PROFILES.crossbow"
+        },
+        "properties": {
+          "kind": "combat-profile",
+          "statistics": {
+            "hp": 7,
+            "combat": 1,
+            "armor": 1,
+            "aim": 3,
+            "front": 1,
+            "range": 10,
+            "dmg": 1,
+            "reload": 4.666666666666667,
+            "armorPiercing": 1,
+            "trajectory": "flat"
+          }
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "unit:horseArcher",
+        "key": "horseArcher",
+        "label": "horseArcher",
+        "category": "unit",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-combat-rules.js",
+          "symbol": "PROFILES.horseArcher"
+        },
+        "properties": {
+          "kind": "combat-profile",
+          "statistics": {
+            "hp": 9,
+            "combat": 1,
+            "armor": 0,
+            "aim": 2,
+            "front": 1,
+            "range": 10,
+            "dmg": 1,
+            "reload": 2.3333333333333335
+          }
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
         "id": "unit:infantry",
         "key": "infantry",
         "label": "infantry",
@@ -5678,11 +5906,62 @@
         "properties": {
           "kind": "combat-profile",
           "statistics": {
-            "hp": 100,
+            "hp": 8,
             "combat": 2,
             "armor": 1,
             "aim": null,
-            "front": 1
+            "front": 1,
+            "dmg": 1
+          }
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "unit:javelin",
+        "key": "javelin",
+        "label": "javelin",
+        "category": "unit",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-combat-rules.js",
+          "symbol": "PROFILES.javelin"
+        },
+        "properties": {
+          "kind": "combat-profile",
+          "statistics": {
+            "hp": 7,
+            "combat": 2,
+            "armor": 0,
+            "aim": 2,
+            "front": 1,
+            "range": 7,
+            "dmg": 2,
+            "reload": 3.3333333333333335,
+            "thrown": true
           }
         },
         "relations": [],
@@ -5724,11 +6003,59 @@
         "properties": {
           "kind": "combat-profile",
           "statistics": {
-            "hp": 30,
+            "hp": 20,
             "combat": 3,
             "armor": 3,
             "aim": null,
-            "front": 1
+            "front": 1,
+            "dmg": 2
+          }
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "unit:knightFoot",
+        "key": "knightFoot",
+        "label": "knightFoot",
+        "category": "unit",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-combat-rules.js",
+          "symbol": "PROFILES.knightFoot"
+        },
+        "properties": {
+          "kind": "combat-profile",
+          "statistics": {
+            "hp": 20,
+            "combat": 3,
+            "armor": 3,
+            "aim": null,
+            "front": 1,
+            "dmg": 1
           }
         },
         "relations": [],
@@ -5770,11 +6097,12 @@
         "properties": {
           "kind": "combat-profile",
           "statistics": {
-            "hp": 40,
+            "hp": 6,
             "combat": 2,
             "armor": 0,
             "aim": null,
-            "front": 1
+            "front": 1,
+            "dmg": 1
           }
         },
         "relations": [],
@@ -5816,12 +6144,13 @@
         "properties": {
           "kind": "combat-profile",
           "statistics": {
-            "hp": 35,
+            "hp": 5,
             "combat": 1,
             "armor": 0,
             "aim": 2,
             "front": 1,
-            "range": 15
+            "range": 15,
+            "dmg": 1
           }
         },
         "relations": [],
@@ -5863,11 +6192,12 @@
         "properties": {
           "kind": "combat-profile",
           "statistics": {
-            "hp": 60,
+            "hp": 8,
             "combat": 2,
             "armor": 1,
             "aim": null,
-            "front": 1
+            "front": 1,
+            "dmg": 1
           }
         },
         "relations": [],
@@ -5909,11 +6239,12 @@
         "properties": {
           "kind": "combat-profile",
           "statistics": {
-            "hp": 40,
+            "hp": 10,
             "combat": 2,
             "armor": 2,
             "aim": null,
-            "front": 2
+            "front": 2,
+            "dmg": 1
           }
         },
         "relations": [],
@@ -5955,11 +6286,12 @@
         "properties": {
           "kind": "combat-profile",
           "statistics": {
-            "hp": 100,
+            "hp": 12,
             "combat": 2,
             "armor": 2,
             "aim": null,
-            "front": 3
+            "front": 3,
+            "dmg": 1
           }
         },
         "relations": [],
@@ -6001,11 +6333,12 @@
         "properties": {
           "kind": "animal-profile",
           "statistics": {
-            "hp": 12,
-            "combat": 3,
+            "hp": 5,
+            "combat": 2,
             "armor": 0,
             "aim": null,
-            "front": 1
+            "front": 1,
+            "dmg": 1
           }
         },
         "relations": [],
@@ -6022,6 +6355,147 @@
           "cost": null,
           "time": null,
           "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:built.baseStyle.buttress",
+        "key": "buttress",
+        "label": "built · baseStyle · buttress",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.built.baseStyle"
+        },
+        "properties": {
+          "variant": "baseStyle",
+          "value": "buttress",
+          "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:built",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:built.baseStyle.splayed",
+        "key": "splayed",
+        "label": "built · baseStyle · splayed",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.built.baseStyle"
+        },
+        "properties": {
+          "variant": "baseStyle",
+          "value": "splayed",
+          "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:built",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:built.baseStyle.standard",
+        "key": "standard",
+        "label": "built · baseStyle · standard",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.built.baseStyle"
+        },
+        "properties": {
+          "variant": "baseStyle",
+          "value": "standard",
+          "default": true,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:built",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
         },
         "quotes": {
           "cost": {
@@ -6095,6 +6569,100 @@
           "variant": "skin",
           "value": "standard",
           "default": true,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:built",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:built.upper.stone",
+        "key": "stone",
+        "label": "built · upper · stone",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.built.upper"
+        },
+        "properties": {
+          "variant": "upper",
+          "value": "stone",
+          "default": true,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:built",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:built.upper.timber",
+        "key": "timber",
+        "label": "built · upper · timber",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.built.upper"
+        },
+        "properties": {
+          "variant": "upper",
+          "value": "timber",
+          "default": false,
           "kind": "configuration"
         },
         "relations": [
@@ -6793,6 +7361,194 @@
           "variant": "bartizan",
           "value": "pitched",
           "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:tower",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:tower.bartizanCount.1",
+        "key": "1",
+        "label": "tower · bartizanCount · 1",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.tower.bartizanCount"
+        },
+        "properties": {
+          "variant": "bartizanCount",
+          "value": "1",
+          "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:tower",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:tower.bartizanCount.2",
+        "key": "2",
+        "label": "tower · bartizanCount · 2",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.tower.bartizanCount"
+        },
+        "properties": {
+          "variant": "bartizanCount",
+          "value": "2",
+          "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:tower",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:tower.bartizanCount.3",
+        "key": "3",
+        "label": "tower · bartizanCount · 3",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.tower.bartizanCount"
+        },
+        "properties": {
+          "variant": "bartizanCount",
+          "value": "3",
+          "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:tower",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:tower.bartizanCount.4",
+        "key": "4",
+        "label": "tower · bartizanCount · 4",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.tower.bartizanCount"
+        },
+        "properties": {
+          "variant": "bartizanCount",
+          "value": "4",
+          "default": true,
           "kind": "configuration"
         },
         "relations": [
@@ -7840,6 +8596,382 @@
         "relations": [
           {
             "id": "building:tower",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:tower.upInnerTower.off",
+        "key": "off",
+        "label": "tower · upInnerTower · off",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.tower.upInnerTower"
+        },
+        "properties": {
+          "variant": "upInnerTower",
+          "value": "off",
+          "default": true,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:tower",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:tower.upInnerTower.round",
+        "key": "round",
+        "label": "tower · upInnerTower · round",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.tower.upInnerTower"
+        },
+        "properties": {
+          "variant": "upInnerTower",
+          "value": "round",
+          "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:tower",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:tower.upInnerTower.square",
+        "key": "square",
+        "label": "tower · upInnerTower · square",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.tower.upInnerTower"
+        },
+        "properties": {
+          "variant": "upInnerTower",
+          "value": "square",
+          "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:tower",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:tower.upper.stone",
+        "key": "stone",
+        "label": "tower · upper · stone",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.tower.upper"
+        },
+        "properties": {
+          "variant": "upper",
+          "value": "stone",
+          "default": true,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:tower",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:tower.upper.timber",
+        "key": "timber",
+        "label": "tower · upper · timber",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.tower.upper"
+        },
+        "properties": {
+          "variant": "upper",
+          "value": "timber",
+          "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:tower",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:wall.baseStyle.buttress",
+        "key": "buttress",
+        "label": "wall · baseStyle · buttress",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.wall.baseStyle"
+        },
+        "properties": {
+          "variant": "baseStyle",
+          "value": "buttress",
+          "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:wall",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:wall.baseStyle.splayed",
+        "key": "splayed",
+        "label": "wall · baseStyle · splayed",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.wall.baseStyle"
+        },
+        "properties": {
+          "variant": "baseStyle",
+          "value": "splayed",
+          "default": false,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:wall",
+            "kind": "applies-to"
+          }
+        ],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": "variantSchema (schema exclusion only)"
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "upgrade:wall.baseStyle.standard",
+        "key": "standard",
+        "label": "wall · baseStyle · standard",
+        "category": "upgrade",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-core.js",
+          "symbol": "STRUCTURE_VARIANTS.wall.baseStyle"
+        },
+        "properties": {
+          "variant": "baseStyle",
+          "value": "standard",
+          "default": true,
+          "kind": "configuration"
+        },
+        "relations": [
+          {
+            "id": "building:wall",
             "kind": "applies-to"
           }
         ],

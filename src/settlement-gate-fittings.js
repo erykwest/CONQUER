@@ -244,13 +244,12 @@
     return mesh;
   }
   function dynamicMeshes(){
-    if(!window.ConquerWorld3D?.active?.())return[];
     const out=[];
     for(const s of State.structures){const m=gateMesh(s);if(m)out.push(m)}
     return out;
   }
-  // Fire sources for the torch glow (settlement-world3d, camera independent) and the flames /
-  // 2.5D brackets (settlement-castle-structures), which skip a facade turned away from the camera.
+  // Fire sources for the torch glow (settlement-world3d, camera independent) and the flames
+  // (settlement-castle-structures), which skip a facade turned away from the camera.
   function torchSources(visibleOnly=true){
     const out=[];
     for(const s of State.structures){
@@ -303,15 +302,21 @@
   let spriteKey='';
   // Keeps architectureSprites.gatePortalFrame / gateBanner current; returns a key that changes
   // whenever they are redrawn (part of the 3D decal signature).
+  let pendingAt=-1e9,pendingWant='';
   function ensureSprites(){
     if(typeof architectureSprites==='undefined')return'';
     const h=State.heraldry||{},base=!!architectureSprite('gatePortal');
     const want=JSON.stringify([h.pattern,h.c1,h.c2,h.symbol,h.c3,h.c4])+'|'+base;
     if(want===spriteKey.split('#')[0]&&architectureSprites.gateBanner&&(!base||architectureSprites.gatePortalFrame))return spriteKey;
+    // Arms not paintable yet (still rasterising, or none): retry twice a second, not at every frame
+    // (both sprites were repainted at every draw while they were pending: ~70 canvas fills, 12/2026).
+    const now=typeof performance!=='undefined'?performance.now():Date.now();
+    if(spriteKey.startsWith('pending')&&pendingWant===want&&now-pendingAt<500&&architectureSprites.gateBanner)return spriteKey;
     if(base)architectureSprites.gatePortalFrame=portalFrameSprite();
     const banner=bannerSprite();architectureSprites.gateBanner=banner.canvas;
     // The coat of arms rasterises asynchronously: redraw once it is there.
     spriteKey=(banner.ready?want:'pending')+'#'+(banner.ready?'1':'0');
+    if(!banner.ready){pendingAt=now;pendingWant=want}
     return spriteKey;
   }
   const BANNER={across:.62,width:.235,top:2.06,height:.96},BANNER_MIN=.4;   // no stub of a banner under a low frame
@@ -334,57 +339,6 @@
     if(B.height>=BANNER_MIN)for(const side of [-1,1])out.push({edge:front,key:'gateBanner',centerZ:B.top-B.height/2,width:B.width,height:B.height,offset:B.across*side});
     return out;
   }
-
-  // ---------- 2.5D fallback ----------
-  // The Canvas renderer keeps its solid gatehouse: an open gate shows the dark passage inside the
-  // frame, a lowered portcullis its grid, and the visible outer front its banners.
-  function drawCanvasPortal(s,edge){
-    const o=opening(s),P0=portalOf(s),stage=window.ConquerSiege?.doorStage?.(s)||'intact';
-    const open=(Number.isFinite(s.doorOpen)?s.doorOpen:doorTarget(s))>.5||stage==='broken';
-    const p=portcullis(s),pc=p?p.progress:0;
-    if(!open&&!(pc>.01))return false;
-    const dx=edge.b.x-edge.a.x,dy=edge.b.y-edge.a.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
-    const m={x:(edge.a.x+edge.b.x)/2,y:(edge.a.y+edge.b.y)/2},P=(c,z)=>w2s({x:m.x+ux*c,y:m.y+uy*c},z);
-    const outline=[P(-o.half,0),...o.arc.map(q=>P(-q.c,q.z)),...o.arc.slice().reverse().map(q=>P(q.c,q.z)),P(o.half,0)];
-    if(open){
-      pathPolygon(outline,'#1b1714',null);
-      drawArchitectureAssetOnEdge(edge,P0.centerZ,P0.width,P0.height,'gatePortalFrame');
-    }else{const d=closedPortal(s);drawArchitectureAssetOnEdge(edge,d.centerZ,d.width,d.height,window.ConquerSiege?.doorAsset?.(s)||'gatePortal')}
-    if(pc>.01&&edge.role==='front'){
-      ctx.save();ctx.beginPath();outline.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.clip();
-      const top=o.apex,lift=(1-pc)*(top+.04);
-      // Lit iron over the dark passage (the 3D vault shows them against the masonry instead).
-      ctx.beginPath();
-      for(let c=-o.half+.02;c<=o.half;c+=.085){const a=P(c,lift+top),b=P(c,lift-.03);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)}
-      for(let z=.12;z<top;z+=.17){const a=P(-o.half,lift+z),b=P(o.half,lift+z);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)}
-      const w=Math.max(1,.026*U*State.view.scale);           // a .026 U iron bar
-      ctx.strokeStyle='#1f1c1a';ctx.lineWidth=w+1.2;ctx.stroke();
-      ctx.strokeStyle='#7a726a';ctx.lineWidth=w;ctx.stroke();ctx.restore();
-    }
-    return true;
-  }
-  function drawCanvasBanners(s,edge){
-    if(edge.role!=='front')return;
-    const B=bannerOf(s);if(B.height<BANNER_MIN)return;
-    for(const side of [-1,1])drawArchitectureAssetOnEdge(edge,B.top-B.height/2,B.width,B.height,'gateBanner',B.across*side);
-  }
-  window.addEventListener?.('DOMContentLoaded',()=>{
-    if(typeof drawGatePortals!=='function')return;
-    const previous=drawGatePortals;
-    drawGatePortals=function(){
-      ensureSprites();
-      previous();
-      for(const s of State.structures){
-        if(!stoneGate(s)||underConstruction(s))continue;
-        withStructureGroundPlane(s,()=>withStructureDetailOcclusion(s,BANNER.top,()=>{
-          for(const edge of gateFacadeEdges(s)){
-            if(edge.role==='front'||edge.role==='rear')drawCanvasPortal(s,edge);
-            drawCanvasBanners(s,edge);
-          }
-        }));
-      }
-    };
-  });
 
   // ---------- inspector ----------
   function panel(s){

@@ -20,14 +20,29 @@
     // Ships already moored that are not fishing boats hold their berths.
     return Math.max(0,n-(window.ConquerFleet?.ships||[]).filter(s=>s.berth&&!s.fisher).length);
   }
-  let cache={key:null,ids:new Set()};
+  let cache={key:null,ids:new Set()},frameMemo=null;
+  // isFisher runs for every house several times a frame (livestock lots, labour allocation), and
+  // the cache key alone scans every structure: it was ~7% of the main thread in Portoreale
+  // (2026-12-22 loop profile). Within one simulation frame (simLast: that frame's rAF time) the
+  // key is built once; a new structure list, a structure or ship added or removed, or a new seed
+  // still rebuilds it at once. A pier finishing construction or a berth freed mid-frame shows on
+  // the next frame. Without a running simulation loop (node QA, Asset Lab) every call rebuilds it.
+  // The key also names the founding and every L1 house that can fish, so a house raised, destroyed
+  // or abandoned in place (State.structures unchanged) stops fishing at the next key: before
+  // 2026-12-22 it kept its boat and its catch until something else changed the key.
   function fisherIds(){
-    const works=harbour(),list=State.structures||[];
-    const key=(State.seed||0)+'|'+list.length+'|'+works.map(w=>w.id).join()+'|'+(window.ConquerFleet?.ships||[]).filter(s=>s.berth&&!s.fisher).length;
+    const list=State.structures||[],ships=window.ConquerFleet?.ships||[];
+    const frame=typeof simLast==='number'&&!window.__CONQUER_ASSET_LAB__?simLast:null;
+    const m=frameMemo;
+    if(frame!==null&&m&&m.frame===frame&&m.list===list&&m.n===list.length&&m.ships===ships&&m.shipN===ships.length&&m.seed===State.seed)return cache.ids;
+    frameMemo=frame===null?null:{frame,list,n:list.length,ships,shipN:ships.length,seed:State.seed};
+    const works=harbour(),founded=!!State.village?.founded;
+    const able=list.filter(h=>h.type==='house'&&houseLevel(h)===1&&(!underConstruction(h)||typeof houseInhabited==='function'&&houseInhabited(h))&&!h.destroyed&&!h.abandoned);
+    const key=(State.seed||0)+'|'+list.length+'|'+founded+'|'+works.map(w=>w.id).join()+'|'+ships.filter(s=>s.berth&&!s.fisher).length+'|'+able.map(h=>h.id).join();
     if(cache.key===key)return cache.ids;
     const ids=new Set();
-    if(works.length&&State.village?.founded){
-      const near=list.filter(h=>h.type==='house'&&houseLevel(h)===1&&!underConstruction(h)&&!h.destroyed&&!h.abandoned)
+    if(works.length&&founded){
+      const near=able
         .map(h=>({h,d:Math.min(...works.map(w=>dist(h,workCentre(w))))})).filter(o=>o.d<=REACH)
         .sort((a,b)=>a.d-b.d||String(a.h.id).localeCompare(String(b.h.id)));
       for(const o of near.slice(0,berthCount(works)))ids.add(o.h.id);

@@ -143,6 +143,66 @@
       }
     }
   };
+  // Pack and draught beasts of the scale of means (D-CARGO-261221, 21/12/2026).
+  // Mule: the horse redrawn smaller, with long ears, a pale mealy muzzle, a short roached mane and a
+  // thinner tail. Same body, legs and back height as the horse, so the pack saddle and bags
+  // (settlement-wagons.js drawPackTrain) sit on the same back line as the riding saddle.
+  const HORSE=SPECIES.horse,COW=SPECIES.cow;
+  SPECIES.mule={...HORSE,
+    headParts:[
+      {d:'M208 34 C202 22,199 10,201 -2 C207 6,212 20,214 31 Z',fill:'earFar'},
+      {d:'M213 32 C210 18,211 4,216 -7 C222 4,223 19,220 30 Z',fill:'ear'},
+      {d:'M238 66 C246 64,253 72,252 80 C251 86,244 88,238 85 C233 80,233 70,238 66 Z',fill:'muzzle'},
+      {d:'M243 76 C246 74,249 75,249 78 C247 80,244 79,243 76 Z',fill:'line'}
+    ],
+    tail:'M64 94 C54 100,48 118,48 140 C48 158,50 172,54 184 C59 178,60 162,61 148 C62 128,65 112,72 104 Z',
+    neck:{root:{x:186,y:110},rootWidth:66,tipWidth:40,mane:6},
+    stride:.68,runStride:.9,scale:1.6,
+    colors:{body:'#7a5a40',shade:'#664a33',line:'#33241a',head:'#7a5a40',headLine:'#33241a',
+      leg:'#7a5a40',legFar:'#5e442f',legLine:'#33241a',eye:'#120c08',mane:'#2a1d14',hoof:'#221812',
+      ear:'#7a5a40',earFar:'#5e442f',muzzle:'#cdb79c'},
+    coats:{
+      brown:{},
+      black:{body:'#3c322b',shade:'#30281f',line:'#120e0b',head:'#3c322b',headLine:'#120e0b',
+        leg:'#3c322b',legFar:'#2a231e',legLine:'#120e0b',mane:'#17120f',hoof:'#0d0a08',ear:'#3c322b',earFar:'#2a231e',muzzle:'#9b8670'},
+      grey:{body:'#8d8a82',shade:'#7a776f',line:'#403e3a',head:'#8d8a82',headLine:'#403e3a',
+        leg:'#8d8a82',legFar:'#6f6c65',legLine:'#403e3a',mane:'#4c4a45',hoof:'#2c2b29',ear:'#8d8a82',earFar:'#6f6c65',muzzle:'#d6d0c4'},
+      white:{body:'#d9d4c8',shade:'#c4beb1',line:'#5e584f',head:'#d9d4c8',headLine:'#5e584f',
+        leg:'#d9d4c8',legFar:'#bdb7aa',legLine:'#5e584f',mane:'#a8a194',hoof:'#4a443d',ear:'#d9d4c8',earFar:'#bdb7aa',muzzle:'#efe9dd'}
+    }
+  };
+  // Ox: the cow rebuilt for the yoke: a long straight back with the hip bones and the withers
+  // showing, a deep chest with a dewlap at the brisket, a tucked flank, thicker legs, a big head
+  // carried forward and lyre horns rising from the poll. Grey-white like the Italian draught
+  // breeds. `yoke` is the art point on top of the neck where the yoke beam rests.
+  SPECIES.ox={...COW,
+    body:'M46 96 C54 88,64 84,76 86 C96 88,116 84,140 82 C160 80,176 74,192 76 C206 78,216 86,222 98 C230 112,231 128,226 140 C224 152,218 164,206 172 C190 178,170 180,148 180 C128 180,110 178,96 174 C82 172,68 168,58 160 C44 150,36 136,38 118 C39 108,41 100,46 96 Z',
+    head:'M196 86 C204 74,220 70,232 74 C242 78,250 92,254 108 C257 120,252 130,242 132 C232 134,222 130,214 124 C204 128,190 130,178 130 C168 126,166 116,170 106 C176 98,186 90,196 86 Z',
+    headParts:[
+      {d:'M206 84 C196 72,182 68,174 72 C178 82,192 90,206 92 Z',fill:'ear'},
+      {d:'M241 104 C251 104,257 112,256 120 C254 129,245 132,239 128 C235 120,236 108,241 104 Z',fill:'muzzle'}
+    ],
+    horn:'M203 84 C197 68,200 52,210 41 C218 32,231 29,239 33 C231 36,223 42,218 50 C213 60,213 72,215 82 Z',
+    farHorn:{x:-9,y:3},eye:{x:226,y:92},
+    legs:jointLegs({hx:80,fx:196,far:16,hindTop:132,foreTop:146,ground:244,w:1.6,wFore:1.5,f:1}),
+    tail:'M44 100 C34 122,28 152,30 188 C25 193,23 201,27 207 C33 204,37 197,35 189 C35 155,41 126,50 106 Z',
+    tailPivot:{x:46,y:102},
+    neck:{root:{x:172,y:118},rootWidth:70,tipWidth:46,tipOnJoint:true},
+    pose:{walk:{x:16,y:2,rot:.02},browse:{x:24,y:84,rot:1.2}},
+    hoof:13,scale:2,stride:.55,shadeY:196,yoke:{x:204,y:80},
+    colors:{body:'#cdc6b8',shade:'#b3ab9b',line:'#4a4337',head:'#cdc6b8',headLine:'#4a4337',
+      leg:'#cdc6b8',legFar:'#a69e8e',legLine:'#4a4337',eye:'#1c1813',
+      ear:'#b3ab9b',muzzle:'#3b352e',hoof:'#26221d',horn:'#e8dfc8',hornFar:'#c4b99f',hornLine:'#4a3f30'},
+    coats:{
+      grey:{},
+      brown:{body:'#a8703f',shade:'#8f5d33',line:'#3e2716',head:'#a8703f',headLine:'#3e2716',
+        leg:'#a8703f',legFar:'#87572f',legLine:'#3e2716',ear:'#8f5d33',muzzle:'#3a2a1e'},
+      black:{body:'#4a3e35',shade:'#3d332b',line:'#16110d',head:'#4a3e35',headLine:'#16110d',
+        leg:'#4a3e35',legFar:'#3a3029',legLine:'#16110d',ear:'#3d332b',muzzle:'#1e1814'},
+      white:{body:'#ebe6da',shade:'#d6cfc0',line:'#5e574b',head:'#ebe6da',headLine:'#5e574b',
+        leg:'#ebe6da',legFar:'#cbc4b4',legLine:'#5e574b',ear:'#d6cfc0',muzzle:'#4a443c'}
+    }
+  };
   // Wildlife, authored for this game (right-facing, ground at y 244).
   // Legs are listed hind near, hind far, fore near, fore far — the order the
   // gallop and rearing poses rely on.
@@ -376,6 +436,16 @@
     if(opts.from)pose=transitionPose(species,opts.from,mode,opts.blend??1,t,seed);
     else if(mode==='walk'||mode==='browse')pose=blendedPose(species,t,seed,Math.max(0,Math.min(1,opts.blend??(mode==='browse'?1:0))));
     else pose=transitionPose(species,mode,mode,1,t,seed);
+    // opts.poseAdd (optional): angles and offsets added to the pose on the same rig (a horse
+    // collapsing when it is killed under its rider, settlement-mounted2d.js): legs, bend (arrays),
+    // headX/headY/headRot, tilt, bob; bodyRot with bodyPivot replaces the pose's own.
+    if(opts.poseAdd){
+      const q=opts.poseAdd;pose={...pose};
+      if(q.legs)pose.legs=pose.legs.map((v,i)=>v+(q.legs[i]||0));
+      if(q.bend)pose.bend=(pose.bend||[0,0,0,0]).map((v,i)=>v+(q.bend[i]||0));
+      for(const k of ['headX','headY','headRot','tilt','bob','tail'])if(q[k])pose[k]=(pose[k]||0)+q[k];
+      if(q.bodyPivot){pose.bodyPivot=q.bodyPivot;pose.bodyRot=q.bodyRot||0}
+    }
     size*=sp.scale||1;
     const s=size/256,lw=Math.max(.55,size/90)/s;
     ctx.save();
@@ -490,19 +560,31 @@
       ctx.strokeStyle=c.headLine;ctx.lineWidth=lw;ctx.lineCap='round';ctx.stroke();
       return;
     }
-    const quad=(w0,w1,o0,o1)=>{ctx.beginPath();
-      ctx.moveTo(r.x+nx*(w0/2+o0),r.y+ny*(w0/2+o0));ctx.lineTo(tip.x+nx*(w1/2+o1),tip.y+ny*(w1/2+o1));
-      ctx.lineTo(tip.x-nx*w1/2,tip.y-ny*w1/2);ctx.lineTo(r.x-nx*w0/2,r.y-ny*w0/2);ctx.closePath()};
-    quad(n.rootWidth,n.tipWidth,0,0);ctx.fillStyle=c.head;ctx.fill();
-    ctx.strokeStyle=c.headLine;ctx.lineWidth=lw;ctx.lineJoin='round';ctx.stroke();
+    // Tapered neck with a rounded end at the tip: a half disc ahead of the throat point, so the neck
+    // never shows a cut corner behind the poll where the head (clipped at the throat line) does not
+    // reach. The head drawn next covers the inner half of the cap.
+    const fx=dx/len,fy=dy/len,a0=Math.atan2(ny,nx),a1=Math.atan2(-ny,-nx),ccw=(-ny*fx+nx*fy)<0;
+    const quad=(w0,w1)=>{ctx.beginPath();
+      ctx.moveTo(r.x+nx*w0/2,r.y+ny*w0/2);ctx.lineTo(tip.x+nx*w1/2,tip.y+ny*w1/2);
+      ctx.arc(tip.x,tip.y,w1/2,a0,a1,ccw);
+      ctx.lineTo(r.x-nx*w0/2,r.y-ny*w0/2);ctx.closePath()};
+    quad(n.rootWidth,n.tipWidth);ctx.fillStyle=c.head;ctx.fill();
+    ctx.strokeStyle=c.headLine;ctx.lineWidth=lw;ctx.lineJoin='round';
     if(n.mane){
-      // Mane strip along the crest edge.
+      // Mane strip along the crest edge, carried past the tip and clipped to the neck: it follows the
+      // rounded end and runs on under the head instead of stopping square behind the poll.
+      const e=n.tipWidth/2,m=n.mane;
+      ctx.save();quad(n.rootWidth,n.tipWidth);ctx.clip();
       ctx.beginPath();
-      ctx.moveTo(r.x+nx*n.rootWidth/2,r.y+ny*n.rootWidth/2);ctx.lineTo(tip.x+nx*n.tipWidth/2,tip.y+ny*n.tipWidth/2);
-      ctx.lineTo(tip.x+nx*(n.tipWidth/2-n.mane),tip.y+ny*(n.tipWidth/2-n.mane));
-      ctx.lineTo(r.x+nx*(n.rootWidth/2-n.mane),r.y+ny*(n.rootWidth/2-n.mane));ctx.closePath();
-      ctx.fillStyle=c.mane;ctx.fill();ctx.strokeStyle=c.headLine;ctx.stroke();
+      ctx.moveTo(r.x+nx*n.rootWidth/2,r.y+ny*n.rootWidth/2);ctx.lineTo(tip.x+nx*e+fx*e,tip.y+ny*e+fy*e);
+      ctx.lineTo(tip.x+nx*(e-m)+fx*e,tip.y+ny*(e-m)+fy*e);
+      ctx.lineTo(r.x+nx*(n.rootWidth/2-m),r.y+ny*(n.rootWidth/2-m));ctx.closePath();
+      ctx.fillStyle=c.mane;ctx.fill();
+      ctx.beginPath();ctx.moveTo(r.x+nx*(n.rootWidth/2-m),r.y+ny*(n.rootWidth/2-m));
+      ctx.lineTo(tip.x+nx*(e-m)+fx*e,tip.y+ny*(e-m)+fy*e);ctx.stroke();      // inner edge of the mane
+      ctx.restore();
     }
+    quad(n.rootWidth,n.tipWidth);ctx.stroke();
   }
   function drawHeadArt(ctx,sp,c,lw,size,strokes=true,horns=true){
     if(sp.horn&&horns){ctx.save();ctx.translate(sp.farHorn.x,sp.farHorn.y);fillStroke(ctx,sp.horn,c.hornFar,c.hornLine,lw);ctx.restore()}
@@ -568,6 +650,50 @@
   // o: {id, mode, blend, t, seed, facing, coat, heading (world vector or null), sizeFactor (5.75),
   // span}. Returns false when World3D is not collecting figures (the caller draws in 2D).
   const PHASES=8,GAIT_FREQ={walk:1.6,run:2.2,browse:1};
+  // ---------- eight views (ANIMAL-VIEWS-261127) ----------
+  // E/W are the approved side art (drawAnimal). SE S SW NW N NE come from the same art built part by
+  // part in Blender (tools/blender/animal_views.py) and traced back to the art's own units
+  // (src/assets/animal-views.js, window.ConquerAnimalViews): frames idle and p0..p7 (walk phases).
+  // Each region is filled in its coat colour, each group outlined like the art (a thick stroke under
+  // the fills, so only the group's outer edge stays). Same scale and line weight as drawAnimal.
+  const VIEW_NAMES=['E','SE','S','SW','W','NW','N','NE'];
+  const viewOfScreen=(dx,dy)=>VIEW_NAMES[((Math.round(Math.atan2(dy,dx)/(Math.PI/4))%8)+8)%8];
+  // View of a world heading h at p: the screen axes normalised (as ConquerMounted2D.viewAt), so the
+  // flattened iso ground spreads the eight ground directions evenly over the eight views.
+  function viewAt(p,h){
+    if(typeof w2sRaw!=='function'||!h||!(Math.hypot(h.x,h.y)>1e-6))return null;
+    const o=w2sRaw(p,0),X=w2sRaw({x:p.x+1,y:p.y},0),Y=w2sRaw({x:p.x,y:p.y+1},0);
+    const a=X.x-o.x,b=Y.x-o.x,c=X.y-o.y,d=Y.y-o.y,A=Math.hypot(a,b)||1,B=Math.hypot(c,d)||1;
+    return viewOfScreen((a*h.x+b*h.y)/A,(c*h.x+d*h.y)/B);
+  }
+  const viewSet=species=>window.ConquerAnimalViews?.[species]||null;
+  // Whether a pose has traced views: walking (no blend into browse) or standing still.
+  function viewPose(species,mode,blend){
+    const sp=SPECIES[species];if(!sp||!viewSet(species))return null;
+    const gait=sp.pose[mode]?.gait||(GAIT_FREQ[mode]?mode:'still');
+    if(mode==='walk'&&!(blend>.01))return'walk';
+    if(gait==='still'&&!sp.pose[mode]?.art&&!sp.pose[mode]?.bodyRot&&(sp.pose[mode]?.rot??0)===(sp.pose.walk?.rot??0))return'idle';
+    return null;
+  }
+  function drawView(species,g,x,y,size,o={}){
+    const sp=SPECIES[species],set=viewSet(species),V=set?.views?.[o.view];
+    if(!sp||!V)return false;
+    const name=o.phase===null||o.phase===undefined?'idle':'p'+o.phase,fi=Math.max(0,set.poses.indexOf(name));
+    const frame=V.frames[fi]||V.frames[0],c=sp.coatColors?.[o.coat]||sp.colors;
+    const color=t=>t.startsWith('coat:')?c[t.slice(5)]||c.line:t;
+    const S=size*(sp.scale||1),s=S/256,lw=Math.max(.55,S/90)/s;
+    g.save();g.translate(x,y);g.scale(s,s);
+    g.fillStyle='rgba(30,40,20,.22)';g.beginPath();g.ellipse(0,-2,V.shadow,12,0,0,Math.PI*2);g.fill();
+    g.lineJoin='round';g.lineCap='round';
+    const groups=new Map();
+    for(const r of frame){const part=set.parts[r[0]];let gr=groups.get(part.group);if(!gr)groups.set(part.group,gr={part,regions:[]});gr.regions.push(r)}
+    for(const {part,regions} of groups.values()){
+      if(part.outline){g.strokeStyle=color(part.outline);g.lineWidth=lw*2;for(const r of regions)g.stroke(path(r[1]))}
+      for(const r of regions){g.fillStyle=color(set.parts[r[0]].fill);g.fill(path(r[1]),'evenodd')}
+    }
+    g.restore();
+    return true;
+  }
   function card(species,p,z,o={}){
     const W=window.ConquerWorld3D;if(!W?.figure||!SPECIES[species])return false;
     const sp=SPECIES[species],mode=o.mode||'walk',sizeFactor=Math.round((o.sizeFactor||5.75)*100)/100;
@@ -575,6 +701,14 @@
     let b=0,tp=0;
     if(f){const c=(o.t||0)*f+(o.seed||0)/(Math.PI*2);b=Math.floor((c-Math.floor(c))*PHASES);tp=(b+.5)/PHASES/f}
     const blend=o.blend??(mode==='browse'?1:0),coat=o.coat||'';
+    // Off-profile view (no overlay gear, which is side art only): its own tile, never mirrored.
+    const vp=!o.overlay&&o.heading?viewPose(species,mode,blend):null,view=vp?viewAt(p,o.heading):null;
+    if(view&&view!=='E'&&view!=='W'&&viewSet(species).views[view]){
+      const phase=vp==='walk'?b:null;
+      const key=['av',species,view,phase===null?'idle':phase,coat,sizeFactor].join('|');
+      const paint=g=>{const s=w2s({x:0,y:0},0),size=Math.max(1.5,State.view.scale*sizeFactor);drawView(species,g,s.x,s.y,size,{view,phase,coat:o.coat})};
+      return W.figure(p,z,key,paint,o.id??key,false,{span:o.span||1,capsule:capsule(species,sizeFactor,o.heading)});
+    }
     // o.overlay(g,{x,y,size,facing:1,t}) paints extra gear over the animal (the joust caparison);
     // o.overlayKey says what changes it.
     const key=['a',species,mode,blend,coat,b,sizeFactor,o.overlayKey||''].join('|');
@@ -590,6 +724,6 @@
   const drawHorse=(ctx,x,y,size,opts)=>drawAnimal('horse',ctx,x,y,size,opts);
   window.ConquerAnimals={SPECIES,SHEEP:SPECIES.sheep,HEAD:SPECIES.sheep.pose,COLORS:SPECIES.sheep.colors,
     gaitPose,sheepPose:gaitPose,blendedPose:(t,seed,blend)=>blendedPose('sheep',t,seed,blend),blendedPoseOf:blendedPose,
-    modePose,transitionPose,capsule,card,
+    modePose,transitionPose,capsule,card,VIEW_NAMES,viewAt,drawView,
     drawAnimal,drawSheep,drawGoat,drawCow,drawHorse};
 })();

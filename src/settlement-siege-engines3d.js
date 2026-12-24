@@ -8,6 +8,9 @@
 // (parts sort as units), plus crew anchors and the flying projectile for the
 // caller's sprites. Classic script; poses are pure functions of time.
 (function(){
+  // The assault towers are built in Blender on the wall walks of the stone tower grid
+  // (tools/blender/build_siege_engines.py WALLS; settlement-castle.js: H1 = 1.15, H2 = 2.35):
+  // rig.walk is the wall top each level's bridge lands on.
   const M=()=>window.ConquerSiegeModel;
   const clamp01=v=>Math.max(0,Math.min(1,v)),ease=window.ConquerUtil.smoothstep,easeIn=k=>k*k*k;
   const ph=(u,a,b)=>ease(clamp01((u-a)/(b-a))),lerp=(a,b,s)=>a+(b-a)*s;
@@ -83,7 +86,7 @@
   }
   // The ladder is sized for the game's low (H1) wall: patrols walk on its top,
   // structureHeight = 1.15 U. The assault tower comes in two levels: 'tower' for H1,
-  // 'tower2' (upgrade) for the high H2 wall (2.10 U) with archers on a fighting top.
+  // 'tower2' (upgrade) for the high H2 wall (2.35 U) with archers on a fighting top.
   const WALL_WALK=1.15;
   // Siege tower: the bridge drops forward into a crenel and rests on the wall
   // walk, holds, and is hauled up. state.bridge (0 up .. 1 down) overrides.
@@ -128,8 +131,10 @@
   }
   // Pose for {mode:'idle'|'move'|'fire'|'setup', t, distance, deploy, ammo, ballista}.
   function pose(engine,state={}){
-    const fire=state.mode==='fire',k=fire?((state.t||0)%CYCLE[engine])/CYCLE[engine]:0;
-    if(engine==='ram')return fire?ramPose(k):{ram:0};
+    // The light ram swings to the ram's beat (it is not a separate entry of CYCLE: the codex lists CYCLE).
+    const cyc=CYCLE[engine==='ramLight'?'ram':engine];
+    const fire=state.mode==='fire',k=fire?((state.t||0)%cyc)/cyc:0;
+    if(engine==='ram'||engine==='ramLight')return fire?ramPose(k):{ram:0};
     if(engine==='catapult')return{...catapultPose(k),ammo:state.ammo,mounted:!!state.mounted};
     if(engine==='tower'||engine==='tower2')return towerPose(state,engine);
     if(engine==='mantlet')return state.ballista?{ballista:ballistaPose(state)}:{};
@@ -217,7 +222,7 @@
       let fn=p=>p,color=null,burning=false;
       if(treb)fn=treb[name]||fn;
       else if(bal)fn=bal.fns[name]||fn;
-      else if(engine==='ram'&&name==='ram')fn=p=>pitch(p,pv.ram,st.ram);
+      else if((engine==='ram'||engine==='ramLight')&&name==='ram')fn=p=>pitch(p,pv.ram,st.ram);
       else if(engine==='catapult'&&(name==='arm'||name==='stone'||name==='pebbles'))fn=p=>pitch(p,pv.arm,st.arm);
       else if((engine==='tower'||engine==='tower2')&&name==='bridge')fn=p=>pitch(p,pv.bridge,st.bridge);
       else if(engine==='ladder'&&name==='ladder'){const L=st.ladder;fn=place(pv.ladder,L.a,[L.x,0,L.z])}
@@ -273,11 +278,18 @@
   }
   // Crew standing at the engine (world); the ladder men move to its foot when it goes up;
   // with the ballista behind the mantlet, two men work it and two hold the shield.
+  // The model's posts stand at y ±0.157 beside the log; the covered shed's outer files stand
+  // at y ±0.30, inside the side plates (±0.30) and under the eaves (±0.37), at the same x
+  // (forward, towards the gate, they would stand in the passage clearance).
+  const RAM_OUTER=.30/.1571;
   const LADDER_CREW=[[-.2/3.5,.55/3.5],[-.2/3.5,-.55/3.5]];
   function crew(engine,placeAt,state={}){
     const c=Math.cos(placeAt.heading||0),s=Math.sin(placeAt.heading||0);
     const up=engine==='ladder'?ladderPose(state).up:0,e=M().engines[engine];
-    const spots=engine==='mantlet'&&state.ballista?[...e.rig.ballistaCrew,...e.crew.slice(2)]:e.crew;
+    let spots=engine==='mantlet'&&state.ballista?[...e.rig.ballistaCrew,...e.crew.slice(2)]:e.crew;
+    // The covered ram's shed is worked by 8: an outer file beside each inner one
+    // (the light ram, 'ramLight', has its own 4 posts at the cross bars).
+    if(engine==='ram')spots=[...spots,...spots.map(([x,y,z])=>[x,y*RAM_OUTER,z])];
     return spots.map(([x,y,z],i)=>{
       if(up&&LADDER_CREW[i]){x=lerp(x,LADDER_CREW[i][0],up);y=lerp(y,LADDER_CREW[i][1],up)}
       return{x:(placeAt.x||0)+x*c-y*s,y:(placeAt.y||0)+x*s+y*c,z:(placeAt.z||0)+z};
@@ -305,16 +317,91 @@
       return{...at(d+rig.muzzle,0,rig.boltZ+oz+.6*4*f*(1-f)),f,ammo:'bolt',heading};
     }
     const h=RANGE[engine]*.35*4*f*(1-f)+(engine==='catapult'?.95:1.6);
-    const ammo=engine==='catapult'?(state.ammo==='scatter'?'scatter':'stone'):(state.ammo==='fire'?'fire':'stone');
+    // the mangonel also throws the burning ball (field artillery, 22/12/2026)
+    const ammo=engine==='catapult'&&state.ammo==='scatter'?'scatter':state.ammo==='fire'?'fire':'stone';
     const out={...at(d,0,h),f,ammo};
     // Scatter: the heap opens into a cone, shorter and lower than a single stone.
     if(ammo==='scatter')out.pellets=PELLETS.map(([a,b])=>at(d*(1+a*.12*f),b*2.2*f,h*(1+a*.15)));
     return out;
+  }
+  // Crew at work (field artillery, 22/12/2026 «mancano le animazioni dei serventi che caricano i
+  // proiettili»). For the shot phase k (0..1 of CYCLE[engine]) each man's place (engine frame: x
+  // forward along the throw, y to the left, z up) and what he does:
+  //   'crank'   both hands on the windlass handle, at angle a, while the arm (string, beam) is wound
+  //             back; 'hold' the hands rest on it; 'release' the trigger pulled at the shot
+  //   'carry'   the loader walks from the pile with the stone (bolt) and lays it in ('place') as the
+  //             model's stone/bolt reappears; 'back' walks back empty; 'wait' stands at the pile
+  // o.reload: real seconds of the reload part (from the arm's winding to k = 1), so the loader walks
+  // and the handle turns at a man's pace however the cycle is stretched (default: the model cycle).
+  // o.crew: how many men work it (roles in order: crank, loader, second crank, master). The crank
+  // men stand either side of the frame, one at each handle of the windlass. o.deck: the engine stands
+  // on a tower's fighting deck (settlement-tower-weapons.js): the plan's `deck` places (closer in, the
+  // ammo by the parapet) instead of the field ones. Pure.
+  const CREW_PLAN={
+    catapult:{wind:[.2,.9],load:.9,release:.12,handle:[-.62,0,.34],r:.07,cranks:[[-.6,.43],[-.6,-.43]],pile:[-1.5,.75],put:[-1.08,.3],face:[-.99,0],
+      deck:{cranks:[[-.6,.32],[-.6,-.32]],pile:[-.58,.46],put:[-.76,.18]}},
+    trebuchet:{wind:[.3,.92],load:.94,release:.18,handle:[-.72,0,.3],r:.1,cranks:[[-.79,.67],[-.79,-.67]],pile:[-1.75,1.05],put:[-.98,.34],face:[-.86,0],master:[1.03,-.6]},
+    ballista:{wind:[.18,.85],load:.9,release:.085,handle:[-.52,0,.3],r:.06,cranks:[[-.5,.38],[-.5,-.38]],pile:[-1.15,.72],put:[-.08,.36],face:[0,0],
+      deck:{cranks:[[-.5,.3],[-.5,-.3]],pile:[-.42,.48],put:[-.08,.36]}}
+  };
+  const WALK_U=.85,PLACE_S=.45,TURN_HZ=1.1;
+  const planOf=(engine,deck)=>{const P=CREW_PLAN[engine];return P&&deck&&P.deck?{...P,...P.deck}:P};
+  function crewPose(engine,k,i,o={}){
+    const P=planOf(engine,o.deck);if(!P)return null;
+    const n=Math.max(1,Math.min(4,o.crew??(P.master?4:3)));
+    // roles in order of need: one crank, the loader, the second crank, the master (trebuchet)
+    const roles=['crank0','loader','crank1','master'].slice(0,n).filter(r=>r!=='master'||P.master);
+    const role=roles[i];if(!role)return null;
+    const cyc=CYCLE[engine],reload=o.reload>0?o.reload:cyc*(1-P.wind[0]);
+    const perK=(1-P.wind[0])/reload;   // k per real second in the reload part
+    if(role==='crank0'||role==='crank1'){
+      const c=P.cranks[role==='crank1'?1:0],side=role==='crank1'?-1:1;
+      const winding=k>=P.wind[0]&&k<P.wind[1];
+      const turns=(k-P.wind[0])/perK*TURN_HZ;
+      const a=winding?turns*Math.PI*2*side:(role==='crank0'?.4:-.4);
+      const act=Math.abs(k-P.release)<.035&&role==='crank0'&&!P.master?'release':winding?'crank':'hold';
+      return{x:c[0],y:c[1],z:0,act,a,face:{x:P.handle[0]-c[0],y:-c[1]},handle:P.handle,r:P.r,load:null,step:0};
+    }
+    if(role==='master'){
+      const m=P.master,act=Math.abs(k-P.release)<.04?'release':'hold';
+      return{x:m[0],y:m[1],z:0,act,a:0,face:{x:-1,y:.2},load:null,step:0};
+    }
+    // the loader: pick at the pile, carry, lay it in as the model's ammo reappears, walk back
+    const walk=Math.hypot(P.put[0]-P.pile[0],P.put[1]-P.pile[1])/WALK_U*perK,place=PLACE_S*perK;
+    const arrive=P.load-place*.5,pick=arrive-walk,back=P.load+place*.5;
+    const at=(f,from,to)=>({x:from[0]+(to[0]-from[0])*f,y:from[1]+(to[1]-from[1])*f});
+    const load=o.ammo==='bolt'||engine==='ballista'?'bolt':o.ammo==='fire'?'fire':'stone';
+    let q,act,step=0,face,carrying=null;
+    if(k>=pick&&k<arrive){const f=(k-pick)/walk;q=at(f,P.pile,P.put);act='carry';carrying=load;step=(k-pick)/perK*WALK_U*2.2;face={x:P.put[0]-P.pile[0],y:P.put[1]-P.pile[1]}}
+    else if(k>=arrive&&k<back){q={x:P.put[0],y:P.put[1]};act='place';carrying=k<P.load?load:null;face={x:P.face[0]-P.put[0],y:P.face[1]-P.put[1]}}
+    else if(k>=back&&k<back+walk){const f=(k-back)/walk;q=at(f,P.put,P.pile);act='back';step=(k-back)/perK*WALK_U*2.2;face={x:P.pile[0]-P.put[0],y:P.pile[1]-P.put[1]}}
+    else{q={x:P.pile[0],y:P.pile[1]};act='wait';face={x:P.put[0]-P.pile[0],y:P.put[1]-P.pile[1]}}
+    return{x:q.x,y:q.y,z:0,act,a:0,face,load:carrying,step,place:act==='place'?Math.min(1,(k-arrive)/Math.max(1e-6,P.load-arrive)):0};
+  }
+  // The crew of a placed engine at phase k, world points (x,y,z) with their pose (crewPose); placeAt.scale
+  // (a smaller build, as the tower mangonel) brings the places in with the engine.
+  function crewAt(engine,placeAt,k,o={}){
+    const sc=placeAt.scale||1,c=Math.cos(placeAt.heading||0)*sc,s=Math.sin(placeAt.heading||0)*sc,out=[];
+    const n=Math.max(1,Math.min(4,o.crew??(CREW_PLAN[engine]?.master?4:3)));
+    for(let i=0;i<n;i++){
+      const p=crewPose(engine,k,i,o);if(!p)continue;
+      const w=(x,y)=>({x:(placeAt.x||0)+x*c-y*s,y:(placeAt.y||0)+x*s+y*c});
+      const at=w(p.x,p.y),f={x:p.face.x*c-p.face.y*s,y:p.face.x*s+p.face.y*c};
+      const h=p.handle?{...w(p.handle[0],p.handle[1]),z:(placeAt.z||0)+p.handle[2]*sc}:null;
+      out.push({...p,x:at.x,y:at.y,z:(placeAt.z||0)+p.z,face:f,handle:h,heading:placeAt.heading||0});
+    }
+    return out;
+  }
+  // Where the ammo lies beside a placed engine (the loader's pile), world.
+  function pileAt(engine,placeAt,deck=false){
+    const P=planOf(engine,deck);if(!P)return null;
+    const sc=placeAt.scale||1,c=Math.cos(placeAt.heading||0)*sc,s=Math.sin(placeAt.heading||0)*sc,x=P.pile[0]-(deck?0:.18),y=P.pile[1]+(deck?.12:.16);
+    return{x:(placeAt.x||0)+x*c-y*s,y:(placeAt.y||0)+x*s+y*c,z:placeAt.z||0};
   }
   // Archers on a tower's fighting top (level 2), world positions.
   function archers(engine,placeAt){
     const c=Math.cos(placeAt.heading||0),s=Math.sin(placeAt.heading||0);
     return(M().engines[engine].rig?.archers||[]).map(([x,y,z])=>({x:(placeAt.x||0)+x*c-y*s,y:(placeAt.y||0)+x*s+y*c,z:(placeAt.z||0)+z}));
   }
-  window.ConquerSiegeEngines3D={triangles,pose,crew,archers,projectile,deploy:deployOf,CYCLE,SETUP,RANGE,WALL_WALK,LADDER_LEAN,LADDER_FOOT};
+  window.ConquerSiegeEngines3D={triangles,pose,crew,archers,projectile,crewPose,crewAt,pileAt,CREW_PLAN,deploy:deployOf,CYCLE,SETUP,RANGE,WALL_WALK,LADDER_LEAN,LADDER_FOOT};
 })();

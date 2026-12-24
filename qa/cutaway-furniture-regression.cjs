@@ -45,9 +45,10 @@ check('archer posts match the drawn arrow slits',()=>{
   }
   // Every drawn slit has its archer post.
   for(const r of rows)for(const f of faces)if(slit(tower,f.face,r.floor))assert.ok(slots.some(s=>s.floor===r.floor&&s.face===f.face),'post for slit '+r.floor+'/'+f.face);
-  // The wall (H2) towards the other tower blocks floor 2 on that face, not floor 3.
+  // The wall (H2) towards the other tower covers floor 2 on that face; on floor 3 its wall-walk door
+  // takes the place of the slit; floor 4 (the top storey) is free.
   const east=faces.find(f=>f.nx>.9);
-  assert.ok(!slit(tower,east.face,2)&&slit(tower,east.face,3),'wall junction covers only the floors it reaches');
+  assert.ok(!slit(tower,east.face,2)&&!slit(tower,east.face,3)&&slit(tower,east.face,4),'wall junction covers only the floors it reaches');
 });
 
 const ROLES=['guard','barracks','armory','storage','granary','kitchen','stables','nobleRoom','workshop','chapel','commonHall','throneHall','treasury','prison','infirmary'];
@@ -167,13 +168,6 @@ check('small (T1) towers open on a spiral stair, subtowers keep it clear of the 
   run("State.structures=State.structures.filter(s=>!['s1','s2','s3','s4','w0'].includes(s.id))");
 });
 
-check('Canvas fallback paints each level and never calls a missing floor function',()=>{
-  assert.equal(run('typeof drawCutawayFloorsAndProps'),'function','Canvas 2.5D cutaway floor painter must be available');
-  const cube=run("State.structures.find(x=>x.id==='t2')");
-  const geometry=run('cutawayWallGeometry')(cube);
-  assert.doesNotThrow(()=>run('drawCutawayFloorsAndProps')(cube,geometry),'cutaway must not throw on the fallback path');
-});
-
 check('real WebGL2 cutaway mesh builds for single/all towers and every camera turn',()=>{
   const src=fs.readFileSync(__dirname+'/../src/settlement-world3d.js','utf8');
   const meshStart=src.indexOf('  const rgbCache=new Map()'),meshEnd=src.indexOf('  // ---------- terrain ----------',meshStart);
@@ -191,25 +185,20 @@ check('real WebGL2 cutaway mesh builds for single/all towers and every camera tu
     }
   }
 });
-check('a door between two floors (H1 wall-walk) gets a landing and a ladder',()=>{
+check('wall-walk doors open on a floor: no landing, a ladder to every storey',()=>{
   run("State.view.rotation=0;window.ConquerCutawayFurniture.clear();");
   run("State.structures.push({id:'t4',type:'tower',shape:'square',size:2,x:96,y:112,level:2,material:'stone',angle:0,functions:[],cutaway:true},{id:'w4',type:'wall',a:{x:97,y:112},b:{x:103,y:112},width:.5,level:1,aSnap:'t4'});normalizeFunctions(State.structures.find(s=>s.id==='t4'))");
-  const t4=run("State.structures.find(s=>s.id==='t4')"),L=F().landingSpecs(t4);
-  assert.equal(L.length,1,'one landing for the H1 wall door');
-  assert.ok(Math.abs(L[0].door.baseZ-1.13)<1e-6&&L[0].floor===0,'at the H1 walk, on the ground floor');
-  const tops=F().worldFaces(t4).filter(f=>f.n[2]===1&&Math.abs(f.pts[0][2]-1.13)<1e-6);
-  assert.ok(tops.length>=1,'the landing deck at the sill');
-  const pts=tops.flatMap(f=>f.pts);
-  for(const p of pts)assert.ok(p[0]>95&&p[0]<97&&p[1]>111&&p[1]<113,'the deck stands inside the tower');
-  // It reaches the corner of the room's ladder: the ladder rails start next to the deck.
-  const room=run("window.ConquerCutawayFurniture.layoutStructure")(t4,run('cutawayWallGeometry')(t4)).find(r=>r.slot.floor===0&&r.ladder);
-  const lad=room.F.toWorld(room.ladder.u,room.ladder.v);
-  const near=Math.min(...tops.map(f=>{const xs=f.pts.map(p=>p[0]),ys=f.pts.map(p=>p[1]);
-    const dx=Math.max(Math.min(...xs)-lad.x,0,lad.x-Math.max(...xs)),dy=Math.max(Math.min(...ys)-lad.y,0,lad.y-Math.max(...ys));return Math.hypot(dx,dy)}));
-  assert.ok(near<.2,'the deck runs to the ladder ('+near.toFixed(2)+')');
-  // An H2 wall door opens on the P1 floor: no landing.
-  run("State.structures.find(s=>s.id==='w4').level=2;window.ConquerCutawayFurniture.clear()");
-  assert.equal(F().landingSpecs(t4).length,0,'an H2 wall-walk door sits on P1: no landing');
+  const t4=run("State.structures.find(s=>s.id==='t4')");
+  assert.equal(F().landingSpecs,undefined,'the inner landing is gone');
+  const floors=run('cutawayFloorLevels')(t4).map(f=>f.z);
+  assert.equal(floors.length,3,'L2 stone tower: three storeys');
+  for(const lv of [1,2]){
+    run("State.structures.find(s=>s.id==='w4').level="+lv+";window.ConquerCutawayFurniture.clear()");
+    const d=run('towerDoorSpecs')(t4).find(x=>x.kind==='wall');
+    assert.ok(d&&floors.some(z=>Math.abs(z-d.baseZ)<1e-6),'H'+lv+' door on a floor ('+d?.baseZ+')');
+  }
+  const rooms=run("window.ConquerCutawayFurniture.layoutStructure")(t4,run('cutawayWallGeometry')(t4));
+  for(let f=0;f<floors.length-1;f++)assert.ok(rooms.some(r=>r.slot.floor===f&&r.ladder),'a ladder from floor '+f);
   run("State.structures=State.structures.filter(s=>!['t4','w4'].includes(s.id))");
 });
 console.log('cutaway furniture regression: '+passed+' checks');

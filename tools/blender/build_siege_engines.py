@@ -104,6 +104,30 @@ def build_ram(root, off):
     return parts, pivots, meta
 
 
+def build_ram_light(root, off):
+    """Light ram: a short iron-headed log carried at hand height by four men on two
+    cross bars through it (no frame, roof or wheels). Swings about a point high
+    above, so the thrust draws back and drives forward like the hung ram."""
+    parts, pivots = {}, {}
+    Z = .95                                     # log axis at the carriers' hands
+    p = part(root, 'ram', 'ramLight', off)
+    p.cylinder(.16, 0, 'woodDark', n=8, axis='x', center=(0, 0, Z),
+               radii=[.14, .17, .17, .15], along=[-1.6, -1.2, 1.3, 1.8], cap_key='wood')
+    p.cylinder(.18, 0, 'iron', n=8, axis='x', center=(0, 0, Z),
+               radii=[.19, .19, .13, .03], along=[1.75, 2.0, 2.2, 2.3], cap_key='ironLight')
+    for x in (-1.3, 1.1):
+        p.cylinder(.18, 0, 'iron', n=8, axis='x', center=(0, 0, Z), radii=[.18, .18], along=[x, x + .08])
+    for x in (-.9, .5):                         # the two cross bars, a hand grip on each side
+        p.box((x, 0, Z), (.09, 1.3, .09), 'woodLight')
+        for s in (-1, 1):
+            p.box((x, s * .62, Z), (.1, .08, .1), 'leather')
+    parts['ram'] = p.finish()
+    pivots['ram'] = u(0, 0, 3.0)
+    meta = {'wheels': {'part': None, 'r': 0, 'at': []},
+            'crew': [u(x, s * .62, 0) for x in (-.9, .5) for s in (-1, 1)], 'length': u(3.9)[0]}
+    return parts, pivots, meta
+
+
 # ------------------------------------------------------------------ catapult
 def build_catapult(root, off):
     parts, pivots = {}, {}
@@ -335,12 +359,12 @@ def build_trebuchet(root, off):
 # ------------------------------------------------------------------ siege tower
 # One assault tower with upgrades, sized on the game's walls (patrols walk on the
 # wall top, structureHeight): level 1 reaches the low H1 wall (1.15 U = 4.0 m),
-# level 2 the high H2 wall (2.10 U = 7.35 m) and carries a fighting top for
+# level 2 the high H2 wall (2.35 U = 8.2 m) and carries a fighting top for
 # archers above the bridge. Wet hides over the front and sides (against fire) are a
 # further upgrade: a separate part shown only when bought. Look after the classic
 # assault tower: vertical plank front, plank sides on a trapezoid (sloping back),
 # open back with the ladders inside, plank battlements on top.
-WALLS = {1: 1.15 * 3.5, 2: 2.10 * 3.5}
+WALLS = {1: 1.15 * 3.5, 2: 2.35 * 3.5}   # H1 = P1, H2 = P2 of the stone tower grid
 WALL_WALK = WALLS[1]
 HIDE_KEYS = ('hideA', 'hideB', 'hideC', 'hideD', 'hide', 'hideDark')
 
@@ -367,7 +391,10 @@ def build_tower(root, off, level=1):
     back0 = -(1.2 + .3 * PAR)                       # the back slopes in: x at the ground ...
     back1 = -1.0                                    # ... and at the parapet
     back = lambda z: back0 + (back1 - back0) * min(1, max(0, z / PAR))
-    floors = [.75] + [.75 + (DECK - .75) * k / (2 if level == 1 else 3) for k in range(1, (2 if level == 1 else 3))] + [DECK]
+    # Landings: the base floor over the wheels, the bridge deck and (level 2) the fighting top.
+    # Level 1 has nothing in between (one long ladder); level 2 one intermediate landing
+    # halfway up to the bridge.
+    floors = [.75, DECK] if level == 1 else [.75, (.75 + DECK) / 2, DECK]
     if level > 1:
         floors.append(TOP)
 
@@ -416,14 +443,14 @@ def build_tower(root, off, level=1):
     for s in (-1, 1):
         p.box(((FRONT + back1) / 2, s * W, TOP + .45), (FRONT - back1 + .2, .12, .7), 'wood')
     for x, sx in ((FRONT, 1), (back1, -1)):
-        if level == 1 and sx == 1:
-            continue                                                                    # the bridge closes the front
+        if level == 1:
+            continue                    # level 1: the bridge closes the front, the back stays open
         p.box((x, 0, TOP + .45), (.12, 2 * W + .2, .7), 'wood')
     for s in (-1, 1):
         for x in [FRONT - .2 - .6 * i for i in range(int((FRONT - back1) / .6) + 1)]:
             p.box((x, s * W, TOP + .95), (.3, .14, .4), 'woodLight')
     for x, sx in ((FRONT, 1), (back1, -1)):
-        if level == 1 and sx == 1:
+        if level == 1:
             continue
         for yy in (-1.2, -.4, .4, 1.2):
             p.box((x, yy, TOP + .95), (.14, .3, .4), 'woodLight')
@@ -618,7 +645,7 @@ def build_ladder(root, off):
             'crew': [u(-1.5, .45, 0), u(1.3, -.45, 0)], 'length': u(4.8)[0], 'rig': {'len': u(L)[0]}}
     return parts, pivots, meta
 
-ENGINES = [('ram', build_ram, (0, 0, 0)), ('catapult', build_catapult, (0, 6, 0)), ('trebuchet', build_trebuchet, (0, 13, 0)),
+ENGINES = [('ram', build_ram, (0, 0, 0)), ('ramLight', build_ram_light, (0, 43, 0)),('catapult', build_catapult, (0, 6, 0)), ('trebuchet', build_trebuchet, (0, 13, 0)),
            ('tower', build_tower, (0, 21, 0)), ('tower2', build_tower2, (0, 39, 0)), ('ladder', build_ladder, (0, 27, 0)),
            ('mantlet', build_mantlet, (0, 31, 0)), ('ballista', build_ballista, (0, 35, 0))]
 

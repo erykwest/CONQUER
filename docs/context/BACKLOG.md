@@ -1,4 +1,999 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-24 — LOT-MERGE · Fusione dei lotti e terra di risulta
+
+- [x] Due lotti adiacenti si uniscono da soli quando il villaggio non trova posto per case nuove (D-LOT-MERGE-261224).
+- [x] Terra di risulta recuperata fino a 2U; cede agli edifici del signore.
+- [x] Casa a schiera L1 e L2, cantiere annullabile, salvataggi, famiglie a coppie nei cambi di livello.
+- [ ] Bilanciare in partita i tre impulsi, i 4U e i 2U: la terra recuperata è poca (16% di mediana) perché la zona edificabile è un cerchio di 14U attorno al pozzo.
+- [ ] Memoria per lotto della fascia di risulta: il ricalcolo dei lotti quasi raddoppia con 5 lotti uniti.
+- [x] Case piazzate a mano con le stesse regole; geometria di un lotto che si allarga più volte per una famiglia sola (`ConquerLotMerge.annex`).
+- [ ] Nobili che comprano, sfrattano e si espandono: chi, quando e dove va la famiglia sfrattata (auto-upgrade, `feature/house-density`), sopra `annex`.
+- [ ] Terza famiglia nella schiera (L1 D2 = 9 residenti): da decidere con le soglie D1–D3.
+- [ ] Comando del signore per unire due lotti: da decidere.
+- [ ] Regole di auto-upgrade delle case (salita di ceto): da definire col product owner, fuori da questa dinamica.
+
+## 2026-12-24 — DEV-BATTLE-SAVE · Layout DEV e partita del giocatore
+
+- [x] Le battaglie DEV (CAMPAL e le altre di `src/dev-campal-battle.js`) non finiscono nel salvataggio se il giocatore non salva (`fix/dev-campal-save`, su branch).
+- [x] Errore del visore dei replay registrato con il suo nome invece di un `ReferenceError` (stessa branch).
+- [ ] Il layout ASSEDIO chiede conferma con «non salvata finché non salvi», ma `ConquerSiegeScenario.load()` carica TEST sopra la partita locale e poi salva la scena. Correggere il testo della conferma o tenere da parte la partita.
+
+## 2026-12-24 — ASSET-AUDIT-BALANCE · Audit completo del Lab in CI
+
+- [x] I 6 job `browser (N/6)` divisi sul tempo misurato, non sul numero di stati (PR #388, su branch).
+- [ ] `qa/asset-audit.mjs` passa `{timeout:120000}` a `waitForFunction` come argomento e non come opzione: l'attesa del motore è di 30 s, non di 120. In CI basta; su un PC carico il Lab non fa in tempo ad avviarsi.
+- [ ] Il test della galleria dura da 6 a 10 minuti in un job solo: è il limite sotto cui l'attesa non può scendere aggiungendo job.
+
+### 2026-12-24 — ATTACK-261117 · Assedio al contrario (il giocatore assedia un castello IA)
+
+**IMPLEMENTATO SU BRANCH `feature/reverse-siege`, NON MERGE.** Dettagli in [STATUS](STATUS.md), decisione [D-ATTACK-261117](DECISIONS.md).
+- [x] Pagina `/assedio/` con castello IA (Portoreale, `layouts/TEST.json`) in uno slot di salvataggio separato.
+- [x] Comando diretto dell'esercito: selezione, movimento, macchine (scala, torre, ariete, trabucco, fascine), tieni posizione / assalto libero / assalto generale, ritirata.
+- [x] Difesa IA: porte chiuse, uomini sul muro attaccato, ripiegamento e arcieri del motore esistente.
+- [x] Esito (vittoria, sconfitta, ritirata) con perdite reali restituito a MARCH («Assalto tattico ▸»).
+- [x] Percorsi condivisi dall'esercito, attesa dal lato giusto della porta chiusa, assalto generale che usa torre o scala già appoggiate.
+- [ ] Collegare la battaglia a mano alla campagna P2 (`march/campaign-engine.js`): oggi parla solo con lo skeleton MARCH V0.
+- [ ] Castello per feudo (layout diversi o generati per taglia) invece di Portoreale per tutti.
+- [ ] Bilanciamento attaccanti/difensori e durata dell'assalto.
+- [ ] Nascondere sul castello nemico gli strumenti di costruzione del Builder e gli avvisi economici del castello.
+- [ ] Blocco, fame e resa (fuori scope di questa iterazione).
+- [ ] Sortite della guarnigione e difesa attiva della porta sotto l'ariete.
+
+## 2026-12-23 — WEATHER-FX · Meteo con effetti di gioco (D-WEATHER-FX-261223)
+
+- [x] Battaglia: vista, gittata, mira, fuoco (PR 375, su branch).
+- [x] Fango e neve su mezzi, convogli via terra e truppe in marcia (PR 376, su branch).
+- [ ] Mostrare al giocatore perché i carri rallentano (`weatherGroundLabel()` non è ancora usato).
+- [ ] Barche in porto con temporale o vento forte; piccioni fermi con nebbia o temporale.
+- [ ] Cantieri e lavoro all'aperto; abitanti (freddo senza legna, feste rimandate, meno arrivi in inverno).
+
+## 2026-12-22 — ASSEDIO · Scenario DEV d'assedio completo
+
+- [x] Scenario `ASSEDIO` nel menu DEV: castello a doppia cerchia (interna = 1/4 dell'area), 300 invasori dal confine est, marcia, campo, trabucchi, ariete, torri d'assedio, scale; 60 difensori più la leva.
+- [x] Allarme rosso con popolazione nelle sale comuni della cerchia interna; uomini L1/L2 arruolati all'armeria (`ConquerCombat.musterRecruits`, solo su richiesta dello scenario: la leva in partita normale resta da decidere con il PO).
+- [x] Porte attraversabili dalla ricerca a griglia dei civili; evacuazione senza ricerche ripetute a ogni fotogramma.
+- [x] Checkpoint di percorso per i civili (proposta utente 22/12, fatti il 23/12): verso un settore del castello il percorso si spezza alle porte tra i settori (`checkpointRoute`): tratto della famiglia fino alla prima porta, attraversamento dritto, tratti porta → porta e ultima porta → stanza condivisi da tutti e calcolati una volta per assetto delle mura. Evacuazione ASSEDIO 15→30 s: da 9–12,6 a ~5 s reali per s di gioco, leva invariata (53–54).
+- [ ] Tratto casa → prima porta ancora a griglia per molte case di Portoreale: la strada che scende dalla casa in (100,72) è tagliata da un ostacolo in (99,0; 75,3) (probabile recinzione su strada nel layout TEST) e la rete stradale non lo aggira; 5 case cadono sulla ricerca diretta. Ripulire il layout o far aggirare l'ostacolo alla rete stradale.
+- [ ] Routine dei civili non evacuati calcolate nel disegno (`drawPeasants` → `socialDestination`/`nearestVenue` → `roadNetworkPath`): ~47% della CPU tra 68 e 110 s nell'ASSEDIO, causa dei fotogrammi da 1–4 s; serve una cache per abitante o il calcolo fuori dal disegno.
+- [x] Attaccanti bloccati sulle macerie (23/12): i soldati scavalcano i cumuli dei crolli a metà passo (`withMilitaryNav`); civili e macchine d'assedio restano fermi, il moncone e le macerie in fiamme bloccano tutti (`qa/rubble-crossing-regression.cjs`).
+- [x] Immagini dello scenario dal replay (23/12, MATCH-REPLAY): la partita gira senza screenshot, le immagini si prendono dopo dal visore.
+- [ ] Ariete contro la porta interna: in r1 sfonda la porta esterna e poi quella interna verso i 420 s; verificare dal replay se è l'equilibrio voluto (la porta interna resiste quanto quella esterna).
+- [ ] Le formazioni (`ConquerFormationGame`, CAMPAL) usano ancora le macerie come muro: allinearle se un reggimento dovrà assaltare una breccia.
+- [x] Ripiegamento sulla cerchia interna (22–23/12): soglia in parità su tutto il settore, porta interna sorvegliata e sbarrata dietro chi ripiega, passaggio a folla e soglia liberata; t9: 31 dei 32 superstiti dentro, porta sbarrata, cerchia interna tenuta a 420 s.
+- [x] Schieramento (PO 22/12): tiratori prima nelle torri (piattaforma → bertesche → feritoie), poi sulle mura; fanti sulle mura, nessuna riserva nel cortile.
+- [x] Ripiegamento più rapido (23/12): arrivo appena passata la porta, passo svelto, ultimatum di 3,5 U che chiude e sigilla la porta; dall'ordine alla porta sbarrata 131 → 70 s (t13).
+- [ ] Eventuale ordine di ripiegamento anticipato (al primo nemico sul cammino di ronda) e percorso precalcolato per settore: da valutare solo se 70 s risultano ancora troppi in partita.
+- [ ] Crolli di FPS nell'ASSEDIO (1–3 FPS, fotogrammi fino a 1,5 s) in evacuazione e nella mischia del cortile: profilare con `ASSEDIO_EVERY=15` (FPS e secondi reali per secondo di gioco sono nel flipbook).
+- [ ] Ariete contro una porta aperta: con la porta interna aperta per il ripiegamento l'ariete la batte lo stesso; gli assalitori dovrebbero entrare (o l'ariete aspettare la chiusura).
+- [x] Blocco della pagina all'inizio dell'assalto (23/12, SIEGE-STALL): percorso condiviso per punto d'assalto, ricerca a fette nel tempo di gioco (`stormLeg`, `stormSearchStep`).
+- [x] Chi prende il muro non esce più dalla porta aperta per inseguire una squadra fuori dal castello (23/12, SIEGE-STALL).
+- [ ] Tiratore fantasma sul tetto della porta: sotto la porta gli assalitori prendono frecce anche senza difensori (verifica macchine d'assedio 23/12).
+- [ ] Il fossato non ostacola scale, torri mobili e ariete: gli uomini lo attraversano camminando (verifica 23/12, regola da decidere con il PO).
+- [ ] Mantelletto: solo modello e coreografia, nessun effetto in partita (verifica 23/12, regola da decidere con il PO).
+- [ ] Macchine d'assedio costruite al campo e spinte fino alle mura (oggi ariete, torri e scale compaiono già al muro).
+- [x] Doppio colpo del trabucco (23/12): ogni tiro colpiva due volte, 3,5 punti vita dal trabucco più 42 dalla pietra incendiaria (`ConquerFire.volley` a forza 6), cioè 13 volte il previsto; una torre di livello 3 (489 punti vita) perdeva il piano alto in 4 colpi e cadeva in ~16. Ora la pietra del trabucco incendia soltanto (`opts.force:0`).
+- [x] Cadenza e peso del trabucco (scelta PO 23/12: un tiro ogni 20 s, pietra più pesante): `RELOAD_S=20` separato dall'animazione (lancio di 6 s, poi ricarica a braccio fermo), `FORCE` da 0,5 a 1,5 (10,5 punti vita su pietra: piano alto di una torre di livello 3 dopo ~16 tiri); nello scenario il bombardamento dura 160 s (`BOMBARD_S`), il runner prova 540 s. Prima: oggi un tiro a ogni ciclo d'animazione (6 s di gioco), 3,5 punti vita a colpo; dopo la correzione una torre di livello 3 perde il piano alto dopo ~47 colpi. Decidere ricarica separata dall'animazione e peso del colpo, poi la durata del bombardamento nello scenario.
+
+## 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco
+
+- [x] `fisherIds` una volta per frame di simulazione (~7% del thread principale nel villaggio TEST).
+- [x] Chiave della cache di `fisherIds` con la fondazione e le case L1 che possono pescare («sì aggiungilo alla PR con il test», 22/12): una casa alzata di livello, distrutta o abbandonata sul posto smette di pescare e perde la barca; prima restava pescatore finché non cambiava altro.
+- [ ] `buildDynamic` (`settlement-world3d.js`): non ricostruire a ogni disegno la geometria dinamica che non è cambiata (~30% della CPU nel villaggio TEST).
+- [ ] Simulazione di movimento e formazioni al ritmo del disegno o a passo fisso, invece che a ogni rAF (in CAMPAL ~metà dei passi cade su frame mai disegnati). Da verificare movimento e collisioni con passi più lunghi.
+- [ ] Villaggio in pausa ridisegnato a 30 FPS da onde e gabbiani: decidere se in pausa bastano 12–15 FPS.
+- [x] Lupi e orsi (`settlement-wolves.js`) con l'istantanea `peasantObstacleSnapshot` («Correggi i lupi», 22/12): il tick dei lupi da ~1 s a ~80 ms su 13 s nel villaggio TEST, stesse risposte.
+- [ ] `laborAllocation` (`settlement-economy.js`) senza cache, ricalcolata più volte per frame dai disegni (`drawWorkers`, turni dei campi): ~3% nel villaggio TEST.
+- [ ] `archerSlots` (`settlement-siege.js`): la chiave `slotKey` serializza tutta la torre e scorre tutte le strutture a ogni disegno, per ogni torre: ~0,75% nel villaggio TEST.
+- [ ] Scheduler a registro per il ciclo (ritmi dichiarati, misura per sistema): utile per i ritmi, non per saltare i moduli inattivi, che non costano.
+
+## 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri
+
+- [x] Feritoie e finestre su ogni piano sopra il pianterreno, L1 comprese; posti degli arcieri allineati.
+- [x] Una feritoia lascia il posto alla porta del camminamento; una sezione costruita copre le feritoie fino alla sua altezza reale.
+- [x] Piano alto a graticcio delle torri W3 riportato al solo ultimo piano (FRAMED-TOP-STOREY, scelta del product owner del 23/12).
+- [ ] Torre W3 a graticcio con mura della sua stessa altezza (L2 con mura H2): la porta sul camminamento si apre sul piano in legno e non si vede, coperta dallo sbalzo. Era così anche prima.
+- [ ] Rigenerare la baseline dell'audit del Lab dopo aver rivisto i fogli della CI.
+
+## 2026-12-23 — CI-SUITE-PARALLEL · `settlement-qa` in parallelo
+
+- [x] Suite completa su un processo per core, con i test sul tempo reale da soli (`tools/run-regressions.cjs`).
+- [ ] La bozza #304 propone un runner con lo stesso nome ma sequenziale: se riprende, tenere questo.
+
+## 2026-12-23 — CI-REDS · Rossi condivisi di `Main fixes`
+
+- [x] `tile-worker`: la pausa arriva dopo l'avvio automatico della battaglia; il test controlla che l'orologio resti fermo.
+- [x] `vehicle-cards`: la vista letta nel suo campo della chiave (stessa correzione della #360).
+
+## 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (P3, solo nemici IA)
+
+- [x] Profili, classe di movimento a cavallo, comportamento da schermagliatori, figure, scenario LEGGERI.
+- [ ] Arco dell'arciere a cavallo anche nelle 6 viste non di profilo (pipeline Blender dall'arte approvata).
+- [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
+- [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
+
+## 2026-12-24 — CAMPAIGN-06 · Vista della campagna e ponte con l'insediamento (P2-f #339, PRD #333)
+
+Branch `feature/campaign-view`, PR #385. Specifica: [docs/campaign.md](../campaign.md) («Vista e ponte (P2-f, #339)»), proposta tecnica `D-CAMPAIGN-VIEW-261224`.
+
+- [x] Pagina `march/campaign.html`: una partita intera contro l'avversario di #337, a clic, fino alla schermata finale.
+- [x] Visita alla capitale nel gioco vero e scambio di cibo, legno, oro e uomini, tutto o niente.
+- [x] Battaglia campale giocata nella pagina, con i passi di «Uso da #339».
+- [x] I salvataggi del giocatore non cambiano mai: vista copia-alla-scrittura in `src/campaign-mode.js`, provata in Node e nel browser.
+- [x] `main` `a174c600` (con #375 e #376) riunito nella branch: le prove passano e in battaglia i fattori del meteo sono neutri.
+- [ ] Merge della PR #385 su `main` (lo decide il product owner); al merge aggiornare STATUS, CHANGELOG, DECISIONS, ROADMAP, README e docs/campaign.md.
+- **APERTO (product owner):**
+  - [ ] **Difficoltà.** Dalla partenza ufficiale il miglior giocatore a regole vince 7 partite su 30 e 19 non finiscono in 150 giorni; un giocatore di buon senso, più semplice, 0 su 30. Con le scorte nemiche ridotte quest'ultimo vince 0 partite su 12 all'80%, 9 al 75% e 12 al 66%; il miglior giocatore non è stato provato con scorte ridotte (misure fatte in progettazione, con giocatori scriptati). Si tocca lo scenario?
+  - [ ] **Partite senza fine.** Basta «Abbandona la campagna», o servono resa, pareggio, limite di giorni?
+  - [ ] **Scala dello scambio.** Un insediamento ricco sposta molto l'equilibrio: 4000 oro, 2000 legno, 450 cibo e 200 uomini il primo giorno portano un giocatore scriptato da 0 vittorie e 19 sconfitte su 40 a 16 vittorie e nessuna sconfitta, con 24 partite senza fine. Uno come `TEST.json`, senza ordini, rende 64 oro nei primi giorni e poi più nulla (60 giorni misurati), contro i 490 di un'oste come quella di partenza (20 leve, 15 fanti, 15 arcieri). Resta 1:1? Si può mandare ciò che si aveva già?
+  - [ ] **Soldati pagati due volte** (15 oro in Caserma, poi il reggimento): va bene? Devono tornare?
+  - [ ] **Tempo:** un giorno di campagna per un giorno d'insediamento è il ritmo giusto?
+  - [ ] **Dopo #340** la campagna userà l'insediamento vero? L'assedio di Roccalta si vedrà dentro?
+  - [ ] **Equipaggiamento e cavalli** dall'insediamento: quando, e da dove?
+  - [ ] **Nebbia di guerra** sulla mappa e in battaglia?
+  - [ ] **CAMPAL:** cavalleria e arcieri più forti che in automatico; terreno ignorato; ritirata prima del contatto senza morti (costa la regione e 65 punti di morale); F5 per rifare una battaglia. Accettabile fino a #340?
+  - [ ] **Conquista:** occupa solo un esercito con più di 20 uomini e gli eserciti non si fondono, quindi tanti eserciti piccoli possono non riuscire a chiudere una partita vinta (le reclute rinforzano solo un esercito fermo in un proprio insediamento). Si aggiunge la fusione?
+  - [ ] **Meteo:** deve contare nelle battaglie di campagna, ora che conta in quelle del villaggio (#375, #376)? Oggi no: il motore di campagna non ha un meteo.
+- **Limiti e lavoro che resta:**
+  - [ ] Provare la pagina in Firefox e Safari: finora solo Chromium senza finestra.
+  - [ ] Sotto i 400 px di larghezza, con la riga di nota su una regione, il cartello di un esercito in marcia può ancora toccare un nome (da 6 a 8 posizioni su 160).
+  - [x] Fra 851 e circa 1185 px di larghezza la mappa copriva «Marcia» e la lista delle destinazioni: corretto in `fix/campaign-map-overlap`, con un controllo a sette larghezze nella prova del browser.
+  - [ ] Con la nuova interfaccia (`?ui=2`) l'intestazione è nascosta e il link «Campagna» non si vede: serve un ingresso anche lì, oppure si apre `march/campaign.html` a mano.
+  - [ ] Risolutore CAMPAL in un Worker (vedi CAMPAIGN-05): la pagina usa la battaglia giocata o l'automatico.
+- **Difetti già presenti, trovati qui e non riparati in #339:**
+  - [x] **DEV** (PR #387, DEV-BATTLE-SAVE, su branch): la battaglia «Campal» del pannello sovrascrive il salvataggio locale. L'autosalvataggio ogni 5 s scrive il campo vuoto, mentre `src/dev-campal-battle.js` dice «not saved unless the player saves».
+  - [x] **Replay** (PR #387, su branch): in `src/settlement-app-simulation.js`, `console.error(CONQUER_REPLAY_FRAME_ERROR,err)` è senza virgolette: un errore del replay diventa un `ReferenceError` nel `catch`. Letto, non eseguito.
+  - [ ] **Assedio locale:** `ConquerSiege.transfer` crea merci: 3 trasferimenti da 50 legno danno 150 alla guarnigione e il castello resta a 200.
+  - [ ] **CI:** la guardia anti-orfani di `qa/ci-p1-regression.cjs` legge anche i filtri `paths`, e il `'qa/**'` di `domain-regressions.yml` li soddisfa tutti: un test può sparire dai workflow senza che lei se ne accorga. Per `qa/campaign-browser.mjs` c'è ora un controllo esplicito.
+
+## 2026-12-23 — CAMPAIGN-05 · Battaglia CAMPAL come risolutore (P2-e #338, PRD #333)
+
+In `main` dal 23/12/2026 (PR #370). Specifica: [docs/campaign.md](../campaign.md) («Battaglia CAMPAL (P2-e, #338)»), proposta tecnica `D-CAMPAIGN-CAMPAL-261223`.
+
+- [x] Adattatore `march/campaign-campal.js`: eserciti → scena, battaglia a reggimenti del gioco, stato finale → esito; in Node con seme fissato, senza toccare `src/` né il motore di campagna.
+- [x] Stessa suite di scenari di #335 in `scope: 'universal'` (semi 1, 2, 3 in CI, gli altri tre con `--full`).
+- [x] Superstiti e morale tornano sulla mappa, con l'hook e con rinvio + `applyBattle`; lo sconfitto ha uomini da ritirare.
+- [x] Un esercito ridotto a tanti reggimenti minimi non ci guadagna: in campo gli uomini si dividono in blocchi per ruolo.
+- [x] Ospite senza pagina identico al tick del gioco, controllato uomo per uomo (`qa/campaign-campal-regression.cjs`).
+- [x] Merge di PR #345, #361 e #366 il 23/12; `main` riunita in questa branch e PR #370 portata su `main`.
+- [ ] **APERTO (product owner):** forza della cavalleria e degli arcieri in CAMPAL, terreno, pareggio al calare della notte, vantaggio di chi tiene la regione (vedi `D-CAMPAIGN-CAMPAL-261223`).
+- [ ] **COMBAT:** l'effetto di una carica non dipende da quanti cavalieri caricano: né il panico delle leve (`BREAK.PANIC_*`) né il morale tolto dall'urto (`CHARGE.HIT`, `CAV_SHOCK` in `formation-core.js`). Un cavaliere solo batte 80 leve, 20 uomini d'arme e quasi sempre 30 fanti; 2 o 3 cavalieri possono perdere contro uno solo.
+- [ ] **COMBAT:** 45 arcieri battono 45 fanti 20 volte su 20 in campo aperto; 60 fanti contro 40 arcieri sono alla pari.
+- [ ] A forze pari il vincitore dipende dalla grandezza e da come gli uomini si dividono in blocchi (tre osti per lato: sempre l'attaccante; una: sempre chi difende; 49 fanti battono sempre 48).
+- [ ] Su terreno neutro il lato ovest vince 109 volte su 150 a forze pari: causa da isolare; oggi la compensa la parità del seme, solo in media.
+- [ ] Terreno in CAMPAL (palude, bosco, colline, montagne): oggi campo piano e aperto.
+- [ ] **COMBAT:** l'IA di battaglia insegue il punto dove un reggimento si è rotto, non i suoi uomini; l'adattatore la corregge solo a fine battaglia.
+- [ ] L'avversario (#337) stima le probabilità con il risolutore automatico: per le battaglie in CAMPAL servono probabilità sue, o i due risolutori vanno avvicinati.
+- [ ] Costo sopra i 500 uomini: da 1 a 2,5 s, molto di più con la macchina carica. Per la pagina serve un Worker o la battaglia giocata (#339).
+- [ ] Ferite, cavalli persi e stanchezza non tornano sulla mappa.
+- [x] #339: battaglia giocata nella pagina con i passi di docs/campaign.md («Uso da #339»), PR #385: vedi CAMPAIGN-06. La sessione dell'insediamento non si salva né si ripristina: la battaglia ha una pagina sua.
+
+## 2026-12-23 — CAMPAIGN-04 · Avversario scriptato (P2-d #337, PRD #333)
+
+In `main` dal 23/12/2026 (PR #366). Specifica: [docs/campaign.md](../campaign.md) («Avversario scriptato (P2-d, #337)»), proposta tecnica `D-CAMPAIGN-OPPONENT-261223`.
+
+- [x] Funzione pura `opponentTurn(s, factionId)` in `march/campaign-opponent.js`: recluta, difende, attacca il più debole, assedia, conquista; nessun ordine rifiutato, nessuna memoria, `s.rng` mai toccato.
+- [x] Difende un insediamento minacciato (primo criterio di #337): assediato o solo invaso, per entrambe le fazioni, con controllo che senza difesa cade.
+- [x] Partita interamente simulata con un vincitore entro 120 giorni (secondo criterio): 120 partite contro 5 giocatori scriptati nella regressione.
+- [x] Correzioni dopo la revisione della branch: soccorso che combatte insieme ai difensori, reclute davanti alla città che non fanno più scappare l'assediante, assedio non lasciato alla vigilia della resa, eserciti esausti, attesa limitata a 20 reggimenti.
+- [x] Merge di PR #345 e PR #361 il 23/12; `main` riunita in questa branch e PR #366 portata su `main`.
+- [ ] **APERTO (product owner):** come finisce una partita quando le due parti sono sfinite: pareggio, resa di una fazione o produzione (vedi anche la produzione delle scorte in CAMPAIGN-01).
+- [ ] **APERTO (product owner):** ritmo di mobilitazione dell'avversario (un reggimento al giorno per insediamento in pace, attesa fino a 20 reggimenti) come prima difficoltà.
+- [ ] **APERTO (product owner):** l'avversario deve vedere tutto, o rispettare una nebbia di guerra?
+- [ ] Provare l'avversario contro una persona, con la vista di #339 e il protocollo giornaliero di docs/campaign.md.
+- [ ] Rimisurare vittorie e durata dopo ogni modifica ai numeri di battaglia, assedio o costi, e su una seconda mappa.
+
+## 2026-12-22 — CAMPAIGN-03 · Assedio di campagna (P2-c #336, PRD #333)
+
+In `main` dal 23/12/2026 (PR #361). Specifica: [docs/campaign.md](../campaign.md) («Assedio di campagna (P2-c, #336)»), proposta tecnica `D-CAMPAIGN-SIEGE-261222`.
+
+- [x] Stato v2 (`settlement.siege`, ordini `siege`) con migrazione `MIGRATIONS[1]` severa, provata su 7 stati v1 autentici generati prima delle modifiche (`qa/campaign-v1-states.cjs`).
+- [x] Blocco con consumo esplicito di guarnigione e popolazione, fame e resa oltre la soglia configurabile `surrenderHungerDays`; resa immediata di un insediamento senza guarnigione; granaio chiuso (`besieged` per `recruit`, `resupply`, `transferSettlement`).
+- [x] Assalto con esito da `resolveBattle` (guarnigione come difensore, mura `fortificationPct`), automatico, da hook o esterno (`battle-outcome` con `settlementId`, solo sull'offerta rinviata `siege.assaultSeed`, seme verificato); preso o respinto; nessun cambio di proprietario.
+- [x] Assedio tolto da ritirata (`withdraw`, `march`, `halt`), soccorso vinto dal proprietario, fame degli assedianti, assalitori annientati; effetti che restano.
+- [x] Conquista volontaria: occupa (annessione via `transfer`, 20 uomini di guarnigione, scorte residue) o saccheggia (50%, cibo nelle provviste, resto al più vicino insediamento proprio non assediato).
+- [x] Regressioni `qa/campaign-siege-regression.cjs` e `qa/campaign-e2e-regression.cjs` (partita completa fino alla vittoria senza UI, 6 semi, con restore, eserciti invertiti e percorso esterno) nel workflow `campaign-regression.yml`.
+- [x] Merge di PR #345 (#335) il 23/12; `main` riunita in questa branch e PR #361 portata su `main`.
+- [ ] Taratura di mura (`fortificationPct`), soglia di resa e consumo civile.
+- [ ] Sete: comando dell'ospite che porti `starvationDays`/`thirstDays` dell'assedio locale ConquerSiege sullo stato astratto (v3).
+- [ ] Resa per morale (soglia configurabile), rinviata al collegamento con l'assedio locale: nello stato astratto il morale della guarnigione deriva dai giorni di fame.
+- [ ] Razzia prima della breccia, sortite, guarnigione nelle campali, trasferimento di guarnigione.
+- [ ] Danni a mura e città, riparazioni; bottino trasportato, scarico e convoglio del bottino.
+- [ ] Foraggiamento degli assedianti, macellazione dei cavalli, logoramento della guarnigione, rovina della popolazione.
+- [ ] Blocco dei messaggeri sotto assedio (D-SIEGE-COMMS), oggi solo come stato SOTTO ASSEDIO.
+- [ ] Verifica del seme degli esiti esterni delle campali in `applyBattle` (WORLD-08); per gli assalti è fatta nella v2 (`siege.assaultSeed`).
+
+## 2026-12-23 — QA-RIDER-LEGS · Test delle gambe dei cavalieri
+
+- [x] `qa/figure-hands-feet-regression.cjs` controlla le gambe sul disegno e non sul testo del sorgente.
+- [ ] Decidere se far partire `settlement-qa` anche quando una PR impilata passa alla base `main` (evento `edited`). Oggi non parte da solo: vedi [CI](../CI.md).
+
+## 2026-12-23 — CIVIL-ROUTES · Percorsi dei civili (PR #369)
+
+- [x] Istantanea degli ostacoli condivisa da ricerche a griglia e percorsi stradali dei civili.
+- [x] Memoria dei controlli dei tratti stradali sull'istantanea (equivalenza: 468 percorsi e 20.000 tratti, 0 differenze).
+- [x] Ricalcolo delle routine distribuito dopo uno svuotamento duro (tetto 6 ms ogni 33 ms, vecchi percorsi come riserva).
+- [ ] Svuotamenti locali: oggi una porta chiusa invalida tutti i percorsi; scartare solo quelli che passano vicino alla struttura cambiata.
+- [ ] Evacuazione in allarme fuori dal tetto di tempo: `findCivilianRoute` (combattimento) cerca senza budget; su `feature/new-siege-test` ha già scarto rapido, attesa crescente e checkpoint.
+- [ ] 283 dei 468 percorsi di prova casa → luogo pubblico non hanno via stradale (ancora oltre 4,5 U o raccordo fallito): l'abitante resta a casa. Verificare se è voluto.
+## 2026-12-23 — MATCH-REPLAY · Registrazione e replay della partita
+
+- [x] Registratore di stato, archivio IndexedDB, file `.conquer-replay`, visore con camera libera e punti di vista Tutto, Difensore e Attaccante (D-REPLAY-261223).
+- [ ] Decidere se registrare in automatico ogni battaglia o assedio (oggi solo da DEV).
+- [ ] Ridurre il costo della registrazione: oggi tutti i campi di ogni uomo sono confrontati a ogni campione (2–6 ms), e la foto della topologia arriva a 59 ms.
+- [ ] Animazioni sull'orologio reale nel visore: caduta e polvere dei crolli, girata dei civili, comparsa del sangue alle velocità diverse da 1×.
+- [ ] Notifiche del gioco (avvisi, «Costruzione completata») che compaiono nel visore.
+- [ ] Segui un'unità con la camera; punti di vista per più di due fazioni.
+## 2026-12-23 — BOOT-SCRIPTS · Script che non arriva al caricamento
+
+- [x] Guardia in `index.html`: uno script proprio che non arriva fa comparire un avviso bloccante con ricarica; la partita non parte e non si salva nulla, nemmeno con una mappa nuova.
+- [x] Regressione `qa/script-load-guard-regression.cjs` nel workflow Runtime integrity.
+- [ ] Stessa guardia per `camp/index.html`, che usa lo stesso bootstrap.
+- [ ] Server locale che regga più browser in parallelo per `preview-local.sh`/`.bat` e per le prove headless: la coda di `http.server` è 5 e gli script cadono.
+
+
+## 2026-12-22 — FOUNDING-STALL · Villaggio fondato che non cresce
+**FATTO sul branch `fix/founding-stall` (NON MERGE).**
+- [x] Altopiano o conca chiusa: confini irraggiungibili riconosciuti subito, due strade maestre al pozzo, avviso «Villaggio isolato dai confini».
+- [x] Pianificazione delle strade di confine che rifaceva da capo un percorso già trovato a ogni cambio della mappa.
+- [x] Barra di stato a fine pianificazione: N/M strade collegate e isolamento.
+- [ ] Costo della ricerca A* delle strade principali: 7–19 s di CPU per strada in pianura, ~0,6 ms per nodo (euristica octile, memoria del terreno per nodo).
+- [ ] Strade di completamento (`settlement-app-simulation.js`, `completionRoadJob`): stesso annullamento a ogni cambio di navigazione.
+- [ ] Carta di fondazione non applicata e pozzo sempre in cantiere (segnalato il 22/12 da una prova headless come «fondazione prima di `load`»). La causa, trovata il 23/12, è uno script della pagina che non arriva dal server di prova; non è il momento della fondazione. Il blocco con avviso di ricarica è nella PR #371 (`fix/early-founding-charter`, BOOT-SCRIPTS-261223), non in questo branch.
+- [ ] Design: un altopiano isolato resta senza strade verso i confini. Decidere se le rampe o le scalinate debbano portare anche le strade principali.
+
+## 2026-12-22 — FORM-TRAITS · Vantaggi delle formazioni
+
+- [x] Cuneo, linea, blocco e colonna con vantaggi e punti deboli; tiro dalle prime due file; cavalieri più vicini; IA che sceglie la formazione (D-FORM-TRAITS-261222).
+- [ ] Bilanciare in partita `ConquerFormation.FORM`.
+- [ ] Decidere se dare un vantaggio a quadrato (cavalleria da ogni lato) e sciolta (meno frecce).
+
+## 2026-12-22 — FATIGUE · Fatica per reggimento
+
+- [x] Energia per reggimento da Coffee Battles: movimento, carica, mischia, riposo; a 0 niente movimento, niente colpi, morale che cala (D-FATIGUE-261222).
+- [x] Ritmo ×3 (`FATIGUE.PACE`) confermato dal product owner («Keep ×3»).
+- [ ] Mostrare energia e morale del reggimento nel pannello di combattimento.
+- [x] Gradini a 50% (stanco) e 25% (sfinito), e la cavalleria sfinita che riprende fiato prima di ricaricare.
+## 2026-12-22 — CAV-UNHORSE · Carica storica, disarcionamento, cavalieri a piedi
+
+- [x] Panico delle leve e dei reggimenti scossi prima dell'urto (D-CAV-UNHORSE-261222).
+- [x] Contro le picche: urto, ritorno al trotto, riordino, nuova carica.
+- [x] Cavalieri invischiati (−1, armatura ridotta) e disarcionati; combattimento a piedi; cavallo che scappa.
+- [x] Cavallo ucciso da frecce e picche, con sangue; cavaliere sbalzato in avanti.
+- [x] Carica contro carica di cavalleria: cede prima, travolgimento, alla pari, mischia vorticosa; layout GIOSTRE.
+- [x] Prestazioni della mischia vorticosa misurate: 41–42 FPS contro 56 FPS senza mischia, p95 50 ms.
+- [ ] Ridurre i picchi (333–517 ms) delle pose nuove quando i cavalieri girano nella mischia vorticosa.
+- [ ] Viste fuori profilo del cavallo che crolla (oggi solo il profilo 2D).
+- [ ] Cattura per riscatto dei cavalieri a terra (economia, prigionieri).
+- [ ] Bilanciare probabilità di disarcionamento e di panico in partita.
+
+## 2026-12-21 — MIGR · Immigrazione, emigrazione, traslochi e visitatori
+
+- [x] Case vuote; arrivi condizionati per ceto col mezzo del ceto; crescita L1 solo per chi arriva (D-MIGR-261221).
+- [x] Upgrade della casa = trasloco della famiglia + arrivo di una famiglia del ceto nuovo; famiglie senza casa.
+- [x] Partenze L2/L3 per malcontento, bottega senza clienti, pericolo; senza casa che emigrano.
+- [x] **Visitatori (fase 2, D-VISIT-261221):** mercanti il sabato (merci con la scala dei mezzi, pedaggio, locanda, acquisti nelle botteghe), pellegrini a piedi alla chiesa (Ospizio, offerte), ospiti nobili in carrozza al castello (camere nobiliari), viaggiatori di passaggio (una notte in locanda), **turismo degli eventi** (giostre, sagre, feste: gruppi in giornata di ogni ceto).
+- [ ] Oste L3 come gestore della locanda e suo reddito; ospiti nobili come aggancio della diplomazia; i visitatori dentro le scene degli eventi al posto delle comparse.
+- [ ] Criminalità come pericolo, quando CRIME girerà nel gioco; ruoli degli istruiti (SCOL-01 fasi 2–3) come «lavoro» per gli L3.
+- [ ] Dire nell'ispettore della casa perché è vuota e chi sta arrivando.
+- [ ] Bilanciare in partita soglie, settimane e passo.
+
+## 2026-12-21 — CARGO · Peso, ingombro e scala dei mezzi di trasporto
+
+- [x] Peso e ingombro per merce e per mezzo; il limite più stretto decide quanti mezzi (D-CARGO-261221).
+- [x] Scala dei mezzi: a spalla, mulo/i, carretto, carro a buoi; nave piccola e grande. Usata da convogli del Mastio e carrettieri.
+- [x] Mezzi dei viaggiatori per ceto come dati (`travelMeanFor`).
+- [x] Disegni 2D di portatore con gerla/sacco, mulo con bisacce e mulattiere, coppia di buoi al giogo, carro telato, viaggiatore L3 a cavallo; registrati nel Lab e nella baseline dell'audit (`feature/transport-art`).
+- [ ] Viste fuori profilo dal Blender (`tools/blender/wagon_views.py`, `build_mounted_views.py`) per carro a buoi, carro telato, fila di muli e viaggiatore L3: oggi restano di profilo, e il carro merci ha perso le viste che aveva con i cavalli.
+- [ ] Usare `speed` dei mezzi nelle ETA dei convogli quando si fisseranno le velocità assolute (D-WORLD-SPEED-261115).
+- [x] Traffico reale di visitatori, immigrati ed emigranti con il mezzo del loro ceto (D-MIGR-261221, D-VISIT-261221, PR #358); il cavaliere L3 è la figura `traveller`.
+- [ ] Bilanciare in partita i numeri di peso, ingombro e costi giornalieri.
+
+## 2026-12-21 — CAV-BREAK · Sfondamento della cavalleria
+
+- [x] Sfondamento con uomini a terra, calpestamento e fronte scompaginato (D-CAV-BREAK-261221).
+- [x] Cavalleria contro cavalleria: si attraversano, con colpi di lancia che penetrano l'armatura.
+- [x] Picchieri con scudo che fermano la carica di fronte.
+- [x] IA: la cavalleria si sgancia dalla mischia ferma, gira e ricarica; spada in mischia.
+- [ ] Confermare che solo i `pikeman` fermano la cavalleria (non le leve con lancia e scudo).
+- [ ] Bilanciare in partita `ConquerFormation.BREAK`, la lancia (8 pf, armatura −3) e il giro dell'IA (oggi 15–25 s attorno a un blocco).
+- [ ] Viste fuori profilo del cavaliere con la spada (oggi la spada c'è solo nel profilo 2D, la vista dei cavalieri in mischia).
+
+## 2026-12-16 — BATTLE-PUSH · Morale per reggimento e spinta della linea
+
+- [x] Un solo morale per reggimento (D-REG-MORALE-261216, «deve essere per reggimento»): gli uomini nei reggimenti non hanno più un morale proprio e non fuggono da soli; il reggimento va in rotta tutto insieme.
+- [x] Spinta della linea in mischia («si fai 1»): chi vince la pressione avanza, chi perde cede terreno senza voltarsi; ogni coppia di reggimenti ha la sua spinta e la linea si piega.
+- [x] Contagio della rotta attenuato con la distanza e al massimo una volta ogni 4 s per reggimento (prima, con il morale per reggimento, una catena di rotte faceva crollare un esercito in un secondo).
+- [x] Mastio d'assedio: la guarnigione non va mai in rotta per morale.
+- [x] `fleeing` non più salvato (lasciava l'uomo in fuga dopo il caricamento).
+- [ ] Bilanciare in partita le costanti provvisorie (`ConquerFormation.MORALE`, `PUSH`, contagio).
+- [ ] Mostrare il morale del reggimento nel pannello del combattimento (oggi la «B» del soldato selezionato è il suo `brain`, che per gli uomini nei reggimenti non cambia più).
+- [ ] Fase 2: l'IA fa arretrare un reggimento quando il nemico è superiore (rapporto di forze locale, fianco scoperto).
+- [x] Fase 3: carica di Coffee Battles con lo shock (D-CHARGE-261218, «sì, porta la carica di coffee battles con lo shock»): velocità di carica propria, impatto sul morale per lato e per cavalleria, un secondo di soppressione e colpi in più per chi carica.
+- [ ] Bilanciare lo shock della carica in partita (oggi una carica di cavalleria sul fianco manda in rotta all'istante, come in Coffee Battles) e decidere se picche e quadrati debbano resistere alla cavalleria (Coffee Battles non lo prevede).
+- [ ] Impatto della carica anche sulle unità fuori dai reggimenti (fuorilegge, lupi, squadre): oggi solo tra reggimenti.
+
+## 2026-12-20 — CROSSBOWMEN · Balestrieri (P0 dal catalogo unità di Coffee Battles)
+
+- [x] Profilo balestriere e `armorPiercing`; dardo dritto; figura; gittata per reggimento nell'IA; torri a balestra; scenario BALESTRE.
+- [ ] Come si recluta/assegna un balestriere nel gioco (ruolo nelle coorti, scelta arco/balestra per torre nel Builder: S-11).
+- [ ] P2 `forestBlocked` per le unità montate; P3 cavalleria leggera e fanteria leggera con giavellotti (giocabili o solo nemici IA: da decidere).
+
+## 2026-12-20 — CONTEXT-SYNC · Manutenzione della piramide
+**FATTO sul branch `docs/context-pyramid-sync-261220`.**
+- [x] Registri deduplicati e marcature di merge aggiornate.
+- [x] Controllo strutturale e dei link nel workflow «Context pyramid guard».
+- [ ] Rivedere il «Prossimo passo» di ROADMAP (fermo al 21/10): decisione dell'utente.
+- [ ] Valutare se rendere obbligatorio il check «Context sync» nella protezione di `main`.
+
+## 2026-12-18 — CI-ALIGN · Controlli CI allineati
+
+- [x] Versioni delle action uniformi, avvio manuale e timeout su tutti i workflow.
+- [x] Asset Lab su 6 shard (lo shard 1 su 4 andava in timeout).
+- [x] 70 regressioni orfane collegate in `domain-regressions.yml`; rimosso `animals3d`.
+- [ ] Test ripetuti in più workflow (17): tenuti perché i filtri dei percorsi non coincidono; rivedere se si accorpano i workflow.
+
+## 2026-12-16 — BUILDER-FLASH · Flash del vecchio menù e codice zombie
+
+- [x] Vecchio menù Builder invisibile fino alla barra a icone.
+- [x] Rimossi link Codex morto, pulsanti `data-lean-material` e 31 funzioni mai chiamate.
+- [ ] Valutare il vecchio ispettore `#functionPanel` e i resti del renderer 2.5D.
+
+## 2026-12-16 — STANDARD-WIND · Un solo vento per tutte le bandiere
+
+- [x] Stendardi dei reggimenti sottovento (vento della mappa delle navi), qualunque sia la direzione del portatore; Lab e battaglia.
+- [x] Pennoni liberi dei modelli degli eventi (tende, circo, banco, tribuna coperta, aste dell'arena) girati sottovento attorno all'asta; drappi appesi e festoni invariati.
+- [ ] Decidere se lo stendardo si stringe di scorcio quando il vento va verso chi guarda (oggi tiene sempre la larghezza approvata).
+## 2026-12-16 — CAMPAIGN-02 · Battaglie di campagna (P2-b #335, PRD #333)
+
+In `main` dal 23/12/2026 (PR #345). Specifica: [docs/campaign.md](../campaign.md) («Battaglie (P2-b, #335)»), proposta tecnica `D-CAMPAIGN-BATTLE-261216`.
+
+- [x] Interfaccia `resolveBattle` con contratto di formato unico (`validateBattleInput`, `validateBattleOutcome`) e risolutore automatico deterministico (numeri, ruolo, morale, terreno) in `CONFIG.battle`.
+- [x] Fase battaglie dopo il movimento: perdite, morale e ritirata applicati allo stato; sconfitto nella regione amica adiacente più economica o distrutto; più eserciti per lato; indipendente dall'ordine degli eserciti (vitto compreso); terreno neutro senza bonus del difensore.
+- [x] Hook `advance(s, days, hooks)` a tre stati con rollback; esiti esterni con `applyBattle` / comando `battle-outcome` dallo stesso codice.
+- [x] Suite di scenari condivisa `qa/campaign-battle-suite.cjs` (riusabile da #338) e regressione `qa/campaign-battle-regression.cjs` nel workflow `campaign-regression.yml`.
+- [x] Merge di PR #342 (#334) il 21/12; `main` riunita in questa branch e PR #345 portata su `main`.
+- [ ] Taratura dei numeri del risolutore (oggi a forze pari l'attaccante perde circa 3 volte su 4 in pianura).
+- [ ] Inseguimento e fuga prima della battaglia; perdita di bagagli e provviste nella ritirata.
+- [ ] Ritirata dentro le mura e guarnigione nelle campali. Con #336 (CAMPAIGN-03, in main) la guarnigione combatte negli assalti; sortite e guarnigione nelle campali restano aperte.
+- [x] Profili per ruolo in CAMPAL e mappatura del morale (#338, in main con la PR #370: valori di partenza per ruolo, arcieri di leva compresi, e morale sul reggimento; proposta tecnica, vedi CAMPAIGN-05).
+- [ ] Controllo d'autorità fra ospite e motore e verifica del seme degli esiti esterni di `applyBattle` (WORLD-08; oggi un `factionId` è rifiutato e il seme è solo dichiarato).
+- [ ] Difensore «per posizione» su terreno neutro (chi teneva la regione), se servirà: richiede un campo di stato.
+
+## 2026-12-15 — CAMPAIGN-01 · Motore di campagna (P2-a #334, PRD #333)
+
+Branch `feature/campaign-engine`, **MERGE PR #342 il 21/12/2026**. Specifica: [docs/campaign.md](../campaign.md), decisione `D-CAMPAIGN-261215`.
+
+- [x] Descrittore dati validato e scenario «La Valle del Guado» (2 fazioni, 6 regioni, un insediamento per regione).
+- [x] Arruolamento da scorte e popolazione, reggimenti allineati a ruoli e blocchi CAMPAL.
+- [x] Marcia a punti interi con rapporti 1×/2× (fanteria/cavalleria), al passo del più lento; ETA esatte.
+- [x] Vitto (granaio proprio, poi provviste), fame, esaurimento e logoramento con RNG nello stato.
+- [x] Allarme per invasione distinta; arresto al contatto con `contested`/`battleInput` per gli scontri.
+- [x] Vittoria e sconfitta tramite il seam `transferSettlement`.
+- [x] `serialize`/`restore` versionati con continuazione identica; regressione e workflow CI `campaign-regression.yml`.
+- [x] #335 risoluzione automatica delle battaglie e applicazione degli esiti (in main, PR #345: vedi CAMPAIGN-02).
+- [x] #336 assedio astratto, resa, assalto e annessione volontaria (in main, PR #361: vedi CAMPAIGN-03).
+- [x] #337 avversario scriptato (in main, PR #366: vedi CAMPAIGN-04).
+- [x] #338 adattatore CAMPAL (in main, PR #370: vedi CAMPAIGN-05).
+- [x] #339 vista della campagna e ponte con l'insediamento (PR #385, non ancora unita: vedi CAMPAIGN-06).
+- [ ] #340 aggancio al salvataggio (bloccata da #304).
+- [ ] **APERTO:** produzione delle scorte o rendita degli insediamenti; tempo di arruolamento; consumo delle guarnigioni (proposta per l'assedio in CAMPAIGN-03: solo sotto blocco); carri 1,5× (convogli); più di 2 fazioni; recapito dell'allarme via messaggero; scala assoluta della velocità.
+
+## 2026-12-15 — BATTLE-AI · IA di battaglia dei reggimenti
+
+- [ ] Merge della PR 331 dopo CI verde.
+- [ ] Mappa d'assedio di prova per il ripiegamento per settori (ora solo test Node).
+- [ ] Ritirata generale: verificare in partita che gli inseguitori sfruttino la fuga (oggi inseguono solo i reggimenti in Assalto, decisione 15/12).
+- [ ] Persistenza di reggimenti e stato IA nei salvataggi (oggi solo sessione).
+
+## 2026-12-14 — TOP-VIEW · Unità viste dall'alto in Plan view
+
+- [x] Fanti, soldati, figure del combattimento e civili come cerchietti (elmo / testa) in Plan view.
+- [x] Cavalieri e messaggero: cavallo stilizzato dall'alto con il cerchietto del cavaliere.
+- [ ] Stendardi visti dall'alto; voce nel Lab figure e regressione dedicata; verifica dei civili in partita.
+## 2026-12-10 — HERALDIC-STANDARDS · Stendardi araldici dei reggimenti
+
+- [x] Arme completa con la carica sugli stendardi (regno da `State.heraldry`, nemici dalla fazione).
+- [x] Forma del drappo per ruolo e icona dorata in cima all'asta (tavola 09/12, colonna A, confermata il 14/12).
+- [x] Arme nemiche per fazione (opzione E2, confermata il 14/12).
+- [x] Onda presa dalle bandiere delle navi; stendardi sempre tile in cache.
+- [x] Voci nel Lab (8 viste per ruolo, arme delle fazioni) e regressione.
+- [ ] Decidere se a zoom 1,6 ingrandire solo l'icona in cima all'asta (oggi ~3 px, si legge da zoom 3).
+- [ ] Arme per le fazioni future (PVP, regni del mondo): `configureFactions` accetta già `livery.arms`.
+
+## 2026-12-09 — URB-HEAT-02 · Sovrapposizione heatmap
+
+- [x] Selettore DEV con 7 canali e ceto/densità per casa, sorgenti dalle strutture.
+- [ ] Sorgenti di criminalità e guardie dal sistema Crime/pattuglie; assegnazione ceti/densità da heatmap in gioco (ora solo prova manuale).
+- [ ] Crescita del villaggio senza strade secondarie (`candidateBranchOrigins` mai chiamata): le case si fermano a ~60 sulle 4 arterie.
+
+## 2026-12-09 — HOUSE-ARCH-03 · Archetipi casa come regole
+
+- [x] 8 archetipi L1–L4 × D1–D3 come regole sulle piante procedurali, nel Lab con 3 lotti ciascuno.
+- [ ] Collegare in partita `socialTier`+`densityLevel` (ricostruzione residenziale) e collisioni/occlusione per i D3 più alti.
+- [ ] Audit Asset Lab e baseline; fallback 2.5D; fumo dei comignoli nelle catture del Lab.
+
+## 2026-12-04 — DEV-MENU · Menù DEV riorganizzato
+
+- [x] Sezioni collassabili, testi superflui rimossi, funzioni raggruppate.
+
+## 2026-11-26 — THREAT-ALERTS-261126 · Minacce nel centro avvisi
+
+**FATTO sul branch `fix/threat-alerts-261126`, MERGE PR #312 il 10/12.**
+
+- [x] Banner delle minacce sostituito dal centro avvisi, con «Vai» e ×.
+- [x] Causa `open` per la sete: avviso «Insediamento non chiuso / protetto».
+- [ ] Verifica in gioco dell'avviso con una cinta reale e un nemico nei paraggi.
+
+## 2026-12-02 — CAMPAL-BATTLE · Scenario DEV e prestazioni
+
+**FATTO sul branch `feature/combat-formation`, MERGE PR #322 il 04/12.**
+
+- [x] Layout di prova DEV «CAMPAL» (245 contro 245, 28 reggimenti) nel selettore in fondo al pannello DEV, condiviso con il benchmark della PR #326.
+- [x] Gore/frecce a terra in layer cotti; cache pose per leve e armigeri; `sighted` indicizzato; `getError` meno sincrono (1,37 → 4,66 FPS).
+- [x] Cavalieri montati e cartelli stradali da tile; atlante unico LRU per le pose a piedi (mischia +25% nell'A/B).
+- [x] Ricarica casuale per arciere (1,3–2,7 s, media 2 s): niente più raffiche sincrone a ondate.
+- [x] Pozze dei cadaveri; punti della minimappa; `shoot` delle regole.
+- [x] Regole di mischia su griglia 1 U invece di O(amici×nemici).
+- [x] Figure a piedi WebGL anche in mischia (budget 24 tile/frame, card precedente come sostituto); leve in 3 tuniche (marrone, beige, grigio).
+- [x] Contatore FPS accanto a Seleziona; cadenza di disegno corretta (20–24 → 28–30 FPS a parità di draw).
+- [ ] 30 FPS stabili: draw medio sotto 20 ms anche in mischia densa (oggi 11–25 ms).
+- [x] Bug LOD: le carte non vengono mai ingrandite oltre la loro risoluzione; da vicino figure dal vivo a pieno dettaglio; figure fuori schermo scartate.
+- [x] Zoom alto: cache nitida per livello di zoom (pagine liberate allontanandosi), nessun tetto al dettaglio.
+- [ ] Occlusione delle file coperte (proposta, non decisa).
+- [x] Raffinamento progressivo durante zoom/rotazione/pan (autorizzato 03/12): livello vicino ingrandito al massimo 2×, nitido 0,15 s dopo l'arresto (`ConquerLOD.cameraMoving`).
+- [x] Livello di zoom successivo preparato nei tempi morti, solo con camera ferma e scena leggera (draw medio < 16 ms).
+- [x] Sangue, pozze e frecce a terra come decal WebGL nella passata di fondo: coperti da edifici e mura, nitidi a ogni zoom.
+- [x] Cadaveri come card WebGL con profondità: coperti da edifici e mura, coprono le gambe di chi sta dietro (stesse tile del 2D; restano 2D solo al livello «punto»).
+- [ ] Card dei cadaveri in un atlante (oggi una texture e un draw per cadavere; costo misurato basso, non prioritario).
+- [x] Rotazione: al massimo 4 pose nuove per frame a camera in movimento, raster e invio delle altre nei tempi morti.
+- [ ] Rotazione: preparare in anticipo le viste vicine delle pose visibili (a camera ferma e scena leggera) — solo dopo aver aumentato la capacità dell'atlante.
+- [x] Atlante delle pose 4096² (4.096 pose, prima 1.024 sempre piene): zero espulsioni, +24% frame a camera ferma; +85 MB GPU, approvato dall'utente.
+- [x] Atlante delle pose su canvas GPU, invio del solo pezzo dal canvas: provato e scartato, più lento in rotazione (21,7 contro 25,5 FPS) perché la rasterizzazione passa nella coda GPU del frame (STATUS).
+- [x] Mipmap dell'atlante senza rigenerare il 4096² a ogni invio: mipmap calcolate per pezzo (STATUS).
+- [ ] A/B di FPS a macchina scarica per misurare le mipmap per pezzo sul frame in battaglia.
+- [x] Livree e araldica nello shader: misurato, inutile in CAMPAL (2 livree, 14 pose su 1069). Fatto invece: pose degli armigeri per equipaggiamento, non per uomo (−5%).
+- [ ] ~~Tuniche delle leve colorate nello shader~~: NON INTERESSATO (decisione utente 09/12: copricapo e viso devono restare per individuo; −31% pose misurato).
+- [ ] Livree e araldica nello shader (meno varianti di posa).
+- [ ] Zoom ancora sotto 30 disegni/s in mischia densa (cadaveri e figure da ridipingere al cambio di livello).
+- [x] Un disegno per frame durante i gesti della camera (rotella, pan, rotazione): prima gestore + simulazione, due disegni per frame (STATUS 09/12).
+- [x] Movimento della camera deciso una volta per disegno; l'input non ancora applicato conta come movimento.
+- [x] Cadaveri in movimento: al massimo 16 tile nuove per frame.
+- [x] Precarico a 2 livelli di zoom: provato e ritirato (pagine insufficienti, ricostruzioni continue a camera ferma).
+- [x] Soldati oltre 2× durante il movimento: (a) carte dei soldati ingrandibili fino a 4× mentre la camera si muove, nitide 150 ms dopo (autorizzato 09/12, «1 ok»; i cadaveri restano a 2×).
+- [x] (b) Carte da 256 px a camera ferma tra scala × dpr 4 e 8 (~335 MB di GPU, 1024 posti), oltre restano le pagine 2D; fermo vicino in mischia 5–15 → 19–29 FPS (autorizzato 09/12, «Sì, costruisci (b)»).
+- [ ] Scatto di 110–310 ms allo stop della camera vicino (le carte lasciano il posto alle pagine 2D nitide): c'era già con il 2×.
+- [ ] Rotazione vicina in mischia (13–30 FPS secondo il giro): processo GPU saturo di raster 2D sui canvas accelerati (overlay del combattimento, tile dei cavalieri, cartelli di prova, pulizie); confronto per fonte da fare prima di spostare questi disegni su canvas CPU o in WebGL (STATUS 09/12).
+- [x] Cartelli stradali come mesh World 3D (prima ~430–2800 riempimenti 2D per frame a ogni movimento della camera).
+- [x] Cavalieri come carte World 3D (accodati prima della passata frontale; stessa chiave e stesso disegno della tile 2D, ora nascosti da mura ed edifici come i fanti). A/B in rotazione vicina inconcludente (FPS e tempo GPU nella stessa forbice). Cadute, dissolvenze e zoom oltre scala x dpr 8 restano 2D.
+- [ ] Cartelli stradali: fix futuro segnalato dall’utente il 09/12, da definire.
+- [x] Sprite di stendardi e portali delle porte: ridipinti a ogni frame finché l’arme non era dipingibile; ora al più due volte al secondo.
+- [x] Proiettili e lampi di mischia raggruppati in pochi tratti (~66 → 4,7 per frame); cadute come carte escluse per misura (0–0,8 figure dal vivo per frame; rivisto il 14/12: in mischia 1–2,6 e 2–10 ms di GPU per frame, voce sotto).
+- [x] ~~Copie del canvas WebGL sul 2D sostituite da canvas sovrapposti~~: provato e ritirato il 14/12 («Sì, canvas sovrapposti»). Passate su canvas della pagina senza copia (contesto su OffscreenCanvas, framebuffer multicampione proprio, `transferToImageBitmap` verso canvas `bitmaprenderer`, 2D dopo la passata frontale su un terzo canvas): in rotazione vicina +1–4 ms di GPU per frame in due giri (16,1 → 17,3 e 23,0 → 27,2, quattro coppie alternate ciascuno, FPS uguali): i tre livelli in più costano al compositore più delle due copie. Patch conservata fuori dal repository. Neanche la copia unica regge: nel 92% dei frame di battaglia c'è 2D tra le due passate (~63 operazioni per frame: figure dipinte dal vivo, sangue).
+- [x] ~~Velature della luce ambiente fuse in un solo riempimento~~: misurato il 14/12 («Sì, misura»), non è una leva. Di giorno sono due riempimenti a schermo intero (stagione, meteo); in rotazione vicina, alternando 2, 20 e 0 riempimenti, i 20 non costano in modo misurabile più dei 2 (≤ ~0,2 ms l'uno, sotto la deriva della battaglia). Lasciate come sono.
+- [x] Cadute come carte ruotate attorno ai piedi, costruite il 14/12 («Sì, costruiscila»): carta della posa a riposo ruotata (`card.roll`, capsula ruotata), rinculo come spostamento, sangue in 2D sotto; A/B in rotazione vicina −2…−28 ms di GPU per frame (~−10 in media, 8 coppie su 8), FPS sotto il tetto +3–6; stesso disegno a fotogramma fermo salvo antialias e lampo del colpo su tutta la figura (come le carte in piedi). Indagine e proposta (14/12, «Sì, indaga»): tra le due passate 3D si dipingono dal vivo solo i soldati nei primi ~0,3 s della caduta (per scelta: la carta arriva a caduta ≥ 0,95 e spruzzo finito); in mischia 1–2,6 per frame, 2–10 ms di GPU per frame (A/B saltandole), ~1–3 ms l'una; il costo è il corpo (path e i 3–5 ritagli propri dell'arte del soldato), non il sangue né il ritaglio di occlusione urbana (in CAMPAL non scatta mai: toglierlo non cambia nulla), e un canvas a parte non lo toglie (software: 2–3 ms a figura sul thread principale; GPU: peggio). Proposta: carta della posa a riposo (attacco e guardia a 0, come la dipinge la caduta) ruotata in World 3D attorno ai piedi dell'angolo di caduta, capsula di profondità ruotata con lei, sangue e spruzzo in 2D. Stesso dettaglio delle carte in piedi; poche tile nuove (in mischia l'ultima carta di un soldato è di solito in guardia, la posa a riposo può mancare); da approvare. Le cadute a scatti (poche pose di caduta come carte) toglierebbero fluidità e servirebbero ~8 tile nuove per morte: sconsigliate.
+- [x] Thread principale con molte truppe (`perf/main-thread-load`, 15/12, STATUS MAIN-THREAD-LOAD):
+  - allarmi senza scansione di tutti gli osservatori;
+  - griglia spaziale condivisa (`src/spatial-grid.js`) per i bersagli degli arcieri e per «chi vede chi»;
+  - carte World 3D istanziate;
+  - istantanea per tick in array tipizzati (`src/unit-store.js`) con il canale verso un worker;
+  - pilota GPU della visibilità (`src/gpu-visibility.js`, non caricato dal gioco);
+  - nebbia accesa di default.
+  - Risultato a 980 uomini, nebbia accesa: da 12,6 a 16,0 FPS nella vista larga e da 9,2 a 14,9 nella vicina; a 1960 uomini da 7,5 a 17,0 e da 6,9 a 15,6.
+- [ ] WORKERS-W1, pose dei soldati in un worker (`perf/worker-tiles`, 16–18/12, STATUS WORKERS-W1). CODICE su branch e prove verdi; il criterio di uscita sulle FPS (guadagno oltre la banda A/A) non è dimostrato. Una figura che ha una carta lascia la posa nuova al worker (`src/figure-tile-worker.js`) e tiene la carta finché non arriva. Interruttori `ConquerWorld3D.perfSwitch.tileImage` e `tileWorker`. Decisioni del product owner del 16/12:
+  - tile su `OffscreenCanvas` anche sul thread principale (approvato);
+  - stemma «crema, in percorsi Canvas» (approvato dopo il confronto).
+  - Immagine: le tile del worker sono identiche al pixel a quelle del thread principale. La battaglia a camera ferma è identica al pixel allo stesso percorso dipinto sul thread principale.
+  - Ritardo delle pose: 1–2 frame di mediana. Con la macchina carica arriva fino a 3 frame (p90), al massimo 8; in tempo, p90 fino a ~460 ms con la macchina satura.
+- [ ] WORKERS-W2, cavalieri nel worker (`perf/worker-tiles`, 18–20/12, STATUS WORKERS-W2). CODICE su branch e prove verdi; FPS al bordo della banda A/A (3 mediane su 4 a 1,04–1,05), tempo GPU per frame giù nella vista vicina, non dimostrato nella vista larga. Una posa nuova di un cavaliere con una carta va al worker. Cambio delle carte dei cavalieri (OffscreenCanvas, stemma a percorsi) approvato il 18/12.
+- [ ] Caricamento delle tile del worker una volta per frame (PROPOSTO, pista per la vista larga): oggi ogni messaggio del worker fa `texSubImage2D` e le mip (framebuffer collegato e scollegato) fuori dal frame. Raccogliere gli arrivi e caricarli una volta all'inizio di `drawFront`, poi rimisurare solo la vista larga a 980 uomini (GPU per frame A/B).
+- [ ] WORKERS-W2b: cadaveri e civili nel worker (dopo W2).
+- [ ] WORKERS-W1b (PROPOSTO, serve l'OK del product owner): camera ferma dopo uno zoom. Le tile da 256 px mancano tutte insieme e oggi si dipingono sul thread principale, perché a riposo una carta da 128 non fa da controfigura (regola sul dettaglio). Proposta: la carta da 128 resta per i 1–3 frame che il worker impiega. È una riduzione temporanea del dettaglio a riposo, quindi va autorizzata.
+- [ ] Bordo delle carte dipendente dallo slot (PROPOSTO): con il filtro lineare il bordo di una carta legge la tile vicina nell'atlante. Due ordini di slot diversi danno qualche centinaio di pixel diversi sul bordo delle carte (`pixel-ab`, 16/12), anche senza worker. Un margine trasparente di un texel o le coordinate rientrate di mezzo texel lo toglierebbero; è un cambio dell'immagine, da approvare.
+- [ ] Movimento delle formazioni con molte truppe (dopo MAIN-THREAD-LOAD; misurato il 21/12 in FORMATION-MOVE, `perf/formation-movement`). A 980 uomini: motore delle formazioni 148 ms/s (`stepMembers` 96, `findFoe` 20, `world.blocked` 36), `prepareFootMovement` 63, controllo di livello della mischia 68. La separazione usa già la `SpatialHash`.
+  - FATTO su branch: il controllo di livello della mischia con l'istantanea degli ostacoli (×18 sulle mappe costruite, neutro in CAMPAL); `safeMilitarySegment` senza il doppione dello scarto [0,0] (−20–25 ms/s a 1960 uomini).
+  - SCARTATI (misurati): secchi a array in `prepareFootMovement` (più lento, 81–85 contro 65–72 ms/s); campione di dirupo singolo in `world.blocked` (neutro); memoria per coppia del controllo di mischia (~2–3 ms/s: la mischia fa solo ~270 controlli/s, il 22% ripetuti).
+  - DA VALUTARE: `findFoe` con ricerca ad anelli; i controlli di terreno per campione di `pointBlockedForPeasant` (pendenza non in cache), il costo vero di `safeMilitarySegment` in CAMPAL.
+  - Worker per il movimento: non ora. Il motore è sincrono e seminato, IA, comandante e regole leggono i suoi risultati nello stesso tick, e `world.blocked` legge globali del thread principale; nel `worker-probe` l'andata e ritorno (29 ms a 980 uomini) supera già il calcolo (8,5 ms).
+- [ ] Raster su CPU delle tile di pose nuove (`getImageData` in `uploadAtlas`, ~95–105 ms/s a 980–1960 uomini), la voce più grande rimasta. Non è l'atlante su canvas GPU, già scartato il 04/12. Con WORKERS-W1 e W2 le pose di fanti e cavalieri con una carta vanno nel worker: a 980 uomini `getImageData` scende da 65 a 39 ms/s. Restano le figure senza carta e la tile da 256 px alla fermata della camera (W1b).
+- [ ] Cache prudente per cella di dirupi e ostacoli per `safeMilitarySegment` e `pointBlockedForPeasant` (~35 ms/s a 980 uomini). Una cache esatta non esiste: i controlli dipendono dalla posizione continua e da fuoco, porte, macerie e recinti. Serve una maschera «cella sicuramente libera», invalidata da navigazione, terreno e costruzioni, con un test di equivalenza.
+- [ ] Aggiornamenti scaglionati di bersagli e viste (tappa 3 del piano): non applicati, perché dopo la griglia costano ~40–50 ms/s. Da riprendere solo se servono, con l'OK del product owner: cambiano di poco chi viene colpito.
+- [ ] Nebbia calcolata sulla GPU nel gioco: il pilota WebGL2 coincide con la CPU. Va deciso se collegarlo al render della nebbia, con la bitmap tenuta sulla GPU e lettura asincrona per `spotted`, e se gestire le case urbane. Decisione su WebGPU in D-GPU-COMPUTE-261215 (PROPOSTO: non ora).
+- [ ] Copia del canvas WebGL sfocata di mezzo pixel: con `#wrap` alto 842 px a DPR 1,25 l'immagine 3D (1053 righe) è copiata in 1052,5 righe e ricampionata (bordi ~4% meno contrastati). Copia 1:1 in pixel quando le dimensioni coincidono: più nitida, scarto ≤ 0,5 px tra 2D e 3D in fondo allo schermo.
+- [x] Uomini d'arme e leve con arco animati spostando la carta (tile −67% per gli uomini d'arme), direzioni −4/+4 unificate, riuso da fermi delle tile più nitide dei cadaveri.
+- [x] ~~Leve con lancia a strati~~ (corpo e armi su carte separate): provato e ritirato il 09/12 («Ritira gli strati»): disegno identico (0 pixel diversi su 40 casi nel Lab) ma tile nuove a camera ferma 67/81 → 91/63 al secondo e FPS invariati, con fino al doppio delle carte (ogni aspetto era già condiviso da ~12 leve). Tenuto: anche l'arciere animato spostando la carta (0 pixel diversi).
+- [ ] Densità minima 2 delle tile di cadaveri e corpi: provare la densità reale dello schermo (−60% pixel a DPR 1,25), da giudicare a occhio (antialias).
+- [x] Soldati che muoiono come carte: caduti (fall ≥ 0,95, finiti gli schizzi) come carte che sfumano, senza pozza propria (c’è il decal del gore), capsula orizzontale, nessun collider; Lab «Militari · caduti» (autorizzato 09/12, «3 ok»).
+- [x] Carte dei soldati a risoluzione doppia: atlante 128 px (8192×4096, ~171 MB GPU), nitide fino a scala × dpr 4 (autorizzato 09/12, «4 ok»). Corretto anche il precarico, che dipingeva le tile di combattimento al doppio della dimensione.
+- [ ] ~~Civili oltre scala ~3,2~~: NON INTERESSATO per ora (decisione utente 09/12): le carte dei civili restano come sono.
+- [ ] Memoria delle tile dei cadaveri (400–600 MB in battaglia).
+- [x] Araldica del nemico nero-blu.
+
+
+Esito verificato (2026-12-02): preflight browser PASS con 28 reggimenti, 28 alfieri e tutti i 490 uomini/guardaroba; 38 suite locali PASS, audit Lab mirato 16 elementi senza errori o avvisi. Prova sul codice 7e610ec5: 1,38 FPS medi, 0,63 FPS 1% low, 30 s simulati / 87,38 s reali attivi, arresto al primo aggiornamento oltre il 50% di caduti (128 superstiti D, 118 A). 1.050 frecce per esercito e partecipazione in mischia di armigeri/cavalieri su entrambi i lati. Restano sincronizzazione degli arcieri, rilascio del tiro non collegato e discontinuita LOD/pose: registrate, non ottimizzate. Report e dati: pacchetto locale eserciti-corretti-20261202.
+
+
+## 2026-12-02 — Scenario simmetrico con reggimenti e identita delle truppe
+
+Branch bench/symmetric-armies: integrazione locale delle PR #322 e #325, senza merge in main. Scenario versionato qa/symmetric-armies-scenario.cjs: 245 persone, 14 reggimenti e 14 alfieri per lato; composizione 5x20 leve, 3x15 fanti, 2x20 arcieri di leva, 2x15 arcieri, 20 armigeri e 10 cavalieri. Il Formation Engine possiede entrambi gli eserciti, usa ordini condivisi e sottrae i membri alla ricerca bersagli/movimento individuale. Gli alfieri sono membri esistenti, con trasferimento dello stendardo se cadono. Ruolo esplicito, guardaroba civile delle leve, kit degli armigeri e dei cavalieri condivisi fra renderer e cadavere; colori di fazione su cappucci e stendardi. Riutilizzate le figure gia presenti nel Lab. Nessuna ottimizzazione, modifica delle statistiche o nuova regola di danno. Nuovi test di appartenenza ostile, stendardi e identita dei corpi. Validazione browser e misura separate; risultati nel report dello scenario. ROADMAP e DECISIONS invariate: collegamento di capacita esistenti per lo scenario richiesto.
+
+
+## 2026-12-01 — COMBAT-FORMATION · Movimento in formazione
+
+**FATTO sul branch `feature/combat-formation`, MERGE PR #322 il 04/12.** Dettagli in [docs/combat-formation/STATUS.md](../combat-formation/STATUS.md).
+
+- [x] Core formazioni e movimento (T01–T05, T12, T17).
+- [x] Navigazione dinamica: strettoie, ponti, ostacoli, traffico, irraggiungibile (T06–T10, T18, T19).
+- [x] Formazione in combattimento: rimpiazzo, carica, ritirata, rotta/raduno, ordini a più reggimenti (T11, T13–T16).
+- [x] Benchmark simulazione T20 (100–10 000 soldati).
+- [ ] UI: creare reggimenti, trascinare il fronte, schieramento su linea disegnata, anteprima disegnata.
+- [ ] Precedenza laterale nell'incrocio frontale; porte/ponti levatoi/brecce specifici.
+- [ ] Salvataggio dei reggimenti; ranghi nelle regole di mischia; verifica in partita.
+
+
+2026-12-02 — Rimossi su richiesta i cerchi rossi permanenti attorno ai nemici dal Canvas tattico. Figure, torce, collider e indicatori di selezione restano gestiti dai percorsi esistenti. Modifica sul branch perf/combat-gpu-animation, PR #325.
+
+
+Esito finale — pose complete in cache anche per il disegno Canvas, preriscaldamento GPU nei tempi liberi con coda deduplicata e batch quando tutte le pose vive sono pronte. Durante il preriscaldamento i due eserciti condividono il medesimo painter e conservano i collider per la selezione. Cache delle pose limitata a 512 immagini. Lampo come attributo GPU continuo. Nuovi test su riuso delle pose complete, ripristino dello zoom e assenza di doppio disegno. Confronto finale con due coppie alternate di 30 s, oltre alla verifica dello schieramento fitto da 10 s e a 14 scale di zoom. 33 suite combat e controlli locali su mani/piedi, cache, renderer in pausa e Wiki PASS. Dati grezzi salvati negli artefatti locali e risultati nel report dedicato. Aggregati finali dei campioni da 30 s, FPS 19,97 → 21,52, 1% low 7,78 → 10,28, frame p95 76,50 → 67,40 ms. Heap JS massimo campionato 139,05 → 204,61 MiB. Restano scatti e non sono certificati 30 FPS stabili. Zoom verificato sia a riposo sia nella posa di attacco.
+
+Verifica CI Asset Lab — timeout del clic di rotazione della cattura di torre danneggiata riprodotto anche sul controllo c1205704. Il test concede ora fino a 120 s soltanto a questa cattura sincrona su renderer software, conserva l'assert sulla rotazione e registra la durata. Corretto anche il terzo argomento dell'attesa engineReady: il limite previsto di 90 s era passato come dato della funzione e non come opzione. Nessuna modifica runtime o alle misure prestazionali in questo intervento.
+
+Aggiornamento della verifica — lampi dei colpi come attributo GPU continuo, senza nuove tile. La composizione frontale diretta come layer DOM è stata provata e rimossa per regressione prestazionale. Rimangono saltati i passaggi vuoti. Provata e poi rimossa anche la modifica dello scheduler, perché i campioni reali non hanno dimostrato un vantaggio. Il codice finale usa la cadenza originale. Ripristinata compatibilità della cache con Asset Lab e aggiornato il digest del catalogo generato richiesto dalla CI. Il report finale è docs/combat-gpu-performance-2026-12-02.md.
+
+## 2026-12-02 — Combat, pose complete condivise e batch WebGL
+
+Branch `perf/combat-gpu-animation`, base `c1205704` (PR #324). I fanti, picchieri, araldi, arcieri e uomini con ascia usano tile complete condivise per vista, livrea e fase della posa. Il batch World3D conserva gli ID e le capsule dei singoli combattenti. Il corpo a corpo continua a usare le stesse unità e i timer autonomi. Caduta, sangue, cavalieri e capitano conservano il disegno procedurale previsto. I soldati accettati nel batch non vengono ridisegnati nel Canvas tattico. Le tile condivise sono indipendenti dallo zoom e usano il depth test della scena, senza maschere architettoniche precalcolate.
+
+Saltati il passaggio/copia frontale senza geometria e il passaggio luci senza sorgenti. I marker nemici scalano con lo zoom e si attenuano gradualmente. Verifica zoom su 14 scale 0,18–3, inclusa la soglia 0,38, con ID, tile e 200 collider stabili. Test locali 33 suite combat PASS, mani/piedi, cache e scheduler in pausa PASS. Confronto prestazionale limitato a 60 s simulati per campione, con medesimo movimento tra baseline e candidato. Le misure preliminari sono seguite dal confronto finale alternato con campioni da 30 s nel report dedicato.
+
+Su richiesta dell'utente ridotto anche il vuoto fra le file opposte. I fanti possono finire l'avvicinamento durante l'ingaggio fino al limite fisico 0,30 U. Nuovo test, distanza finale fra 0,299 e 0,40 U senza compenetrazione. Regole dei dadi invariate. ROADMAP e DECISIONS invariate. Stato di branch.
+
+## 2026-12-01 — Cadenze autonome delle mischie
+
+Branch `fix/combat-individual-attack-timing`, basato su `fix/infantry-frontage-render` (`ed8c48c7`, PR #323). Rimosso il battito globale che risolveva tutte le mischie insieme. Ogni ingaggio usa un conto alla rovescia con fase iniziale deterministica per ID e cadenza 0,85–1,15 s. Le animazioni dei due soldati hanno offset personali fino a 0,18 s, con flash, sangue e caduta allineati al colpo opposto. Dadi contrapposti, danni e costo energetico dello scambio restano quelli esistenti. I timer sono transitori, si azzerano con il reset e al disingaggio, e non accumulano raffiche durante gli intervalli senza bersaglio. Un eventuale frame lento esegue al massimo uno scambio per timer.
+
+QA — nuovi controlli con 100 ingaggi verificano distribuzione temporale, cooldown, offset, reset e riacquisizione. Nuova verifica animazione con partenza ritardata. Regressioni su bilanciamento lupi/orso/briganti e superiorità numerica PASS. Benchmark FPS e controllo visivo browser non ripetuti in questo intervento. ROADMAP e DECISIONS invariate, modifica della cadenza nello scope del combattimento esistente. Stato di branch.
+
+## 2026-12-01 — File di fanti più serrate
+
+Su richiesta dell'utente, distanza minima fra centri ridotta da 0,60 a 0,30 U (-50%). I controlli verificano che gli uomini arrivino sotto 0,40 U conservando almeno 0,30 U e continuino a infliggere danni. Test combat-engage 11/11 e mass-battle 7/7 PASS, sintassi e diff check PASS. Le misure FPS e distanze pubblicate nella sezione precedente riguardano la configurazione da 0,60 U. Benchmark browser completo non ripetuto per questa regolazione. ROADMAP e DECISIONS invariate.
+
+## 2026-12-01 — Fanti, spazio personale e costo del rendering
+
+Branch `fix/infantry-frontage-render`, base `83730b52`. Il movimento dei singoli fanti a terra rispetta 0,60 U di spazio personale con indice spaziale, conservazione degli ordini e scorrimento laterale se libero. Gli overlap dei vecchi salvataggi si risolvono gradualmente attraverso spazio percorribile. La soglia resta entro la portata di mischia di 1 U. Fazioni amiche e ostili condividono l'ordine di profondità nel renderer. Torso, gambe e casco dei fanti vengono rasterizzati in cache per scala/vista/livrea, mentre armi e animazioni restano aggiornate.
+
+Verifica iniziale 100 vs 100 fino a eliminazione, seed 12345, Chrome 158 visibile con Intel Iris Xe. Baseline 2,52 FPS, prima correzione 11,18 FPS. Massimo di coppie vive sotto 0,50 U da 535 a zero. La battaglia dura più a lungo perché combattono le prime file. Versione completa fino a eliminazione, 9,54 FPS medi, 1% low 0,99 FPS e frame p95 148,30 ms. Zero coppie sotto 0,50 U e zero errori del motore. Cache anche per i caduti con dissolvenza live. Confronti sequenziali e carico macchina variabile, persistono picchi. Dati e limiti in docs/combat-infantry-performance-2026-12-01.md. Nuove regressioni su spazio, danno, vecchi overlap, profondità fra fazioni e riuso della cache. Gli altri tipi di formazione e i percorsi sopraelevati conservano la gestione specifica. ROADMAP e DECISIONS invariate. Stato di branch, integrazione su main da approvare.
+
+## 2026-11-27 — MOUNTAIN-FACETS-261127 · Neve e costoni sfaccettati
+
+- [x] Linea della neve frastagliata con lingue nei canaloni.
+- [x] Costoni al piede e placche di vetta divisi in facce di toni diversi.
+
+## 2026-11-27 — MOUNTAIN-STAR-CRAGS · Montagne a stella e costoni
+
+- [x] Base a stella irregolare delle montagne (branch `feature/mountain-star-crags`).
+- [x] Costoni di roccia al piede (diradati) con ghiaione e placche rocciose in vetta, 3D e 2D.
+- [ ] Taratura densità costoni/placche dopo revisione visiva; i costoni non bloccano ancora il pathing né la costruzione.
+
+## 2026-11-27 — TERRAIN-EDGES-261127 · Bordi frastagliati di rupi, boschi e coste
+
+**FATTO sul branch `feat/ragged-terrain-edges`, MERGE PR #316 il 27/11.**
+
+- [x] Strati delle colline senza sbalzo sul livello sottostante.
+- [x] Rupi: bordi di roccia frastagliati, sassi, ciuffi e cespugli stagionali.
+- [x] Boschi: margine del sottobosco frastagliato con ciuffi, sassi e cespugli.
+- [x] Coste: spiagge e scogli frastagliati, giunzione scogli/spiaggia a denti con lastre.
+- [ ] Radure interne dei boschi e rive di laghi/paludi.
+- [ ] Ridisegno parziale della texture: saltare le rupi fuori dal riquadro.
+
+## 2026-11-26 — DEV-FREE-RESTYLE · Restyle gratis in DEV
+
+**FATTO sul branch `feat/dev-free-restyle`, MERGE PR #311 il 26/11.**
+
+- [x] Stile merlature e pendenza tetti gratis e immediati con freeBuild/fastBuild.
+- [ ] Verifica a mano in gioco del click «Adotta · gratis».
+
+
+## 2026-11-24 — UI-BUILDERICON-02
+
+- [ ] Valutare SVG con `currentColor` al posto del filtro CSS, per tinte esatte in hover/selezione.
+
+## 2026-11-25 — GRAPHSCHIC · Palette GRAFICA
+
+- [x] Pulsante nel Profilo › Generale e palette GRAFICA con Bordi e Gradienti.
+- [x] Cambio immediato senza reload per bordi (torri).
+- [ ] Verifica visiva del gradiente con lo stesso metodo.
+- [ ] Gradienti anche sulle coperture a falda (`gabled`) in `settlement-world3d.js`.
+- [ ] Inserire le opzioni nel Lab (AGENTS.md) in una PR successiva.
+
+### 2026-11-24 — TOWER-FRAMED-TOP · Piano alto a graticcio delle torri W3
+
+**IMPLEMENTATO SU BRANCH `feature/framed-top-towers`, NON MERGE.**
+- [x] Variante piano alto pietra/graticcio su torri quadrate W3 L2+, solo tetto a falde, a sbalzo.
+- [x] Costo: piani bassi in pietra/argilla, piano alto solo legno; resistenza della pietra, vulnerabile al fuoco.
+- [x] Sezione costruita W1 L2 con P1 a graticcio a sbalzo (costo L1 + legno, brucia).
+- [x] Torre lignea a telaio H3: P3 a graticcio a sbalzo, tetto a falde senza parapetto.
+- [ ] Torre H3: posti arcieri e cutaway del P3 da definire.
+- [ ] Bilanciamento del costo in legno (45) e del tempo di costruzione; voce wiki/codex da aggiungere.
+## 2026-11-25 — PLACEMENT-GHOST · Ghost 3D nell'anteprima di piazzamento
+
+**FATTO sul branch `fix/placement-ghost-3d`, NON MERGE.**
+
+- [x] Anteprima: edificio finito World 3D traslucido sopra l'impronta, solo a terra.
+- [x] Torri in muratura, porte in pietra, mura e sezioni: ghost dalla sorgente dell'assemblaggio.
+- [x] Verifica con screenshot di ogni voce del Builder.
+- [ ] Verifica manuale di rampa e scalinata.
+- [ ] CI remota e revisione della PR prima dell'integrazione in main.
+## 2026-11-24 — TOWER-HILL-BASES · Torri sul bordo collina
+
+- [x] Porta verso la cima e sulla cima per le torri su pendio (piazzamento + rifiuto).
+- [x] Contrafforti e scarpa delle torri fino al terreno; scarpa aperta davanti alla porta.
+- [x] Basamento esterno di mura e sezioni costruite (contrafforti / scarpa).
+- [x] Scala del mastio nel materiale della torre; ponte levatoio sempre visibile.
+- [ ] Migrazione dei salvataggi: riorientare le torri già piazzate su pendio.
+- [ ] Decidere se il basamento esterno delle mura incide su collisioni (fossato, scale d'assedio).
+
+## 2026-11-24 — UI-INSPECTOR-SLIM · Icone dell'inspector
+
+- [ ] Disegnare le icone elencate in [docs/inspector-icons.md](../inspector-icons.md) (~13 comuni + ~95 per edificio) e sostituire i testi dei tasti; priorità: comuni → torri → porte/mura → stanze → resto.
+- [ ] Compattare allo stesso modo i blocchi dei moduli esterni (logistica castello, convogli, chiesa, gilda, porto).
+
+### 2026-11-24 — WALL-SHEDS-261124 · Lean-to, tettoie e scatter dei muri
+- [x] Lean-to come upgrade del muro, niente costruzione libera, demolito col muro.
+- [x] Tettoie automatiche lungo la faccia interna dei muri; scatter addossato a muri, sezioni costruite, lean-to e sotto le tettoie.
+- [ ] Regressione dedicata alle tettoie e inserimento nel Lab.
+- [ ] Lean-to e tettoie quando il muro crolla in assedio.
+
+### 2026-11-24 — WALL-STAIRS-261124 · Scale del camminamento
+- [x] Gradini a passo fisso, pianerottolo d'arrivo; H2 a due rampe con pianerottolo intermedio.
+- [x] Colori della scala dal materiale del muro.
+- [x] Addossato non costruibile su un muro con scala.
+- [ ] Verificare che le pattuglie percorrano davvero la nuova scala (oggi validate solo le quote).
+- [ ] Addossato come upgrade del muro (oggi struttura separata agganciata).
+
+### 2026-11-24 — WALL-GRID-261124 · Livelli torre e muri
+- [x] Griglia unica dei piani delle torri in pietra (1,15 + 1,20), muri H1/H2 sui piani P1/P2.
+- [x] Rimosso il ballatoio interno delle porte H1 (sostituito dalla griglia).
+- [x] Torre d'assedio L2 sul muro H2 a 2,35.
+- [x] Semitorri e porte in pietra sulla griglia; porta piccola rialzata.
+- [ ] Porta piccola con piano superiore in legno: solaio a 1,40 da allineare al camminamento H2 (2,35).
+- [x] Rigenerare siege-engines-model.js da Blender con le nuove WALLS (SIEGE-HEIGHTS-261125, `fix/siege-heights`).
+- [ ] Audit del Lab in CI e baseline aggiornata.
+
+### 2026-11-19 — HARDEN-261119 · Hardening della base main
+
+**IMPLEMENTATO SU `fix/main-hardening-20261119`, NON MERGE.** [Rapporto](../HARDENING-2026-11-19.md).
+- [x] Impedire l'upsert cloud prima della lettura iniziale e dopo errori di lettura/migrazione.
+- [x] Conservare errore e stato dirty quando il salvataggio locale fallisce; gestire le rejection cloud.
+- [x] Trattare nomi/valori delle risorse come testo nella UI legacy; nessuna esecuzione di HTML dal save.
+- [x] Regressioni deterministiche per attesa, errori, recupero, CAMP, Lab e payload HTML; incluse nel workflow Runtime integrity.
+- [ ] Verifica separata delle policy RLS effettivamente applicate in produzione: in questa passata letto soltanto lo schema versionato.
+- [ ] CSP completa e rimozione dipendenze CDN: richiedono inventario e QA browser delle pagine/iframe; non applicate in questa passata.
+### 2026-11-24 — CLAY-WATER-ACCESS
+
+Implementato nel branch `fix/territory-clay-stone-access`. Nuove mappe con acqua dolce e sponda utilizzabile per l'argilla nella whitezone. Aggiunta deterministica di un piccolo stagno quando manca un sito accessibile. Cava argilla consentita sui terreni asciutti e pianeggianti del territorio Palude. QA dedicata con piazzamento condiviso, ripetibilità, acqua lontana e bosco fitto. Integrazione su main in attesa.
+
+### 2026-11-24 — BARTIZAN-COUNT · Numero di garitte
+
+**IMPLEMENTATO SU BRANCH `feature/bartizan-count`, NON MERGE.** Richiesta del product owner (24/11/2026).
+- [x] Da 1 a 4 garitte per torre, angoli opposti per primi.
+- [ ] Verifica a vista nel Lab e asset audit.
+
+
+## 2026-11-24 — SPRING-FLORA · Primavera e disgelo
+
+**FATTO sul branch `feature/spring-flora-thaw`, NON MERGE.**
+
+- [x] Alberi: un terzo fiorito; cespugli tutti fioriti; sprite con pallini, 12 varianti per tipo.
+- [x] Sottobosco marrone a marzo, verde da aprile; fiori nei prati dal 1 marzo.
+- [x] Febbraio: neve fino al 21, disgelo dal 22; chiome spente dall'1 al 7 marzo.
+- [ ] Verifica visiva a colori della transizione e della primavera (screenshot nel gioco).
+- [ ] CI remota e revisione della PR prima dell'integrazione in main.
+
+## 2026-11-19 — UI-BUILDERICON-01 · Iconografia architettonica del Builder
+
+**FATTO sul branch `buildericon`, NON MERGE.**
+
+- [x] 52 voci del Builder con SVG dedicati; categorie, opzioni e comandi nella stessa famiglia.
+- [x] Asset Lab, manifest e baseline delle 72 nuove voci; revisione del foglio e audit senza errori.
+- [x] QA del vero Builder in Chromium: categorie, caricamento SVG, gestori originali, selezione e viewport mobile.
+- [ ] CI remota e revisione della PR prima dell'integrazione in main.
+- Owner e dettaglio: [feature-backlog](../feature-backlog.md), [BUILDER-ICONS](../BUILDER-ICONS.md).
+### 2026-11-24 — UP-INNER-TOWER · Torretta centrale
+
+**IMPLEMENTATO SU BRANCH `feature/upinnertower`, NON MERGE.** Richiesta del product owner (24/11/2026): torretta di un piano al centro delle torri W2/W3, larga W-1, rotonda o quadrata a scelta, solo come upgrade.
+- [x] Variante, regole di esclusione, mesh 3D, cantiere, danni, clay, cutaway, Lab, codex.
+- [x] Torretta come piano a sé con una stanza in più, aperta nel cutaway.
+- [ ] La scala dalla stanza sotto sbuca sulla piazza nell'angolo della torre, non dentro la torretta.
+- [x] Baseline del Lab aggiornata.
+- [ ] Costo dell'upgrade (oggi gratuito come il tetto interno).
+
+### 2026-11-20 — SHOP-L2-ROOMS · Piano terra L2
+
+**IMPLEMENTATO SU BRANCH `feature/shops-l2-rooms`, NON MERGE.**
+- [x] Casa-bottega L2: bancone, focolare e tavolo, postazione compatta, passaggio libero.
+- [ ] Verificare in partita le stanze sulle case a schiera (`urbanDenseParts`).
+## 2026-11-20 — WINTER-PHASES · Inverno in quattro fasi
+
+**Implementato sul branch `feature/winter-phases`, non ancora unito a main.** Richiesta del product owner (20/11/2026): primo quarto spoglio con sottobosco marrone, secondo blizzard (neve sui rami) se il meteo è neve, terzo con neve a terra, ultimo spoglio con sottobosco verde e senza neve; «blizard vale sempre in caso di meteo neve».
+
+- [x] Quattro fasi e blizzard; rami secondari degli alberi spogli; retino di neve su rami, cespugli, pini, cenge; versante bianco; scarpate in roccia nuda; neve sui sassi.
+- [x] Pini 75% e 1,5x; boschi 1,3x; sottobosco 2x; cespugli di riva 2D legacy.
+- [ ] Aperti: la neve sui rami si legge poco a distanza su terreno bianco; i 7 alberi spogli condividono il tronco; asset audit del Lab non eseguito; prestazioni con la nuova densità da misurare.
+
+### 2026-11-19 — SHOP-L3-ADV · Botteghe avanzate L3
+
+**IMPLEMENTATO SU BRANCH `feature/shops-l3-advanced`, NON MERGE.** Dettagli in [STATUS](STATUS.md), decisione D-SHOP-L3-261119.
+- [x] Bottega avanzata sulle case L3 mercanti con due artigiani L2, ×2,5 (×1 con uno, ferma senza).
+- [x] Salari agli L2, margine al mercante L3; vendite divise per produzione.
+- [x] Cutaway, tragitto dei lavoranti, banco e bancone, ispettore, Lab.
+- [ ] Stanze del piano terra L2 da ridisegnare (PR successiva).
+- [ ] Bilanciamento: con la Gilda il ×2,5 si moltiplica; verificare prezzi e scorte dei Beni L3 su una partita lunga.
+
+### 2026-11-18 — SHOP-CUT-261118 · Botteghe del cutaway
+
+**IMPLEMENTATO SU BRANCH `fix/cutaway-shops`, NON MERGE.** Dettagli in [STATUS](STATUS.md).
+- [x] Cutaway, fronte su strada e artigiano al banco sulle case L2 che hanno una bottega.
+- [x] Ispettore con la bottega sulla casa L2 che la gestisce.
+- [ ] La casa L2 è più piccola della L3: valutare in partita se il banco su strada e la stanza restano leggibili sulle case a schiera (`urbanDenseParts`).
+
+### 2026-11-18 — Microfix: posti per arcieri sulla torre di vedetta lignea
+
+**IMPLEMENTATO SU BRANCH `fix/watchtower-slots`, NON MERGE.** Dettagli in [STATUS](STATUS.md).
+- [x] La vedetta ha 2 posti per arcieri sul ballatoio (prima 0): pannello, assegnazione, tiratori in combattimento e figure.
+- [ ] Anche la torre lignea a telaio H2 (`frameTower`, ballatoio aperto a 2,66 U) e la torre a palizzata coperta hanno 0 posti: decidere se ne servono.
+
+### 2026-11-18 — WOOD-GATE-SLOTS-261118 · Spazi della porta in legno
+
+**IMPLEMENTATO SU BRANCH `fix/wood-gate-slots`, NON MERGE.** Dettagli in [STATUS](STATUS.md).
+- [x] «Gate di legno deve avere slot, ora ne ha 0»: 1 spazio stanza sul ponte sopra il passaggio (porta in pietra L3: 2).
+- [ ] La porta in legno non ha cutaway: la stanza assegnata non si vede (già aperto in «APERTO (legno)»).
+
+### 2026-11-18 — PAL-W1-SLOPE · Palizzate W1 sui fianchi delle colline
+
+**IMPLEMENTATO SU BRANCH `fix/palisade-w1-slopes`, NON MERGE.**
+- [x] Palizzata W1 costruibile su pendio, paletti seduti sul terreno.
+- [ ] Le mura in pietra non controllano il pendio quando si cambia tier (T1 su scosceso → T3): stessa guardia da valutare.
+
+### 2026-11-18 — ROAD-ACCESS-261118 · Strade secondarie per ogni edificio con ingresso
+
+**IMPLEMENTATO SU BRANCH `fix/secondary-roads`.** Dettagli in [STATUS](STATUS.md).
+- [x] Taglialegna, cava, cava d'argilla, miniera, mulini e deposito ricevono la strada secondaria al completamento, alla ricarica e nella riconciliazione.
+- [x] Regola unica `structureNeedsAccessRoad` con audit dei tipi piazzabili in `qa/access-roads-regression.cjs`: un nuovo tipo di edificio deve essere collegato o dichiarato esente.
+- [ ] Miniere e cave su pendio: se il bordo dell'impronta e i 3U attorno sono pendio o montagna (vietati alle strade) la ricerca del percorso fallisce e la strada non nasce; verificarlo in partita su mappe montuose.
+
+### 2026-11-18 — FIX-MILL-HILLS-261118 · Mulino a vento sulle colline
+
+**CORRETTO SU BRANCH `fix/mill-hills`, NON MERGE.** Dettagli in [STATUS](STATUS.md).
+- [x] Il mulino a vento si posa e si costruisce su ogni terrazza piana di collina (H+1, H+2, H+3), posato alla quota della terrazza.
+- [x] Resta escluso da H0 e dai pendii; mulino ad acqua invariato (riva di fiume o torrente).
+- [ ] Mulino a vento su pendio dolce con fondazione (come torri e civici): non richiesto, da valutare se le cime piccole restano scarse.
+
+### 2026-11-18 — WARDROBE-CAL-261118 · Guardaroba stagionale e calendario
+
+- [x] Verificato l'aggancio del guardaroba dei popolani al calendario (mese, stagione, meteo, cambio a runtime).
+- [x] Folle delle feste e della giostra vestite per stagione; chiavi delle carte 3D di feste, giostra e interni civici con l'abito.
+- [ ] Decisione di prodotto: il pubblico del tribunale e della messa resta senza abiti stagionali (scelta attuale); i mestieri a slot pieni (fabbro, muratore…) non mettono il mantello d'inverno nemmeno all'aperto.
+
+## 2026-11-19 — MOAT-WIDEN · Allargare il fossato
+
+**Implementato sul branch `feature/moat-from-wall`, non ancora unito a main.** Richiesta del product owner (19/11/2026): «se fai upgrade del fossato in larghezza mantieni il lato adiacente al muro/palizzata».
+
+- [x] Allargamento 2/3/4U dal pannello del fossato; contro muro/palizzata/tratto costruito la sponda sul muro resta ferma.
+- [ ] Aperti: allargare tutto l'anello in un colpo; un vicino collineare (stesso rettilineo) non segue l'allargamento e resta un gradino; il ponte levatoio su un fossato allargato oltre 1,65U chiede il mezzo ponte a mano.
+
+## 2026-11-19 — ROAD-MOAT-DRAWBRIDGE, ROAD-MAGNET-ROAD · Ponte levatoio e magnete strade
+
+**Implementato sul branch `feature/moat-from-wall`, non ancora unito a main.** Richiesta del product owner (19/11/2026): «magnet per le strade» (scelto: strada su strada) e «se attraverso fossato con strada metti porta con ponte levatoio già installato».
+
+- [x] Strada attraverso muro + fossato: porta con ponte levatoio installato; porta esistente senza ponte: installato.
+- [x] Magnete strada su strada: estremi e lati di tutte le strade, raggio più ampio, estremo prioritario, punto illuminato.
+- [ ] Aperti: fossato largo o lontano oltre la portata del ponte (oggi nessun mezzo ponte automatico); il secondo pezzo del muro tagliato non risulta legato al fossato (`wallId` resta al primo); muro disegnato sopra una strada che già attraversa un fossato non mette il ponte.
+
+## 2026-11-19 — ROAD-WALL-GATE · Strada che attraversa un muro → porta
+
+**Implementato sul branch `feature/moat-from-wall`, non ancora unito a main.** Richiesta del product owner (19/11/2026): costruendo una strada che attraversa un muro si aggiunge una porta del tipo corrispondente, come quando si costruisce un muro su una strada.
+
+- [x] Strada maestra attraverso muro o palizzata finiti: porta del tipo corrispondente, muro tagliato sui fianchi, strada nel varco; fantasma con la porta.
+- [ ] Da decidere: muro ancora in cantiere (oggi la strada è rifiutata). Ponte levatoio sul fossato davanti: fatto in ROAD-MOAT-DRAWBRIDGE.
+## 2026-11-18 — FOSSATO-MURO · Fossato costruibile dal muro selezionato
+
+**Implementato sul branch `feature/moat-from-wall`, non ancora unito a main.** Richiesta del product owner (18/11/2026): fossati costruibili anche selezionando muro, palizzata o tratto costruito, attaccati direttamente sul lato esterno.
+
+- [x] Comando «Fossato» (secco / d'acqua) nell'inspector di muro, palizzata e tratto costruito; fossato da 1,5U a filo del lato esterno.
+- [x] Raccordo all'angolo col fossato del tratto vicino; varco libero davanti alle porte.
+- [ ] Da decidere: fossato anche durante il cantiere del muro (oggi solo a tratto completato); larghezza diversa da 1,5U; scavo dell'intero giro di mura in un clic.
+- [ ] Le torri sporgono oltre la faccia del muro: il fossato passa sotto il loro piede agli angoli; valutare se girarci intorno.
+## 2026-11-19 — CI-AUDIT-01 · CI più veloce per l'audit del Lab
+
+- [x] Modifiche solo di interfaccia: smoke della galleria al posto dell'audit completo.
+- [x] Audit completo in 4 job paralleli per famiglie.
+- [ ] Valutare l'audit completo solo dopo il merge o di notte, con l'incrementale/smoke sulle PR.
+### 2026-11-18 — PATROL-ROUTE-261118 · Regressione del pathfinding delle pattuglie
+
+**CORRETTO SU BRANCH `fix/patrol-pathfinding`, NON MERGE.**
+- [x] Un ostile entro 12 U ma irraggiungibile non azzera più la meta del giro: la pattuglia non salta i waypoint.
+- [ ] Da valutare: il nemico addossato a un edificio è irraggiungibile perché `nearestFree` parte da un punto bloccato; avvicinarsi alla cella libera più vicina permetterebbe di ingaggiarlo.
+- [ ] Osservato nel banco di prova, uguale prima e dopo la #258: una pattuglia che parte nello stretto corridoio fra due cinte (pozzo nel mezzo) non arriva al bordo della White Zone.
+
+## 2026-11-19 — UI-PROFILE-01 · Pannello Settlement nel PROFILE
+
+- [x] Pannello destro «Settlement» rimosso; contenuti in PROFILE › GENERALE e nuova tab GOVERNO.
+- [ ] Tradurre in italiano «Save settlement» e la nota di autosave.
+### 2026-11-18 — TORCH-STREAK-261118 · Fasci verticali delle torce
+
+**FIX SU BRANCH `fix/torch-artifact`.** Dettagli in [STATUS](STATUS.md).
+- [x] Alone di torce e bracieri procedurale nello shader: nessuna riga verticale a nessuna distanza.
+- [x] Margine trasparente attorno alla tessera `__glow` degli aloni delle finestre.
+
+### 2026-11-18 — CARTS-ROADS-261118 · Carri e messaggeri nel verso giusto, sulle strade
+
+**IMPLEMENTATO SU BRANCH `fix/carts-roads`, NON MERGE.** Dettagli in [STATUS](STATUS.md).
+- [x] Convogli signorili di ritorno orientati verso casa, carro di testa davanti.
+- [x] Messaggero di ritorno orientato nel verso di marcia.
+- [x] Messaggero sulle strade anche quando il grafo pedonale rifiuta il percorso.
+- [x] Messaggero come card World 3D con collider a scatola, passo in tempo reale e 8 viste dal disegno approvato costruito in Blender (MESSENGER-CARD, `fix/messenger-card`).
+- [x] Cavalieri (`drawMountedKnight`) con lo stesso metodo, con le loro parti: gualdrappa, crinet, mantello, scudo, lancia, elmo e cimiero (layer per elmo/scudo/cimiero, carica con lancia in resta).
+- [ ] Ridurre il peso di `src/assets/mounted-views.js` (~2,1 MB): viste speculari, semplificazione per layer, caricamento differito.
+- [ ] Viste fuori profilo anche per guardia, colpo e caduta del cavaliere (oggi restano sul profilo).
+- [x] Carretto, carro e carrozza in 8 viste con collider a scatola (WAGON-VIEWS, `feature/wagon-views`).
+- [ ] Conducente dei carri col guardaroba stagionale anche nelle viste ruotate; sobbalzo del carico col passo.
+- [x] Fanti a piedi in 8 viste (FOOT-VIEWS-261127, `feature/foot-views`): rotazione in tempo reale della grafica frontale approvata; combattimento e pattuglie delle mura orientati.
+- [ ] Passare la direzione anche agli altri chiamanti di `drawSoldierFigure` (scorte dei convogli, guardie di porta, equipaggi del trabucco, anteprima d'assedio).
+- [ ] Estendere le 8 viste a popolani e civili (lavori, costumi di ruolo, abiti da mestiere, dame L4) e agli animali 2D.
+- [ ] Verifica in partita di battaglie e pattuglie con le nuove viste.
+- [x] Popolani, bambini, dame L4, guardaroba stagionale/di ruolo/di mestiere e leva in 8 viste (CIVIL-VIEWS-261127, `feature/civil-views`), orientati sul cammino.
+- [ ] 8 viste per le animazioni di lavoro (`settlement-work-anim.js`, oggi profilo sinistra/destra) e per personale, corte, equipaggi e carrettieri (passare `dot.view`/`dot.heading`).
+- [ ] 8 viste per gli animali 2D.
+- [x] Animazioni di lavoro in 8 viste (WORK-VIEWS-261127, `feature/work-views`): costruttori, boscaioli, cavatori, cantiere navale, campi.
+- [ ] Direzione nel mondo anche per botteghe (`shop.facing`), personale e rifugiati, corte, equipaggi e carrettieri; commensali seduti.
+- [x] Animali 2D in 8 viste al passo e fermi (ANIMAL-VIEWS-261127, `feature/animal-views`, pipeline Blender come PR 314).
+- [ ] Viste fuori profilo anche per pascolo, corsa, allerta, ululato, orso in piedi/che dorme (oggi profilo).
+- [ ] Ridurre il peso di `src/assets/animal-views.js` (~1 MB): semplificazione, caricamento differito.
+- [ ] Salvataggi con un messaggero già in viaggio su un percorso in linea retta: lo tiene fino all'arrivo (non ricalcolato).
+
+## 2026-11-18 — UI-UPG-01 · Ampliamenti dall'ispettore
+
+**Implementato sul branch `feature/upgrades-in-inspector`, non ancora unito a main.**
+
+- [x] Municipio, Gilda e Bargello fuori dal pannello Costruisci; si avviano dall'ispettore del pozzo.
+- [x] Annessi civici (chiesa, taverna, mercato, orto di corte) nell'ispettore UI v2 (prima solo nel pannello legacy).
+- [ ] I futuri ampliamenti (Lavatoio, Presidio antincendio) vanno aggiunti a `structureUpgrades`, non al Builder.
+
+## 2026-11-17 — MIL-FIG-01 · Guardie, picchieri e leva distinguibili
+
+**Picchieri con scudo implementati sul branch `fix/squad-pikemen-shield`, non ancora uniti a main.** Richiesta del product owner (17/11/2026): tre figure militari distinte.
+
+- [x] Picchieri (squadra da 5): scudo del regno sul braccio sinistro (nuovo tipo di figura `pikeman`).
+- [x] Lancia nella mano **destra del soldato**: la figura guarda chi osserva, quindi la lancia è sul lato sinistro dello schermo e lo scudo sul destro. Vale per tutte le figure con lancia (guardie, picchieri, leva, ostili).
+- [x] Lo stendardo lo porta solo l'**araldo del reggimento** (il primo della squadra, figura `herald`), **al posto** della lancia, con lo scudo. Stendardo 3 volte più grande della vecchia bandierina di squadra (`HERALD_STANDARD_SIZE`).
+- [ ] Lo stendardo segue lo zoom della vista limitato a 0,55–1,45, non la scala della figura: da lontano resta molto più grande del soldato, da vicino più piccolo. Valutare se legarlo a `militaryScale()`.
+- [ ] Guardie (pattuglia da 2): lancia senza scudo; di notte il portatorcia tiene **anche** la lancia (oggi la torcia la sostituisce, figura `unarmed`).
+- [x] Leva (popolani all'allarme o in leva straordinaria): abiti di classe del popolano (anche quelli di stagione) e cappuccio araldico (`levyHood`, partito nei due colori dello stemma); lancia e scudo del regno (L1), oppure arco (L2, arcieri di leva).
+- [x] Ruolo per classe ([D-MIL-FIG-261117](DECISIONS.md#d-mil-fig-261117--chi-combatte-e-come-si-riconosce-17112026)): L1 fanti di leva, L2 arcieri di leva (arco per gli artigiani, non più uno su tre a caso), L3 uomini d'arme, L4 cavalieri (`combatRole`).
+- [x] Uomo d'arme L3 nel Lab (pulsante «Uomo d'arme»): gonnello con lo stemma (variante F); elmo dei cavalieri e arma a due mani (alabarda, ascia, martello, spada) casuali per persona; il gruppo «Uomo d'arme (L3)» del Lab può fissarli.
+- [ ] L'uomo d'arme non ha ancora animazioni di attacco proprie (in combattimento resta in guardia).
+- [x] Cavalieri: emblema (cimiero) sull'elmo e mantello, a cavallo e a piedi; a piedi spada nella mano destra e scudo.
+- [x] Cimiero araldico: torciglio, mantellino e figura (ali, corna di cervo, corna, aquila, corona) casuale per cavaliere; il Lab può fissarla (tendina «Cimiero»).
+- [ ] Valutare se legare la figura del cimiero allo stemma della casata invece che al caso.
+- [x] Cavalieri smontati nel torneo (prima figura generica `swordsman`) e nel campo di addestramento.
+- [ ] Definire come vengono chiamati in campo uomini d'arme L3 e cavalieri L4 (in attesa del product owner); oggi all'allarme si riparano.
+- [ ] Statistiche dell'uomo d'arme fra fante e cavaliere (proposta: 14 PV, armatura 2, combattimento 3).
+
+### 2026-11-17 — ROOM-ANIM · Animazioni per stanze
+
+**2026-11-24, branch `feature/cutaway-night-banquet`, NON MERGE:**
+- [x] Di notte personale e abitanti delle stanze fermi (anche col tramonto invernale).
+- [x] Sala comune: banchetto (seduti, cibo in tavola, dame, giullare, musico, camino acceso); tavoli in funzione della superficie; tavoli lunghi nelle W2.
+- [x] Allarme rosso: rifugio in ogni Sala comune, capienza 3× banchetto, parametro e avviso «serve nuovo spazio».
+- [ ] Audit del Lab e baseline per le sezioni a 4U/6U e i nuovi arredi.
+- [ ] Verifica del pannello Castello (Rifugio) in partita.
+- [ ] Passo di camminata vero per chi gira nella sala (oggi scivola).
+- [x] Sala del trono: trono in fondo alle sale lunghe, passatoia, niente tavoli, udienza animata.
+- [ ] Opere d'arte negli ancoraggi ARTE: i modelli ci sono ma il gioco non le disegna ancora (test nel Lab fatto).
+
+**Sala del trono e Sala comune IMPLEMENTATE SU BRANCH `feat/throne-hall-court`, NON MERGE.**
+- [x] Sala del trono: signore sul trono, guardie, araldo, postulante (+ cortigiano nella sala grande); di notte solo le guardie.
+- [x] Sala comune: un commensale per panca (soldati e civili che bevono), un servo col cibo in capo a ogni tavolo; vuota di notte.
+- [ ] Gilda L1–L3: funzionari al banco (`quill`), archivista, maestri (`speak`); oggi l'unico edificio civico senza persone.
+- [ ] Posto di guardia del municipio: guardie come al Bargello.
+- [ ] Granaio, deposito materiali, deposito delle decime del Balivo: gesto nuovo per portare i sacchi e le casse.
+- [ ] Cisterna (secchio tirato su) e latrina (facoltativa).
+- [ ] Il gesto del signore è solo 2D (figura nobile senza card World3D, come le camere nobiliari).
+
+### 2026-11-17 — FIG-HANDS-261117 · Mani e piedi delle figure
+
+**IMPLEMENTATO SU BRANCH `feature/figure-hands-feet`, NON MERGE.** Dettagli in [STATUS](STATUS.md).
+- [x] Mani rosa e piedi ovali marroni su civili, lavoratori, soldati (fermi e in combattimento), ostili, nobili.
+- [x] Mani rosa ai cavalieri e messaggeri a cavallo; gambe mantenute (scelta del product owner).
+- [x] Dame L4: gonna a campana unita al busto in un'unica sagoma, mani sul bordo, punte delle scarpe (variante F scelta dal product owner).
+- [x] Dame L4: abito monocromo, copricapi e acconciature medievali, pellicce d'inverno al posto di mantelli e cappucci.
+- [ ] Uomini L4: le mani ai fianchi restano staccate dal disco; valutare la variante «mani sul bordo».
+- [ ] Il portatore di torcia della pattuglia notturna ha le mani ai fianchi: la torcia parte poco sopra la mano destra, non da dentro.
+- [ ] Le figure in cache 3D (`ConquerWorld3D.figure`) si ridisegnano con il nuovo aspetto: verificarlo in partita su una città popolata (non coperto dal Lab).
+
+## 2026-11-11 — D-RENDER-3D-261111 · ritiro del renderer 2.5D
+
+- **FATTO SUL BRANCH (17/11):** rimossi tutti i fallback 2.5D (opt-out del renderer, terreno Canvas, WebGPU, cantieri e ghost 2.5D di ogni edificio, rami `!World3D` dei moduli, funzioni di pittura non più chiamate, strumento «Prerender + test», workflow con `?renderer=canvas2d`).
+- **FATTO (17/11):** drappo del Mastio come decal 3D, finestra e drappo del Mastio di legno in 3D.
+- **APERTO (17/11):** tende di accampamento e fuorilegge dipinte con `ConquerMesh3D.drawMeshes` sul Canvas (da passare al front pass 3D); contatori `cache.*` della telemetria ormai sempre a zero.
+- **FATTO SU BRANCH `fix/construction-ghost` (18/11):** cantieri di industrie/eventi/moli/depositi/pozzi/rampe senza assemblaggio mostrano l'edificio finito in trasparenza invece del solo volume dell'impronta.
+- **SU BRANCH `retire-25d-renderer`:** edifici, torri, mura, porte ed esterni delle stanze solo in World 3D; Asset Lab con controllo `renderer-3d`.
+- **APERTO:** stato «danneggiata» senza segni visibili in 3D (23 avvisi `danno-visibile`); drappo del Mastio come decal 3D; eliminare le funzioni di pittura 2.5D non più chiamate (castle, castle-structures, room-exterior, cutaway-furniture, architecture finestre/portali); ritirare o portare in 3D lo strumento DEV «Prerender + test»; workflow browser che usano `?renderer=canvas2d` (webgpu-smoke, clay-browser) da riallineare al contratto «senza WebGL2 nessun edificio».
+
+### 2026-11-16 — GORE-01: sangue, frecce e cadaveri sul campo
+
+**IMPLEMENTATO SU BRANCH `feature/gore`, NON MERGE.**
+- [x] Macchie di sangue a ogni colpo (frecce, mischia, pietre), orientate dal colpo.
+- [x] Frecce mancate conficcate nel terreno; frecce ricevute conficcate nel cadavere.
+- [x] Cadaveri con livrea e arma a terra; decapitazioni, squartamenti, braccia mozzate, schiacciati.
+- [x] Dissolvenza come le impronte sulla neve, durata doppia (2 giorni di gioco).
+- [x] Opzione spegnibile (DEV › VIOLENZA), salvata nel browser.
+- [ ] Spostare l'interruttore nelle impostazioni giocatore quando esisterà un menu opzioni fuori dal DEV.
+- [ ] Caduti sui cammini di ronda: oggi restano a quota mura e possono essere coperti dalle mura; valutare la caduta ai piedi del muro.
+- [ ] Battaglia navale e civili uccisi: non lasciano ancora tracce.
+
+### 2026-11-16 — ASSET-AUDIT-261116 · Audit del Lab
+
+- [x] `sagoma-conservata` misura le aree, non la densità nel riquadro: niente falso errore quando le macerie di un elemento esterno cadono lontano.
+- [x] Baseline dell'audit rigenerata dalla CI (Linux) dopo la revisione dei 197 cambiati.
+- [ ] BUG: il cantiere 2.5D di molte torri in pietra L2+ nel Lab è vuoto (solo operai) e cambia da una run all'altra; da capire se è il Lab (`ConquerAssetStage.capture`) o il renderer del cantiere in gioco. Causa di gran parte degli avvisi `cantiere-progressivo`.
+- [ ] Le catture 2.5D delle fortificazioni in CI cadono in uno di due stati: su cinque run complete (16–17/11) tre coincidono fra loro e due fra loro, e fra i due stati 678 render differiscono (fino a 0,049, solo fortificazioni: intatta, cutaway, danni, pendenze); SVG e modelli 3D restano identici. Non dipende dalla data. La baseline tiene lo stato più frequente: una run nell'altro stato segna 678 «cambiati» (il job resta verde). Trovare la sorgente (ordine di caricamento, cache, GPU del runner) e renderle deterministiche.
+
+## 2026-11-16 — COMBAT-MELEE-01 · Mischia contro più nemici
+
+**IMPLEMENTATO SU BRANCH `fix/outlaw-combat-stats`, NON MERGE.** Dettagli in [STATUS](STATUS.md).
+- [x] Tutti i nemici a contatto attaccano; energia una volta per round; niente stallo da sfinimento.
+- [x] Lupi più deboli sulla scala D-060 (5 PV, combattimento 2): una squadra batte 4 lupi ~85%, 6 lupi ~57%.
+- [x] Orso riscalato (14 PV, combattimento 2, danno 2): il cavaliere lo uccide, una squadra da sola raramente.
+- [x] Fuorilegge già alla scala dei soldati con #258 (6/8/5 PV): verificati, invariati.
+- [ ] Verificare il ritmo degli scontri in partite reali (a velocità 1 uno scontro dura 1–2 minuti).
+
+### 2026-11-16 — Braciere 3D
+
+- [x] Corpo del braciere di torri e porte in pietra nella mesh del castello (test di profondità), su branch `fix/brazier-3d`.
+- [x] Braciere della torre a palizzata di legno nel modello Blender (build_wood_fort.py).
+- [x] Bandiere dei tetti a punta e delle bertesche in 3D, come le navi; supporti 3D delle torce delle torri; alone del fuoco non più tagliato dalla facciata.
+- [ ] Fumo dei comignoli: resta un effetto 2D (non struttura).
+
+## 2026-11-16 — Assedio: aperti dopo il merge di main
+
+- **APERTO:** fasi di sollevamento della scala e del ponte della torre d'assalto nel combattimento vero (oggi solo nell'anteprima `?siege=`); voce wiki per l'ariete leggero; regola mura/porte verso l'esterno anche al momento della costruzione (oggi al caricamento); assedio lungo con i due arieti e il trabucco; prestazioni delle ricerche di percorso.
+
+## 2026-11-13 — Assedio: difesa dalle mura e arieti
+
+- **FATTO su combat-ai:** copertura di feritoie/merli/tetto dell'ariete, arcieri delle torri bersagliabili e mobili tra le torri, frecce incendiarie sulle macchine, porta più resistente, ariete leggero (4) e coperto (8) validati nell'Asset Lab.
+- **APERTO:** assedio lungo con i due arieti; audit completo del Lab e baseline per il nuovo modello `ramLight`; tempo di trasporto/montaggio degli arieti (oggi compaiono davanti alla porta, quindi il leggero non è ancora «più agile»); i trabucchi non prendono fuoco; arcieri in cammino tra le torri non visibili e persi se si ricarica; prestazioni delle ricerche di percorso.
+
+## 2026-11-06 — Verifica estesa
+
+- Prova da 300 s sulla variante concentrica TEST richiesta dall’utente: conclusa con 6 screenshot: 17 assalitori e 3 difensori caduti, 0 conquiste. **Corretti l'11/11:** assalitori fermi nei varchi e pattuglie bloccate in ritirata (in 180 s entrambi i settori catturati). **KO ancora aperto:** ricerche di percorso molto lente (tick p95 6,5 s, massimo 26,8 s). [Report](../qa/combat-ai-circle-300s-2026-11-06.md). La prova precedente da 60 s resta una misura separata. Corrette nella fixture le posizioni iniziali del capitano e di una pattuglia; il runner rifiuta partenze su terreno bloccato. CI circle estesa al controllo sintattico del runner degli screenshot.
+
+
+## 2026-11-06 — Campagna per settori, branch combat-ai
+
+- **IMPLEMENTATO E TESTATO LOCALMENTE:** integrazione circle con il ledger Siege, cattura/riconquista e salvataggio; agganci di breccia e navigazione; ripresa della campagna dopo ariete/scale/torri; collegamento delle brecce alla porta interna; ripiegamento dalle mura e dalla mischia.
+- **QA BROWSER:** variante TEST con due cinte e mastio interno, 43 assalitori / 5 difensori, prova 60 s conclusa: 0 assalitori e 1 difensore caduti, 0 conquiste, settore esterno conteso, mastio sicuro. Tick massimo 10,7 s; [report](../qa/combat-ai-circle-2026-11-06.md). Il layout originale non chiude una cinta per il raster: trattare distintamente i due scenari.
+- **RESIDUI:** piazzamento autonomo di scale/torri (oggi il piano arma l'ariete; scale e torri già assegnate sono usate), profilazione dei picchi delle ricerche di percorso, riconciliazione generale con main separata. Nessuna chiusura delle milestone strategiche o dell'assedio completo.
+
+### 2026-11-16 — MOVE-LAG-261116 · Lag sull'ordine di movimento
+
+- [x] L'ordine di movimento con percorso aggirante non blocca più il gioco per secondi (snapshot degli ostacoli nei controlli d'ingombro militari).
+- [ ] Restano 0,2–0,6 s per un ordine con aggiramento lungo su una mappa densa (A* sincrono condiviso con i popolani): valutare il calcolo cooperativo su più frame (`findPeasantPathWork`) per gli ordini di gruppo.
+
+### 2026-11-16 — Fix: niente pascolo nei campi
+
+- [x] Il cerchio di pascolo di pecore e mucche non tocca nessun campo coltivato (0,2 U di margine), compresi i campi automatici L1 e quelli in cantiere.
+- [x] Un campo piazzato sopra un pascolo già assegnato sposta il gregge.
+- [ ] Proposta: escludere i campi anche dal tragitto casa–pascolo (oggi le greggi possono attraversarli camminando, non pascolarci).
+
+## 2026-12-24 — PR #281 · Da correggere prima del merge
+
+Trovati dalla revisione del riallineamento. Vengono dalla ricerca delle strade con i fiumi della #281, non dall'unione, e toccano anche la mappa quadrata; i primi due sono anche nella #313.
+
+- [ ] **Ponte cancellato:** riparare una strada maestra (basta costruirci sopra un edificio) toglie il suo ponte sul fiume e non lo rifà fino al caricamento successivo. `primaryRoadBridgesWork` conta come già presente il ponte della strada che sta per essere sostituita.
+- [ ] **Guado senza ponte:** se un nodo del percorso cade esattamente sulla linea del torrente, l'attraversamento non viene contato (`riverCenterlineCross`).
+- [ ] **Blocco di alcuni secondi:** un edificio su una strada che deve attraversare un affluente fa ripartire tre ricerche complete e sincrone (`minimalCrossingRoadLeg`).
+- [ ] **Replay sui territori esagonali:** conservare la forma del territorio nella registrazione.
 
 ### 2026-11-17 — LOCAL-HEX-01 · Mappa locale ereditata dal territorio esagonale
 
@@ -28,6 +1023,16 @@
 - [ ] Porte delle torri d'angolo per le altre forme (tonde, a D): da definire.
 - [x] Rimuovi foresta rispetta Fast build (istantaneo) e Free build (senza salari) del menu DEV.
 - [x] Cutaway piano per piano: i merli (e caditoie, tetto interno, braciere) spariscono quando il piano in vista non è l'ultimo.
+## 2026-11-18 — MSG-FEED-261118 · Messaggi e notifiche funzionanti anche nella UI classica
+
+Branch `fix/messages-notifications`. Dettagli in [STATUS](STATUS.md).
+- [x] Avvisi e diario degli eventi anche nella UI classica (default), non solo con `?ui=2`.
+- [x] «Mostra sulla mappa» centra la camera (struttura o porta del Mastio dove aspetta il messaggero).
+- [x] Dopo un ricarico, un messaggio ancora in attesa non viene scritto due volte nel diario.
+- [x] Test: un evento di gioco letto dai watcher arriva nel feed (`qa/ui-alerts-regression.mjs`).
+- [ ] Nella UI classica su finestre strette la pila di avvisi può toccare la scheda del diario aperta.
+
+
 ## 2026-11-16 — UI-ALERTS-01 · Avvisi in gioco e diario degli eventi
 
 **IMPLEMENTATO SU BRANCH `feature/alert-feed`, NON MERGE.** Dettagli in [STATUS](STATUS.md).
@@ -37,7 +1042,7 @@
 - [x] Fix: il messaggero a cavallo si ferma davanti alla porta del Mastio, non dentro la sala comune.
 - [ ] Verificare nel gioco la posizione del messaggero con Mastio a ingresso rialzato e a piano terra.
 - [ ] Salvare il diario nel salvataggio di partita (oggi solo `localStorage` del browser).
-- [ ] Centrare la camera sulla struttura con «Mostra sulla mappa» (oggi la seleziona e apre l'ispettore).
+- [x] Centrare la camera sulla struttura con «Mostra sulla mappa» (MSG-FEED-261118: `commands.focus`, anche sul punto del messaggero).
 - [ ] Portare i messaggi di stato inglesi dei moduli legacy (`status()`) a chiavi tradotte e farli passare dal centro avvisi.
 ## 2026-11-16 — THREAT-GEN-01 · Generatore di minacce
 
@@ -104,6 +1109,7 @@
 - [x] Assegnazione +/− per giro da Militare › Pattuglie e guarnigioni e dall'ispettore del muro (legacy e UI v2); motivo e arruolamento in linea se mancano soldati.
 - [x] Salvataggio robusto a brecce e unioni di giri.
 - [x] Cache dei posti arcieri per torre (`drawCastleSoldiers` ~9× più veloce).
+- [x] Palizzate W2 (camminamento): pattuglie sul camminamento anche negli angoli senza torre — le corsie spostate dietro i pali si uniscono a spigolo (branch `fix/palisade-w2-patrol`, PR verso main).
 - [ ] Combattimento: le pattuglie delle mura sono figure disegnate, non unità di `ConquerCombat`; non avvistano né combattono (le vedette e le pattuglie White Zone sì).
 - [ ] Torce notturne per le pattuglie delle mura, come per le pattuglie White Zone.
 
@@ -111,6 +1117,7 @@
 
 **DECISO / NON IMPLEMENTATO:** rapporti **fanteria 1×**, **messaggero a piedi 1×**, **cavalleria 2×**, **messaggero a cavallo 2×**, **carri mercanti/rifornimenti/immigrati 1,5×**; il riferimento è la velocità **strategica** di fanteria nella World Map, non unità/giorno arbitrariamente scelte. [D-WORLD-SPEED-261115](DECISIONS.md#d-world-speed-261115--rapporti-di-velocita-strategica-terrestri-15112026) · [SRS mobile v0.15 draft #222](https://github.com/erykwest/CONQUER/pull/222).
 
+- **15/12/2026:** nel motore di campagna (#334, in main con PR #342 dal 21/12) sono applicati solo **fanteria 1× (40 punti al giorno)** e **cavalleria 2× (80)**, valore assoluto provvisorio. Carri 1,5× (60) è una costante definita ma **non usata** da nessuna unità (convogli ancora aperti, voce sotto); i messaggeri non sono simulati. [docs/campaign.md](../campaign.md).
 - [ ] Definire un **unico parametro autorevole** `V_fanteria` e calcolare velocità di tutti i cinque tipi come `1×, 1×, 2×, 2×, 1,5×` prima di modificatori di percorso.
 - [ ] Usare l'ETA del **messaggero pedone a 1×**, quando non ci sono cavalli; allarmi di invasione, rapporti e ordini devono poter partire senza inventare recapiti anticipati.
 - [ ] Armonizzare convogli di **mercanti, rifornimenti e immigrati** sul valore **1,5×**, senza applicarlo automaticamente a imbarcazioni o altri mezzi non inclusi.
@@ -1290,6 +2297,12 @@ Fogli provini dell'audit: impaginazione a griglia per le categorie e sfondo neut
 - **SUL BRANCH `mare`, NON MAIN**: mare al 30% della mappa; Molo in legno di 8U sulla costa con due attracchi esposti da `ConquerPier.moorings(s)`.
 - **Navi**: 5 modelli Blender pronti (3 piccole, 2 grandi), solo nell'Asset Lab.
 - **Navi in gioco**: flotta di test nel menu DEV (non salvata). **DA FARE**: salvataggio, arrivo/partenza in navigazione, selezione della nave nel gioco, ordine con il renderer WebGL invece del livello sovrapposto, picchi di disegno isolati.
+- **Assedio per settori**: mancano dal port di circle l'integrazione con l'assedio di main (magazzini per settore, `captureCircleSector`, `markBreach` alle brecce) e l'aggancio di invalidazione in `settlement-population-navigation.js`; arriveranno con il merge di main. Le brecce nelle mura non sono ancora usate come passaggi verso il settore successivo (solo porte e torri d'assalto). Le torri d'assalto/scale non vengono ancora piazzate dal piano degli assalitori, solo l'ariete.
+- **Combattimento, prestazioni**: nell'assedio TEST molti tick da 0,5–1,4 s e picchi di 6–12 s (al caricamento e quando la porta cede): profilare `assaultThink`/`planLegs` e le ricerche di percorso.
+- **Combattimento**: scala delle unità decisa (D-060). Picco di 4–9 s quando la porta cede (`breakIn` e ricalcoli d'assalto), anche senza la nuova IA: profilare. I difensori sulle mura non scendono da soli a combattere a terra.
+- **Performance**: restano 20–40 ms di passata frontale WebGL (`world3dFrontMs`, include la copia del canvas WebGL sul 2D) e la popolazione a zoom alto; misurare con il pannello visibile e un profilo CPU. `lotKindForHouse` è chiamata centinaia di volte per frame.
+- **Personaggi 3D**: fatto per contadini, lavoratori, carpentieri e marinai. **DA FARE**: carrettieri sui veicoli e figure della battaglia navale ancora in 2D; i costruttori stanno solo sul lato verso la camera (con la profondità non serve più); misurare con un villaggio grande di giorno (nel test erano visibili solo 4 abitanti).
+- **Artiglieria campale** (FIELD-ARTILLERY, `feature/campal-artillery`, 22/12/2026): FATTO anche mangani e baliste sulle torri (tirano agli assalitori). DA FARE per le torri: munizione incendiaria e scelta delle munizioni nell'ispettore, serventi della guarnigione (oggi due figure invulnerabili), tiro contro arieti e torri d'assalto (oggi solo contro uomini e trabucchi), FATTO il trabucco che supera la balista su torre H3 (+4 U), lo scenario ASSEDIO con muri H1 e torri esterne T2 armate, e la regola «prima le macchine d'assedio» (anche arieti, torri d'assalto e scale). DA FARE: allineare con le sessioni che definiscono gittate e cadenze i valori ancora propri del modulo (gittata minima, periodi di mangano e balista, rotazione, mira, resistenza del legname); torri d'assalto ai piedi del muro irraggiungibili dal mangano della torre accanto (zona morta); `combat-sectors` corretto (l'assalitore sceso dal muro non esce più a inseguire chi sta fuori dal castello). DA FARE spostare e comandare le macchine (oggi ferme dove le mette il layout ARTIGLIERIA), tiro contro le macchine nemiche, salvataggio con la partita, bilanciamento in una partita intera, serventi nel depth buffer World3D (oggi 2D sopra o sotto la macchina), voce del Codex, munizione a sassaiola del mangano in campale.
 - **Trabucco**: DA FARE serventi come unità di combattimento (oggi figure, `crewHit` solo via API), salvataggio con la partita, munizioni, il tiro parte a 9U dal bersaglio (volley) invece che dalla macchina; picchi residui ~200 ms nel tick di combattimento all'avvio dell'assalto (12 percorsi A* in un tick: distribuirli su più frame).
 - **Performance**: restano 20–40 ms di passata frontale WebGL (`world3dFrontMs`, include la copia del canvas WebGL sul 2D) e la popolazione a zoom alto; misurare con il pannello visibile e un profilo CPU. `lotKindForHouse` è chiamata centinaia di volte per frame.
 - **Personaggi 3D**: fatto per contadini, lavoratori, carpentieri e marinai. **DA FARE**: carrettieri sui veicoli e figure della battaglia navale ancora in 2D; i costruttori stanno solo sul lato verso la camera (con la profondità non serve più); misurare con un villaggio grande di giorno (nel test erano visibili solo 4 abitanti).
@@ -1473,6 +2486,7 @@ Circle: niente resa automatica del feudo; conquista di settore solo con presenza
 ## Militare — accampamenti (branch `feature/tent-livery`, 30/10/2026)
 
 - **IMPLEMENTATO SU BRANCH, NON MERGE:** livree a schema dei padiglioni; kit Blender del campo (canadese, tenda di compagnia, tettoia, botti, sacchi, linea dei cavalli, palizzata e porta); bivacco notturno organizzato in `/camp`; accampamento militare come struttura del Builder, dimensionato dall'esercito e fortificabile (steccato → palizzata con porta); tutto nel Lab.
+- **IMPLEMENTATO SU BRANCH `feature/camp-spikes` (18/11), NON MERGE:** palizzata del campo rifatta (pali sbozzati, traverse legate, puntelli, terra di scavo); pali anti-carica (`campStakes`) e cavalli di Frisia (`campCheval`) come quarto livello di fortificazione (anello esterno + ingresso a gomito); dal 19/11 anche come strutture del Builder in tutto l'insediamento (`stakeRow`, `chevalFrise`, voce «Opere campali» della nuova interfaccia); nel Lab. **Aperto:** ostacolo per il pathfinding e le collisioni delle unità, effetto sulla cavalleria in carica (stop/danno), passaggio delle truppe dal varco a gomito, usarli anche nel campo d'assedio e nei fortini dei fuorilegge.
 - **ANCORA APERTO:** collegare l'accampamento alle truppe reali (oggi l'esercito è impostato a mano nel pannello); controllo collisioni quando il lotto cresce; sentieri disegnati; cavalli 2D alla linea; fossato, terrapieno e torrette di legno come livelli successivi; effetti di gioco (riposo, morale, difesa, assedio dell'accampamento); palette tessile dei colori (garanza, guado, panna, ocra, carbone) al posto delle tinte primarie.
 
 ## Castello — ingresso rialzato del mastio (02/11/2026, S-08)
@@ -1829,8 +2843,8 @@ Confini di lotti e campi: staccionate, muretti e siepi con pesi di progetto **50
 | **S-16** | **Danni a mura e torri** | S-05, S-13: **attacchi ordinari delle unità e frecce non danneggiano mura né torri (0 HP rimossi)**. Solo sorgenti di danno strutturale compatibili possono degradare i singoli elementi; effetti reali su ostacoli/accessibilità, protezione e presidio. Le animazioni rispecchiano lo stato meccanico. | MAIN BASE · danni selettivi; #61 OPEN |
 | **S-17** | **Fuoco** | S-07: uno stato d'incendio condiviso per gli oggetti interessati; propagazione (*fire spread*) determinata da regole di suscettibilità/prossimità; danno nel tempo e possibilità di estinzione. Velocità, intensità, condizioni meteo e materiali sono parametri **da definire**, non già concordati. | MAIN BASE · incendi/propagazione presenti |
 | **S-18** | **Mantelletti** | S-06, Combat: protezioni mobili per assedianti contro il tiro difensivo; verificarne ingombro, collocazione, copertura effettiva e interazione con proiettili e incendi. | PARZIALE MAIN · modello mantlet, meccanica da collaudare |
-| **S-19** | **Mangani** | S-05, S-06, S-16: macchina da lancio distinta dal trabucco; equipaggio, posizionamento, tiro e impatti che applicano la stessa matrice di danno a strutture e altri bersagli validi. | PARZIALE MAIN · modello mangano; ciclo intero aperto |
-| **S-20** | **Trabucchi** | S-05, S-06, S-16: macchina da lancio con comportamento proprio rispetto al mangano; equipaggio, posizionamento, tiro e danni effettivi alle strutture. Differenze di gittata, cadenza, precisione e costo **da bilanciare**. | PARZIALE MAIN · modello trabucco; supply/IA aperte |
+| **S-19** | **Mangani** | S-05, S-06, S-16: macchina da lancio distinta dal trabucco; equipaggio, posizionamento, tiro e impatti che applicano la stessa matrice di danno a strutture e altri bersagli validi. | PARZIALE MAIN · modello mangano; ciclo intero aperto · in campale su `feature/campal-artillery` (FIELD-ARTILLERY: serventi, tiro, masso e fuoco contro le truppe; non contro strutture) |
+| **S-20** | **Trabucchi** | S-05, S-06, S-16: macchina da lancio con comportamento proprio rispetto al mangano; equipaggio, posizionamento, tiro e danni effettivi alle strutture. Differenze di gittata, cadenza, precisione e costo **da bilanciare**. | PARZIALE MAIN · modello trabucco; supply/IA aperte · in campale su `feature/campal-artillery` (FIELD-ARTILLERY) |
 | **S-21** | **Torri mobili d'assedio** | S-03, S-06, S-11: movimento e ingombro sul terreno reale; accostamento valido alle mura e accesso delle unità alla sommità solo se effettivamente raggiungibile. | PARZIALE MAIN · torri mobili; IA/trasporto aperti |
 | **S-22** | **Arieti scoperti e coperti** | S-03, S-05, S-06, S-25: due varianti dello stesso tipo di macchina, utilizzate da personale e dirette contro il **portone come componente separata** dalla torre-porta; distinguere l'effetto della copertura sulla protezione degli operatori e applicare i danni al bersaglio corretto. | PARZIALE MAIN · ariete porta; varianti e logistica aperte |
 | **S-23** | **Scale d'assedio** | S-03, S-06, S-11: posa su tratti di muro compatibili; attraversamento reale per le unità, con difese e collisioni rispettate. | PARZIALE MAIN · scale d'assalto; integrazione IA aperta |
@@ -1971,6 +2985,8 @@ Fonti precise: [ECONOMY](sources/ECONOMY-2026-10-12.md), [VISUAL/AUDIO](sources/
 ## Nota voice — meteo con effetti reali su cantieri e lavoratori
 
 > Requisito progettuale da sviluppare, **non implementazione confermata**.
+>
+> **Ambito deciso il 23/12/2026 (D-WEATHER-FX-261223):** sì a cantieri, movimento/logistica e combattimento/abitanti (priorità a quest'ultimo); no a previsioni ed economia stagionale.
 
 - **Meteo simulato:** condizioni meteorologiche variabili (sereno, pioggia, pioggia intensa, neve, gelo, vento forte) con durata e stagionalità, collegate al calendario già presente.
 - **Impatto prioritario sui cantieri:** il maltempo deve **rallentare l'avanzamento effettivo** delle costruzioni e prolungare i tempi di completamento, senza limitarsi a effetti grafici. Intensità e tipo di fenomeno determinano penalità differenti; eventi estremi possono sospendere temporaneamente specifici lavori all'aperto.

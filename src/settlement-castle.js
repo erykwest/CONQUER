@@ -3,7 +3,6 @@
 function resize(){
   const r=wrap.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));
   canvas.width=w;canvas.height=h;canvas.style.width=r.width+'px';canvas.style.height=r.height+'px';screenCtx.setTransform(d,0,0,d,0,0);
-  window.ConquerWebGPU?.resize?.(r.width,r.height,d);
   if(weatherCanvas&&weatherCtx){weatherCanvas.width=w;weatherCanvas.height=h;weatherCanvas.style.width=r.width+'px';weatherCanvas.style.height=r.height+'px';weatherCtx.setTransform(d,0,0,d,0,0)}
   if(weatherCloudLayer)weatherCloudLayer.setAttribute('viewBox','0 0 '+r.width+' '+r.height);
   invalidateSceneCache();draw();clearWeatherOverlay();
@@ -24,6 +23,14 @@ let reliefBandSpatialCache=null;
 function reliefLevels(){return State.relief?.hills?.flatMap(h=>h.levels||[])||[]}
 let reliefBandRevision=0; // bumped with every band cache reset; keys view-space relief memos
 function clearReliefBandCache(){reliefBandRevision++;reliefBandCache.clear();reliefBandSpatialCache=null;terrainElevationIndex=null;placementGroundZMemo=new WeakMap()}
+function reliefLevelBelow(level){
+  if(!(level?.z0>0))return null;
+  for(const hill of State.relief?.hills||[]){
+    if(!hill.levels?.includes(level))continue;
+    return hill.levels.find(l=>l!==level&&l.z1===level.z0)||null;
+  }
+  return null;
+}
 function reliefEdgeBands(level){
   if(reliefBandCache.has(level.id))return reliefBandCache.get(level.id);
   const pts=level.top||[];if(pts.length<3)return[];
@@ -41,11 +48,23 @@ function reliefEdgeBands(level){
   // Procedural hills are polar/star-shaped. Build the lower edge by moving
   // each shared vertex radially outward. This keeps every slope ring ordered
   // and prevents miter spikes/self-intersections on concave organic outlines.
+  // The foot of a slope must rest on the level below: where the upper level is inset
+  // by less than its slope width, the slope is shortened (steeper) instead of
+  // overhanging past the lower level's edge.
+  const below=reliefLevelBelow(level),belowTop=below?.top?.length>=3?below.top:null;
   const outer=pts.map((vertex,i)=>{
     const prev=edges[(i-1+edges.length)%edges.length],next=edges[i];
-    const width=(prev.width+next.width)*.5;
-    const vx=vertex.x-center.x,vy=vertex.y-center.y,L=Math.hypot(vx,vy)||1;
-    return{x:vertex.x+vx/L*width,y:vertex.y+vy/L*width};
+    let width=(prev.width+next.width)*.5;
+    const vx=vertex.x-center.x,vy=vertex.y-center.y,L=Math.hypot(vx,vy)||1,dx=vx/L,dy=vy/L;
+    if(belowTop){
+      const margin=.15,fits=t=>pointInPolygon({x:vertex.x+dx*(t+margin),y:vertex.y+dy*(t+margin)},belowTop);
+      if(!fits(width)){
+        let lo=0,hi=width;
+        for(let k=0;k<12;k++){const mid=(lo+hi)/2;if(fits(mid))lo=mid;else hi=mid}
+        width=Math.max(.12,lo);
+      }
+    }
+    return{x:vertex.x+dx*width,y:vertex.y+dy*width};
   });
   const bands=edges.map((edge,i)=>{
     const oa=outer[i],ob=outer[(i+1)%outer.length];
@@ -93,7 +112,9 @@ const cliffSampleCache=new Map();
 let cliffSampleRelief=null;
 function cliffSampleAt(p){
   if(cliffSampleRelief!==State.relief){cliffSampleRelief=State.relief;cliffSampleCache.clear()}
-  const gx=Math.round(p.x*10),gy=Math.round(p.y*10),key=gx+','+gy;
+  // A numeric key for a sample within +-1638 U (any map): no string to build per sample; the same
+  // samples and results as the 'gx,gy' key, which stays for points beyond.
+  const gx=Math.round(p.x*10),gy=Math.round(p.y*10),key=gx>=-16384&&gx<16384&&gy>=-16384&&gy<16384?(gx+16384)*32768+(gy+16384):gx+','+gy;
   if(cliffSampleCache.has(key))return cliffSampleCache.get(key);
   const blocked=terrainSlopeKind({x:gx/10,y:gy/10})==='steep';
   if(cliffSampleCache.size>120000)cliffSampleCache.clear();
@@ -145,24 +166,6 @@ function terrainPlateauElevation(p){
   if(terrainSlopeKind(p))return null;
   let z=0;for(const level of reliefLevels())if(pointInPolygon(p,level.top))z=Math.max(z,level.z1);
   return window.ConquerTerraforming?.elevationAt(p,z)??z;   // terrace tops count as plateaus
-}
-function environmentConflictsTestRelief(f){
-  // Mountains may stand on foothills (continuous massif): never dropped for overlapping relief.
-  if(!State.relief?.hills?.length||f.type==='forest'||f.type==='rough'||f.type==='mountain')return false;
-  if(['stream','river'].includes(f.type)){
-    for(let i=0;i<f.points.length-1;i++){
-      const a=f.points[i],b=f.points[i+1],steps=Math.max(3,Math.ceil(dist(a,b)/1.5));
-      for(let j=0;j<=steps;j++){const t=j/steps,p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};if(terrainElevation(p)>.05)return true}
-    }
-    return false;
-  }
-  if(f.points?.length){
-    if(f.points.some(p=>terrainElevation(p)>.05))return true;
-    const cx=f.points.reduce((s,p)=>s+p.x,0)/f.points.length,cy=f.points.reduce((s,p)=>s+p.y,0)/f.points.length;
-    return terrainElevation({x:cx,y:cy})>.05;
-  }
-  if(Number.isFinite(f.x)&&Number.isFinite(f.y))return terrainElevation(f)>.05;
-  return false;
 }
 let structureProjectionGroundZ=null;
 // Plan view (top-down editor aid): world axes map straight to the screen and height is ignored,
@@ -228,12 +231,13 @@ function circleWorldPoints(cx,cy,r,n=20){const pts=[];for(let i=0;i<n;i++){const
 function structureHeight(s){
   if(!s)return 0;
   if(s.type==='tower'){
-    if(isWoodTower(s))return woodTowerStyle(s)==='watchtower'?2.35:woodTowerStyle(s)==='frameTower'?3.78:(woodTowerRoof(s)==='pitched'?2.95:2.32);
+    if(isWoodTower(s))return woodTowerStyle(s)==='watchtower'?2.35:woodTowerStyle(s)==='frameTower'?3.78:woodTowerStyle(s)==='frameTower3'?4.45:(woodTowerRoof(s)==='pitched'?2.95:2.32);
     const l=structureLevel(s),t=towerTier(s);return [2.35,3.55,4.75,5.95][l-1]+(t-1)*.12
   }
-  // The small gate stands just above the curtain (H2 walls are 2.10): L1 passage only, L2 one room over it.
-  if(s.type==='gate')return isWoodGate(s)?1.94:gateTimberUpper(s)?GATE_TIMBER_EAVES:(isSmallGate(s)?[2.4,3.6]:[2.8,4.0,5.2])[structureLevel(s)-1];
-  if(s.type==='wall')return [1.15,2.10][structureLevel(s)-1];
+  // The small gate stands just above the curtain (H2 walls are 2.35, the small gate 0.30 over it): L1 passage only, L2 one room over P1 (2.35).
+  if(s.type==='gate')return isWoodGate(s)?1.94:gateTimberUpper(s)?GATE_TIMBER_EAVES:(isSmallGate(s)?[2.65,3.85]:[2.8,4.0,5.2])[structureLevel(s)-1];
+  // Wall-walks sit on the stone tower storeys (towerUpperFloorZ): H1 = P1, H2 = P2.
+  if(s.type==='wall')return [TOWER_P1_Z,TOWER_P1_Z+TOWER_STOREY_H][structureLevel(s)-1];
   if(s.type==='palisade')return 1.15;
   if((typeof isLeanTo==='function'&&isLeanTo(s)))return window.ConquerLeanTo?.EAVES??1.40;
   if(s.type==='built')return isLonghouse(s)?(isWideBuilt(s)?2.07:1.77):[1.75,2.80][structureLevel(s)-1];
@@ -294,23 +298,22 @@ function isStoneTowerStructure(s){
 }
 function stoneTowerSplayedFootprint(s){
   if(!isStoneTowerStructure(s))return footprintPoints(s);
-  if(s.shape==='round'){
-    return circleWorldPoints(s.x,s.y,(Number(s.r)||.5)+STONE_TOWER_SPLAY_OFFSET,24);
-  }
-  if(isOrientedTower(s))return orientedTowerOutline(s,-STONE_TOWER_SPLAY_OFFSET);
+  return stoneTowerSplayRing(s,STONE_TOWER_SPLAY_OFFSET);
+}
+// The tower outline pushed out by `off`: the same vertices at every offset, so two rings of the
+// splayed talus (at the floor and down the slope) pair up vertex by vertex.
+function stoneTowerSplayRing(s,off){
+  if(s.shape==='round')return circleWorldPoints(s.x,s.y,(Number(s.r)||.5)+off,24);
+  if(isOrientedTower(s))return orientedTowerOutline(s,-off);
   const d=rectDims(s);
-  return rectWorldPoints(
-    s.x,s.y,
-    d.w+STONE_TOWER_SPLAY_OFFSET*2,
-    d.h+STONE_TOWER_SPLAY_OFFSET*2,
-    s.angle||0
-  );
+  return rectWorldPoints(s.x,s.y,d.w+off*2,d.h+off*2,s.angle||0);
 }
 // Stepped Gothic buttress against a wall point p (u along the wall, o outward), h tall:
 // deep plinth, sloped weathering, shallower upper stage, final slope back into the wall.
 // Frustum pieces {bottom,top,z0,z1}; shared by wide halls and buttressed stone towers.
-function steppedButtressPieces(p,u,o,h,w=.22){
-  const rect=d=>[[-w/2,-.02],[w/2,-.02],[w/2,d],[-w/2,d]].map(([a,b])=>({x:p.x+u.x*a+o.x*b,y:p.y+u.y*a+o.y*b}));
+function steppedButtressPieces(p,u,o,h,w=.22,k=1){
+  w*=k;
+  const rect=d=>[[-w/2,-.02],[w/2,-.02],[w/2,d*k],[-w/2,d*k]].map(([a,b])=>({x:p.x+u.x*a+o.x*b,y:p.y+u.y*a+o.y*b}));
   const z=[0,h*.48,h*.53,h*.86,h*.94],deep=rect(.30),shallow=rect(.18);
   const pieces=[
     {bottom:deep,top:deep,z0:z[0],z1:z[1]},
@@ -321,15 +324,18 @@ function steppedButtressPieces(p,u,o,h,w=.22){
   pieces.anchor=p;pieces.outward=o;
   return pieces;
 }
-// Buttresses rise through the first storey (the L1 tower height), whatever the tower level.
+// Buttresses rise through the first storey (the L1 tower height), whatever the tower level;
+// on towers they are 30% smaller in plan than on wide halls (user, 24/11/2026).
+const TOWER_BUTTRESS_SCALE=.7;
 function stoneTowerButtresses(s){
   if(!isStoneTowerStructure(s))return[];
   const h=Math.min(structureHeight(s),2.35+(towerTier(s)-1)*.12),out=[];
   if(s.shape==='round'){
     const r=Number(s.r)||.5;
     for(let i=0;i<8;i++){
-      const a=i*Math.PI/4,o={x:Math.cos(a),y:Math.sin(a)};
-      out.push(steppedButtressPieces({x:s.x+o.x*r,y:s.y+o.y*r},{x:-o.y,y:o.x},o,h));
+      // Half a step off the tower angle: the door (at `angle`) opens between two buttresses.
+      const a=(s.angle||0)+(i+.5)*Math.PI/4,o={x:Math.cos(a),y:Math.sin(a)};
+      out.push(steppedButtressPieces({x:s.x+o.x*r,y:s.y+o.y*r},{x:-o.y,y:o.x},o,h,.22,TOWER_BUTTRESS_SCALE));
     }
     return out;
   }
@@ -339,7 +345,7 @@ function stoneTowerButtresses(s){
     const a=fp[i],b=fp[(i+1)%fp.length],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
     const u={x:dx/L,y:dy/L},mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     let nx=mid.x-center.x,ny=mid.y-center.y,NL=Math.hypot(nx,ny)||1;
-    for(const t of [1/3,2/3])out.push(steppedButtressPieces({x:a.x+dx*t,y:a.y+dy*t},u,{x:nx/NL,y:ny/NL},h));
+    for(const t of [1/3,2/3])out.push(steppedButtressPieces({x:a.x+dx*t,y:a.y+dy*t},u,{x:nx/NL,y:ny/NL},h,.22,TOWER_BUTTRESS_SCALE));
   }
   return out;
 }
@@ -389,7 +395,15 @@ function placementFoundationProfile(s){
     minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
   }
   if(!Number.isFinite(minZ)||!Number.isFinite(maxZ))return null;
-  return{baseZ:maxZ,minZ,maxZ,depth:Math.max(0,maxZ-minZ)};
+  // The floor is the highest ground under the tower body, not under its buttresses or talus:
+  // those reach further uphill and would lift the floor (and the door) above the summit.
+  let floorZ=maxZ;
+  if(isStoneTowerStructure(s)&&towerBaseStyle(s)!=='standard'){
+    floorZ=-Infinity;
+    for(const p of structureTerrainSamples(s,[footprintPoints(s)]))floorZ=Math.max(floorZ,terrainElevation(p));
+    if(!Number.isFinite(floorZ))floorZ=maxZ;
+  }
+  return{baseZ:floorZ,minZ,maxZ,depth:Math.max(0,floorZ-minZ)};
 }
 // Memo per structure: the foundation profile samples the whole footprint on the terrain and
 // was recomputed for every ground-plane draw call (hundreds of terrain samples per frame).
@@ -425,6 +439,70 @@ function placementFoundationDepth(s){
   for(const p of samples)minZ=Math.min(minZ,terrainElevation(p));
   return Math.max(0,baseZ-minZ);
 }
+// Rule (user, 24/11/2026): on a hillside the tower's ground-floor entrance faces the summit and
+// opens on it — the threshold stands on the hilltop at the tower's floor level. Placement turns
+// the tower so its door looks uphill (orientTowerToSummit) and refuses a site where the threshold
+// would be on the slope (towerEntranceSummitVerdict).
+const TOWER_SUMMIT_MIN_RISE=.015,TOWER_SUMMIT_THRESHOLD=.25,TOWER_SUMMIT_TOLERANCE=.03;
+// Uphill direction around the tower (unit vector), or null on level ground.
+function towerUphillVector(s){
+  const fp=towerFacadePoints(s)||footprintPoints(s)||[];
+  let R=s.shape==='round'?Number(s.r)||.5:0;
+  for(const p of fp)R=Math.max(R,Math.hypot(p.x-s.x,p.y-s.y));
+  R+=.6;
+  const N=24,dirs=[],zs=[];
+  for(let i=0;i<N;i++){const a=i*Math.PI*2/N,d={x:Math.cos(a),y:Math.sin(a)};dirs.push(d);zs.push(terrainElevation({x:s.x+d.x*R,y:s.y+d.y*R}))}
+  const mean=zs.reduce((a,b)=>a+b,0)/N;
+  if(Math.max(...zs)-Math.min(...zs)<TOWER_SUMMIT_MIN_RISE)return null;
+  let vx=0,vy=0;
+  zs.forEach((z,i)=>{vx+=(z-mean)*dirs[i].x;vy+=(z-mean)*dirs[i].y});
+  const L=Math.hypot(vx,vy);
+  return L>1e-6?{x:vx/L,y:vy/L}:null;
+}
+// The rule covers the ground door of a free-standing tower: subtowers have none, a gate tower's
+// faces the gate, a quay tower's faces the quay, and a D tower on a wall is turned by the wall.
+function towerSummitRuleApplies(s,{wallSnapped=false}={}){
+  if(!s||s.type!=='tower'||s.parentTowerId||s.quaySnap)return false;
+  if(isOrientedTower(s))return s.shape==='dee'&&!wallSnapped&&!Number.isFinite(s.wallSeat);
+  return true;
+}
+// Turns a tower on a slope so its entrance looks uphill: a square one by quarter turns (same
+// footprint, so a wall seat stays put), a round one freely, a free-standing D with its round
+// front downhill (its door is on the flat rear). Returns true when the angle changed.
+function orientTowerToSummit(s,opts={}){
+  if(!towerSummitRuleApplies(s,opts))return false;
+  const up=towerUphillVector(s);if(!up)return false;
+  const ua=Math.atan2(up.y,up.x),a0=Number(s.angle)||0;
+  let target;
+  if(isOrientedTower(s))target=ua+Math.PI;
+  else if(s.shape==='round')target=ua;
+  else{
+    let best=-Infinity;
+    for(let k=0;k<4;k++){const a=a0+k*Math.PI/2,c=Math.cos(a-ua);if(c>best){best=c;target=a}}
+  }
+  const before=normalizeStructureAngle(a0);
+  applyStructureRotation(s,target);
+  return Math.abs(normalizeStructureAngle(s.angle)-before)>1e-6;
+}
+function towerSummitEntrance(s){
+  if(typeof towerDoorSpecs!=='function')return null;
+  return towerDoorSpecs(s).find(d=>d.kind==='front'&&!d.raised)||null;
+}
+// {ok, reason}: on level ground anything goes; on a slope the ground door faces uphill and its
+// threshold is on the hilltop at the floor level.
+function towerEntranceSummitVerdict(s,opts={}){
+  if(!towerSummitRuleApplies(s,opts)||!isPlacementFoundationBuilding(s))return{ok:true};
+  const up=towerUphillVector(s);
+  if(!up||placementFoundationDepth(s)<=TOWER_SUMMIT_MIN_RISE)return{ok:true};
+  const door=towerSummitEntrance(s);if(!door)return{ok:true};
+  if(door.outward.x*up.x+door.outward.y*up.y<Math.SQRT1_2)
+    return{ok:false,reason:'La porta della torre deve essere rivolta verso la cima'};
+  const t={x:door.contact.x+door.outward.x*TOWER_SUMMIT_THRESHOLD,y:door.contact.y+door.outward.y*TOWER_SUMMIT_THRESHOLD};
+  const top=terrainPlateauElevation(t),floor=placementGroundZ(s);
+  if(top==null||!Number.isFinite(floor)||Math.abs(top-floor)>TOWER_SUMMIT_TOLERANCE)
+    return{ok:false,reason:'La porta della torre deve aprirsi sulla cima: sposta la torre verso il pianoro'};
+  return{ok:true};
+}
 function usesRaisedPlacementFoundation(s){
   return isPlacementFoundationBuilding(s)&&placementFoundationDepth(s)>.015;
 }
@@ -435,38 +513,8 @@ function isRaisedPlacementCastlePoint(s){
 function withStructureGroundPlane(s,drawFn){
   return withProjectionGroundZ(placementGroundZ(s),drawFn);
 }
-function drawPlacementFoundation(s,preview=false){
-  if(!isPlacementFoundationBuilding(s))return;
-  const baseZ=placementGroundZ(s),rings=unionGroundContactRings(structureGroundContactPolygons(s));
-  if(!Number.isFinite(baseZ)||!rings.length||placementFoundationDepth(s)<=.015)return;
-
-  const faces=[];
-  for(const fp of rings){
-    for(let i=0;i<fp.length;i++){
-      const a=fp[i],b=fp[(i+1)%fp.length],L=dist(a,b),steps=Math.max(1,Math.ceil(L/.24));
-      for(let j=0;j<steps;j++){
-        const t0=j/steps,t1=(j+1)/steps;
-        const p0={x:a.x+(b.x-a.x)*t0,y:a.y+(b.y-a.y)*t0};
-        const p1={x:a.x+(b.x-a.x)*t1,y:a.y+(b.y-a.y)*t1};
-        const z0=Math.min(baseZ,terrainElevation(p0)),z1=Math.min(baseZ,terrainElevation(p1));
-        if(baseZ-Math.min(z0,z1)<=.01)continue;
-        const poly=[w2sRaw(p0,z0),w2sRaw(p1,z1),w2sRaw(p1,baseZ),w2sRaw(p0,baseZ)];
-        const q=rotateViewPoint({x:(p0.x+p1.x)/2,y:(p0.y+p1.y)/2});
-        faces.push({poly,depth:q.x+q.y,shade:castleSideShade(p0,p1)});
-      }
-    }
-  }
-  faces.sort((a,b)=>a.depth-b.depth);
-  ctx.save();
-  if(preview)ctx.globalAlpha*=.62;
-  for(const face of faces){
-    const fill=preview?'rgba(105,96,85,.82)':face.shade;
-    pathPolygon(face.poly,fill,preview?'rgba(244,183,111,.72)':'#83786d',.8);
-  }
-  ctx.restore();
-}
-function structureTerrainSamples(s){
-  const polys=structureGroundContactPolygons(s);if(!polys.length)return[];
+function structureTerrainSamples(s,polys=structureGroundContactPolygons(s)){
+  if(!polys?.length)return[];
   const out=[];
   for(const fp of polys){
     for(let i=0;i<fp.length;i++){
@@ -496,9 +544,13 @@ function buildableTerrainElevationForStructure(s){
 // Walls on slopes: a thin T1 wall (no wall-walk: its merlons are only a crest) follows any slope,
 // a medium T2 wall gentle slopes only, a thick T3 wall needs one flat terrace (like every other
 // linear piece). A wall on a slope is built in steps (wallSlopeSections).
+// Palisades: a plain W1 stake line climbs hill flanks (gentle or steep), every stake driven into
+// the ground under it; W2 (walkway) and W3 (earthwork) keep needing one flat terrace.
 const WALL_SLOPE_LIMIT=Object.freeze({1:'steep',2:'gentle',3:null});
 function wallTerrainVerdict(s){
   if(buildableTerrainElevationForStructure(s)!=null)return{ok:true,slope:false};
+  if(s?.type==='palisade')return wallTier(s)===1?{ok:true,slope:true}
+    :{ok:false,reason:'W2-W3 palisades (walkway, earthwork) need flat ground'};
   if(s?.type!=='wall')return{ok:false,reason:'Wall segment crosses incompatible terrain'};
   const limit=WALL_SLOPE_LIMIT[wallTier(s)];
   if(!limit)return{ok:false,reason:'Thick (T3) walls need flat ground'};
@@ -552,6 +604,11 @@ function wallSlopeSections(s){
 function linearBuildGroundZ(s){
   const flat=buildableTerrainElevationForStructure(s);if(flat!=null)return flat;
   if(!wallTerrainVerdict(s).ok)return null;
+  // W1 palisade on a slope: no steps, each stake stands on its own ground; the site starts lowest.
+  if(s.type==='palisade'){
+    const samples=structureTerrainSamples(s);
+    return samples.length?Math.min(...samples.map(terrainElevation)):terrainElevation(s.a);
+  }
   const secs=wallSlopeSections(s);
   return secs?Math.min(...secs.map(q=>q.ground+q.low)):null;
 }
@@ -591,18 +648,6 @@ function extrudePolygonAt(worldPts,z0,z1,{top:topColor='#8c7b69',sideA='#554b42'
   for(const f of faces)pathPolygon(f.quad,f.i%2?sideA:sideB,null);
   pathPolygon(topPts,topColor,stroke,1);
 }
-// extrudePolygonAt with a different top ring (same vertex count): splays and sloped caps.
-function extrudeFrustumAt(bottom,top,z0,z1,{top:topColor='#8c7b69',sideA='#554b42',sideB='#66594d',stroke='#d8c8b4'}={}){
-  if(!bottom?.length||bottom.length!==top?.length||z1<=z0)return;
-  const base=projectPath(bottom,z0),topPts=projectPath(top,z1),faces=[];
-  for(let i=0;i<bottom.length;i++){
-    const j=(i+1)%bottom.length;
-    faces.push({quad:[base[i],base[j],topPts[j],topPts[i]],depth:(base[i].y+base[j].y)/2,i});
-  }
-  faces.sort((a,b)=>a.depth-b.depth);
-  for(const f of faces)pathPolygon(f.quad,f.i%2?sideA:sideB,stroke,.6);
-  pathPolygon(topPts,topColor,stroke,.8);
-}
 let castleUnionCache={key:null,bands:null};
 const CUTAWAY_NEAR_ALPHA=.035;
 const CUTAWAY_FAR_ALPHA=1;
@@ -628,7 +673,6 @@ function loadCutawayPropSprites(){
   }
 }
 loadCutawayPropSprites();
-function cutawayPropSprite(key){const img=cutawayPropSprites[key];return img&&img.complete?img:null}
 function cutawayEligible(s){
   if(!s||underConstruction(s))return false;
   if(s.type==='built')return true;
@@ -720,24 +764,54 @@ function cutawayFloorBasis(s,g){
     h:Math.max(.18,d.h-g.thickness*2)
   };
 }
-// Stone tower storeys: P1 sits at the curtain wall-walk (the top of an H2 wall, 2.10), so the
-// wall-walk doors open onto its floor; the storeys above share the rest of the height evenly.
-const CURTAIN_WALK_Z=2.10;
+// Stone tower storeys command the curtain: one grid for every level. A low ground floor (P1 at
+// 1.15) and storeys of 1.20 above it -> floors at 1.15 / 2.35 / 3.55 / 4.75, the terrace at the
+// tower height (2.35 + 1.20 per level). A tower of level L has L+1 storeys; the walls take their
+// walk from the grid (H1 = P1, H2 = P2 = terrace of an L1 tower), so every wall-walk door opens
+// onto a floor and no landing is needed inside.
+const TOWER_P1_Z=1.15,TOWER_STOREY_H=1.20;
+const CURTAIN_WALK_Z=TOWER_P1_Z+TOWER_STOREY_H;   // top of an H2 wall
+function stoneTowerGrid(s){return s?.type==='tower'&&!isWoodTower(s)}
+// Storeys (rooms counted from the ground floor) of a tower: L+1 on the stone grid, L otherwise.
+function towerStoreyCount(s){return structureLevel(s)+(stoneTowerGrid(s)?1:0)}
 function towerUpperFloorZ(s,i){
-  const level=structureLevel(s),h=structureHeight(s);
   if(i<=0)return .055;
-  if(s?.type!=='tower'||isWoodTower(s)||level<2||h-CURTAIN_WALK_Z<(level-1)*1.1)return h*i/level;
-  return i===1?CURTAIN_WALK_Z:CURTAIN_WALK_Z+(h-CURTAIN_WALK_Z)*(i-1)/(level-1);
+  if(stoneTowerGrid(s))return TOWER_P1_Z+TOWER_STOREY_H*(i-1);
+  const level=structureLevel(s);return structureHeight(s)*i/level;
+}
+// Up inner tower: its room is one more floor, on the deck (upInnerTowerGeometry), with its own
+// walls (upInnerTowerCutawayGeometry) instead of the tower's.
+function upInnerTowerFloor(s){
+  const up=s?.type==='tower'&&typeof upInnerTowerGeometry==='function'?upInnerTowerGeometry(s):null;
+  return up?{z:(up.cut?up.cut.z:up.h)+.055,material:'stone',turret:true}:null;   // above the cut roof under a pitched top
+}
+function upInnerTowerCutawayGeometry(s){
+  const up=typeof upInnerTowerGeometry==='function'&&upInnerTowerGeometry(s);if(!up)return null;
+  const t=.1,c=up.apex,round=up.shape==='round',r=Math.max(.12,up.half-t);
+  const inner=round?circleWorldPoints(c.x,c.y,r,24):rectWorldPoints(c.x,c.y,r*2,r*2,s.angle||0);
+  return{outer:up.ring,inner,thickness:t,turret:true,round,basis:{center:{x:c.x,y:c.y},angle:s.angle||0,w:r*2,h:r*2},up};
 }
 function cutawayFloorLevels(s){
+  const floors=cutawayFloorLevelsBase(s),turret=upInnerTowerFloor(s);
+  return turret&&!cutawaySpiralStair(s)?[...floors,turret]:floors;
+}
+function cutawayFloorLevelsBase(s){
   // Wide halls keep the full height free: a single ground floor at L2.
   const level=s.type==='built'?builtInteriorFloors(s):structureLevel(s),h=structureHeight(s),floors=[{z:.055,material:'stone'}];
-  if(level<=1||cutawaySpiralStair(s))return floors;
+  if(cutawaySpiralStair(s))return floors;
+  if(stoneTowerGrid(s)){
+    for(let i=1,n=towerStoreyCount(s);i<n;i++)floors.push({z:towerUpperFloorZ(s,i),material:'wood'});
+    return floors;
+  }
+  if(level<=1)return floors;
   if(gateTimberUpper(s))return[...floors,{z:GATE_TIMBER_FLOOR,material:'wood'}];   // the frame's own floor
-  // A gate's storeys line up with those of the stone tower flanking it (one floor level across).
-  const flank=s.type==='gate'?State.structures.find(o=>o.parentTowerId===s.id&&o.type==='tower'&&!isWoodTower(o)&&!cutawaySpiralStair(o)):null;
-  const fz=flank?cutawayFloorLevels(flank):[];
-  for(let i=1;i<level;i++)floors.push({z:fz[i]&&fz[i].z<h-.6?fz[i].z:s.type==='tower'?towerUpperFloorZ(s,i):h*i/level,material:'wood'});
+  // A stone gate's storeys sit on the tower grid above the passage: P1 at the H2 walk (2.35),
+  // then 1.20 a storey, so the wall-walks and a flanking stone tower share its floors.
+  if(s.type==='gate'){
+    for(let i=1;i<level;i++){const z=CURTAIN_WALK_Z+TOWER_STOREY_H*(i-1);floors.push({z:z<h-.6?z:h*i/level,material:'wood'})}
+    return floors;
+  }
+  for(let i=1;i<level;i++)floors.push({z:h*i/level,material:'wood'});
   return floors;
 }
 // Floor-by-floor cutaway, shared by the castle and the civic buildings (settlement-civic3d.js):
@@ -769,55 +843,22 @@ function cutawayFloorShown(s,i){const z=cutawayFloorLevels(s)[i]?.z;return !Numb
 // Timber upper storey of a small gate: from the room floor to the eaves, jettied over the front
 // and the rear (local x), flush with the flanks the walls meet.
 function gateTimberFloorZ(s){return GATE_TIMBER_FLOOR}
+// Framed top of a W3 tower: its top storey only, from that floor to the eaves, jettied TOWER_JETTY on
+// all faces. Counted in storeys (towerStoreyCount = level + 1 in stone): by level it took two.
+function towerTimberFloorZ(s){return towerUpperFloorZ(s,towerStoreyCount(s)-1)}
+function towerTimberStoreyPoints(s){const d=rectDims(s);return rectWorldPoints(s.x,s.y,d.w+TOWER_JETTY*2,d.h+TOWER_JETTY*2,s.angle||0)}
+// Either timber storey (gate or tower): floor height and jettied outline, or null.
+function timberStorey(s){
+  if(s?.type==='gate'&&gateTimberUpper(s))return{z:gateTimberFloorZ(s),pts:gateTimberStoreyPoints(s)};
+  if(s?.type==='tower'&&towerTimberUpper(s))return{z:towerTimberFloorZ(s),pts:towerTimberStoreyPoints(s)};
+  if(s?.type==='built'&&builtTimberUpper(s))return{z:builtTimberFloorZ(s),pts:builtTimberStoreyPoints(s)};
+  return null;
+}
+// Timber P1 of a built section: from its upper floor to the eaves; the outline is the roof's
+// (pulled back from snapped towers) widened BUILT_JETTY on both long faces.
+function builtTimberFloorZ(s){return cutawayFloorLevels(s)[1]?.z??structureHeight(s)/2}
+function builtTimberStoreyPoints(s){return builtRoofFootprintPoints({...s,upper:'stone'},BUILT_JETTY)}
 function gateTimberStoreyPoints(s){const d=rectDims(s);return rectWorldPoints(s.x,s.y,d.w+GATE_JETTY*2,d.h,s.angle||0)}
-function cutawayLocalRect(center,angle,x0,y0,x1,y1){
-  const ca=Math.cos(angle),sa=Math.sin(angle);
-  const p=(x,y)=>({x:center.x+x*ca-y*sa,y:center.y+x*sa+y*ca});
-  return[p(x0,y0),p(x1,y0),p(x1,y1),p(x0,y1)];
-}
-function clipToWorldPolygon(worldPts,z,fn){
-  const screen=projectPath(worldPts,z);if(screen.length<3)return;
-  ctx.save();ctx.beginPath();
-  screen.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
-  ctx.closePath();ctx.clip();fn();ctx.restore();
-}
-function drawStoneTileFloor(s,g,z){
-  const basis=cutawayFloorBasis(s,g),tile=.32,stone=hex=>window.ConquerStoneColor?.shade(hex)||hex;
-  extrudePolygonAt(g.inner,Math.max(.005,z-.045),z,{
-    top:stone('#7f796f'),sideA:stone('#4c4842'),sideB:stone('#5a554d'),stroke:stone('#a59b8d')
-  });
-  clipToWorldPolygon(g.inner,z+.002,()=>{
-    const nx=Math.ceil(basis.w/tile),ny=Math.ceil(basis.h/tile);
-    for(let ix=0;ix<nx;ix++)for(let iy=0;iy<ny;iy++){
-      const x0=-basis.w/2+ix*tile,x1=Math.min(basis.w/2,x0+tile);
-      const y0=-basis.h/2+iy*tile,y1=Math.min(basis.h/2,y0+tile);
-      const quad=cutawayLocalRect(basis.center,basis.angle,x0,y0,x1,y1);
-      pathPolygon(projectPath(quad,z+.004),stone((ix+iy)%2?'#8d877c':'#716c64'),'rgba(61,57,52,.52)',.55);
-    }
-  });
-}
-function drawWoodFloor(s,g,z){
-  const basis=cutawayFloorBasis(s,g),plank=.18;
-  extrudePolygonAt(g.inner,Math.max(.01,z-.065),z,{
-    top:'#795a3a',sideA:'#4b3424',sideB:'#5b402b',stroke:'#a27b50'
-  });
-  clipToWorldPolygon(g.inner,z+.002,()=>{
-    const across=basis.h<=basis.w,span=across?basis.h:basis.w,count=Math.max(1,Math.ceil(span/plank));
-    for(let i=0;i<count;i++){
-      const a=-span/2+i*plank,b=Math.min(span/2,a+plank);
-      const quad=across
-        ?cutawayLocalRect(basis.center,basis.angle,-basis.w/2,a,basis.w/2,b)
-        :cutawayLocalRect(basis.center,basis.angle,a,-basis.h/2,b,basis.h/2);
-      pathPolygon(projectPath(quad,z+.004),i%2?'#84613e':'#6f5034','rgba(54,36,24,.48)',.45);
-    }
-  });
-}
-function drawCutawayFloors(s,g){
-  for(const floor of cutawayFloorLevels(s)){
-    if(floor.material==='stone')drawStoneTileFloor(s,g,floor.z);
-    else drawWoodFloor(s,g,floor.z);
-  }
-}
 function cutawayRoomSlots(s,g=cutawayWallGeometry(s)){
   // slot i is the room on floor i+offset (gates: the ground floor is the passage, no room).
   const floors=cutawayFloorLevels(s),basis=cutawayFloorBasis(s,g),off=functionFloorOffset(s),cap=Math.min(functionCapacity(s),floors.length-off);
@@ -832,10 +873,15 @@ function cutawayRoomSlots(s,g=cutawayWallGeometry(s)){
     });
     return out;
   }
-  for(let i=0;i<cap;i++)out.push({
-    index:i,floor:i+off,role:roles[i]||null,size:functionSlotSize(s,i),
-    z:floors[i+off].z,basis,g
-  });
+  const tg=floors.some(f=>f.turret)?upInnerTowerCutawayGeometry(s):null;
+  // Stone towers have one storey more than rooms (the tower grid): the turret's room (the last
+  // one) goes to the turret floor, the others fill the storeys from the ground up.
+  const turretAt=tg?floors.findIndex(f=>f.turret):-1;
+  for(let i=0;i<cap;i++){
+    const fi=tg&&i===cap-1&&turretAt>=0?turretAt:i+off,f=floors[fi];
+    out.push(f.turret&&tg?{index:i,floor:fi,role:roles[i]||null,size:'normal',z:f.z,basis:tg.basis,g:tg,turret:true,round:tg.round}
+      :{index:i,floor:fi,role:roles[i]||null,size:functionSlotSize(s,i),z:f.z,basis,g});
+  }
   return out;
 }
 const KEEP_PARTITION=.10,KEEP_PARTITION_H=.62,KEEP_DOORWAY=.34;
@@ -872,65 +918,6 @@ function keepPartitionSegments(s,floor,basis){
 function cutawayRoomPoint(slot,nx=0,ny=0){
   const b=slot.basis,x=nx*b.w*.40,y=ny*b.h*.36,ca=Math.cos(b.angle),sa=Math.sin(b.angle);
   return{x:b.center.x+x*ca-y*sa,y:b.center.y+x*sa+y*ca};
-}
-function drawCutawayInteriorBox(slot,nx,ny,wFrac,dFrac,height,top='#795a3a',sideA='#4b3424',sideB='#5b402b'){
-  const p=cutawayRoomPoint(slot,nx,ny);
-  const w=clamp(slot.basis.w*wFrac,.14,.78),d=clamp(slot.basis.h*dFrac,.10,.48);
-  const pts=rectWorldPoints(p.x,p.y,w,d,slot.basis.angle);
-  extrudePolygonAt(pts,slot.z+.012,slot.z+.012+height,{top,sideA,sideB,stroke:'#3d2a1c'});
-}
-function drawCutawayPropSprite(key,p,z,sizePx=18){
-  const img=cutawayPropSprite(key);if(!img)return;
-  const scale=clamp(State.view.scale,.55,1.45),h=sizePx*scale,w=h*(img.naturalWidth||128)/(img.naturalHeight||128);
-  const q=w2s(p,z);
-  ctx.save();ctx.globalAlpha=.98;ctx.imageSmoothingEnabled=true;
-  ctx.drawImage(img,q.x-w/2,q.y-h,w,h);ctx.restore();
-}
-function drawStorageRoomProps(slot){
-  const large=slot.size==='large';
-  const layout=large
-    ?[['crate',-.72,-.46,18],['barrel',-.30,-.48,19],['crate',.12,-.43,17],['barrel',.53,-.38,18],['crate',-.50,.12,18],['barrel',.28,.15,19],['crate',.66,.20,16]]
-    :[['crate',-.48,-.30,18],['barrel',.05,-.34,19],['crate',.48,.18,17]];
-  for(const [key,x,y,size] of layout)drawCutawayPropSprite(key,cutawayRoomPoint(slot,x,y),slot.z+.035,size);
-}
-function drawBarracksRoomProps(slot){
-  const rows=slot.size==='large'?[-.52,0,.52]:[-.44,0,.44];
-  for(const x of rows)drawCutawayInteriorBox(slot,x,-.34,.22,.34,.055,'#775538','#4b3424','#5b402b');
-  drawCutawayInteriorBox(slot,0,.48,.48,.16,.10,'#6b4a30','#422e20','#533923');
-}
-function drawNobleRoomProps(slot){
-  drawCutawayInteriorBox(slot,-.18,-.24,.48,.44,.12,'#7e3d38','#4a2d27','#5b362e');
-  drawCutawayInteriorBox(slot,.58,-.30,.20,.22,.18,'#805a35','#4b3424','#5c4028');
-  drawCutawayInteriorBox(slot,.42,.42,.22,.22,.16,'#8b633b','#4b3424','#60452d');
-  if(slot.size==='large')drawCutawayInteriorBox(slot,-.62,.42,.26,.18,.13,'#8a6238','#4b3424','#60452d');
-}
-function drawCutawayFloorsAndProps(s,g){
-  const F=window.ConquerCutawayFurniture;
-  if(!F){drawCutawayFloors(s,g);drawCutawayInteriorProps(s,g);return}
-  cutawayFloorLevels(s).forEach((floor,i)=>{
-    if(!cutawayFloorShown(s,i))return;
-    if(floor.material==='stone')drawStoneTileFloor(s,g,floor.z);else drawWoodFloor(s,g,floor.z);
-    F.draw(s,g,i);
-  });
-}
-function drawCutawayInteriorProps(s,g){
-  // Furniture library (settlement-cutaway-furniture.js); the boxes below are the fallback.
-  if(window.ConquerCutawayFurniture?.draw(s,g))return;
-  for(const slot of cutawayRoomSlots(s,g)){
-    if(slot.role==='storage')drawStorageRoomProps(slot);
-    else if(slot.role==='barracks'||slot.role==='quarters')drawBarracksRoomProps(slot);
-    else if(slot.role==='nobleRoom')drawNobleRoomProps(slot);
-  }
-}
-function drawCutawayWallRing(g,z,alpha=.72){
-  const outer=projectPath(g.outer,z),inner=projectPath(g.inner,z);
-  if(outer.length<3||inner.length<3)return;
-  ctx.save();ctx.globalAlpha*=alpha;ctx.beginPath();
-  outer.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
-  inner.slice().reverse().forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
-  ctx.fillStyle=visualPaletteColor(State.season==='winter'?WINTER_SNOW_TOP:'#8f857a');ctx.fill('evenodd');
-  ctx.strokeStyle='rgba(211,197,181,.52)';ctx.lineWidth=.75;ctx.stroke();
-  ctx.restore();
 }
 function cutawayTransparentFaceIndexes(s,g){
   const n=g.outer.length;if(!n)return new Set();
@@ -981,28 +968,6 @@ function cutawayTransparentFaceIndexes(s,g){
   for(let i=1;i<n;i++)if(depths[i]>depths[peak])peak=i;
   return new Set([peak]);
 }
-function cutawayShellFaces(s,g,height){
-  const outerBase=projectPath(g.outer,0),outerTop=projectPath(g.outer,height);
-  const innerBase=projectPath(g.inner,0),innerTop=projectPath(g.inner,height);
-  const transparent=cutawayTransparentFaceIndexes(s,g),faces=[];
-  const n=Math.min(g.outer.length,g.inner.length);
-  for(let i=0;i<n;i++){
-    const j=(i+1)%n,edgeDepth=(viewDepthPoint(g.outer[i])+viewDepthPoint(g.outer[j]))/2;
-    const near=transparent.has(i);
-    faces.push({
-      index:i,near,
-      // Built short ends (1/3) are actual section removals. Do not paint even
-      // a translucent panel there; only the rear-wall section jamb remains.
-      ghost:!(s.type==='built'&&near&&(i===1||i===3)),
-      depth:edgeDepth,
-      outer:[outerBase[i],outerBase[j],outerTop[j],outerTop[i]],
-      inner:[innerBase[i],innerBase[j],innerTop[j],innerTop[i]],
-      shade:castleSideShade(g.outer[i],g.outer[j])
-    });
-  }
-  faces.sort((a,b)=>a.depth-b.depth);
-  return{faces,transparent};
-}
 function cutawayBoundaryVertices(transparent,count){
   const vertices=[];
   for(let v=0;v<count;v++){
@@ -1011,128 +976,6 @@ function cutawayBoundaryVertices(transparent,count){
     if(transparent.has(prev)!==transparent.has(next))vertices.push(v);
   }
   return vertices;
-}
-function drawCutawaySectionJambs(g,height,transparent){
-  const n=Math.min(g.outer.length,g.inner.length);
-  const boundaries=cutawayBoundaryVertices(transparent,n);
-  for(const i of boundaries){
-    const outer=g.outer[i],inner=g.inner[i];
-    const poly=[
-      w2s(outer,0),w2s(inner,0),
-      w2s(inner,height),w2s(outer,height)
-    ];
-    pathPolygon(poly,'#82776c','rgba(222,207,190,.72)',1.05);
-  }
-}
-function drawCutawayFlatRoofDeck(s,g,height){
-  if(s.type!=='tower'||towerRoofStyle(s)!=='battlement')return;
-  // The old union renderer supplied the tower's solid top. Cutaway towers are
-  // deliberately removed from that union, so restore the full opaque fighting
-  // deck explicitly: wall ring + inner stone slab.
-  extrudePolygonAt(g.inner,Math.max(.01,height-.07),height,{
-    top:winterSnowColor('#8f857a',WINTER_SNOW_TOP),
-    sideA:'#514a44',sideB:'#635951',
-    stroke:State.season==='winter'?WINTER_SNOW_STROKE:'#b8aa99'
-  });
-}
-function drawCutawayShellFaces(faces,near){
-  for(const face of faces){
-    if(face.near!==near||face.ghost===false)continue;
-    ctx.save();ctx.globalAlpha*=near?CUTAWAY_NEAR_ALPHA:CUTAWAY_FAR_ALPHA;
-    pathPolygon(face.outer,face.shade,near?'rgba(216,200,180,.34)':null,near?.8:1);
-    ctx.restore();
-
-    ctx.save();ctx.globalAlpha*=near?CUTAWAY_INNER_NEAR_ALPHA:CUTAWAY_INNER_FAR_ALPHA;
-    pathPolygon(face.inner,near?'#5a514a':'#61574f',near?'rgba(205,188,169,.28)':'rgba(199,181,163,.30)',.65);
-    ctx.restore();
-  }
-}
-function drawBuiltCutawayShell(s,g,height){
-  // Built sections are open longitudinal ranges in cutaway. Do not run the
-  // generic four-sided box renderer at all: it was the source of the stubborn
-  // full-height end panel. Draw exactly one opaque rear wall plus its thickness.
-  const depths=[0,1,2,3].map(i=>{
-    const j=(i+1)%4;
-    return (viewDepthPoint(g.outer[i])+viewDepthPoint(g.outer[j]))/2;
-  });
-  const frontLong=depths[0]>=depths[2]?0:2;
-  const rearLong=frontLong===0?2:0;
-  const j=(rearLong+1)%4;
-
-  const outer=[
-    w2s(g.outer[rearLong],0),w2s(g.outer[j],0),
-    w2s(g.outer[j],height),w2s(g.outer[rearLong],height)
-  ];
-  const inner=[
-    w2s(g.inner[rearLong],0),w2s(g.inner[j],0),
-    w2s(g.inner[j],height),w2s(g.inner[rearLong],height)
-  ];
-
-  pathPolygon(outer,castleSideShade(g.outer[rearLong],g.outer[j]),null);
-  pathPolygon(inner,'#61574f','rgba(199,181,163,.30)',.65);
-
-  // Only the two thin cut surfaces belonging to the rear wall thickness.
-  // These are masonry section edges, NOT short end walls.
-  for(const i of [rearLong,j]){
-    const strip=[
-      w2s(g.outer[i],0),w2s(g.inner[i],0),
-      w2s(g.inner[i],height),w2s(g.outer[i],height)
-    ];
-    pathPolygon(strip,'#82776c','rgba(222,207,190,.72)',1.05);
-  }
-}
-function drawCutawayStructure(s){
-  if(!structureCutaway(s)||underConstruction(s))return;
-  // Timber tower: its model, minus the camera-facing sides, is drawn with the structures
-  // (ConquerWood3D.draw); only the room's furnishings belong here.
-  if(isWoodTower(s)){withStructureGroundPlane(s,()=>window.ConquerCutawayFurniture?.draw(s,cutawayWallGeometry(s)));return}
-  if(isLonghouse(s))return;   // its room is drawn with its model (drawStructure)
-  const render=()=>{
-    // Walls stop at the ceiling of the floor in view (cutawayCeilingZ); the crest and the roof
-    // deck only when every floor is in view.
-    const g=cutawayWallGeometry(s),full=structureHeight(s),height=Math.min(full,cutawayCeilingZ(s)),top=height>=full-1e-6;
-
-    if(s.type==='built'){
-      // Dedicated built-section cutaway: one rear wall, zero short end walls.
-      drawBuiltCutawayShell(s,g,height);
-      drawCutawayFloorsAndProps(s,g);
-      drawCutawayWallRing(g,height,CUTAWAY_TOP_ALPHA);
-      window.ConquerRoomExterior?.draw(s,{only:'far',cutaway:true});   // behind the standing wall
-      window.ConquerRoomExterior?.draw(s,{only:'near',cutFront:true,cutaway:true});   // cut side: without its front facade
-      if(top)drawBuiltDetails(s,false);
-      if(builtSkin(s)==='arcade'){
-        ctx.save();ctx.globalAlpha*=.72;drawBuiltArcade(s);ctx.restore();
-      }
-      return;
-    }
-
-    const shell=cutawayShellFaces(s,g,height);
-    drawCutawayShellFaces(shell.faces,false);
-    // Tower garderobe behind the standing wall: shown over that wall, under the floor and the
-    // furniture, so it reads as the latrine of that room (its triangles carry their own ground).
-    if(s.type==='tower')withProjectionGroundZ(0,()=>window.ConquerRoomExterior?.draw(s,{only:'far',cutaway:true}));
-    drawCutawayFloorsAndProps(s,g);
-    drawCutawaySectionJambs(g,height,shell.transparent);
-    drawCutawayShellFaces(shell.faces,true);
-    drawCutawayWallRing(g,height,CUTAWAY_TOP_ALPHA);
-    if(top)drawCutawayFlatRoofDeck(s,g,height);
-
-    if(s.type==='tower'){
-      ctx.save();ctx.globalAlpha*=.28;drawStoneTowerBase(s,false);ctx.restore();
-    }
-  };
-  if(s.type==='tower'){
-    // A tower's face elements (the garderobe): the far one inside render (over the standing wall);
-    // the one on the cut side loses only its front facade, like the wall it continues (user, 12/11/2026).
-    withStructureGroundPlane(s,render);
-    window.ConquerRoomExterior?.draw(s,{only:'near',cutFront:true,cutaway:true});
-  }else if(s.type==='gate')withStructureGroundPlane(s,render);else render();
-}
-function drawCutawayStructures(){
-  State.structures
-    .filter(s=>structureCutaway(s)&&!underConstruction(s))
-    .slice().sort((a,b)=>worldDepth(a)-worldDepth(b))
-    .forEach(s=>withStructureVisualMaterial(s,()=>drawCutawayStructure(s)));
 }
 function isCastlePart(s){return !s.auto&&['tower','gate','wall','built'].includes(s.type)&&!(s.type==='tower'&&isWoodTower(s))&&!isWoodGate(s)&&!isLonghouse(s)&&!isRaisedPlacementCastlePoint(s)}
 function hasCastleSnap(id){return !!id&&State.structures.some(x=>x.id===id&&['tower','gate'].includes(x.type))}
@@ -1145,48 +988,11 @@ function unionFootprintPoints(s){
   dx=b.x-a.x;dy=b.y-a.y;const LL=Math.hypot(dx,dy)||1,nx=-dy/LL*s.width/2,ny=dx/LL*s.width/2;
   return[{x:a.x+nx,y:a.y+ny},{x:b.x+nx,y:b.y+ny},{x:b.x-nx,y:b.y-ny},{x:a.x-nx,y:a.y-ny}];
 }
-function polygonGeomForStructure(s){
-  if(s.type==='tower'&&s.shape==='half')return towerBodyPrisms(s).map(p=>[p.map(q=>[q.x,q.y])]);
-  const pts=unionFootprintPoints(s);if(!pts||pts.length<3)return null;
-  return [pts.map(p=>[p.x,p.y])];
-}
-function castleUnionBands(){
-  const pc=window.__polygonClipping;if(!pc)return null;
-  const items=State.structures.filter(s=>isCastlePart(s)&&!underConstruction(s)&&!structureCutaway(s));
-  if(!items.length)return[];
-  const descriptors=items.map(s=>({id:s.id,h:+structureHeight(s).toFixed(4),geom:polygonGeomForStructure(s)})).filter(x=>x.geom);
-  const key=JSON.stringify(descriptors);
-  if(castleUnionCache.key===key)return castleUnionCache.bands;
-  const heights=[...new Set(descriptors.map(x=>x.h))].sort((a,b)=>a-b),bands=[];let z0=0;
-  try{
-    for(const z1 of heights){
-      const active=descriptors.filter(x=>x.h>=z1-1e-6).map(x=>x.geom);
-      if(!active.length){z0=z1;continue}
-      const geometry=pc.union(...active);
-      bands.push({z0,z1,geometry});
-      z0=z1;
-    }
-  }catch(err){
-    console.warn('Castle polygon union failed',err);
-    castleUnionCache={key,bands:null};return null;
-  }
-  castleUnionCache={key,bands};return bands;
-}
 function cleanClipRing(ring){
   if(!ring||ring.length<3)return[];
   const pts=ring.map(([x,y])=>({x,y}));
   if(pts.length>1&&Math.abs(pts[0].x-pts.at(-1).x)<1e-8&&Math.abs(pts[0].y-pts.at(-1).y)<1e-8)pts.pop();
   return pts;
-}
-function fillMultiPolygonTop(multi,z,fill,stroke){
-  ctx.save();ctx.beginPath();
-  for(const poly of multi||[])for(const ring of poly||[]){
-    const pts=cleanClipRing(ring).map(p=>w2s(p,z));if(pts.length<3)continue;
-    ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();
-  }
-  ctx.fillStyle=visualPaletteColor(fill);ctx.fill('evenodd');
-  if(stroke){ctx.strokeStyle=visualPaletteColor(stroke);ctx.lineWidth=1.15;ctx.stroke()}
-  ctx.restore();
 }
 function castleSideShade(a,b){
   // Use the real edge orientation, not projected screen dx. Opposite faces
@@ -1198,72 +1004,11 @@ function castleSideShade(a,b){
   const light=Math.cos(2*(angle-Math.PI/6));
   return light>=0?'#635951':'#514a44';
 }
-function drawMultiPolygonBand(multi,z0,z1){
-  if(!multi?.length)return;
-  const faces=[];
-  // A tiny downward overlap makes adjacent height bands paint over the
-  // antialiased edge of the band below, removing false horizontal rings.
-  const seamOverlap=z0>0?Math.min(.018,(z1-z0)*.08):0;
-  const baseZ=Math.max(0,z0-seamOverlap);
-  for(const poly of multi)for(const ring of poly){
-    const pts=cleanClipRing(ring);if(pts.length<3)continue;
-    for(let i=0;i<pts.length;i++){
-      const j=(i+1)%pts.length,b0=w2s(pts[i],baseZ),b1=w2s(pts[j],baseZ),t1=w2s(pts[j],z1),t0=w2s(pts[i],z1);
-      const shade=castleSideShade(pts[i],pts[j]);
-      faces.push({poly:[b0,b1,t1,t0],depth:(b0.y+b1.y)/2,shade});
-    }
-  }
-  faces.sort((a,b)=>a.depth-b.depth);
-  for(const f of faces)pathPolygon(f.poly,f.shade,null);
-  // Important: do NOT draw a top face for every height band.
-}
 const WINTER_SNOW_TOP='#edf1ed';
 const WINTER_SNOW_A='#e7ece8';
 const WINTER_SNOW_B='#dce3de';
 const WINTER_SNOW_STROKE='rgba(112,124,116,.58)';
-function winterSnowColor(normal,snow=WINTER_SNOW_TOP){return State.season==='winter'?snow:normal}
-function drawExposedTop(multi,z){
-  if(!multi?.length)return;
-  fillMultiPolygonTop(multi,z,winterSnowColor('#9a8e82',WINTER_SNOW_TOP),State.season==='winter'?WINTER_SNOW_STROKE:'#635951');
-}
-function drawCastleUnion(){
-  const bands=castleUnionBands();if(!bands)return false;
-  const pc=window.__polygonClipping;
-  // Correct painter order: finish one vertical band, draw only its exposed
-  // horizontal surface, then continue with the taller band above it.
-  // Drawing all tops at the end makes lower terraces paint over taller walls.
-  for(let i=0;i<bands.length;i++){
-    const band=bands[i],next=bands[i+1];
-    drawMultiPolygonBand(band.geometry,band.z0,band.z1);
-    let exposed=band.geometry;
-    if(next&&pc){
-      try{exposed=pc.difference(band.geometry,next.geometry)}catch(err){exposed=band.geometry}
-    }
-    drawExposedTop(exposed,band.z1);
-  }
-  return true;
-}
-function drawCastleUnionDetails(){
-  const hoardingFrame=State.structures.some(s=>isCastlePart(s)&&!underConstruction(s)&&s.type==='wall'&&wallSkin(s)==='hoarding')
-    ?buildBattlementOcclusionFrame():null;
-  for(const s of State.structures){
-    if(!isCastlePart(s)||underConstruction(s)||structureCutaway(s))continue;
-    withStructureVisualMaterial(s,()=>{
-    if(s.type==='built'){
-      drawBuiltDetails(s,false);
-      drawBuiltArcade(s);
-    }
-    if(s.type==='wall'&&wallSkin(s)==='hoarding')drawWallHoarding(s,hoardingFrame);
-    if(s.type==='tower'&&isStoneTowerStructure(s)){
-      withStructureGroundPlane(s,()=>drawStoneTowerBase(s,false));
-    }
-    if(['tower','gate'].includes(s.type)){
-      const h=structureHeight(s),a=w2s({x:s.x,y:s.y},h+.03),q={x:s.x+Math.cos(s.angle||0)*.55,y:s.y+Math.sin(s.angle||0)*.55},b=w2s(q,h+.03);
-      ctx.save();ctx.strokeStyle='rgba(245,226,202,.48)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();
-    }
-    });
-  }
-}
+function winterSnowColor(normal,snow=WINTER_SNOW_TOP){return (typeof isSnowGround==='function'?isSnowGround():State.season==='winter')?snow:normal}
 function drawCastleSelection(){
   // Selection is a dynamic outline, not a cached material tint: all buildings
   // remain legible after selecting them, including wood, civic, houses and sites.

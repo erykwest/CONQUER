@@ -99,7 +99,8 @@ function urbanBuildingPolygons(s){
   if(isCivicAnnex(s))return[civicAnnexFootprint(s)];
   const points=footprintPoints(s);return points?.length?[points]:[];
 }
-function urbanParcelTerrainAllowed(points){
+// known: convex polygons whose ground was already accepted (their slope is not sampled again).
+function urbanParcelTerrainAllowed(points,known=null){
   if(!points?.length)return false;
   // Reject the *whole* parcel, not just the house or field center.
   // Gentle slopes remain buildable; only cliffs/steep relief are excluded.
@@ -124,7 +125,7 @@ function urbanParcelTerrainAllowed(points){
   const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   for(let x=x0;x<=x1+.001;x+=.3)for(let y=y0;y<=y1+.001;y+=.3)
-    if(urbanContains(points,{x,y})&&terrainSlopeKind({x,y})==='steep')return false;
+    if(urbanContains(points,{x,y})&&!known?.some(k=>urbanContains(k,{x,y}))&&terrainSlopeKind({x,y})==='steep')return false;
   return points.every(p=>terrainSlopeKind(p)!=='steep');
 }
 function urbanFieldParcelAllowed(points,fieldId){
@@ -154,12 +155,13 @@ function urbanFieldParcelAllowed(points,fieldId){
   }
   return true;
 }
-function urbanParcelAllowed(points,houseId,skipYellow=false){
+function urbanParcelAllowed(points,houseId,skipYellow=false,known=null){
   // Reject the entire proposed parcel on water/forest/cliffs, not just its site.
   // Gentle hills remain available to both houses and farmland.
-  if((!skipYellow&&!urbanYellowContains(points))||!urbanParcelTerrainAllowed(points))return false;
+  if((!skipYellow&&!urbanYellowContains(points))||!urbanParcelTerrainAllowed(points,known))return false;
+  const own=Array.isArray(houseId)?houseId:[houseId];   // a merged lot belongs to both former houses
   for(const s of State.structures){
-    if(s.id===houseId||isCivicAnnex(s)&&s.parentId===houseId)continue;
+    if(own.includes(s.id)||isCivicAnnex(s)&&own.includes(s.parentId))continue;
     // Houses have priority over fields; the field is reclaimed only after
     // the new house passes the lot/terrain checks and is actually placed.
     if(s.type==='field')continue;
@@ -169,7 +171,9 @@ function urbanParcelAllowed(points,houseId,skipYellow=false){
 }
 function urbanLotsOverlappingBuilding(building){
   const footprints=urbanBuildingPolygons(building);if(!footprints.length)return[];
-  return urbanLots().filter(lot=>footprints.some(poly=>urbanPolygonsOverlap(lot.points,poly)));
+  // The leftover strip of a merged lot (LOT-MERGE) is not held against the lord's building, only its
+  // core: the strip gives way and the house stays.
+  return urbanLots().filter(lot=>footprints.some(poly=>urbanPolygonsOverlap(lot.core||lot.points,poly)));
 }
 const URBAN_MIN_LOT_SIZE=2;
 function urbanLotHasMinimumSize(poly,preferredAngle=0){
@@ -234,7 +238,27 @@ function urbanQuad(cell,house,allowed=null){
   const quad=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(([x,y])=>houseLocalToWorld(house,x,y));
   return quad.every(p=>urbanContains(cell,p))&&(!allowed||allowed(quad))?quad:null;
 }
-function urbanLotFor(house,houses,roads=primaryRoadList()){
+// The lot of a house. coreOnly leaves out the leftover strip of a merged lot (cheaper, and enough
+// to tell whether the lot still stands).
+function urbanLotFor(house,houses,roads=primaryRoadList(),coreOnly=false){
+  if(urbanMergedSites(house))return urbanMergedLotFor(house,houses,roads,coreOnly);
+  return urbanSiteLot(house,urbanLotSites(houses),roads);
+}
+// LOT-MERGE (D-LOT-MERGE-261224): a house on a joined lot keeps the original houses' sites (two or
+// more), so the Voronoi borders of its neighbours stay exactly where they were.
+function urbanMergedSites(house){
+  const sites=house?.type==='house'&&house.mergedLot?.sites;
+  return Array.isArray(sites)&&sites.length>=2?sites:null;
+}
+function urbanLotSites(houses){
+  if(!houses.some(urbanMergedSites))return houses;
+  return houses.flatMap(h=>{
+    const sites=urbanMergedSites(h);
+    return sites?sites.map(s=>({...s,type:'house',auto:true,lotOwners:sites.map(x=>x.id)})):[h];
+  });
+}
+function urbanSiteLot(house,houses,roads){
+  const own=house.lotOwners||house.id;
   const reach=house.type==='house'?3.4:Math.max(3.4,civicRadius(house)+3.3);
   let cell=[
     {x:Math.max(BUILD_MIN,house.x-reach),y:Math.max(BUILD_MIN,house.y-reach)},
@@ -284,10 +308,10 @@ function urbanLotFor(house,houses,roads=primaryRoadList()){
   // other buildings cut it along their own side, a few centimetres apart.
   const full=urbanCellParcel(urbanClipObstacles(cell,house),site);
   const owner=house.type==='house'?{houseId:house.id}:{civicId:house.id};
-  if(full&&urbanParcelAllowed(full,house.id,house.type!=='house'))return{id:'lot:'+house.id,...owner,points:full,height:.38};
+  if(full&&urbanParcelAllowed(full,own,house.type!=='house'))return{id:'lot:'+house.id,...owner,points:full,height:.38};
   // Fallback for cells crossed by forest, water or cliffs: the largest allowed
   // quadrilateral inscribed in the cell.
-  const points=urbanQuad(cell,site,points=>urbanParcelAllowed(points,house.id,house.type!=='house'));
+  const points=urbanQuad(cell,site,points=>urbanParcelAllowed(points,own,house.type!=='house'));
   return points?{id:'lot:'+house.id,...owner,points,height:.38}:null;
 }
 const URBAN_ROAD_VERGE=.08,URBAN_OBSTACLE_GAP=.03,CIVIC_LOT_PAD=1.3;
@@ -313,18 +337,148 @@ function urbanClipObstacles(cell,house){
   }
   return cell;
 }
-function urbanCellParcel(cell,site){
-  if(!cell||cell.length<3)return null;
-  // Drop near-duplicate and collinear corners left by the clipping passes.
-  let poly=cell.filter((p,i)=>dist(p,cell[(i+1)%cell.length])>.02);
-  poly=poly.filter((p,i)=>{
+function urbanTidyPolygon(cell){
+  const poly=cell.filter((p,i)=>dist(p,cell[(i+1)%cell.length])>.02);
+  return poly.filter((p,i)=>{
     const a=poly[(i+poly.length-1)%poly.length],b=poly[(i+1)%poly.length];
     return Math.abs((p.x-a.x)*(b.y-a.y)-(p.y-a.y)*(b.x-a.x))>1e-5*Math.max(1,dist(a,b));
   });
+}
+function urbanCellParcel(cell,site){
+  if(!cell||cell.length<3)return null;
+  // Drop near-duplicate and collinear corners left by the clipping passes.
+  const poly=urbanTidyPolygon(cell);
   if(poly.length<3)return null;
   const footprint=urbanSiteFootprint(site);
   if(!footprint.every(p=>urbanContains(poly,p,.16)))return null;
   return urbanLotHasMinimumSize(poly,site.angle||0)?poly:null;
+}
+// ---------- merged lots (LOT-MERGE, D-LOT-MERGE-261224)
+// A merged lot is the convex hull of the original parcels (two, or more when one family keeps taking
+// neighbouring lots) (one parcel shape for every caller:
+// urbanContains and urbanClip take convex polygons), plus the leftover land around it: buildable
+// ground nobody owns where no house could stand, at most `reach` U deep. Everything stays inside
+// those sites' own Voronoi area, so it can never overlap a neighbour's lot, present or future.
+const URBAN_MERGE=Object.freeze({minShared:4,reach:2,step:.25,
+  houseRow:3.3,        // furthest a new house can stand from a main road's axis (spawnHouse)
+  plot:2});            // a free gap this wide along the road still takes a house: leave it
+// The part of a convex polygon nearer to `other` than to any of the lot's own sites (`pair`).
+function urbanForeignArea(poly,pair,other){
+  let cut=poly;
+  for(const s of pair){
+    const nx=other.x-s.x,ny=other.y-s.y;
+    cut=urbanClip(cut,-nx,-ny,-(other.x*other.x+other.y*other.y-s.x*s.x-s.y*s.y)/2);
+    if(cut.length<3)return 0;
+  }
+  return Math.abs(urbanArea(cut));
+}
+function urbanMergeNeighbours(pair,houses){
+  const own=pair.map(s=>s.id);
+  return houses.filter(o=>!own.includes(o.id)&&pair.some(s=>dist(o,s)<=3.4*3+URBAN_MERGE.reach));
+}
+function urbanRoadsTouch(poly,roads,pad=0){
+  const x0=Math.min(...poly.map(p=>p.x))-1,x1=Math.max(...poly.map(p=>p.x))+1,y0=Math.min(...poly.map(p=>p.y))-1,y1=Math.max(...poly.map(p=>p.y))+1;
+  return roads.some(r=>Math.max(r.a.x,r.b.x)>=x0&&Math.min(r.a.x,r.b.x)<=x1&&Math.max(r.a.y,r.b.y)>=y0&&Math.min(r.a.y,r.b.y)<=y1&&
+    roadTouchesPolygon(r,poly,pad));
+}
+// parcels: the sites' own parcels when the caller already has them.
+function urbanMergedLotFor(house,houses,roads=primaryRoadList(),coreOnly=false,parcels=null){
+  const own=urbanMergedSites(house).map(s=>s.id);
+  const sites=urbanLotSites(houses.filter(h=>!own.includes(h.id)).concat(house));
+  const pair=sites.filter(s=>own.includes(s.id)),cells=parcels||pair.map(s=>urbanSiteLot(s,sites,roads)?.points);
+  if(cells.some(c=>!c))return null;
+  let core=urbanTidyPolygon(convexHull(cells.flat()));
+  // A corner the hull takes from a neighbour's own area goes back to it, along their Voronoi border.
+  const near=urbanMergeNeighbours(pair,sites);
+  for(const o of near){
+    if(urbanForeignArea(core,pair,o)<=1e-4)continue;
+    const cuts=pair.map(s=>urbanClip(core,o.x-s.x,o.y-s.y,(o.x*o.x+o.y*o.y-s.x*s.x-s.y*s.y)/2))
+      .filter(p=>p.length>=3).sort((a,b)=>Math.abs(urbanArea(b))-Math.abs(urbanArea(a)));
+    if(!cuts.length)return null;
+    core=urbanTidyPolygon(cuts[0]);
+  }
+  if(core.length<3||!urbanParcelAllowed(core,own,false,cells)||urbanRoadsTouch(core,roads))return null;
+  // The row (or, before the works are planned, no building at all) stands inside the parcel.
+  const site=houseLevel(house)>=3?{...house,houseLevel:2}:house;
+  if(house.mergedLot.row&&!urbanSiteFootprint(site).every(p=>urbanContains(core,p,.1)))return null;
+  const lot={id:'lot:'+house.id,houseId:house.id,points:core,core,height:.38,merged:true};
+  if(!coreOnly)lot.points=urbanMergedYard(core,pair,near,own,roads);
+  return lot;
+}
+// Pushes the sides of the parcel that do not face a main road outwards, a step at a time, as long
+// as the new band is leftover land.
+function urbanMergedYard(core,pair,near,own,roads){
+  const R=URBAN_MERGE.reach,n=core.length,sign=urbanArea(core)>=0?1:-1;
+  const edges=core.map((a,i)=>{
+    const b=core[(i+1)%n],L=dist(a,b)||1,nx=sign*(b.y-a.y)/L,ny=sign*(a.x-b.x)/L,mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    return{nx,ny,c:a.x*nx+a.y*ny,off:0,
+      street:roads.some(r=>pointSegmentDistance(mid,r.a,r.b)<=(Number(r.width)||.62)/2+URBAN_ROAD_VERGE+.15)};
+  });
+  // Corners are cut at the same depth, or two pushed sides would meet in a long spike.
+  const caps=core.map((p,i)=>{
+    const e=edges[(i+n-1)%n],f=edges[i],L=Math.hypot(e.nx+f.nx,e.ny+f.ny)||1,nx=(e.nx+f.nx)/L,ny=(e.ny+f.ny)/L;
+    return{nx,ny,c:p.x*nx+p.y*ny+R};
+  });
+  const xs=core.map(p=>p.x),ys=core.map(p=>p.y),x0=Math.min(...xs)-R,x1=Math.max(...xs)+R,y0=Math.min(...ys)-R,y1=Math.max(...ys)+R;
+  // The village zone is round: follow its edge instead of giving up a whole side at one corner.
+  const disk=(window.ConquerCombat?.yellowGeometry?.()||[]).filter(c=>c.mode!=='eraseYellow'&&core.every(p=>dist(p,c)<=c.r))
+    .sort((a,b)=>b.r-a.r)[0];
+  if(disk)for(let i=0;i<48;i++){
+    const nx=Math.cos(i*Math.PI/24),ny=Math.sin(i*Math.PI/24);
+    caps.push({nx,ny,c:Math.max(disk.x*nx+disk.y*ny+disk.r*Math.cos(Math.PI/48)-.01,...core.map(p=>p.x*nx+p.y*ny))});
+  }
+  let frame=[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}];
+  for(const c of caps)frame=urbanClip(frame,c.nx,c.ny,c.c);
+  const outline=(k,off)=>{
+    let poly=frame;
+    edges.forEach((e,i)=>{poly=urbanClip(poly,e.nx,e.ny,e.c+(i===k?off:e.off))});
+    return poly;
+  };
+  const bx0=x0-1,bx1=x1+1,by0=y0-1,by1=y1+1,paths=State.structures.filter(s=>s.type==='road'&&!own.includes(s.accessFor)&&
+    Math.max(s.a.x,s.b.x)>=bx0&&Math.min(s.a.x,s.b.x)<=bx1&&Math.max(s.a.y,s.b.y)>=by0&&Math.min(s.a.y,s.b.y)<=by1);
+  const fields=State.structures.filter(s=>s.type==='field'&&Math.abs(s.x-(x0+x1)/2)<=(x1-x0)/2+9&&Math.abs(s.y-(y0+y1)/2)<=(y1-y0)/2+9).map(fieldPoints);
+  const walls=State.structures.filter(s=>s.type!=='road'&&s.type!=='field'&&!own.includes(s.id)&&!own.includes(s.parentId))
+    .flatMap(urbanBuildingPolygons).filter(p=>p?.length&&p.some(q=>q.x>=bx0-9&&q.x<=bx1+9&&q.y>=by0-9&&q.y<=by1+9));
+  // Everything but the slope of the ground, which is sampled once per side at the end.
+  const free=band=>band.every(p=>typeof inBuildZone==='function'?inBuildZone(p):p.x>=BUILD_MIN&&p.x<=BUILD_MAX&&p.y>=BUILD_MIN&&p.y<=BUILD_MAX)&&
+    !near.some(o=>urbanForeignArea(band,pair,o)>1e-4)&&!urbanRoadsTouch(band,paths,URBAN_ROAD_VERGE)&&
+    !fields.some(f=>urbanPolygonsOverlap(band,f))&&!walls.some(w=>urbanPolygonsOverlap(band,w))&&urbanYellowContains(band);
+  // The band a side gains between two depths (null when nothing is left to gain).
+  const bandOf=(k,from,to)=>{
+    const e=edges[k],band=urbanClip(outline(k,to),-e.nx,-e.ny,-(e.c+from));
+    return band.length>=3&&Math.abs(urbanArea(band))>1e-3?band:null;
+  };
+  const roadside=band=>roads.some(r=>band.some((p,i)=>segmentDistance(p,band[(i+1)%band.length],r.a,r.b)<URBAN_MERGE.houseRow));
+  edges.forEach((e,k)=>{
+    if(e.street)return;
+    // Deeper bands contain the shallower ones: bisect the deepest free one.
+    let lo=0,hi=Math.round(R/URBAN_MERGE.step);
+    const fits=n=>{const band=bandOf(k,0,n*URBAN_MERGE.step);return!!band&&free(band)};
+    if(fits(hi))lo=hi;
+    else while(hi-lo>1){const mid=(lo+hi)>>1;if(fits(mid))lo=mid;else hi=mid}
+    let off=lo*URBAN_MERGE.step;
+    // Along the road a gap as wide as a plot is kept for a new house; only narrower ones are leftover.
+    if(off>=URBAN_MERGE.plot-1e-9&&roadside(bandOf(k,0,off)))off=0;
+    while(off>0&&!urbanParcelTerrainAllowed(bandOf(k,0,off)))off=Math.floor(off/2/URBAN_MERGE.step)*URBAN_MERGE.step;
+    e.off=off;
+  });
+  const points=urbanTidyPolygon(outline(-1,0));
+  return points.length>=3?points:core;
+}
+// Two parcels side by side: length of the boundary they share.
+function urbanSharedBoundary(A,B){
+  let shared=0;
+  for(let i=0;i<A.length;i++){
+    const p=A[i],q=A[(i+1)%A.length],L=dist(p,q);if(L<.05)continue;
+    const ux=(q.x-p.x)/L,uy=(q.y-p.y)/L;
+    for(let j=0;j<B.length;j++){
+      const r=B[j],s=B[(j+1)%B.length];
+      if(Math.abs((r.x-p.x)*uy-(r.y-p.y)*ux)>.03||Math.abs((s.x-p.x)*uy-(s.y-p.y)*ux)>.03)continue;
+      const t0=(r.x-p.x)*ux+(r.y-p.y)*uy,t1=(s.x-p.x)*ux+(s.y-p.y)*uy;
+      shared+=Math.max(0,Math.min(L,Math.max(t0,t1))-Math.max(0,Math.min(t0,t1)));
+    }
+  }
+  return shared;
 }
 // Reuse the immutable snapshot while evaluating many speculative spawn sites.
 // Manual L2+ upgrades still use the independent ignoreDynamicUnits option.
@@ -378,15 +532,15 @@ function urbanHouseFitsLots(candidate,options={}){
       let baseline;
       if(spawnContext.existingLots.has(h.id))baseline=spawnContext.existingLots.get(h.id);
       else{
-        baseline=urbanLotFor(h,baseSites,roads);
+        baseline=urbanLotFor(h,baseSites,roads,true);
         spawnContext.existingLots.set(h.id,baseline||null);
       }
-      if(baseline&&!urbanLotFor(h,sites,roads))return false;
+      if(baseline&&!urbanLotFor(h,sites,roads,true))return false;
     }
     return true;
   }
   return existing.every(h=>h.id===candidate.id||dist(h,candidate)>10.2||
-    !urbanLotFor(h,baseSites)||!!urbanLotFor(h,sites));
+    !urbanLotFor(h,baseSites,undefined,true)||!!urbanLotFor(h,sites,undefined,true));
 }
 function urbanLots(){
   if(urbanLotCache)return urbanLotCache;
@@ -808,7 +962,7 @@ function drawUrbanWall({a,b}){
   const L=dist(a,b),nx=-(b.y-a.y)/L*.065,ny=(b.x-a.x)/L*.065;
   const poly=[{x:a.x+nx,y:a.y+ny},{x:b.x+nx,y:b.y+ny},{x:b.x-nx,y:b.y-ny},{x:a.x-nx,y:a.y-ny}];
   const stone=hex=>window.ConquerStoneColor?.shade(hex)||hex;
-  extrudePolygon(poly,.36,{top:State.season==='winter'?'#e5e9df':stone('#a3937a'),sideA:stone('#766a59'),sideB:stone('#8b7c67'),stroke:'rgba(57,49,39,.65)'});
+  extrudePolygon(poly,.36,{top:(typeof isSnowGround==='function'?isSnowGround():State.season==='winter')?'#e5e9df':stone('#a3937a'),sideA:stone('#766a59'),sideB:stone('#8b7c67'),stroke:'rgba(57,49,39,.65)'});
   ctx.strokeStyle='rgba(57,49,39,.4)';
   for(const z of [.12,.24]){
     const p=w2s(a,z),q=w2s(b,z);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
@@ -904,6 +1058,11 @@ function urbanHouseGeometry(){
 const HOUSE_WINDOW_HALF_W=.0875,HOUSE_WINDOW_HALF_H=.15,HOUSE_TIMBER_W=.05;
 function houseFacadePlan(house,part,edge){
   const level=houseLevel(house),L=dist(edge.a,edge.b),wallH=part.bodyH??houseBodyHeight(house);
+  // The party wall between the two dwellings of a row (LOT-MERGE) is blind.
+  if(part.dwelling!=null){
+    const mid=toLocalPoint(house,{x:(edge.a.x+edge.b.x)/2,y:(edge.a.y+edge.b.y)/2}),size=houseFootprintDimensions(house);
+    if(Math.abs(mid.x-(houseRow(house).w[0]-size.w/2))<.02)return{windows:[],beams:[]};
+  }
   // Rows scale with the wall (.52/1.34 on a 1.72 U body), so the taller L4 upper floor keeps them centred.
   const rows=level>=2?[.52,1.34].map(z=>z*wallH/1.72):[.48];
   const pts=part.points,i=pts.indexOf(edge.a),other=i>=0?dist(pts[(i+1)%pts.length],pts[(i+2)%pts.length]):0;
@@ -942,7 +1101,7 @@ function houseFacadePlan(house,part,edge){
     seg(0,top,0,ridge-t*2);seg(-hc,zc,hc,zc);
     seg(-half*.62,top+t,-t,top+(ridge-top)*.72);seg(half*.62,top+t,t,top+(ridge-top)*.72);
   }
-  // An L3 workshop's shop window replaces the ground-floor window it falls on.
+  // A workshop's shop window replaces the ground-floor window it falls on.
   const shopWindows=(typeof window!=='undefined'&&window.ConquerShopCutaway?.facadeCut(house,part,edge,windows))||windows;
   return houseFacadeTurretCut(part,edge,{windows:shopWindows,beams});
 }
@@ -950,7 +1109,11 @@ function houseFacadePlan(house,part,edge){
 // HOUSE_DOOR_CLEARANCE beside the door leaf, or is dropped.
 const HOUSE_DOOR_TOP=.552,HOUSE_DOOR_CLEARANCE=.06;
 function houseFacadeDoorCut(house,edge,windows){
-  const door=typeof houseDoorInfo==='function'?houseDoorInfo(house):null;if(!door)return windows;
+  if(typeof houseDoorInfo!=='function')return windows;
+  const row=typeof houseRow==='function'&&houseRow(house);
+  return(row?houseDoors(house):[houseDoorInfo(house)]).reduce((out,door)=>door?houseFacadeOneDoorCut(house,edge,out,door):out,windows);
+}
+function houseFacadeOneDoorCut(house,edge,windows,door){
   const L=dist(edge.a,edge.b)||1,ux=(edge.b.x-edge.a.x)/L,uy=(edge.b.y-edge.a.y)/L;
   const mx=(edge.a.x+edge.b.x)/2,my=(edge.a.y+edge.b.y)/2,dx=door.surface.x-mx,dy=door.surface.y-my;
   const off=dx*ux+dy*uy;
@@ -961,7 +1124,10 @@ function houseFacadeDoorCut(house,edge,windows){
 }
 // The L1 gable-end chimney (houseSideChimney) takes the place of the window on its wall.
 function houseFacadeChimneyCut(house,edge,windows){
-  const c=typeof houseSideChimney==='function'?houseSideChimney(house):null;if(!c)return windows;
+  if(typeof houseSideChimneys!=='function')return windows;
+  return houseSideChimneys(house).reduce((out,c)=>houseFacadeOneChimneyCut(edge,out,c),windows);
+}
+function houseFacadeOneChimneyCut(edge,windows,c){
   const L=dist(edge.a,edge.b)||1,ux=(edge.b.x-edge.a.x)/L,uy=(edge.b.y-edge.a.y)/L;
   const dx=c.wall.x-(edge.a.x+edge.b.x)/2,dy=c.wall.y-(edge.a.y+edge.b.y)/2;
   if(Math.abs(-dx*uy+dy*ux)>.05||Math.abs(dx*ux+dy*uy)>L/2)return windows;
@@ -1195,7 +1361,7 @@ function withUrbanFigureOcclusion(p,z,drawFn,ignoreBuildingKey=null){
   // of architectural faces costs far more than it contributes visually.
   if(State.view.scale<.48)return drawFn();
   const screen=w2s(p,z),depth=viewDepthPoint(p),r=wrap.getBoundingClientRect();
-  // An open L3 workshop no longer hides anyone (its walls are cut to the sill).
+  // An open workshop no longer hides anyone (its walls are cut to the sill).
   const open=window.ConquerShopCutaway?.activeId?.()||'',openIds=open?open.split(','):[];
   const pieces=urbanOcclusionPieces().filter(q=>(ignoreBuildingKey==null||q.buildingKey!==ignoreBuildingKey)&&!openIds.includes(q.houseId)&&q.maxDepth>depth&&
     q.minX<screen.x+28&&q.maxX>screen.x-28&&q.minY<screen.y+12&&q.maxY>screen.y-44);

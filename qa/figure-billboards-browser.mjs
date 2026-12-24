@@ -30,7 +30,7 @@ try{
   assert.ok(visible.pink>20,'a civilian atlas card must render on open ground');
   assert.ok(visible.figures.some(f=>f.key.startsWith('civ|v|')),'real villager painter enters the 3D figure queue');
   assert.ok(!visible.colliders.some(c=>c.id==='qa-civilian'),'civilians must not become selectable military capsules');
-  assert.equal(visible.stats.capacity,1024);
+  assert.ok([1024,4096].includes(visible.stats.capacity),'pose atlas 2048 or 4096 (MAX_TEXTURE_SIZE)');
   const reused=await page.evaluate(()=>{for(let i=0;i<8;i++)draw();return ConquerWorld3D.atlasStats()});
   assert.equal(reused.painted,visible.stats.painted,'unchanged civilian poses reuse atlas tiles');
   await page.screenshot({path:out+'/open-ground.png'});
@@ -42,9 +42,9 @@ try{
   assert.ok(hidden.pink<visible.pink*.1,'solid tower depth hides the civilian card behind its masonry');
   assert.equal(hidden.status.failed,null);
   await page.screenshot({path:out+'/behind-tower.png'});
-  await page.evaluate(()=>{ConquerWorld3D._setActiveForTest(false);draw()});
-  assert.equal(await page.evaluate(()=>ConquerWorld3D.active()),false,'Canvas fallback remains available');
+  // No Canvas fallback and no switch to it (D-RENDER-3D-261111).
+  assert.equal(await page.evaluate(()=>typeof ConquerWorld3D._setActiveForTest),'undefined','no 2.5D fallback switch');
   assert.deepEqual(errors,[]);
   fs.writeFileSync(out+'/report.json',JSON.stringify({visible,reused,hidden,errors},null,2));
-  console.log('PASS civilian billboards: real painter, depth occlusion, atlas reuse, military picking and Canvas fallback');
+  console.log('PASS civilian billboards: real painter, depth occlusion, atlas reuse, military picking');
 }finally{await browser.close()}

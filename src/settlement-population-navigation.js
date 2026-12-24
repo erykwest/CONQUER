@@ -3,6 +3,26 @@
 const PEASANT_PATH_STEP=.5,PEASANT_CLEARANCE=.22;
 const PEASANT_ROAD_COST=.38,PEASANT_ROADSIDE_COST=.68,PEASANT_ROADSIDE_RANGE=.85;
 let peasantPathCache=new Map(),peasantPathSignature='';
+// After a topology change the routes are searched again, but not all in one frame: every resident
+// used to re-route in the same few draws (~145 routes, 1-3 s frames on the TEST village after each
+// hard invalidation). The old routes stay as stand-ins: once ROUTE_BUDGET_MS of searching is spent
+// in a ROUTE_BUDGET_WINDOW_MS window, a resident who has an old route keeps it until his turn; one
+// without searches anyway (CIVIL-ROUTES, 23/12/2026).
+let peasantPathStale=new Map();
+const ROUTE_BUDGET_MS=6,ROUTE_BUDGET_WINDOW_MS=33;
+const routeBudget={at:0,spent:0};
+function retirePeasantPaths(){
+  if(peasantPathCache.size)peasantPathStale=peasantPathCache;
+  peasantPathCache=new Map();
+}
+function peasantRouteDeferred(key){
+  const now=performance.now();
+  if(now-routeBudget.at>ROUTE_BUDGET_WINDOW_MS){routeBudget.at=now;routeBudget.spent=0}
+  if(routeBudget.spent<ROUTE_BUDGET_MS||!peasantPathStale.has(key))return false;
+  navPerf.routesDeferred=(navPerf.routesDeferred||0)+1;
+  return true;
+}
+function peasantRouteSpent(ms){routeBudget.spent+=ms}
 let roadNavGraphCache={dirty:true,nodes:new Map(),roads:[],version:0};
 let roadDestinationTreeCache=new Map();
 const ROAD_DESTINATION_TREE_CACHE_MAX=96;
@@ -23,9 +43,10 @@ function invalidateNavigation(hard=true,{urban=true}={}){
   roadDestinationTreeCache.clear();
   if(typeof wellAccessCache!=='undefined')wellAccessCache.clear();
   window.ConquerCombat?.invalidateRoutes?.();
+  window.ConquerCircle?.invalidate?.('navigation changed');
   if(!hard)return;
   peasantPathSignature='';
-  peasantPathCache.clear();
+  retirePeasantPaths();
 }
 function roadNavNodeKey(p){
   return (Math.round(p.x*100)/100).toFixed(2)+','+(Math.round(p.y*100)/100).toFixed(2);
@@ -217,7 +238,7 @@ function roadTreePathFromAnchor(startAnchor,goalAnchor){
 function localRoadConnectorPath(point,anchor,sourceHouseId){
   if(!point||!anchor)return null;
   if(dist(point,anchor)<=.03)return[{...point}];
-  if(peasantSegmentClear(point,anchor,sourceHouseId))return[{...point},{...anchor}];
+  if(peasantSegmentClear(point,anchor,sourceHouseId,sharedPeasantObstacleSnapshot()))return[{...point},{...anchor}];
 
   // Grid A* is now strictly local: only bridge a building/plaza access point
   // to its nearest road. It never searches the full origin→destination trip.
@@ -257,11 +278,11 @@ function roadNetworkPath(start,goal,sourceHouseId){
   appendRoutePoints(out,goalConnector.slice().reverse());
   const well=State.structures.find(s=>s.type==='well'&&dist(s,goal)<.03);
   if(well)out=trimPathBeforeCircle(out,well,.62+PEASANT_CLEARANCE+.16);
-  const clear=[];
+  const clear=[],parts=sharedPeasantObstacleSnapshot();
   for(const p of out){
     if(!clear.length){clear.push(p);continue}
     const a=clear.at(-1);
-    if(peasantSegmentClear(a,p,sourceHouseId))appendRoutePoints(clear,[p]);
+    if(peasantSegmentClear(a,p,sourceHouseId,parts))appendRoutePoints(clear,[p]);
     else{
       const detour=findPeasantPath(a,p,sourceHouseId,2.5);
       if(!detour)return null;
@@ -282,7 +303,22 @@ function syncPeasantPathCache(){
   // serializing every obstacle again for every resident/path lookup.
   if(peasantPathSignature)return;
   peasantPathSignature=peasantObstacleSignature()||'empty';
-  peasantPathCache.clear();
+  retirePeasantPaths();
+}
+// One obstacle snapshot shared by the civilians' routes and grid searches (CIVIL-ROUTES, 23/12/2026).
+// Building it walks every house footprint: each grid search built its own, and the road routes'
+// segment checks used none (every sample scanned all State.structures, the MOVE-LAG-261116
+// pattern). Same rebuild rule as formation-game.js, the combat melee check and the wolves: a new
+// navigation topology (any invalidateNavigation, soft or hard), a structure more or less, a new
+// structure list, or at the latest every SHARED_OBSTACLES_MS.
+const SHARED_OBSTACLES_MS=2000;
+let sharedObstacles=null,sharedObstaclesKey='',sharedObstaclesList=null,sharedObstaclesAt=0;
+function sharedPeasantObstacleSnapshot(){
+  const now=performance.now(),key=(navPerf.navInvalidations||0)+':'+(State.structures?.length||0);
+  if(!sharedObstacles||key!==sharedObstaclesKey||sharedObstaclesList!==State.structures||now-sharedObstaclesAt>SHARED_OBSTACLES_MS){
+    sharedObstaclesKey=key;sharedObstaclesList=State.structures;sharedObstaclesAt=now;sharedObstacles=peasantObstacleSnapshot();
+  }
+  return sharedObstacles;
 }
 function peasantObstacleSnapshot(){
   // A search reads one topology. House annexes/footprints are expensive to derive
@@ -310,12 +346,18 @@ function peasantObstacleSnapshot(){
 // A quay built over the rocks is walkable.
 function quayAt(p){return(State.structures||[]).some(s=>s.type==='quay'&&window.ConquerQuay&&pointInPolygonSimple(p,window.ConquerQuay.footprint(s)))}
 function pointInPolygonSimple(p,poly){let k=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)k=!k}return k}
+// Soldiers climb over collapse rubble (difficult terrain: ConquerSiege.rubbleFactor halves their
+// pace); for everyone else its high core is a wall. Combat runs its checks and searches inside
+// withMilitaryNav. Before this, men caught under a falling tower, or facing a breach whose heap
+// mixed with a tower's, stood stuck ("Cliff or obstruction blocks unit footprint", ASSEDIO 22/12/2026).
+let militaryNavDepth=0;
+function withMilitaryNav(fn){militaryNavDepth++;try{return fn()}finally{militaryNavDepth--}}
 function pointBlockedForPeasant(p,sourceHouseId,obstacleParts=null){
   if(urbanFencePointBlocked(p,PEASANT_CLEARANCE))return true;
   if(window.ConquerCoast?.rockAt(p)&&!quayAt(p))return true;            // shore rocks (settlement-coast.js)
   if(terrainSlopeKind(p)==='steep'&&!window.ConquerCrossings?.onBridge(p))return true;
   if(window.ConquerSlopeways?.blocksPoint(p))return true;     // raised sides of a ramp/stairway
-  if(window.ConquerSiege?.rubbleBlocks?.(p))return true;      // the high core of a collapse heap
+  if(militaryNavDepth?window.ConquerFire?.blocks?.(p):window.ConquerSiege?.rubbleBlocks?.(p))return true;      // the high core of a collapse heap (burning rubble only, for soldiers)
   for(const s of (obstacleParts?.near?obstacleParts.near(p):State.structures)){
     if(s.id===sourceHouseId&&s.type!=='house')continue;
     if(!['house','tower','gate','wall','palisade','built','well','market','tavern','church','training','plaza','civicAnnex','ruin'].includes(s.type))continue;
@@ -325,6 +367,10 @@ function pointBlockedForPeasant(p,sourceHouseId,obstacleParts=null){
     if(s.type==='market'||s.type==='plaza')continue;
     if(s.type==='gate'){
       if(window.ConquerCrossings?.drawbridgeBlocks(p,s))return true;
+      // The passage runs out past the body's clearance band: with the plain .08 pad a walker's
+      // clearance left a 7 cm sealed strip at each mouth, and only a coarse sampling stepped over
+      // it (no grid route through any gate; ASSEDIO 22/12/2026).
+      {const m=toLocalPoint(s,p),info=gatePassageInfo(s);if(info&&Math.abs(m.x)<=info.halfLength+PEASANT_CLEARANCE+.02&&Math.abs(m.y)<=info.halfWidth+.08&&!gatePointInPassage(s,p,.08)){if(window.ConquerSiege?.gateClosed?.(s)||window.ConquerGates?.portcullisBlocks?.(s))return true;continue}}
       // A closed gate with its door still whole shuts the passage (settlement-siege.js).
       // So does a lowered portcullis (settlement-gate-fittings.js).
       if(gatePointInPassage(s,p,.08)){if(window.ConquerSiege?.gateClosed?.(s)||window.ConquerGates?.portcullisBlocks?.(s))return true;continue}
@@ -385,7 +431,27 @@ function peasantSegmentTravelCost(a,b){
   }
   return L*sum/steps;
 }
+// Road routes re-check the same road segments again and again (every route samples each of its
+// segments every .22 U). With the shared snapshot the answer is kept on the snapshot itself, so it
+// goes with it at the next rebuild. sourceHouseId only exempts that house's own obstacles: a
+// segment clear with none exempted is clear for everyone; a blocked one is re-checked with the
+// exemption (CIVIL-ROUTES, 23/12/2026).
+const SEGMENT_MEMO_MAX=60000;
 function peasantSegmentClear(a,b,sourceHouseId,obstacleParts=null){
+  if(!obstacleParts||obstacleParts!==sharedObstacles)return peasantSegmentClearWork(a,b,sourceHouseId,obstacleParts);
+  // Soldiers climb collapse rubble (withMilitaryNav), civilians do not: two answers, two memories.
+  const memo=militaryNavDepth?obstacleParts.segmentMemoMilitary||(obstacleParts.segmentMemoMilitary=new Map()):
+    obstacleParts.segmentMemo||(obstacleParts.segmentMemo=new Map());
+  const key=a.x.toFixed(3)+','+a.y.toFixed(3)+'>'+b.x.toFixed(3)+','+b.y.toFixed(3);
+  let open=memo.get(key);
+  if(open===undefined){
+    if(memo.size>SEGMENT_MEMO_MAX)memo.clear();
+    open=peasantSegmentClearWork(a,b,null,obstacleParts);memo.set(key,open);
+  }
+  if(open||sourceHouseId==null)return open;
+  return peasantSegmentClearWork(a,b,sourceHouseId,obstacleParts);
+}
+function peasantSegmentClearWork(a,b,sourceHouseId,obstacleParts=null){
   if(terrainSegmentCrossesCliff(a,b)&&!window.ConquerCrossings?.segmentCanCrossCliff(a,b))return false;
   // Sampling alone can miss a tangent to the well between two samples. Such a
   // shortcut passed A* smoothing, then failed on the woman's smaller walk step.
@@ -395,21 +461,17 @@ function peasantSegmentClear(a,b,sourceHouseId,obstacleParts=null){
   for(let i=0;i<=steps;i++){const t=i/steps,p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};if(pointBlockedForPeasant(p,sourceHouseId,obstacleParts))return false}
   return true;
 }
-function smoothPeasantPath(points,sourceHouseId,allowedAt=null,obstacleParts=null){
-  const work=smoothPeasantPathWork(points,sourceHouseId,allowedAt,obstacleParts);let result;
-  do{result=work.next()}while(!result.done);return result.value;
-}
 function* smoothPeasantPathWork(points,sourceHouseId,allowedAt=null,obstacleParts=null){
   if(points.length<=2)return points;
   const prefix=[0];
-  for(let i=0;i<points.length-1;i++){prefix.push(prefix.at(-1)+peasantSegmentTravelCost(points[i],points[i+1]));if(i%32===0)yield}
+  for(let i=0;i<points.length-1;i++){prefix.push(prefix.at(-1)+peasantSegmentTravelCost(points[i],points[i+1]));if(i%16===0)yield}
   const out=[points[0]];let i=0;
   while(i<points.length-1){
     let chosen=i+1;
     for(let j=points.length-1;j>i+1;j--){
-      if(j%8===0)yield;
+      yield;                                                             // one long shortcut test: up to a few ms
       if(!peasantSegmentClear(points[i],points[j],sourceHouseId,obstacleParts))continue;
-      if(allowedAt){const length=dist(points[i],points[j]);let valid=true;for(let k=0;k<=Math.ceil(length/.5);k++){const t=k/Math.max(1,Math.ceil(length/.5));if(!allowedAt({x:points[i].x+(points[j].x-points[i].x)*t,y:points[i].y+(points[j].y-points[i].y)*t})){valid=false;break}}if(!valid)continue;}
+      if(allowedAt){const length=dist(points[i],points[j]);let valid=true;for(let k=0;k<=Math.ceil(length/.5);k++){const t=k/Math.max(1,Math.ceil(length/.5));if(!allowedAt({x:points[i].x+(points[j].x-points[i].x)*t,y:points[i].y+(points[j].y-points[i].y)*t},obstacleParts)){valid=false;break}}if(!valid)continue;}
       const originalCost=prefix[j]-prefix[i],shortcutCost=peasantSegmentTravelCost(points[i],points[j]);
       // Only simplify if the shortcut preserves the road preference found by A*.
       if(shortcutCost<=originalCost*1.06){chosen=j;break}
@@ -430,8 +492,8 @@ function findPeasantPath(start,goal,sourceHouseId,pad=8,allowedAt=null){
 }
 function* findPeasantPathWork(start,goal,sourceHouseId,pad=8,allowedAt=null){
   const step=PEASANT_PATH_STEP;
-  const obstacleParts=peasantObstacleSnapshot(),blockedNodes=new Map(),costs=new Map();
-  const blocked=(x,y)=>{const k=key(x,y);if(!blockedNodes.has(k)){const p=pos(x,y);blockedNodes.set(k,pointBlockedForPeasant(p,sourceHouseId,obstacleParts)||!!(allowedAt&&!allowedAt(p)))}return blockedNodes.get(k)};
+  const obstacleParts=sharedPeasantObstacleSnapshot(),blockedNodes=new Map(),costs=new Map();
+  const blocked=(x,y)=>{const k=key(x,y);if(!blockedNodes.has(k)){const p=pos(x,y);blockedNodes.set(k,pointBlockedForPeasant(p,sourceHouseId,obstacleParts)||!!(allowedAt&&!allowedAt(p,obstacleParts)))}return blockedNodes.get(k)};
   const cost=(x,y)=>{const k=key(x,y);if(!costs.has(k))costs.set(k,peasantTerrainCost(pos(x,y)));return costs.get(k)};
   const minX=Math.floor((Math.min(start.x,goal.x)-pad)/step),maxX=Math.ceil((Math.max(start.x,goal.x)+pad)/step);
   const minY=Math.floor((Math.min(start.y,goal.y)-pad)/step),maxY=Math.ceil((Math.max(start.y,goal.y)+pad)/step);

@@ -24,9 +24,14 @@ assert.match(workflow,/if: steps\.tier\.outputs\.full == 'true'/);
 // only documentation-only PRs fall back to the fast smoke.
 assert.ok(workflow.includes(`grep -Evq '^(docs/|.*\\.md$)' "$RUNNER_TEMP/ci-pr-changed.txt"`),'full tier must cover every non-docs PR');
 assert.doesNotMatch(workflow,/src\/settlement-\(core\|app/,'risk-gated module list must not return');
-// The complete loop must report every failing test, not stop at the first.
-assert.match(workflow,/failed\+=\("\$test"\)/);
-assert.match(workflow,/::error file=\$test::/);
-const count=fs.readdirSync(path.join(root,'qa')).filter(f=>f.endsWith('-regression.cjs')).length;
+// The complete step is the parallel runner with no arguments, so nothing can narrow the suite, and
+// its result decides the job. How it reports failures: qa/regression-runner-regression.cjs.
+assert.match(workflow,/- name: Complete deterministic regressions [^\n]*\n        if: steps\.tier\.outputs\.full == 'true'\n(?:        #[^\n]*\n)*        run: node tools\/run-regressions\.cjs\n/);
+assert.ok(!workflow.includes('continue-on-error'),'a failing regression must fail settlement-qa');
+const {discover,plan}=require('../tools/run-regressions.cjs');
+const suite=fs.readdirSync(path.join(root,'qa')).filter(f=>f.endsWith('-regression.cjs')).map(f=>'qa/'+f).sort();
+const {solo,pool}=plan(discover(root));
+assert.deepEqual([...solo,...pool].sort(),suite,'the runner must run every qa/*-regression.cjs exactly once');
+const count=suite.length;
 assert.ok(count>100,'the full suite must still include all original deterministic regressions');
 console.log('PASS CI P0: 11 obsolete workflows retired; core checks retained; docs-only fast tier and complete non-docs PR/scheduled suite present ('+count+' deterministic tests).');

@@ -287,6 +287,46 @@ State.clock.day=5;ctx.__frac=.45;for(let k=0;k<20;k++)Fi.step(now+=.1);
 assert.ok(!boat.away,'no fishing on the weekend');State.structures=State.structures.filter(o=>o.id!=='h1');Fi.syncBoats();
 assert.ok(!F.ships.some(b=>b.fisher==='h1'),'the boat goes with its fisherman');
 assert.ok(read('src/settlement-economy.js').includes("put(e,'food',FISH_FOOD_PER_DAY,'private',w.houseId+':fish')"),'the catch is private food');
+// Frame memo (2026-12-22): within one simulation frame (simLast) the cache key is built once, so
+// the per-house isFisher calls stop rescanning every structure; a structure added mid-frame still
+// counts at once, and the next frame gives what the unmemoised lookup gives.
+{
+  const plainUC=ctx.underConstruction;let scans=0;ctx.underConstruction=s=>{scans++;return plainUC(s)};
+  const plain=()=>{const t=ctx.simLast;delete ctx.simLast;const r=[...Fi.fisherIds()].sort().join();ctx.simLast=t;return r};
+  ctx.simLast=1;Fi.fisherIds();scans=0;
+  for(let k=0;k<200;k++)Fi.isFisher(State.structures[1]);
+  assert.equal(scans,0,'within one frame the per-house isFisher calls rescan no structure');
+  State.structures.push(house('h4',s.x+1,s.y-5));
+  assert.equal([...Fi.fisherIds()].sort().join(),'h2,h4','a house built mid-frame is a fisherman at once (nearest first)');
+  ctx.underConstruction=o=>{scans++;return o.id===s.id};
+  assert.ok(Fi.fisherIds().has('h4'),'a pier change that signals nothing waits for the next frame');
+  ctx.simLast=2;
+  assert.equal([...Fi.fisherIds()].join(),'','the next frame drops the fishermen of a pier under construction');
+  assert.equal(plain(),'','the same as the unmemoised lookup');
+  ctx.underConstruction=plainUC;ctx.simLast=3;
+  assert.equal([...Fi.fisherIds()].sort().join(),plain(),'frame by frame the memo matches the unmemoised lookup');
+  delete ctx.simLast;State.structures=State.structures.filter(o=>o.id!=='h4');
+}
+// The key names the founding and the houses that can fish (2026-12-22): a fisherman raised to L2,
+// abandoned or destroyed in place stops fishing, and the founding starts the fishermen; before,
+// the old key (seed, structure count, harbour works, moored ships) missed all of these.
+{
+  const h2=State.structures.find(o=>o.id==='h2'),h3=State.structures.find(o=>o.id==='h3');
+  const ids=()=>[...Fi.fisherIds()].sort().join();
+  assert.equal(ids(),'h2,h3','the two nearest L1 houses fish');
+  h2.houseLevel=2;assert.equal(ids(),'h3','a fisherman raised to L2 in place stops fishing; the next house takes the berth');
+  h3.abandoned=true;assert.equal(ids(),'','an abandoned house stops fishing');
+  h2.houseLevel=1;delete h3.abandoned;assert.equal(ids(),'h2,h3','back to L1 it fishes again');
+  h2.destroyed=true;assert.equal(ids(),'h3','a destroyed house stops fishing');
+  delete h2.destroyed;
+  State.village.founded=false;assert.equal(ids(),'','no fishermen before the founding');
+  State.village.founded=true;assert.equal(ids(),'h2,h3','the founding starts them');
+  ctx.simLast=10;Fi.fisherIds();h2.houseLevel=2;
+  assert.equal(ids(),'h2,h3','with the frame memo an in-place change waits for the next frame');
+  ctx.simLast=11;assert.equal(ids(),'h3','and shows on it');
+  Fi.syncBoats();assert.ok(!F.ships.some(b=>b.fisher==='h2'),'the raised house loses its boat');
+  h2.houseLevel=1;delete ctx.simLast;Fi.syncBoats();
+}
 F.clear();State.structures.length=0;
 console.log('PASS fishers: nearest L1 houses, one boat per berth, out at midday, home at night, weekend, catch');
 // Unit commands for the player's warships: a click selects a warship (not a merchant), a click

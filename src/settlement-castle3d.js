@@ -1,24 +1,13 @@
 'use strict';
-// CONQUER castle 3D prototype — WebGL2 rasteriser for the castleBody / castleFront scene caches.
+// CONQUER castle 3D — world-space mesh builders for the castle (towers, walls, gates, built sections).
 //
-// Geometry is NOT duplicated here: every volume comes from the same world-space builders the
-// Canvas 2.5D renderer already uses (unionFootprintPoints, *BattlementPieces, machicolationFloorPolygon,
-// towerRoofFootprintPoints, gateRoofGeometry, builtRoofGeometry, chimneySpecs, stone tower bases,
-// wallExteriorLayout for hoarding). Vertices are projected with the game's own w2sRaw, so the output
-// lands pixel-exact in the existing caches; a z-buffer replaces painter sorting, band unions and
-// occlusion clips. Flat colours reproduce castleSideShade / the union palette.
-//
-// Opt-in: ?castle3d=1 (persisted) or ConquerCastle3D.setEnabled(true). ?castle3d=0 disables.
-// Without WebGL2 (or on any GL error) the Canvas union renderer stays canonical.
+// Geometry is NOT duplicated here: every volume comes from the shared world-space builders
+// (unionFootprintPoints, *BattlementPieces, machicolationFloorPolygon, towerRoofFootprintPoints,
+// gateRoofGeometry, builtRoofGeometry, chimneySpecs, stone tower bases, wallExteriorLayout for
+// hoarding). World 3D (settlement-world3d.js) draws worldMeshes(); the construction assembly reveals
+// structureWorld() piece by piece. Flat colours reproduce castleSideShade / the union palette.
 (()=>{
-  const STORE_KEY='conquer.castle3d.v1';
   const DEPTH_K=ISO_Z;                    // depth = q.x + q.y + ISO_Z*z (monotonic along the view ray)
-  const fromUrl=(()=>{try{const v=new URLSearchParams(location.search).get('castle3d');return v===null?null:v!=='0'}catch{return null}})();
-  let enabled=fromUrl??(()=>{try{return localStorage.getItem(STORE_KEY)==='1'}catch{return false}})();
-  if(fromUrl!==null){try{localStorage.setItem(STORE_KEY,fromUrl?'1':'0')}catch{}}
-
-  const gpu={canvas:null,gl:null,prog:null,buf:null,loc:null,failed:null};
-  const perf=()=>window.__conquerPerf||(window.__conquerPerf={});
 
   // ---------- palettes (top, light side, dark side, top outline) ----------
   // The outline is the stroke extrudePolygonAt draws around the top face. Union bodies get none here:
@@ -36,6 +25,7 @@
     plaster:()=>['#e8dcc2','#d2c4a6','#bcae91'],                     // timber-framed storey (house plaster)
     ladderRail:()=>['#8b6a45','#73573a','#5e472f'],                 // cutaway ladder colours
     ladderRung:()=>['#b98652','#9a6f44','#7f5b37'],
+    brazier:()=>['#5d4b3d','#493d34','#39312b','#7b654f'],      // drawBrazierFixture (BRAZIER_COLORS)
   };
   const rgbCache=new Map();
   function rgb(hex){
@@ -94,7 +84,17 @@
       face(points,color){
         const vs=points.map(({p,z})=>vert(p,z));if(vs.length<3)return;
         const sh=Array.isArray(color)?shadeFor(vs,color):{col:color,top:false},c=rgb(sh.col);
-        for(let i=1;i<vs.length-1;i++){for(const v of [vs[0],vs[i],vs[i+1]])tris.push(v.x,v.y,v.d,c[0],c[1],c[2]);tags.push(this.tag)}
+        // GRAFICA (settlement-graphics.js): vertical gradient on walls, dark outline on every face.
+        const G=window.ConquerGraphics,gOn=!!G?.get('gradient')&&!sh.top,k=gOn?G.get('gradientStrength'):0;
+        let zlo=Infinity,zhi=-Infinity;
+        if(gOn)for(const v of vs){zlo=Math.min(zlo,v.wz);zhi=Math.max(zhi,v.wz)}
+        const span=zhi-zlo;
+        const fAt=v=>gOn&&span>1e-6?1-k*(1-(v.wz-zlo)/span):1;
+        for(let i=1;i<vs.length-1;i++){for(const v of [vs[0],vs[i],vs[i+1]]){const f=fAt(v);tris.push(v.x,v.y,v.d,c[0]*f,c[1]*f,c[2]*f)}tags.push(this.tag)}
+        if(G?.get('edges')){
+          const o=rgb('#2a2119');
+          for(let i=0;i<vs.length;i++)for(const v of [vs[i],vs[(i+1)%vs.length]])lines.push(v.x,v.y,v.d,o[0],o[1],o[2]);
+        }
         if(sh.top&&Array.isArray(color)&&color[3]){
           const o=rgb(color[3]);
           for(let i=0;i<vs.length;i++)for(const v of [vs[i],vs[(i+1)%vs.length]])lines.push(v.x,v.y,v.d,o[0],o[1],o[2]);
@@ -126,7 +126,7 @@
   function castleVolume(s){return(isCastlePart(s)||isRaisedPlacementCastlePoint(s))&&!underConstruction(s)}
   function castleParts(){return State.structures.filter(s=>castleVolume(s)&&!structureCutaway(s))}
   function cutawayParts(){return State.structures.filter(s=>castleVolume(s)&&structureCutaway(s))}
-  const winter=()=>State.season==='winter';
+  const winter=()=>(typeof isSnowGround==='function'?isSnowGround():State.season==='winter');
 
   function addButtress(m,pieces){
     for(const p of pieces){
@@ -139,14 +139,29 @@
     if(isStoneTowerStructure(s)){
       const base=towerBaseStyle(s);
       if(base==='buttress'){
-        for(const b of stoneTowerButtresses(s))addButtress(m,b);
+        // On a slope each buttress plants its deep stage on the ground under it (z is relative
+        // to the tower floor here), instead of standing on the foundation wall.
+        const floor=placementGroundZ(s);
+        for(const b of stoneTowerButtresses(s)){
+          if(Number.isFinite(floor)){
+            const low=Math.min(...b[0].bottom.map(p=>terrainElevation(p)))-floor;
+            if(low<-.01)b[0]={...b[0],z0:low};
+          }
+          addButtress(m,b);
+        }
       }else if(base==='splayed'){
-        m.frustum(stoneTowerSplayedFootprint(s),footprintPoints(s),0,STONE_TOWER_BASE_HEIGHT);
+        addSplayedBase(m,s);
       }
     }
     for(const d of halfTowerFloorDecks(s))m.prism(d.pts,d.z0,d.z1,PAL.hoardDeck());
     for(const l of halfTowerLadders(s))m.prism(l.pts,l.z0,l.z1,l.part==='rung'?PAL.ladderRung():PAL.ladderRail());
-    if(towerRoofStyle(s)==='pitched'){
+    const upCut=towerRoofStyle(s)==='pitched'&&upInnerTowerGeometry(s)?.cut;
+    if(upCut){
+      // Truncated roof round the turret: eave ring up to the cut ring.
+      m.tag='roof';
+      const e=upCut.eave,r=upCut.ring,n=e.length,round=n>8,cols=winter()?[WINTER_SNOW_B,WINTER_SNOW_A,WINTER_SNOW_TOP]:['#303236','#3a3d42','#44474c'];
+      for(let i=0;i<n;i++){const j=(i+1)%n;m.face([{p:e[i],z:h},{p:e[j],z:h},{p:r[j],z:upCut.z},{p:r[i],z:upCut.z}],round?cols[i%3]:winter()?(i%2?WINTER_SNOW_A:WINTER_SNOW_B):(i%2?'#34363a':'#42454a'))}
+    }else if(towerRoofStyle(s)==='pitched'){
       m.tag='roof';
       const ring=towerRoofFootprintPoints(s),apex=towerRoofApex(s),apexZ=towerVisualTopHeight(s);
       if(s.shape==='round'||s.shape==='dee'){
@@ -173,7 +188,82 @@
       for(const f of towerInnerRoofFaces(inner))m.face(f.pts,round?cols[f.i%3]:winter()?(f.i%2?WINTER_SNOW_A:WINTER_SNOW_B):(f.i%2?'#34363a':'#42454a'));
       m.tag=tag;
     }
+    // Up inner tower: one-storey turret in the middle of the deck, then its cone / pyramid cap.
+    const up=upInnerTowerGeometry(s);
+    if(up){
+      const tag=m.tag;m.tag='body';
+      m.prism(up.ring,up.h,up.topZ,PAL.stone());
+      m.face(up.ring.map(p=>({p,z:up.topZ})),PAL.stone());
+      m.tag='roof';
+      const round=up.shape==='round',cols=winter()?[WINTER_SNOW_B,WINTER_SNOW_A,WINTER_SNOW_TOP]:['#303236','#3a3d42','#44474c'];
+      m.pyramid(up.eave,up.eaveZ,up.apex,up.apexZ,i=>round?cols[i%3]:winter()?(i%2?WINTER_SNOW_A:WINTER_SNOW_B):(i%2?'#34363a':'#42454a'));
+      m.tag=tag;
+    }
     for(const b of towerBartizans(s))addBartizan(m,b);
+  }
+  // The 10° talus of a splayed tower, cut open in front of each ground-level door: the doorway is
+  // in the wall face behind the talus, so the batter stops at its jambs with two triangular cheeks
+  // (a whole frustum buried the door up to its arch).
+  function addSplayedBase(m,s){
+    const bottom=stoneTowerSplayedFootprint(s),top=stoneTowerSplayRing(s,0),H=STONE_TOWER_BASE_HEIGHT;
+    if(bottom.length!==top.length){m.frustum(bottom,footprintPoints(s),0,H);return}
+    const half=clamp(.38+towerTier(s)*.045,.42,.54)*.75+.04;
+    const doors=towerDoorSpecs(s).filter(d=>d.baseZ<H);
+    const inDoor=p=>doors.some(d=>{
+      const rx=p.x-d.contact.x,ry=p.y-d.contact.y;
+      return Math.abs(rx*d.tangent.x+ry*d.tangent.y)<half&&Math.abs(rx*d.outward.x+ry*d.outward.y)<.2;
+    });
+    const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+    const cheek=(b,t)=>m.face([{p:b,z:0},{p:t,z:0},{p:t,z:H}],castleSideShade(b,t));
+    let open=false;   // carried across vertices: a round tower's door spans several edges
+    for(let i=0;i<bottom.length;i++){
+      const j=(i+1)%bottom.length,shade=castleSideShade(bottom[i],bottom[j]);
+      const steps=doors.length?Math.max(1,Math.ceil(dist(top[i],top[j])/.08)):1;
+      for(let k=0;k<steps;k++){
+        const t0=k/steps,t1=(k+1)/steps,b0=lerp(bottom[i],bottom[j],t0),b1=lerp(bottom[i],bottom[j],t1),q0=lerp(top[i],top[j],t0),q1=lerp(top[i],top[j],t1);
+        const gap=doors.length&&inDoor(lerp(q0,q1,.5));
+        if(gap&&!open)cheek(b0,q0);
+        if(!gap&&open)cheek(q0,b0);
+        open=gap;
+        if(!gap)m.face([{p:b0,z:0},{p:b1,z:0},{p:q1,z:H},{p:q0,z:H}],shade);
+      }
+    }
+  }
+  // Outer-face base of a wall or built section (linearBaseStyle): the face looking out of the
+  // enclosure (wallExteriorSide) gets the towers' 10° talus or their stepped buttresses; the inner
+  // face stays plumb. A stepped wall on a slope carries it section by section down to its foot.
+  function linearBaseRuns(s){
+    const side=wallExteriorSide(s),dx=s.b.x-s.a.x,dy=s.b.y-s.a.y,L=Math.hypot(dx,dy)||1;
+    const u={x:dx/L,y:dy/L},out={x:-u.y*side,y:u.x*side},half=(Number(s.width)||.5)/2;
+    const at=t=>({x:s.a.x+dx*t+out.x*half,y:s.a.y+dy*t+out.y*half});
+    const steps=s.type==='wall'?wallSlopeSections(s):null;
+    const runs=steps?steps.map(q=>({t0:Math.max(0,q.t0),t1:Math.min(1,q.t1),ground:q.ground,low:q.low})).filter(r=>r.t1>r.t0)
+      :[{t0:0,t1:1,ground:null,low:0}];
+    return{u,out,L,at,runs};
+  }
+  function addLinearBase(m,s){
+    const style=linearBaseStyle(s);if(!style||style==='standard')return;
+    const g=linearBaseRuns(s),H=STONE_TOWER_BASE_HEIGHT,T=Math.tan(STONE_TOWER_SPLAY_ANGLE);
+    const plane=(r,fn)=>r.ground==null?fn():withProjectionGroundZ(r.ground,fn);
+    const push=(p,d)=>({x:p.x+g.out.x*d,y:p.y+g.out.y*d});
+    if(style==='splayed'){
+      for(const r of g.runs)plane(r,()=>{
+        const a=g.at(r.t0),b=g.at(r.t1),d=STONE_TOWER_SPLAY_OFFSET+Math.max(0,-r.low)*T,a2=push(a,d),b2=push(b,d);
+        m.face([{p:a2,z:r.low},{p:b2,z:r.low},{p:b,z:H},{p:a,z:H}],castleSideShade(a2,b2));
+        m.face([{p:a,z:r.low},{p:a2,z:r.low},{p:a,z:H}],castleSideShade(a,a2));
+        m.face([{p:b2,z:r.low},{p:b,z:r.low},{p:b,z:H}],castleSideShade(b2,b));
+      });
+      return;
+    }
+    // Buttresses about every 1 U (user, 24/11/2026: twice as many), clear of the ends (towers and gates).
+    const pad=Math.min(.45,g.L*.2),span=g.L-2*pad;if(span<=.1)return;
+    const n=Math.max(1,Math.round(span)),h=structureHeight(s)*.85;
+    for(let k=0;k<n;k++){
+      const t=(pad+span*(k+.5)/n)/g.L,r=g.runs.find(q=>t>=q.t0&&t<=q.t1)||g.runs[0];
+      const pieces=steppedButtressPieces(g.at(t),g.u,g.out,h,.22,TOWER_BUTTRESS_SCALE);
+      if(r.low<-.01)pieces[0]={...pieces[0],z0:r.low};
+      plane(r,()=>addButtress(m,pieces));
+    }
   }
   // Corbelled cone, moulding band and drum; the pitched kind adds a conical roof (merlons: addPieces).
   function addBartizan(m,b){
@@ -203,12 +293,22 @@
     const g=builtRoofGeometry(s);if(!g)return;
     const [p0,p1,p2,p3]=g.p,ra=g.ridgeA,rb=g.ridgeB,H=g.h,R=g.ridgeH;
     const thatch=isTimberLeanTo(s);   // timber lean-to: thatch instead of slate
-    m.face([{p:p0,z:H},{p:p1,z:H},{p:rb,z:R},{p:ra,z:R}],winter()?WINTER_SNOW_A:thatch?'#b8995a':'#34363a');
-    m.face([{p:p3,z:H},{p:p2,z:H},{p:rb,z:R},{p:ra,z:R}],winter()?WINTER_SNOW_B:thatch?'#a4864a':'#42454a');
+    // Framed lean-to: a masonry plinth up to half the door, in the wall's masonry (stone family
+    // or clay), drawn a hair outside the plastered body. Visual only.
+    if(thatch&&typeof LEAN_PLINTH_H==='number'){
+      const dx=s.b.x-s.a.x,dy=s.b.y-s.a.y,L=Math.hypot(dx,dy)||1,e=.006;
+      const ring=rectWorldPoints((s.a.x+s.b.x)/2,(s.a.y+s.b.y)/2,L+e*2,(Number(s.width)||1)+e*2,Math.atan2(dy,dx));
+      withStructureVisualMaterial({...s,leanMaterial:'stone',leanTo:false},()=>m.prism(ring,0,LEAN_PLINTH_H,PAL.stone()));
+    }
+    const shingle=thatch&&timberLeanToShingled(s);   // 30% of timber lean-tos: wooden shingles
+    m.face([{p:p0,z:H},{p:p1,z:H},{p:rb,z:R},{p:ra,z:R}],winter()?WINTER_SNOW_A:shingle?'#6e4f35':thatch?'#b8995a':'#34363a');
+    m.face([{p:p3,z:H},{p:p2,z:H},{p:rb,z:R},{p:ra,z:R}],winter()?WINTER_SNOW_B:shingle?'#5e432d':thatch?'#a4864a':'#42454a');
     // Gable ends are left open in 2.5D; a closed volume needs them.
     const roofTag=m.tag;m.tag='gable';
-    m.face([{p:p0,z:H},{p:ra,z:R},{p:p3,z:H}],PAL.stone());
-    m.face([{p:p1,z:H},{p:p2,z:H},{p:rb,z:R}],PAL.stone());
+    // Timber P1: plastered gables over the framed ends.
+    const gable=builtTimberUpper(s)?PAL.plaster():PAL.stone();
+    m.face([{p:p0,z:H},{p:ra,z:R},{p:p3,z:H}],gable);
+    m.face([{p:p1,z:H},{p:p2,z:H},{p:rb,z:R}],gable);
     m.tag=roofTag;
     for(const c of chimneySpecs(s))m.prism(rectWorldPoints(c.center.x,c.center.y,.22,.20,c.angle||0),c.z0,c.z1,PAL.chimney());
   }
@@ -240,23 +340,17 @@
       m.face([{p:at(w0,outerOff),z:h-.02},{p:at(w1,outerOff),z:h-.02},{p:at(w1,innerOff),z:lo},{p:at(w0,innerOff),z:lo}],'#3f2c20');
     }
   }
-  // Body geometry is needed twice per rebuild (colour pass for castleBody, depth pre-pass for
-  // castleFront): keep the last build keyed by the castle cache signature.
-  const bodyMemo={key:null,tris:null};
-  function buildBody(){
-    // Vertices are in screen space: the signature covers structures/scale/rotation, add the pan.
-    const key=typeof castleBodyVisualSignature==='function'?castleBodyVisualSignature()+'|'+State.view.x+'|'+State.view.y:null;
-    if(key&&bodyMemo.key===key)return bodyMemo.tris;
-    const tris=memoGround(buildBodyUncached);
-    bodyMemo.key=key;bodyMemo.tris=tris;
-    return tris;
-  }
   function addFoundation(m,s){
     // drawPlacementFoundation: ground-contact ring walls from the terrain up to the placement plane.
     const baseZ=placementGroundZ(s);
     if(!Number.isFinite(baseZ)||placementFoundationDepth(s)<=.015)return;
+    const style=isStoneTowerStructure(s)?towerBaseStyle(s):null;
     withProjectionGroundZ(0,()=>{
-      for(const fp of unionGroundContactRings(structureGroundContactPolygons(s))){
+      // Splayed: the 10° talus runs on down the slope. Buttressed: the buttresses reach the ground
+      // themselves (addTower), so the foundation wall follows the tower body only.
+      if(style==='splayed'){addSplayTalus(m,s,baseZ);return}
+      const polys=style==='buttress'?[footprintPoints(s)]:structureGroundContactPolygons(s);
+      for(const fp of unionGroundContactRings(polys)){
         for(let i=0;i<fp.length;i++){
           const a=fp[i],b=fp[(i+1)%fp.length],steps=Math.max(1,Math.ceil(dist(a,b)/.24));
           for(let j=0;j<steps;j++){
@@ -268,6 +362,32 @@
         }
       }
     });
+  }
+  // Splayed base on a slope: the batter goes on below the floor at the same 10°, so its foot moves
+  // out as the ground falls away. The top ring is the splayed footprint at the floor; each point of
+  // the foot is pushed out by (depth below the floor)·tan10°, found by iterating on the terrain.
+  function addSplayTalus(m,s,baseZ){
+    const T=Math.tan(STONE_TOWER_SPLAY_ANGLE),depth=placementFoundationDepth(s)+.05;
+    const top=stoneTowerSplayedFootprint(s),far=stoneTowerSplayRing(s,STONE_TOWER_SPLAY_OFFSET+depth*T);
+    if(top.length!==far.length)return;
+    const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+    const foot=p=>{
+      const q=far[p.i],r=top[p.i],q2=far[(p.i+1)%far.length],r2=top[(p.i+1)%top.length];
+      const a=lerp(r,r2,p.t),b=lerp(q,q2,p.t);
+      let g=terrainElevation(a),pt=a;
+      for(let k=0;k<4;k++){pt=lerp(a,b,clamp((baseZ-g)/depth,0,1));g=Math.min(baseZ,terrainElevation(pt))}
+      return{top:a,p:pt,z:g};
+    };
+    for(let i=0;i<top.length;i++){
+      const steps=Math.max(1,Math.ceil(dist(top[i],top[(i+1)%top.length])/.24));
+      let prev=foot({i,t:0});
+      for(let j=1;j<=steps;j++){
+        const cur=foot({i,t:j/steps});
+        if(baseZ-Math.min(prev.z,cur.z)>.01)
+          m.face([{p:prev.p,z:prev.z},{p:cur.p,z:cur.z},{p:cur.top,z:baseZ},{p:prev.top,z:baseZ}],castleSideShade(prev.top,cur.top));
+        prev=cur;
+      }
+    }
   }
   function bodyMesh(parts,withBackPieces=false){
     const m=makeMesh();
@@ -283,11 +403,11 @@
         // A wall on a slope is built in steps, each section on its own ground.
         // A timber-framed small gate: stone up to the room floor, plaster storey above.
         const steps=s.type==='wall'?wallSlopeSections(s):null;
-        const timber=s.type==='gate'&&gateTimberUpper(s),top=timber?gateTimberFloorZ(s):structureHeight(s);
+        const timber=timberStorey(s),top=timber?timber.z:structureHeight(s);
         if(steps)for(const q of steps)withProjectionGroundZ(q.ground,()=>m.prism(q.pts,q.low,structureHeight(s),PAL.stone()));
         else if(!(worldOut&&s.type==='gate'&&window.ConquerGates?.addGateBody(m,s,top,PAL.stone()))&&!(worldOut&&addBuiltLoggia(m,s)))
           for(const pts of towerBodyPrisms(s))m.prism(pts,0,top,PAL.stone());
-        if(timber)m.prism(gateTimberStoreyPoints(s),top,structureHeight(s),PAL.plaster());
+        if(timber)m.prism(timber.pts,top,structureHeight(s),PAL.plaster());
         if(s.type==='tower')addTower(m,s);
         m.tag='roof';
         if(s.type==='gate')addGate(m,s);
@@ -303,6 +423,7 @@
         // Wall-walk stair (settlement-wall-stairs.js, Blender models), as the room exteriors.
         if(s.wallStair)for(const t of window.ConquerWallStairs?.triangles(s)||[])m.face(t.pts,[t.hex,t.hex,shadeHex(t.hex,.82)]);
         for(const b of wideHallButtresses(s))addButtress(m,b);
+        if(s.type==='wall'||s.type==='built')addLinearBase(m,s);
         if(s.type==='wall'&&wallSkin(s)==='hoarding')addHoarding(m,s);
         const mf=machicolationFloorPolygon(s);
         if(mf)m.prism(mf.pts,mf.z-.055,mf.z+.035,PAL.machFloor());
@@ -313,11 +434,6 @@
   }
   // Triangle arrays carry their top-face outlines along (same 6-float vertex layout, GL_LINES pairs).
   function withLines(m){const t=m.tris;t.lines=m.lines;t.tags=m.tags;return t}
-  function buildBodyUncached(){return bodyMesh(castleParts(),true)}
-  // Full volumes of cutaway structures, used only as depth occluders (their look stays 2.5D).
-  function buildCutawayDepth(){return memoGround(()=>bodyMesh(cutawayParts()))}
-  function buildFront(){return memoGround(()=>{const m=makeMesh();addPieces(m,'front');return withLines(m)})}
-
   // Battlements are split around their owner: pieces on the far half belong to the castle body (drawn
   // before patrols, so soldiers on the walkway stay in front of them), pieces on the near half go to
   // castleFront (drawn after patrols). The 2.5D renderer gets the same effect by clipping far merlons
@@ -333,6 +449,7 @@
   // One battlement piece: corbel or merlon body, plus the crenel-style crown prisms (merlonStyleParts).
   function prismPiece(m,p){
     if(p.kind==='machicolationArch'){for(const f of p.faces)m.face(f.pts,PAL.corbel());return}
+    if(p.kind==='brazier'){m.prism(p.pts,p.z0,p.z1,PAL.brazier());return}
     m.prism(p.pts,p.z0,p.z1,p.kind==='machicolationCorbel'?PAL.corbel():PAL.merlon());
     for(const q of p.styleParts||[])if(q.faces)for(const f of q.faces)m.face(f.pts,merlonFaceColor(f.tone));
     else m.prism(q.pts,q.z0,q.z1,q.tone==='slit'?PAL.slit():PAL.merlon());
@@ -343,7 +460,10 @@
     for(const s of worldOut?State.structures.filter(castleVolume):castleParts()){
       if(typeof cutawayCrestHidden==='function'&&cutawayCrestHidden(s))continue;   // floor-by-floor cutaway below the top: no crest
       withStructureVisualMaterial(s,()=>{
-      const pieces=s.type==='tower'?towerCrownPieces(s):s.type==='gate'?gateBattlementPieces(s):s.type==='wall'?wallBattlementPieces(s):[];
+      const pieces=[...(s.type==='tower'?towerCrownPieces(s):s.type==='gate'?gateBattlementPieces(s):s.type==='wall'?wallBattlementPieces(s):[])];
+      // The roof brazier is a crest piece too: depth-tested with the merlons, split near/far like them.
+      if((s.type==='tower'||s.type==='gate')&&typeof structureBrazierBoxes==='function')
+        for(const b of structureBrazierBoxes(s))pieces.push({kind:'brazier',...b});
       for(const p of pieces){
         const c={x:p.pts.reduce((a,q)=>a+q.x,0)/p.pts.length,y:p.pts.reduce((a,q)=>a+q.y,0)/p.pts.length};
         const near=viewDepthOf(c)>viewDepthOf(ownerRef(s,c))+1e-6;
@@ -354,130 +474,6 @@
     }
   }
 
-  // ---------- WebGL2 ----------
-  const VS=`#version 300 es
-    in vec3 aPos;in vec3 aCol;uniform vec4 uBounds;uniform vec2 uDepth;out vec3 vCol;
-    void main(){
-      float x=(aPos.x-uBounds.x)/uBounds.z*2.0-1.0, y=1.0-(aPos.y-uBounds.y)/uBounds.w*2.0;
-      float z=1.0-2.0*(aPos.z-uDepth.x)/max(uDepth.y-uDepth.x,1e-4);   // larger depth value = nearer
-      gl_Position=vec4(x,y,z,1.0);vCol=aCol;
-    }`;
-  const FS=`#version 300 es
-    precision mediump float;in vec3 vCol;out vec4 o;void main(){o=vec4(vCol,1.0);}`;
-  function ensureGL(){
-    if(gpu.gl)return gpu.gl;
-    if(gpu.failed)return null;
-    try{
-      const c=document.createElement('canvas');
-      const gl=c.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true,depth:true,stencil:true});
-      if(!gl)throw new Error('webgl2-unavailable');
-      const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s};
-      const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
-      if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog));
-      Object.assign(gpu,{canvas:c,gl,prog,buf:gl.createBuffer(),loc:{
-        pos:gl.getAttribLocation(prog,'aPos'),col:gl.getAttribLocation(prog,'aCol'),
-        bounds:gl.getUniformLocation(prog,'uBounds'),depth:gl.getUniformLocation(prog,'uDepth')}});
-      c.addEventListener('webglcontextlost',e=>{e.preventDefault();gpu.gl=null;gpu.failed='context-lost'});
-      return gl;
-    }catch(err){gpu.failed=String(err?.message||err);console.warn('Castle 3D unavailable:',gpu.failed);return null}
-  }
-  function drawTris(gl,tris,mode=gl.TRIANGLES){
-    if(!tris?.length)return;
-    gl.bindBuffer(gl.ARRAY_BUFFER,gpu.buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(tris),gl.STREAM_DRAW);
-    gl.enableVertexAttribArray(gpu.loc.pos);gl.vertexAttribPointer(gpu.loc.pos,3,gl.FLOAT,false,24,0);
-    gl.enableVertexAttribArray(gpu.loc.col);gl.vertexAttribPointer(gpu.loc.col,3,gl.FLOAT,false,24,12);
-    gl.drawArrays(mode,0,tris.length/6);
-  }
-  function screenBounds(sets){
-    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,dMin=Infinity,dMax=-Infinity;
-    for(const t of sets)for(let i=0;i<t.length;i+=6){
-      const x=t[i],y=t[i+1],d=t[i+2];
-      if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;if(d<dMin)dMin=d;if(d>dMax)dMax=d;
-    }
-    if(!Number.isFinite(minX))return null;
-    const pad=2;
-    return{x:Math.floor(minX-pad),y:Math.floor(minY-pad),w:Math.ceil(maxX-minX+pad*2),h:Math.ceil(maxY-minY+pad*2),dMin:dMin-1,dMax:dMax+1};
-  }
-  // Rasterise: depthOnly tris write depth (colour masked), colour tris are drawn on top with depth test.
-  // maskToDepth: colour only lands where depthOnly geometry covers the pixel (stencil).
-  function rasterise(depthOnly,colour,maskToDepth=false){
-    const gl=ensureGL();if(!gl)return null;
-    const b=screenBounds([depthOnly,colour]);if(!b)return{empty:true};
-    const dpr=staticCacheDpr(),maxSide=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
-    const scale=Math.min(dpr,maxSide/Math.max(b.w,1),maxSide/Math.max(b.h,1));
-    const W=Math.max(1,Math.round(b.w*scale)),H=Math.max(1,Math.round(b.h*scale));
-    if(gpu.canvas.width!==W||gpu.canvas.height!==H){gpu.canvas.width=W;gpu.canvas.height=H}
-    gl.viewport(0,0,W,H);gl.useProgram(gpu.prog);
-    gl.uniform4f(gpu.loc.bounds,b.x,b.y,b.w,b.h);gl.uniform2f(gpu.loc.depth,b.dMin,b.dMax);
-    gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clearStencil(0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
-    // Faces are pushed back slightly so the top-face outlines (drawn without offset) win the depth test.
-    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);
-    if(maskToDepth){gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.ALWAYS,1,0xff);gl.stencilOp(gl.KEEP,gl.REPLACE,gl.REPLACE)}
-    else gl.disable(gl.STENCIL_TEST);
-    if(depthOnly.length){gl.colorMask(false,false,false,false);drawTris(gl,depthOnly);gl.colorMask(true,true,true,true)}
-    if(maskToDepth){gl.stencilFunc(gl.EQUAL,1,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP)}
-    drawTris(gl,colour);
-    gl.disable(gl.POLYGON_OFFSET_FILL);
-    drawTris(gl,colour.lines,gl.LINES);
-    gl.disable(gl.STENCIL_TEST);
-    const err=gl.getError();if(err){gpu.failed='gl-error-'+err;return null}
-    return{bounds:b};
-  }
-
-  // ---------- cache hooks ----------
-  function supported(){return !!ensureGL()}
-  function active(){return enabled&&supported()}
-
-  // Replaces drawCastleUnion + drawCastleUnionDetails + machicolation floors + tower/gate roofs.
-  // Returns false to let the caller fall back to the Canvas union renderer.
-  function drawBody(){
-    if(!active())return false;
-    const t0=performance.now();
-    const body=buildBody(),r=rasterise([],body);
-    if(!r)return false;
-    if(!r.empty)ctx.drawImage(gpu.canvas,r.bounds.x,r.bounds.y,r.bounds.w,r.bounds.h);
-    // 2.5D overlays kept as-is: arcades, orientation ticks, raised points, cutaways, doors.
-    for(const s of castleParts()){
-      if(s.type==='built')drawBuiltArcade(s);
-      if(s.type==='tower'||s.type==='gate'){
-        const h=structureHeight(s),a=w2s({x:s.x,y:s.y},h+.03),q={x:s.x+Math.cos(s.angle||0)*.55,y:s.y+Math.sin(s.angle||0)*.55},b=w2s(q,h+.03);
-        ctx.save();ctx.strokeStyle='rgba(245,226,202,.48)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();
-      }
-    }
-    // Cutaway structures keep their 2.5D interior rendering; afterwards everything that is in front
-    // of their full volume is re-rasterised on top, so they no longer paint over nearer masonry.
-    const cut=cutawayParts();
-    if(cut.length){
-      drawCutawayStructures();
-      const rr=rasterise(buildCutawayDepth(),body,true);
-      if(rr&&!rr.empty)ctx.drawImage(gpu.canvas,rr.bounds.x,rr.bounds.y,rr.bounds.w,rr.bounds.h);
-    }
-    drawTowerDoors();
-    const p=perf();p.castle3dBodyMs=performance.now()-t0;p.castle3dBodyTris=body.length/18;
-    return true;
-  }
-  // castleFront: stone battlements rasterised against the full castle depth (hidden merlons vanish);
-  // palisade / wood-tower front pieces still use the 2.5D path.
-  function drawFront(){
-    if(!active())return false;
-    const t0=performance.now();
-    const front=buildFront(),r=rasterise(buildBody(),front);
-    if(!r)return false;
-    if(!r.empty)ctx.drawImage(gpu.canvas,r.bounds.x,r.bounds.y,r.bounds.w,r.bounds.h);
-    const all=State.structures;
-    // 2.5D front pieces only for what the 3D pass does not own (palisades, wood towers, cutaways).
-    try{State.structures=all.filter(s=>!castleVolume(s)||structureCutaway(s));drawCastleBattlements()}finally{State.structures=all}
-    const p=perf();p.castle3dFrontMs=performance.now()-t0;p.castle3dFrontTris=front.length/18;
-    return true;
-  }
-  function setEnabled(on){
-    enabled=!!on;
-    try{localStorage.setItem(STORE_KEY,enabled?'1':'0')}catch{}
-    window.__conquerAssetCompiler?.clearComposite?.();
-    invalidateSceneCache(['castleBody','castleFront']);draw();
-    return active();
-  }
   // World-space castle meshes (6 floats per vertex: x, y, z, r, g, b; .lines = outlines) for the
   // full-scene renderer. Side shading and the near/far battlement split follow the current view
   // rotation, so callers rebuild on rotation change.
@@ -506,8 +502,14 @@
       });
     }finally{worldOut=false}
   }
-  window.ConquerCastle3D={active,supported,setEnabled,drawBody,drawFront,worldMeshes,structureWorld,castleParts:()=>castleParts(),
-    castleVolume:s=>castleVolume(s),PAL,
-    status:()=>({enabled,supported:supported(),failed:gpu.failed,bodyMs:perf().castle3dBodyMs,frontMs:perf().castle3dFrontMs,bodyTris:perf().castle3dBodyTris,frontTris:perf().castle3dFrontTris}),
-    _build:{body:buildBody,front:buildFront}};
+  // Is this roof brazier built into the castle mesh? World3D builds every castle volume
+  // (cutaways included, their crest permitting).
+  function ownsBrazier(src){
+    const s=src?.structureId&&State.structures.find(o=>o.id===src.structureId);
+    // The open palisade tower carries its brazier in its Blender model (settlement-wood3d.js).
+    if(s&&isWoodTower(s))return !!window.ConquerWood3D?.handles?.(s);
+    return !!(s&&castleVolume(s));
+  }
+  window.ConquerCastle3D={worldMeshes,structureWorld,ownsBrazier,castleParts:()=>castleParts(),
+    castleVolume:s=>castleVolume(s),PAL};
 })();

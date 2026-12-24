@@ -24,7 +24,7 @@ function fixture(rendererSource=source){
  const sandbox={window,document,State,wrap:{appendChild(){},getBoundingClientRect:()=>({width:800,height:600})},performance:{now:()=>1000},devicePixelRatio:1,
   w2sRaw:(p,z=0)=>({x:p.x,y:p.y-z*10}),w2s:(p,z=0)=>({x:p.x,y:p.y-z*10}),viewDepthPoint:p=>p.y,terrainElevation:()=>0,
   withRenderContext:(_g,fn)=>fn(),withUrbanFigureOcclusion:(_p,_z,fn)=>fn(),ctx:g,clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),
-  visualCycleDay:()=>.2,peasantHash:()=>7,militaryScale:()=>1,drawScreenFlame:()=>{},soldierLivery:()=>null,drawSoldierFigure:()=>{},
+  visualCycleDay:()=>.2,peasantHash:()=>7,militaryScale:()=>1,drawScreenFlame:()=>{},soldierLivery:()=>null,drawSoldierFigure:()=>{},drawHeraldStandard:()=>{},
   dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),REIGN_COLOR_1:'#fff',REIGN_COLOR_2:'#000'};
  vm.createContext(sandbox);vm.runInContext(rendererSource,sandbox);
  const renderer=window.ConquerCombatRenderer.create({worldSize:20,visionSize:10,readState:()=>state,activeWell:()=>true,refreshFog:()=>{},circles:()=>[],observers:()=>[],spotted:u=>!u.hidden,wallWalk:()=>null});
@@ -65,7 +65,8 @@ function fixture(rendererSource=source){
  const window={};const math=Object.create(Math);math.random=()=>.99;
  vm.runInNewContext(rulesSource,{window,Math:math});const r=window.ConquerCombatRules;
  const unit={id:'target',kind:'infantry',x:2,y:0},shooter={id:'bow',x:0,y:0,h:3,visualZ:3,terrainAt:()=>0};
- for(let i=0;i<9;i++)r.update(.25,[],[unit],[shooter],()=>true);
+ // 3 s: covers the longest rolled reload (2.7 s, settlement-combat-rules.js reloadTime).
+ for(let i=0;i<12;i++)r.update(.25,[],[unit],[shooter],()=>true);
  r.dropStone({id:'gallery'},unit,{x:0,y:0,z:3});
  const q=fixture(),effects=r.visualEffects();assert.ok(effects.shots.length&&effects.stones.length);
  const before=JSON.stringify({effects,unit});
@@ -75,4 +76,23 @@ function fixture(rendererSource=source){
  assert.ok(q.trace.some(t=>t[0]==='lineTo'),'arrows retain their drawing');
  console.log('PASS rules run without canvas; arrows and stones render without changing combat time or damage');
 }
+{
+ const q=fixture();
+ q.combat.units=[{id:'near-friend',kind:'infantry',x:10,y:15}];
+ q.combat.enemy=[{id:'far-enemy',kind:'infantry',x:10,y:5}];
+ q.renderer.renderOverlay();
+ assert.deepEqual(q.figures.map(f=>f.id),['far-enemy','near-friend'],'both armies share depth order');
+}
 module.exports={fixture};
+{
+ const q=fixture(),queued=[];
+ q.combat.units=[{id:'gpu-foot',kind:'infantry',x:10,y:15}];
+ q.combat.enemy=[{id:'gpu-enemy',kind:'infantry',x:10,y:14}];
+ q.sandbox.window.ConquerCombatAnim.queueFigure=(...args)=>{if(!args[8])queued.push(args[3]);return true};
+ q.renderer.drawWorldFigures();q.renderer.renderOverlay();
+ assert.deepEqual(queued.sort(),['gpu-enemy','gpu-foot']);
+ assert.equal(q.figures.length,0,'GPU figures are not painted a second time on the tactical canvas');
+ q.sandbox.window.ConquerCombatAnim.queueFigure=()=>false;
+ q.renderer.drawWorldFigures();q.renderer.renderOverlay();
+ assert.equal(q.figures.length,2,'a declined GPU card keeps the existing 2D painter');
+}

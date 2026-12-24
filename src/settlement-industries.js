@@ -37,7 +37,7 @@
     return out;
   }
   function groundLevel(s){
-    if(isClayQuarry(s))return 0;
+    if(isClayQuarry(s))return terrainElevation(s);
     if(s.type==='quarry')return Math.max(...footprintSamples(s,.35).map(p=>terrainElevation(p)));
     return terrainElevation({x:s.x,y:s.y});
   }
@@ -161,8 +161,12 @@
     if(isMill(s)){
       const ground=buildableTerrainElevationForStructure(placement);
       if(ground==null)return{ok:false,reason:'Mill requires one level terrace (2×2U)'};
-      if(s.type!=='watermill'&&Math.abs(ground-1)>.001)
-        return{ok:false,reason:'Windmills can only be built at H+1'};
+      // Hills are the windmill's natural site: any flat hill terrace (H+1, H+2,
+      // H+3 summit…) takes it. Procedural hills are 2-3 levels high and their
+      // H+1 ring is often narrower than 2U, so an exact-H+1 rule left most hills
+      // unbuildable. Lowland H0 stays reserved for the watermill.
+      if(s.type!=='watermill'&&ground<1-.001)
+        return{ok:false,reason:'Windmills must stand on a hill terrace (H+1 or higher)'};
       if(s.type==='watermill'){
         // With a 2U square the wheel-facing edge sits 1U away from the centre.
         if(!water||Math.abs(water.bankDistance-1)>.28)
@@ -179,14 +183,7 @@
     }else if(s.type==='loggingCamp'){
       if(buildableTerrainElevationForStructure(s)==null)
         return{ok:false,reason:'Logging camp needs a flat terrace'};
-    }else if(isClayQuarry(s)){
-      // The centre must be on elevation zero even when the corners touch other terraces.
-      if(Math.abs(terrainElevation(p))>1e-5||terrainSlopeKind(p))
-        return{ok:false,reason:'Clay pit centre must be at H0 (ground level)'};
-      const water=nearestClayWater(p);
-      if(!water.water||water.distance>6+1e-6)
-        return{ok:false,reason:'Clay pit centre must be within 6U of a river, stream or lake shoreline'};
-    }else if(s.type==='quarry'){
+    }else if(s.type==='quarry'&&!isClayQuarry(s)){
       // Existing 3x3 stone quarry: overlap with steep rock is unchanged.
       if(!intersectsRockySlope(fp))
         return{ok:false,reason:'Quarry must overlap a rocky slope somewhere within its 3×3U footprint'};
@@ -214,45 +211,20 @@
       return{ok:true,ground,resourceTarget:found.forest.id,distance:found.distance};
     }
     if(isClayQuarry(s)){
+      if(State.biome==='swamp'){
+        // A dry, buildable terrace anywhere in this territory can supply clay.
+        const terrace=buildableTerrainElevationForStructure(placement);
+        if(terrace!=null)return{ok:true,ground:terrace,resourceTarget:'swamp',distance:0};
+      }
+      // On river and lake banks only the centre has to be on level ground.
+      if(Math.abs(ground)>1e-5||terrainSlopeKind(p))
+        return{ok:false,reason:'Clay pit needs a level swamp site or a bank at H0'};
       const nearest=nearestClayWater(p);
+      if(!nearest.water||nearest.distance>6+1e-6)
+        return{ok:false,reason:'Clay pit needs swamp ground or a site within 6U of an inland bank'};
       return{ok:true,ground:0,resourceTarget:nearest.water.id,distance:nearest.distance};
     }
     return{ok:true,ground,resourceTarget:'steep',distance:0};
-  }
-  function render(s,preview=false){
-    if(!is(s))return;
-    const type=definition(s),poly=footprint(s);
-    const ground=Number.isFinite(s.groundZ)?s.groundZ:
-      s.type==='loggingCamp'?terrainElevation(s):groundLevel(s);
-    const selected=State.selectedId===s.id;
-    // Blender-built model (settlement-industries3d.js); the platform below is the fallback.
-    // (The structure selection outline is drawn by the shared selection pass.)
-    if(window.ConquerIndustries3D?.draw(s,ground,preview))return;
-    // Placeholder platform uses one surveyed elevation even when it spans rock.
-    const h=.35;
-    const tint=hex=>s.type==='quarry'&&!isClayQuarry(s)?(window.ConquerStoneColor?.shade(hex)||hex):hex;
-    const shade=tint(type.edge);
-    ctx.save();
-    if(preview)ctx.globalAlpha*=.62;
-    withProjectionGroundZ(ground,()=>{
-    extrudePolygonAt(poly,0,h,{
-      top:tint(type.color),sideA:shade,sideB:shade,stroke:selected?'#f4b76f':'#c4bcb0'
-    });
-    const center=w2s({x:s.x,y:s.y},h+.04);
-    ctx.fillStyle=isMill(s)?'#594405':s.type==='mine'?'#f4eee6':'#211d17';
-    ctx.font='bold '+Math.max(9,Math.round(U*State.view.scale*.74))+'px system-ui';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(isMill(s)?(s.type==='watermill'?'A':'V'):
-      s.type==='loggingCamp'?'L':isClayQuarry(s)?'A':s.type==='quarry'?'C':'M',center.x,center.y);
-    // Direction marker scales to the footprint (1×1 mine through 3×3 quarry).
-    const angle=Number(s.angle)||0,front=type.w/2;
-    const tip=w2s({x:s.x+Math.cos(angle)*front*.82,y:s.y+Math.sin(angle)*front*.82},h+.055);
-    const back=w2s({x:s.x+Math.cos(angle)*front*.30,y:s.y+Math.sin(angle)*front*.30},h+.055);
-    ctx.strokeStyle=s.type==='mine'?'#f2c879':'#f7d78c';
-    ctx.lineWidth=Math.max(1.4,State.view.scale*2);
-    ctx.beginPath();ctx.moveTo(back.x,back.y);ctx.lineTo(tip.x,tip.y);ctx.stroke();
-    });
-    ctx.restore();
   }
   function forestAccessPoint(s){
     const hit=nearestForest({x:s.x,y:s.y});
@@ -316,5 +288,5 @@
       }
     }
   }
-  window.ConquerIndustries=Object.freeze({TYPES,is,isMill,isClayQuarry,definition,make,footprint,groundLevel,normalizeFootprint,validate,orientToWater,render,drawWorkers,nearestForest,nearestSlope,nearestClayWater});
+  window.ConquerIndustries=Object.freeze({TYPES,is,isMill,isClayQuarry,definition,make,footprint,groundLevel,normalizeFootprint,validate,orientToWater,drawWorkers,nearestForest,nearestSlope,nearestClayWater});
 })();
