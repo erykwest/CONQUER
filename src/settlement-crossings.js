@@ -220,13 +220,16 @@
     return true;
   }
   const HEAVY_WIDTHS={ram:1.4,siegeTower:2.4,mantlet:1};
+  // Deck an engine needs under it where that is less than the crossing it wants filled: the ram's
+  // shed is .74U wide, so it runs over a bridge or a lowered drawbridge (1.2U; .8U at a small gate).
+  const HEAVY_DECKS={ram:.75};
   function heavyWidth(kind){return typeof kind==='string'?(HEAVY_WIDTHS[kind]||1.4):kind?1.4:0}
   function filled(s,l,width=0){
     return s.fills?.some(f=>f.progress>=1&&f.span+1e-5>=width
       &&Math.abs(l.along-f.at)<=Math.max(0,(f.span-width)/2))||false;
   }
   function onOpenBridge(p,forHeavy=false){
-    const requirement=heavyWidth(forHeavy);
+    const requirement=HEAVY_DECKS[forHeavy]||heavyWidth(forHeavy);
     // Ramps carry everyone across a cliff; stairways only walkers (settlement-slopeways.js).
     const slopeway=window.ConquerSlopeways?.at(p,!!forHeavy);
     if(slopeway&&(Number(slopeway.width)||0)+1e-5>=requirement)return slopeway;
@@ -299,6 +302,24 @@
     patch.progress=clamp01(patch.progress+effort/(s.variant==='water'?4:2.5)/s.width*1.5);
     markDirty(before<1&&patch.progress>=1,['ground','base']);
     return{ok:true,progress:patch.progress,complete:patch.progress>=1,moatId:s.id};
+  }
+  // The straight way of a siege engine from outside to its place: the first moat it cannot cross,
+  // neither filled to its width there nor bridged. at: where the way meets the moat's axis (the
+  // place to fill), bank: where it meets the outer edge. null: the way is clear.
+  function heavyObstacle(from,to,kind){
+    const width=heavyWidth(kind),L=Math.hypot(to.x-from.x,to.y-from.y)||1,dx=(to.x-from.x)/L,dy=(to.y-from.y)/L;
+    const moats=State.structures.filter(s=>s.type==='moat'&&!underConstruction(s)&&xy(s));if(!moats.length)return null;
+    for(let i=0,n=Math.ceil(L/.1);i<=n;i++){
+      const d=L*i/n,p={x:from.x+dx*d,y:from.y+dy*d};
+      for(const s of moats){
+        const l=onStrip(s,p);if(!l)continue;
+        const cross=dx*l.f.nx+dy*l.f.ny,k=Math.abs(cross)<.2?0:-l.across/cross,at={x:p.x+dx*k,y:p.y+dy*k};
+        if(filled(s,location(s,at),width)||onOpenBridge(at,kind))continue;
+        const along=location(s,at).along,patch=(s.fills||[]).find(f=>Math.abs(f.at-along)<Math.max(.25,width*.4));
+        return{moatId:s.id,at,bank:p,width,progress:patch&&patch.span+1e-5>=width?patch.progress:0};
+      }
+    }
+    return null;
   }
   function heavyApproach(unit,days){
     if(!unit||!HEAVY_WIDTHS[unit.kind])return null;
@@ -939,6 +960,6 @@
     deck,moatAhead,drawbridgeGuards,drawbridgeMesh,bridgeMesh,halfBridgeNeed,halfBridgeOf,buildHalfBridge,demolishBridge,
     snapMoatEndpoint,drawMoatMagnets,wallMoatOf,moatWallSide,planWidenMoat,widenMoat,wallMoatBlocker,planWallMoat,digAlongWall,drawUnifiedMoats,moatChains,moatOffsetOutline,
     movementMultiplier,routeMultiplier,onBridge,segmentCanCrossCliff,moatAt,onOpenBridge,
-    heavyApproach,progressFilling,upgradeBridge,floodMoat,crossingUpgradeCost,installDrawbridge,toggleDrawbridge,removeDrawbridge,
+    heavyApproach,heavyObstacle,progressFilling,upgradeBridge,floodMoat,crossingUpgradeCost,installDrawbridge,toggleDrawbridge,removeDrawbridge,
     drawbridgeBlocks,drawbridgePassage,withDrawbridgeWindowOcclusion,stateOfGate,DRAWBRIDGE_COST};
 })();

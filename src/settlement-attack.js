@@ -201,7 +201,7 @@
   }
   function engine(kind){
     const label={ladder:'Clicca la sommità di un muro per appoggiare la scala',tower:'Clicca la sommità di un muro per la torre d\'assedio',
-      ram:'Clicca la porta per l\'ariete',trebuchet:'Clicca fuori dalle mura per il trabucco',fill:'Clicca il fossato o il dirupo da colmare'}[kind];
+      ram:'Clicca la porta per l\'ariete',mantlet:'Clicca una porta o la sommità di un muro: il mantelletto copre gli arcieri dalle frecce',trebuchet:'Clicca fuori dalle mura per il trabucco',fill:'Clicca il fossato o il dirupo da colmare'}[kind];
     setTool({kind:'combat-storm',stormKind:kind,label});
   }
   function stance(s){
@@ -264,7 +264,7 @@
       return;
     }
     const html='<div class="row"><span class="lbl">Seleziona</span><button data-a="pick">Tutti</button><button data-a="pick:infantry">Lancieri</button><button data-a="pick:archer">Arcieri</button><button data-a="pick:knight">Cavalieri</button><button data-a="none">Nessuno</button></div>'+
-      '<div class="row"><span class="lbl">Macchine</span><button class="'+on('ladder')+'" data-a="engine:ladder">Scala</button><button class="'+on('tower')+'" data-a="engine:tower">Torre d\'assedio</button><button class="'+on('ram')+'" data-a="engine:ram">Ariete</button><button class="'+on('trebuchet')+'" data-a="engine:trebuchet">Trabucco</button><button class="'+on('fill')+'" data-a="engine:fill">Fascine</button></div>'+
+      '<div class="row"><span class="lbl">Macchine</span><button class="'+on('ladder')+'" data-a="engine:ladder">Scala</button><button class="'+on('tower')+'" data-a="engine:tower">Torre d\'assedio</button><button class="'+on('ram')+'" data-a="engine:ram">Ariete</button><button class="'+on('mantlet')+'" data-a="engine:mantlet">Mantelletto</button><button class="'+on('trebuchet')+'" data-a="engine:trebuchet">Trabucco</button><button class="'+on('fill')+'" data-a="engine:fill">Fascine</button></div>'+
       '<div class="row"><span class="lbl">Ordini</span><button data-a="stance:hold">Tieni posizione</button><button data-a="stance:free">Assalto libero</button><button class="go" data-a="general">Assalto generale</button><button class="warn" data-a="withdraw">Ritirata</button></div>'+
       '<div class="row"><span class="lbl">Tempo</span>'+[0,1,3].map(v=>'<button class="'+(speed===v?'active':'')+'" data-a="speed:'+v+'">'+(v?v+'×':'⏸')+'</button>').join('')+'<button data-a="restart">Ricomincia</button></div>';
     put('controls',html);

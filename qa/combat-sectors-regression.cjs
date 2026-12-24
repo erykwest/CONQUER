@@ -88,6 +88,40 @@ test('a man on the wall ignores a squad out in the village, gate open',()=>{
   let out=0;for(let i=0;i<450;i++){tick(1);const e=E('climber');if(!e.wall&&!e.climbing&&!inR(e,79,121))out++}
   assert.equal(out,0,'never outside the castle');
 });
+// GATE-GHOST: a battlemented gate and every castle section had an archer of their own, nobody's man, who could not be hit.
+run('var qaShooters=new Set();const qaUpdate=window.ConquerCombatRules.update;window.ConquerCombatRules.update=function(dt,f,e,shooters){for(const s of shooters)qaShooters.add(s.id);return qaUpdate.apply(this,arguments)}');
+const underGate=(units=[],extra=[],roof='battlement')=>{
+  reset(units,[0,1,2,3].map(i=>({...A('g'+i,'infantry',99+i*.7,76),hold:true})),['go','gi']);sandbox.qaExtra=extra;sandbox.qaRoof=roof;
+  run("State.structures.push(...qaExtra);State.structures.find(s=>s.id==='go').roofStyle=qaRoof;window.ConquerCombat.invalidateArchers();window.ConquerWallWalk.invalidate();qaShooters.clear()");
+};
+const hall=(id,x,y)=>({id,type:'built',a:{x:x-2,y},b:{x:x+2,y},width:1,length:4,level:2,tier:2,material:'stone',functions:[null,null]});
+test('nobody shoots from an empty gate or an empty castle section',()=>{
+  underGate([],[hall('hall',90,79),{...hall('barn',110,79),material:'wood',level:1}]);
+  tick(100);
+  assert.equal([...run('qaShooters')].join(),'','no man, no arrows');
+  assert.equal(run("State.combat.enemy.reduce((n,e)=>n+(e.stats?e.stats.maxHp-e.stats.hp:0),0)"),0,'nobody is hurt under the gate');
+});
+test('the archers who are really there still shoot: on the wall by the gate, in a tower',()=>{
+  underGate([{...A('bow','archer',98,80),faction:undefined,wall:{wallId:'on1',t:17/18},z:2}]);
+  tick(30);
+  assert.ok(run('qaShooters').has('bow'),'the man on the wall walk: '+[...run('qaShooters')]);
+  underGate();run("State.structures.find(s=>s.id==='o0').archerCount=2;window.ConquerCombat.invalidateArchers()");
+  tick(30);
+  const posts=[...run('qaShooters')];
+  assert.ok(posts.length===2&&posts.every(id=>id.startsWith('o0:')),'the two men of the tower, no others: '+posts);
+});
+// KEEP-HEART: the middle anchor of the keep's sector lay under a training ground (Portoreale): every man
+// inside searched a way to it again every second, 268 whole searches in one minute of battle.
+test('men in the keep sector go to a free spot of it, and do not search for ever a way there is not',()=>{
+  const yard=[{id:'yard',type:'house',x:100,y:100,w:4,h:4,angle:0}],crowd=Array.from({length:6},(_,i)=>A('k'+i,'infantry',95+(i%3)*.7,95+Math.floor(i/3)*.7));
+  const start=()=>{reset([],crowd.map(e=>({...e})));sandbox.qaS2=yard;run('State.structures.push(...qaS2);invalidateNavigation(true);qaSearches=0;qaDeadEnd=null')};
+  start();assert.ok(run('pointBlockedForPeasant({x:100,y:100})'),'the heart is built over');tick(600);
+  assert.ok(run('qaSearches')<=16,'searches of six men in a minute, no way there: '+run('qaSearches'));
+  run('var qaSnap=window.ConquerCircle.getSnapshot;window.ConquerCircle.getSnapshot=()=>{const s=qaSnap();s.compartments[1].anchors=[0,{x:104.5,y:104.5},{x:100,y:100}];return s}');
+  try{start();tick(300);const near=run('State.combat.enemy').filter(e=>Math.hypot(e.x-104.5,e.y-104.5)<=2.6).length;assert.ok(near>=5,'at the free anchor: '+near+' of 6');
+    assert.ok(run('qaSearches')<=18,'searches: '+run('qaSearches'));
+  }finally{run('window.ConquerCircle.getSnapshot=qaSnap')}
+});
 test('a breach joins the lost outer sector to the approach of the inner gate',()=>{
   reset([],[A('breacher','infantry',100,85)]);
   sandbox.qaBreach=true;
