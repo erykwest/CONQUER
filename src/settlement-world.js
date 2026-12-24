@@ -215,12 +215,18 @@ function finishRoadWork(work){let step;do{step=work.next()}while(!step.done);ret
 function roadRepairSegmentClear(a,b,width=.30,ignoreIds=[],spatialIndex=null,allowPrimaryNature=false){
   return finishRoadWork(roadRepairSegmentWork(a,b,width,ignoreIds,spatialIndex,allowPrimaryNature));
 }
-function* roadRepairSegmentWork(a,b,width=.30,ignoreIds=[],spatialIndex=null,allowPrimaryNature=false){
+// The leg is clear only if every .09U sample is, so their order is free: one sample in 16 first
+// (1.4U apart) finds most obstacles after a few tests, then all the others.
+function* roadRepairSegmentWork(a,b,width=.30,ignoreIds=[],spatialIndex=null,allowPrimaryNature=false,envIndex=null){
   const L=dist(a,b),steps=Math.max(2,Math.ceil(L/.09));
-  for(let i=0;i<=steps;i++){
-    if(i%16===0)yield;
-    const t=i/steps,p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};
-    if(!roadRepairPointClear(p,width,ignoreIds,spatialIndex,allowPrimaryNature))return false;
+  const clear=i=>{
+    const t=i/steps;
+    return roadRepairPointClear({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t},width,ignoreIds,spatialIndex,allowPrimaryNature,envIndex);
+  };
+  for(let i=0;i<=steps;i+=16){if(i%256===0)yield;if(!clear(i))return false}
+  for(let i=1;i<=steps;i++){
+    if(i%16===0){yield;continue}
+    if(!clear(i))return false;
   }
   return true;
 }
@@ -322,6 +328,18 @@ function* roadTerrainRasterWork(){
     for(let ix=0;ix<n;ix++)out[row+ix]=tmp[row+ix]|(iy>0?tmp[row-n+ix]:0)|(iy<n-1?tmp[row+n+ix]:0);
   }
   const raster={R,n,blocked:p=>{const x=Math.floor(p.x/R),y=Math.floor(p.y/R);return x<0||y<0||x>=n||y>=n||out[x+y*n]===1}};
+  // Cells crossed by the .09U samples of a .5U lattice edge, per direction, relative to its start.
+  const edgeCells=new Map();
+  for(const dx of [-1,0,1])for(const dy of [-1,0,1])if(dx||dy){
+    const steps=Math.max(2,Math.ceil(Math.hypot(dx,dy)*.5/.09)),cells=new Map();
+    for(let i=0;i<=steps;i++){const t=i/steps,x=Math.floor(dx*.5*t/R),y=Math.floor(dy*.5*t/R);cells.set(x+','+y,[x,y])}
+    edgeCells.set(dx*3+dy,[...cells.values()]);
+  }
+  raster.edgeClear=(a,dx,dy)=>{
+    const ax=Math.floor(a.x/R),ay=Math.floor(a.y/R);
+    for(const c of edgeCells.get(dx*3+dy)){const x=ax+c[0],y=ay+c[1];if(x<0||y<0||x>=n||y>=n||out[x+y*n]===1)return false}
+    return true;
+  };
   roadRasterState={sig,relief:State.relief,reliefRev:reliefBandRevision,shore:shoreData,world:WORLD,raster};
   return raster;
 }
@@ -351,7 +369,7 @@ function* findRoadRepairWork(start,goal,width=.30,pad=8,ignoreIds=[],maxGuard=24
     pointMemo.set(k,ok);return ok;
   };
   // Each edge is tested once (closed set): its samples go straight to the point memo.
-  const segmentClear=(a,b)=>{
+  const sampledClear=(a,b)=>{
     const L=dist(a,b),steps=Math.max(2,Math.ceil(L/.09));
     for(let i=0;i<=steps;i++){
       const t=i/steps,p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};
@@ -359,6 +377,17 @@ function* findRoadRepairWork(start,goal,width=.30,pad=8,ignoreIds=[],maxGuard=24
     }
     return true;
   };
+  // On the raster the .09U samples of a lattice edge always fall in the same few cells for each of
+  // the 8 directions (nodes lie on cell corners): look those cells up directly. Structures keep the
+  // sampled test, needed only where one is indexed near the edge (cells of 4U, node every .5U).
+  const structureNear=(a,b)=>spatialIndex.cells.size>0&&(roadRepairIndexedCandidates(spatialIndex,a).length>0||
+    roadRepairIndexedCandidates(spatialIndex,b).length>0||roadRepairIndexedCandidates(spatialIndex,{x:a.x,y:b.y}).length>0||
+    roadRepairIndexedCandidates(spatialIndex,{x:b.x,y:a.y}).length>0);
+  const segmentClear=raster?(a,b,dx,dy)=>{
+    if(structureNear(a,b))return sampledClear(a,b);
+    if(b.x<0||b.x>WORLD||b.y<0||b.y>WORLD||a.x<0||a.x>WORLD||a.y<0||a.y>WORLD)return false;
+    return raster.edgeClear(a,dx,dy);
+  }:sampledClear;
 
   // Main roads may ford watercourses on bridges, but each crossing costs a
   // detour's worth of length: fewest crossings first, then the shortest route.
@@ -403,7 +432,7 @@ function* findRoadRepairWork(start,goal,width=.30,pad=8,ignoreIds=[],maxGuard=24
   const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
   let found=null,guard=0;
   while(open.length&&guard++<maxGuard){
-    if(guard%4===0)yield;
+    if(guard%16===0)yield;
     const cur=open.pop(),ck=key(cur.x,cur.y);if(closed[ck])continue;closed[ck]=1;
     if(cur.x===g.x&&cur.y===g.y){found=cur;break}
     const cp=pos(cur.x,cur.y);
@@ -411,7 +440,9 @@ function* findRoadRepairWork(start,goal,width=.30,pad=8,ignoreIds=[],maxGuard=24
       const nx=cur.x+dx,ny=cur.y+dy;if(nx<minX||nx>maxX||ny<minY||ny>maxY)continue;
       const nk=key(nx,ny),np=pos(nx,ny);
       if(closed[nk]||!pointClear(np))continue;
-      if(!segmentClear(cp,np))continue;
+      // A crossing only adds cost: an edge that is no improvement without it needs no test.
+      if(gScore[ck]+Math.hypot(dx,dy)*step>=gScore[nk])continue;
+      if(!segmentClear(cp,np,dx,dy))continue;
       const cross=crossings?riverCrossingStep(cp,np,crossingIndex):null;
       const tentative=gScore[ck]+Math.hypot(dx,dy)*step+(cross?cross.n*RIVER_CROSSING_PENALTY:0);
       if(tentative>=gScore[nk])continue;
@@ -465,12 +496,21 @@ function* simplifyRoadRepairWork(points,width=.30,ignoreIds=[],allowPrimaryNatur
     if(k%4===0)yield;
     prefix.push(prefix[k-1]+(index?.count?riverCrossingCount(points[k-1],points[k],index):0));
   }
+  // Same answers as the full scans of structures and environment, only near each sample.
+  const envIndex=roadEnvironmentIndex();let blockers=null,structures=null,count=-1,revision=-1;
+  const spatialIndex=()=>{
+    const rev=typeof navPerf!=='undefined'?navPerf.navInvalidations||0:0;
+    if(!blockers||structures!==State.structures||count!==State.structures.length||rev!==revision){
+      blockers=buildRoadRepairSpatialIndex(ignoreIds);structures=State.structures;count=structures.length;revision=rev;
+    }
+    return blockers;
+  };
   const out=[points[0]];let i=0;
   while(i<points.length-1){
     let chosen=i+1;
     for(let j=points.length-1;j>i+1;j--){
       if(index?.count&&riverCrossingCount(points[i],points[j],index)>prefix[j]-prefix[i])continue;
-      if(yield* roadRepairSegmentWork(points[i],points[j],width,ignoreIds,null,allowPrimaryNature)){chosen=j;break}
+      if(yield* roadRepairSegmentWork(points[i],points[j],width,ignoreIds,spatialIndex(),allowPrimaryNature,envIndex)){chosen=j;break}
     }
     out.push(points[chosen]);i=chosen;
   }
@@ -2888,7 +2928,7 @@ function* minimalCrossingRoadLeg(a,b,width,ignore,searches,onRetry=null){
     if(bound===null)bound=yield* riverCrossingLowerBoundWork(a,b);
     return best.c<=bound;
   }
-  if(yield* roadRepairSegmentWork(a,b,width,ignore,null,true))yield* consider([a,b]);
+  if(yield* roadRepairSegmentWork(a,b,width,ignore,null,true,roadEnvironmentIndex()))yield* consider([a,b]);
   if(yield* minimal())return best.leg;
   // A route found with more bridges than proven necessary can only improve in a wider box, and
   // the widest box contains every narrower one: go straight to it, keeping the skipped boxes as
