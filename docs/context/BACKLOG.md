@@ -1,4 +1,17 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-24 — LOT-MERGE · Fusione dei lotti e terra di risulta
+
+- [x] Due lotti adiacenti si uniscono da soli quando il villaggio non trova posto per case nuove (D-LOT-MERGE-261224).
+- [x] Terra di risulta recuperata fino a 2U; cede agli edifici del signore.
+- [x] Casa a schiera L1 e L2, cantiere annullabile, salvataggi, famiglie a coppie nei cambi di livello.
+- [ ] Bilanciare in partita i tre impulsi, i 4U e i 2U: la terra recuperata è poca (16% di mediana) perché la zona edificabile è un cerchio di 14U attorno al pozzo.
+- [ ] Memoria per lotto della fascia di risulta: il ricalcolo dei lotti quasi raddoppia con 5 lotti uniti.
+- [x] Case piazzate a mano con le stesse regole; geometria di un lotto che si allarga più volte per una famiglia sola (`ConquerLotMerge.annex`).
+- [ ] Nobili che comprano, sfrattano e si espandono: chi, quando e dove va la famiglia sfrattata (auto-upgrade, `feature/house-density`), sopra `annex`.
+- [ ] Terza famiglia nella schiera (L1 D2 = 9 residenti): da decidere con le soglie D1–D3.
+- [ ] Comando del signore per unire due lotti: da decidere.
+- [ ] Regole di auto-upgrade delle case (salita di ceto): da definire col product owner, fuori da questa dinamica.
+
 ## 2026-12-24 — DEV-BATTLE-SAVE · Layout DEV e partita del giocatore
 
 - [x] Le battaglie DEV (CAMPAL e le altre di `src/dev-campal-battle.js`) non finiscono nel salvataggio se il giocatore non salva (`fix/dev-campal-save`, su branch).

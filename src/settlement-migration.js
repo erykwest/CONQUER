@@ -38,6 +38,8 @@
   const tierOf=h=>window.ConquerSocialClasses?.tierOfHouse?.(h)??
     (typeof houseLevel==='function'?houseLevel(h):Math.max(1,Math.min(4,Math.floor(finite(h?.houseLevel,1)))));
   const built=h=>!!h&&!h.destroyed&&!h.abandoned&&!(typeof underConstruction==='function'&&underConstruction(h));
+  // A merged lot (LOT-MERGE) houses two families.
+  const familiesOf=h=>window.ConquerLotMerge?.familiesOf?.(h)||1;
   const houses=()=>(State.structures||[]).filter(s=>s?.type==='house'&&!s.destroyed&&!s.abandoned);
   const byId=id=>(State.structures||[]).find(s=>String(s.id)===String(id));
   const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
@@ -110,10 +112,11 @@
   const pathOf=t=>route(t.id,t.from,t.to);
   // Days on the road for a path length and a mean.
   const travelDays=(len,mean)=>Math.max(RULES.minTravelDays,len/(RULES.paceUPerDay*speedOf(mean)));
-  function dispatch(m,{kind,tier,house,from,to}){
+  // families: households travelling together; rehoused: how many of them were homeless here.
+  function dispatch(m,{kind,tier,house,from,to,families=1,rehoused=0}){
     const mean=meanFor(tier),day=dayNow();
     const t={id:'fam-'+(++m.seq),kind,tier,houseId:house?String(house.id):null,
-      from:{x:+from.x,y:+from.y},to:{x:+to.x,y:+to.y},mean,depart:day,arrive:day};
+      from:{x:+from.x,y:+from.y},to:{x:+to.x,y:+to.y},mean,depart:day,arrive:day,...(families>1?{families}:{}),...(rehoused?{rehoused}:{})};
     t.arrive=day+travelDays(pathOf(t).len,mean);
     m.travellers.push(t);State.dirty=true;
     return t;
@@ -125,16 +128,26 @@
     if(!h||h.vacant||![2,3].includes(tier))return false;
     h.vacant={tier,since:dayNow(),reason};
     const from={x:h.x,y:h.y};
-    dispatch(m,{kind:'leave',tier,house:h,from,to:entryNear(from)});
-    m.month.left[key(tier)]=(m.month.left[key(tier)]||0)+1;
-    note(m,'Una famiglia '+key(tier)+' se ne va ('+reason+')');
+    const families=familiesOf(h);
+    dispatch(m,{kind:'leave',tier,house:h,from,to:entryNear(from),families});
+    m.month.left[key(tier)]=(m.month.left[key(tier)]||0)+families;
+    note(m,(families>1?'Due famiglie '+key(tier)+' se ne vanno (':'Una famiglia '+key(tier)+' se ne va (')+reason+')');
     if(typeof markDirty==='function')markDirty(false,false,true);
     return true;
   }
   // The family of a vacant house that is not yet on its way: homeless first, then newcomers.
   function fill(m,h,budget){
     if(budget.n<=0||!built(h)||targeted(m,h))return;
-    const tier=tierOf(h),i=m.homeless.findIndex(x=>x.tier===tier);
+    const tier=tierOf(h),i=m.homeless.findIndex(x=>x.tier===tier),families=familiesOf(h);
+    if(families>1){
+      // Two dwellings: homeless families first, newcomers for the rest; they walk in together.
+      const waiting=m.homeless.filter(x=>x.tier===tier).slice(0,families);
+      if(waiting.length<families&&!welcome(tier).ok)return;
+      m.homeless=m.homeless.filter(x=>!waiting.includes(x));
+      const to={x:h.x,y:h.y},moving=waiting.length===families;
+      dispatch(m,{kind:moving?'move':'arrive',tier,house:h,from:moving?centre():entryNear(to),to,families,rehoused:moving?0:waiting.length});
+      budget.n--;return;
+    }
     if(i>=0){
       m.homeless.splice(i,1);
       dispatch(m,{kind:'move',tier,house:h,from:centre(),to:{x:h.x,y:h.y}});budget.n--;return;
@@ -143,6 +156,8 @@
     const to={x:h.x,y:h.y};
     dispatch(m,{kind:'arrive',tier,house:h,from:entryNear(to),to});budget.n--;
   }
+  // Families of a journey that already lived in the village: they are homeless again if it fails.
+  const localFamilies=t=>t.kind==='move'?t.families||1:t.rehoused||0;
   function arriveAll(m,day){
     for(let i=m.travellers.length-1;i>=0;i--){
       const t=m.travellers[i];
@@ -152,12 +167,13 @@
       const h=byId(t.houseId);
       if(!h||h.destroyed||h.abandoned||tierOf(h)!==t.tier){
         // The house is gone or changed class on the way: a moving family is homeless again.
-        if(t.kind==='move')m.homeless.push({tier:t.tier,since:day});
+        for(let k=localFamilies(t);k>0;k--)m.homeless.push({tier:t.tier,since:day});
         continue;
       }
       delete h.vacant;
-      if(t.kind==='arrive')m.month.arrived[key(t.tier)]=(m.month.arrived[key(t.tier)]||0)+1;
-      else m.month.moved++;
+      const back=localFamilies(t),fresh=(t.families||1)-back;
+      if(fresh)m.month.arrived[key(t.tier)]=(m.month.arrived[key(t.tier)]||0)+fresh;
+      m.month.moved+=back;
       if(typeof markDirty==='function')markDirty(false,false,true);
     }
   }
@@ -191,11 +207,11 @@
       const t=m.travellers[i];
       if(t.kind!=='leave'&&t.houseId===String(h.id)){
         m.travellers.splice(i,1);pathCache.delete(t.id);
-        if(t.kind==='move')m.homeless.push({tier:t.tier,since:day});
+        for(let k=localFamilies(t);k>0;k--)m.homeless.push({tier:t.tier,since:day});
       }
     }
-    if(!h.vacant){
-      const free=houses().filter(x=>x!==h&&x.vacant&&built(x)&&tierOf(x)===oldTier&&!targeted(m,x))
+    if(!h.vacant)for(let k=familiesOf(h);k>0;k--){
+      const free=houses().filter(x=>x!==h&&x.vacant&&built(x)&&familiesOf(x)===1&&tierOf(x)===oldTier&&!targeted(m,x))
         .sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];
       if(free)dispatch(m,{kind:'move',tier:oldTier,house:free,from:{x:h.x,y:h.y},to:{x:free.x,y:free.y}});
       else{m.homeless.push({tier:oldTier,since:day});note(m,'Una famiglia '+key(oldTier)+' resta senza casa')}
