@@ -167,7 +167,7 @@
   const structure=id=>(State.structures||[]).find(s=>String(s.id)===String(id));
   const houseOfTier=(id,tier)=>{
     const h=structure(id);
-    return h?.type==='house'&&completed(h)&&
+    return h?.type==='house'&&(completed(h)||typeof houseInhabited==='function'&&!h.destroyed&&!h.abandoned&&houseInhabited(h))&&
       (window.ConquerSocialClasses?.tierOfHouse?.(h)??
         (typeof houseLevel==='function'?houseLevel(h):Number(h.houseLevel||1)))===tier?h:null;
   };

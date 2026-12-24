@@ -352,10 +352,10 @@
           piece(m,ground_?'windowGround':'windowUpper',{x:c.x-o.x*k,y:c.y-o.y*k,z:ground+w.z},tk,o,{},pal);
         }
         if(recess){
-          const door=houseDoorInfo(house),count=Math.max(2,Math.round(L/JOIST_STEP));
+          const doors=houseDoors(house),count=Math.max(2,Math.round(L/JOIST_STEP));
           for(let i=0;i<count;i++){
             const off=-L/2+L*(i+.5)/count,c=at(off),p={x:c.x-o.x*recess,y:c.y-o.y*recess};
-            if(Math.hypot(p.x-(door.surface.x-door.normal.x*jetty),p.y-(door.surface.y-door.normal.y*jetty))<DOOR_HW+.07)continue;
+            if(doors.some(door=>Math.hypot(p.x-(door.surface.x-door.normal.x*jetty),p.y-(door.surface.y-door.normal.y*jetty))<DOOR_HW+.07))continue;
             piece(m,'joist',{x:p.x,y:p.y,z:ground+fb-JOIST_H},tk,o,{sy:recess/.07},pal);
           }
         }
@@ -364,10 +364,13 @@
       roofPiece(m,house,part,pal,'roof',HOUSE_ROOF_PITCH*.5);
     }
     // The door (houseDoorInfo) in the recessed ground floor (the cottage has no jetty).
-    const d=houseDoorInfo(house),hw=Math.min(.08,(Number(house.w)||1.5)*.0533);
-    const dp={x:d.surface.x-d.normal.x*jetty,y:d.surface.y-d.normal.y*jetty,z:terrainElevation(d.surface)};
-    const dt=d.tangent.x*d.normal.y-d.tangent.y*d.normal.x>0?d.tangent:{x:-d.tangent.x,y:-d.tangent.y};
-    piece(m,cottage?'doorCottage':'door',dp,dt,d.normal,{sx:hw/DOOR_HW},pal);
+    // One per dwelling on a merged lot's row (houseDoors).
+    const hw=Math.min(.08,(Number(house.w)||1.5)*.0533);
+    for(const d of houseDoors(house)){
+      const dp={x:d.surface.x-d.normal.x*jetty,y:d.surface.y-d.normal.y*jetty,z:terrainElevation(d.surface)};
+      const dt=d.tangent.x*d.normal.y-d.tangent.y*d.normal.x>0?d.tangent:{x:-d.tangent.x,y:-d.tangent.y};
+      piece(m,cottage?'doorCottage':'door',dp,dt,d.normal,{sx:hw/DOOR_HW},pal);
+    }
     dormers(m,entry,pal);
     // Chimneys where chimneySpecs puts them; the L1 stack stands against its gable wall, rising
     // with the walls on a construction site.
@@ -387,7 +390,7 @@
     const entry=urbanHouseGeometry().find(e=>e.house.id===house.id);if(!entry)return null;
     const urban=typeof urbanRevision!=='undefined'?urbanRevision:0;
     const key=[house.x,house.y,house.angle||0,house.w,house.h,house.doorSide,urban,State.season,State.visualPalette,State.stonePaletteId,
-      typeof masonryMaterial==='function'?masonryMaterial(house):'stone',!!DATA(),house.archetype||''].join('|');
+      typeof masonryMaterial==='function'?masonryMaterial(house):'stone',!!DATA(),house.archetype||'',house.mergedLot?'merged':''].join('|');
     const hit=cache.get(house.id);if(hit&&hit.key===key)return hit.mesh;
     const arch=house.archetype&&ARCH()?.byKey?.(house.archetype);
     const mesh=withStructureVisualMaterial(house,()=>arch?buildArchetype(house,entry,arch):build(house,entry));

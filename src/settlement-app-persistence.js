@@ -7,7 +7,7 @@ function migrateStructures(list){
     // Migrate old windmill A/B save records before industry recognition.
     if(s.type==='windmillA'||s.type==='windmillB')s.type='windmill';
     if(window.ConquerIndustries?.is(s))window.ConquerIndustries.normalizeFootprint(s);
-    if(s.type==='house')s.houseLevel=houseLevel(s);
+    if(s.type==='house'){s.houseLevel=houseLevel(s);window.ConquerLotMerge?.normalize(s)}
     normalizeCivicDevelopment(s);
     if(s.type==='built'){
       if(s.span!=='wide')delete s.span;

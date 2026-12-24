@@ -137,7 +137,7 @@ export const T = {
     flip: 'Inverti', on: 'Attivo', off: 'Spento', toggles: 'Opzioni',
     rotateLeft: 'Ruota −15°', rotateRight: 'Ruota +15°', rotateFlip: 'Gira di 180°',
     facts: {
-      household: 'Capienza', residents: 'Uomini · donne · bambini', rooms: 'Stanze · capacità',
+      household: 'Capienza', residents: 'Uomini · donne · bambini', mergedLot: 'Lotto unito', rooms: 'Stanze · capacità',
       variant: 'Variante', length: 'Lunghezza', subtower: 'Agganciata a', masonry: 'Muratura', square: 'Piazza del pozzo', bellRange: 'Campana · udito',
       lookout: 'Vedetta', outpost: 'Avamposto', signalFire: 'Fuoco di segnalazione', wallRing: 'Giro di mura', moat: 'Fossato', wallPatrolNeed: 'Pattuglie',
       size: 'Dimensione', storageCapacity: 'Capienza', storedGoods: 'In deposito',
@@ -157,6 +157,7 @@ export const T = {
     },
     disabledHint: 'Non disponibile ora',
     demolishConfirm: name => 'Demolire «' + name + '»? L\'operazione non si può annullare.',
+    cancelMergeConfirm: 'Annullare l\'unione dei due lotti? Le due case tornano com\'erano.',
     cancelSiteConfirm: name => 'Annullare il cantiere «' + name + '»? I materiali non ancora usati tornano in magazzino.',
     house: 'Livello sociale', houseDown: '− Riduci', houseUp: '+ Amplia',
     mastio: 'Mastio', mastioOn: 'Mastio attivo · rimuovi', mastioOff: 'Designa come mastio',

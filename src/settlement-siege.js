@@ -405,7 +405,7 @@
     return{accepted};
   }
   function civilians(){
-    return State.structures.reduce((sum,s)=>sum+(s.type==='house'&&!underConstruction(s)?housePopulationCapacity(s).total:0),0);
+    return State.structures.reduce((sum,s)=>sum+(s.type==='house'&&(!underConstruction(s)||typeof houseInhabited==='function'&&houseInhabited(s))?housePopulationCapacity(s).total:0),0);
   }
   function dailyFoodDemand(){
     const cap=capacity(),civ=civilians();

@@ -1,4 +1,9 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — LOT-MERGE · Due lotti vicini diventano uno (`feature/lot-merge`, PR 386, NON MERGE)
+
+- Nuova decisione D-LOT-MERGE-261224, con le condizioni approvate dal product owner: a villaggio saturo due case dello stesso ceto uniscono i lotti in una schiera di due abitazioni e recuperano la terra di risulta dietro.
+- Per i soli due lotti che si uniscono supera «preservare i confini Voronoi» di D-URB-HEAT-261112. Profilo di dominio Popolazione aggiornato. ROADMAP invariata.
+
 ### 2026-12-24 — DEV-BATTLE-SAVE · Le battaglie DEV non sovrascrivono il salvataggio (`fix/dev-campal-save`)
 
 - Avviare CAMPAL o un'altra battaglia DEV salva prima l'insediamento, poi ferma ogni salvataggio automatico e il diario degli avvisi finché il giocatore non salva, non crea una nuova mappa o non carica la partita dal cloud.
