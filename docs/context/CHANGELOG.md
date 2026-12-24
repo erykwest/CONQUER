@@ -31,6 +31,11 @@
 - Aggiunto il mockup navigabile `docs/mockups/smalti-completo.html` e la decisione D-UI-SMALTI-261224: merli del feudo sul muro in basso, menu dallo stemma, Difendi ed Esercito separati.
 - BACKLOG: voce UI-SMALTI con i cinque pezzi da portare nel gioco. ROADMAP invariata.
 
+### 2026-12-24 — FOREST-HOLES · Ogni bosco ritaglia solo i varchi che lo toccano (`3dworldvoronoi`)
+
+- Ogni bosco ritagliava i varchi di tutte le strade maestre della mappa (centinaia), anche lontani. Ora solo quelli che raggiungono il suo contorno: pittura dei boschi circa 4-5 volte più rapida, texture del terreno identica.
+- Integrato main fino al PR 386; i lotti uniti restano dentro la zona edificabile esagonale.
+
 ### 2026-12-24 — LOT-MERGE · Due lotti vicini diventano uno (`feature/lot-merge`, PR 386, NON MERGE)
 
 - Nuova decisione D-LOT-MERGE-261224, con le condizioni approvate dal product owner: a villaggio saturo due case dello stesso ceto uniscono i lotti in una schiera di due abitazioni e recuperano la terra di risulta dietro.
@@ -48,11 +53,23 @@
 - `combat-formation-breakthrough`: più tiri nel test dei cavalli abbattuti, che falliva a caso; soglia invariata.
 - Il report dell'audit elenca i tempi per famiglia. ROADMAP e DECISIONS invariate.
 
+### 2026-12-24 — FOUNDING-AHEAD · Strade calcolate mentre si scrive il nome del villaggio (`3dworldvoronoi`)
+
+- Dal clic sul primo pozzo le strade maestre si calcolano dietro la finestra del nome, su una copia dello stato: niente viene costruito prima della conferma, Annulla scarta il calcolo, una conferma anticipata lo riprende da dov'era. Tracciati invariati.
+- I varchi delle strade nel bosco tolgono solo gli alberi e i cespugli che contengono, senza rigenerare tutto il bosco.
+- Mappe 4x: il riconoscimento delle cinte murarie superava il limite della griglia e non funzionava. Limite alzato, precisione invariata, rilevazione molto più veloce.
+
 ### 2026-12-24 — ATTACK-261117 · Assedio al contrario
 
 `feature/reverse-siege`: nuova pagina `/assedio/` dove il giocatore comanda l'esercito che assedia un castello difeso dall'IA (Portoreale, slot separato), riusando il motore d'assedio con i ruoli invertiti; collegata a MARCH («Assalto tattico ▸» e ritorno dell'esito con perdite reali). Piramide: STATUS, BACKLOG, DECISIONS (nuova D-ATTACK-261117), `docs/march.md`. ROADMAP invariata: è il passo «World → Combat» già previsto dallo skeleton MARCH, senza cambiare milestone.
 
 Con l'unione di `main`: percorsi condivisi dall'esercito (un ordine bloccava il gioco ~8 s), attesa dal lato giusto della porta chiusa anche per gli assalitori IA, assalto generale che non resta più bloccato fuori. Prove e limiti in [STATUS](STATUS.md).
+
+### 2026-12-24 — ROADS-FAST-HEX · Strade maestre: stesso tracciato, meno calcolo (`3dworldvoronoi`)
+
+- La ricerca delle strade maestre legge direttamente le celle della griglia attraversate da ogni arco, e la semplificazione usa gli indici spaziali invece di scorrere tutta la mappa a ogni campione.
+- Tracciati identici, punto per punto, a prima su 4 territori esagonali e su una mappa quadrata con seme fisso.
+- Integrato main fino al PR 376 (artiglieria campale, meteo in battaglia, fango e neve).
 
 ### 2026-12-23 — WEATHER-FX · Fango e neve rallentano mezzi e truppe (`feature/weather-mud`, PR 376)
 
@@ -90,6 +107,10 @@ Con l'unione di `main`: percorsi condivisi dall'esercito (un ordine bloccava il 
 - **Mangani e baliste sulle torri** (stesso giorno, «verifichiamo adesso il comportamento di mangani e baliste posizionate sulle torri»): prima erano solo modelli fermi sul ponte e non tiravano mai. Ora tirano agli assalitori: l'altezza della torre allunga la gittata, girano solo verso l'esterno, ai piedi del muro c'è una zona morta, i due serventi sul ponte vedono da lassù anche se la torre non ha vedette. Il dardo dalla torre passa sopra i difensori vicini e scende sul bersaglio.
 - **In assedio** («adesso rivediamo il comportamento in assedio»): le torri d'angolo tirano anche d'infilata lungo le proprie mura e davanti alla porta (arco ±135°), mai dentro il castello; mangani e baliste del regno colpiscono il trabucco nemico e ne uccidono i serventi, finché si ferma; i serventi del trabucco d'assedio lavorano con le stesse animazioni di caricamento.
 - **Serventi nel mondo 3D** («occhio all'occlusion dei serventi ... usa i capsuloidi come tutto il resto»): disegnati come le altre figure, con la profondità del capsuloide: la macchina, i merli o un muro davanti li coprono.
+
+### 2026-12-23 — MERGE-MAIN-HEX · `3dworldvoronoi` allineato a main
+
+- Codice di main adattato alle mappe esagonali: prova di raggiungibilità dei bordi (`hex:<id>`), acqua dolce garantita dentro la cella, cespugli di costa, nebbia di guerra ritagliata sul bordo a 50U e disegnata dalla sua griglia (pan su mappa 4× da ~12 a ~27 fps). Nuovo test `qa/hex-founding-border-regression.cjs`. Roadmap e decisioni invariate.
 
 ### 2026-12-23 — FRAMED-TOP-STOREY · Graticcio delle torri W3 a un solo piano (`fix/framed-top-one-storey`)
 
@@ -759,6 +780,28 @@ Regole della mischia corrette: ogni nemico a contatto attacca, l'energia si cons
 ### 2026-11-16 — Fix: le greggi non pascolano nei campi coltivati
 
 - `pastureBuildingAllowed` ora tratta i campi (`fieldPoints`) come ostacoli invece di saltarli; i pascoli in cache vengono riverificati quando cambia l'elenco delle strutture. Test in qa/urban-livestock-regression.cjs; versione cache di settlement-livestock.js aggiornata. ROADMAP e DECISIONS invariate.
+
+### 2026-11-26 — MINIMAP-CACHE · Esplorazione fluida dopo la fondazione
+
+- La minimappa tiene in cache lo sfondo (terreno, foreste, acque) e lo ridisegna solo se l'ambiente cambia: dopo la fondazione su mappa 4× il pan passa da ~2 a ~8–15 fps (headless). Roadmap e decisioni invariate.
+
+### 2026-11-26 — ROADS-PATH-03 · Strade maestre sotto i 3 s
+
+- Le strade maestre di fondazione su mappa 4× si tracciano in 2–3 s (prima 34–45 s): griglia del terreno per A* con ricontrollo esatto del percorso, niente ridisegni durante il calcolo. Strade praticamente uguali (8/10 identiche). Roadmap e decisioni invariate.
+
+### 2026-11-26 — ROADS-PATH-02 · Strade maestre: meno ricerche, stesse strade
+
+- Le strade maestre non rifanno più ricerche più larghe quando il ponte è inevitabile (limite dei ponti su griglia grossolana) e saltano al riquadro più largo quando serve; stesse strade, ricerche A* su T364 da 11 a 4. Roadmap e decisioni invariate.
+
+### 2026-11-25 — LOCAL-AREA-4X · Mappe locali esagonali 40000 U²
+
+- Le mappe locali aperte dalla mappa regionale passano da 10000 a 40000 U² (lato ×2, bordo 50U invariato); A* delle strade maestre molto più veloce con le stesse strade; camera WebGL, pivot e zoom adattati alle tele grandi. Nuova decisione D-LOCAL-AREA-261125 (supera l'area fissa del 17/11); ROADMAP invariata.
+
+### 2026-11-17 — REGION3D-TOKENS · Token low-poly della mappa regionale 3D
+
+- 25/11: le icone della mappa regionale 3D sono ora i token (villaggio L1–L4, castello, molo, nave, truppe del gioco) con i colori del proprietario; cubi e cilindri restano come ripiego. Roadmap e decisioni invariate.
+- Riallineati su `3dregionmap` con i segnaposto dei marker: un token per tipo (`pier` rinominato `port`), colori del proprietario dall'araldica c1/c2, sprite delle truppe ricotte in rosso/oro di default.
+- Nuovo kit Blender `build_region_tokens.py` → `region-token-models.js`: villaggio in quattro stati L1–L4 come le case del gioco, castello, molo e nave stilizzati (33–188 triangoli), nel catalogo dell'Asset Lab; le truppe riusano le figure del gioco cotte in sprite (`tools/bake-region-troops.mjs`). Test `qa/region-tokens-regression.cjs`, baseline audit estesa alle 11 voci. Non ancora collegati al renderer region3d. Roadmap e decisioni invariate.
 
 ### 2026-12-24 — Territori esagonali · Riallineamento a `main`
 

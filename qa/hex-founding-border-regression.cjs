@@ -17,7 +17,7 @@ let passed=0;
 function check(name,body){body();passed++;console.log('PASS '+name)}
 const EDGES="localShape().sectors.map(s=>'hex:'+s.id)";
 check('the harness really runs on a hex map',()=>{
- assert.equal(run('WORLD'),240);assert.equal(run(EDGES+'.length'),6);
+ assert.equal(run('WORLD'),360);assert.equal(run(EDGES+'.length'),6);
 });
 check('open ground reaches all six hex borders',()=>{
  run("State.structures=[];State.environment=[];State.relief=null");

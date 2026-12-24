@@ -139,7 +139,10 @@
     const veil=combat.fog&&!window.__CONQUER_CLEAR_LAND__?.();
     const signature=(veil?fogRevision:'off')+'|'+(combat.zones?zoneRevision:'off')+
       '|'+!!activeWell();
-    if(signature!==backdropSignature){
+    // Fog alone (the default) is its coarse grid enlarged: drawn straight from that small canvas,
+    // same cells, without pushing the whole atlas (3376 px a side on a 422U hex map) every frame.
+    const fogOnly=combat.fog&&!(combat.zones&&activeWell());
+    if(!fogOnly&&signature!==backdropSignature){
       backdropSignature=signature;
       const c=backdropCtx,t0=performance.now();
       c.setTransform(1,0,0,1,0,0);
@@ -172,9 +175,12 @@
     // A hex territory ends at its own border, not at the square canvas that contains it.
     const shape=typeof localShape==='function'?localShape():null;
     if(shape){g.beginPath();shape.outer.forEach((p,i)=>i?g.lineTo(p.x*ZONE_PIXELS,p.y*ZONE_PIXELS):g.moveTo(p.x*ZONE_PIXELS,p.y*ZONE_PIXELS));g.closePath();g.clip()}
-    g.imageSmoothingEnabled=true;
-    g.imageSmoothingQuality='high';
-    g.drawImage(backdrop,0,0);
+    if(fogOnly){g.imageSmoothingEnabled=false;g.drawImage(fog,0,0,ZONE_SIZE,ZONE_SIZE)}
+    else{
+      g.imageSmoothingEnabled=true;
+      g.imageSmoothingQuality='high';
+      g.drawImage(backdrop,0,0);
+    }
     g.restore();
   }
   // The regiment's standard (drawHeraldStandard, settlement-population-figures.js), waving with the day.

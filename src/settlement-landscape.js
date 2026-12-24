@@ -1151,7 +1151,12 @@ function drawForestGround(f,hulls=null){
   // covering rectangle; successive clips intersect, so overlapping holes stay open.
   const holes=(f.holes||[]).map(h=>h.map(p=>w2sRaw(p,0)));
   for(const hull of hulls||forestReliefHulls()){ctx.beginPath();ctx.rect(-1e5,-1e5,2e5,2e5);hull.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.clip('evenodd')}
+  // Every wood carries the grooves of all the main roads (hundreds of pieces), and each clip costs
+  // the whole canvas: only the holes that reach this wood's painted outline can change it.
+  const area=environmentPolygonBounds(pts);
   for(const hole of holes){
+    const b=environmentPolygonBounds(hole);
+    if(b.maxX<area.minX-2||b.minX>area.maxX+2||b.maxY<area.minY-2||b.minY>area.maxY+2)continue;
     if(!screenPolygonVisible(hole,8))continue;
     ctx.beginPath();ctx.rect(-1e5,-1e5,2e5,2e5);
     hole.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
@@ -1175,6 +1180,15 @@ function drawForestGround(f,hulls=null){
 // Holes (clearings, grooves) change the layout: key it by their count, not just the id.
 function forestLayoutKey(f){return f.id+':'+(f.holes?.length||0)}
 function clearForestLayoutCache(){forestTreeLayoutCache.clear();forestGroundLayoutCache.clear();forestShrubLayoutCache.clear()}
+// A groove only removes the trees and bushes inside it: every attribute comes from the grid cell, so
+// the layouts for the new holes are the present ones filtered. Call it before the holes are added.
+function trimForestLayouts(f,cut){
+  const from=forestLayoutKey(f),to=f.id+':'+((f.holes?.length||0)+cut.length),hole={holes:cut};
+  for(const cache of [forestTreeLayoutCache,forestShrubLayoutCache]){
+    const list=cache.get(from);if(!list)continue;
+    cache.delete(from);cache.set(to,list.filter(t=>!forestHoleAt(hole,t.p)));
+  }
+}
 // Continuous woodland: a jittered grid over the map with fixed per-cell attributes, filtered by
 // containment, so carving a groove removes only the trees inside it instead of reshuffling all.
 const CONTINUOUS_FOREST_SPACING=4.4/Math.sqrt(2.5*1.3); // 1.3x the trees of the previous grid
