@@ -1,4 +1,10 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — ASSET-AUDIT-BALANCE · Audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`, PR #388)
+
+- Solo CI, nessun cambio nel gioco: i 6 job dell'audit completo hanno durate vicine; le famiglie Torri e Mura si dividono tra job vicini, con stati e livelli di una variante sempre insieme. Nessun controllo tolto, limite invariato.
+- `combat-formation-breakthrough`: più tiri nel test dei cavalli abbattuti, che falliva a caso; soglia invariata.
+- Il report dell'audit elenca i tempi per famiglia. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-24 — FOUNDING-AHEAD · Strade calcolate mentre si scrive il nome del villaggio (`3dworldvoronoi`)
 
 - Dal clic sul primo pozzo le strade maestre si calcolano dietro la finestra del nome, su una copia dello stato: niente viene costruito prima della conferma, Annulla scarta il calcolo, una conferma anticipata lo riprende da dov'era. Tracciati invariati.
@@ -93,7 +99,17 @@ Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balest
 Proiettili in volo: asta corta e scura con punta chiara, di lunghezza fissa per arma (freccia, quadrello, giavellotto), al posto della striscia chiara.
 Due nuove truppe nemiche da Coffee Battles: fanti leggeri con giavellotti (corta gittata, combattono anche in mischia) e arcieri a cavallo (veloci, tirano e non si fanno prendere). Per ora solo nemici IA; scenario LEGGERI nel Layout di prova. ROADMAP e DECISIONS invariati.
 
-### 2026-12-23 — CAMPAIGN-05 · Battaglia CAMPAL come risolutore P2-e (`feature/campaign-campal`, #338, PR #370)
+### 2026-12-24 — CAMPAIGN-06 · Vista della campagna e ponte con l'insediamento P2-f (`feature/campaign-view`, #339, PR #385, NON MERGE)
+
+- **Si gioca:** dal link «Campagna» nell'intestazione si apre `march/campaign.html`, la mappa della Valle del Guado contro l'avversario di #337: marce, arruolamenti, assedi, battaglie, fino a vittoria, sconfitta o abbandono (D-CAMPAIGN-VIEW-261224, proposta tecnica).
+- **Il tuo insediamento è la capitale:** la visita apre il gioco vero su una copia; all'uscita scegli quanto cibo, legno e oro passano, nei due versi, e quanti soldati mandi alla campagna (non tornano). Un villaggio fondato nella campagna tiene le sue scorte di fondazione.
+- **Battaglie sul campo:** ogni campale si risolve in automatico o si combatte nel gioco. Prima che il tempo parta si torna indietro senza costi; dal primo istante in poi, anche in pausa, «Ritirata» è una sconfitta con le perdite vere.
+- **I salvataggi non cambiano:** `src/campaign-mode.js` sostituisce lo storage con una vista che copia alla scrittura; se manca, la pagina si ferma. La campagna vive nella scheda e si perde chiudendola, fino a #340.
+- **Nel gioco abituale** cambiano solo il link e il sottotitolo dell'intestazione, che si accorcia prima di mandare a capo le risorse. Motore, avversario, adattatore, economia, soldati e persistenza invariati.
+- **Test e CI:** nuovi `qa/campaign-view-regression.cjs` e `qa/campaign-browser.mjs`; uno step, il job `campaign-browser` e la corsa settimanale in `campaign-regression.yml`.
+- **Documenti:** `docs/campaign.md` (sezione «Vista e ponte», «Uso da #339» con il limite di 0,25 s), `docs/CI.md`, mappa dell'architettura, README del contesto, DECISIONS, STATUS, BACKLOG, ROADMAP e i profili dei domini Campaign e Persistence.
+
+### 2026-12-23 — CAMPAIGN-05 · Battaglia CAMPAL come risolutore P2-e (`feature/campaign-campal`, #338, MERGE PR #370)
 
 - **Adattatore** (`march/campaign-campal.js`, D-CAMPAIGN-CAMPAL-261223, proposta tecnica): dagli eserciti di campagna costruisce la scena, combatte la battaglia a reggimenti del gioco senza pagina e restituisce lo stesso esito a 4 chiavi dell'automatico. Motore di campagna, suite condivisa e tutto `src/` invariati.
 - **Blocchi per ruolo:** in campo gli uomini si dividono per ruolo e non per reggimento, così un esercito logorato in tanti reggimenti minimi non ne ricava un vantaggio. Arcieri di leva distinti dagli arcieri (vita di partenza), come le leve dai fanti (armatura).
