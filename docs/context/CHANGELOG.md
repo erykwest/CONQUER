@@ -4,6 +4,7 @@
 - Il fossato ferma arieti e torri mobili finché non è riempito e rallenta chi lo attraversa a piedi; il mantelletto copre dalle frecce arcieri e riempitori; l'ariete non batte una porta aperta e gli uomini entrano.
 - Anche i reggimenti in formazione rallentano nel fossato, restando in ordine.
 - `/assedio/`: pulsante «Mantelletto» fra le macchine del giocatore.
+- Chi è entrato nel castello non ricalcola più ogni secondo una strada impossibile verso il suo centro.
 - Corretti due difetti trovati nel lavoro: assalitori attraverso una porta appena chiusa; ariete senza più uomini che bloccava l'assalto alla porta.
 - DECISIONS: aggiunta D-SIEGE-MOAT-261224. BACKLOG: chiusi ariete e porta aperta, fossato, mantelletto. Codex: pagine Mantelletto e Fossato aggiornate, cataloghi rigenerati. Profilo di dominio `military/siege` aggiornato. ROADMAP invariata.
 

@@ -110,6 +110,18 @@ test('the archers who are really there still shoot: on the wall by the gate, in 
   const posts=[...run('qaShooters')];
   assert.ok(posts.length===2&&posts.every(id=>id.startsWith('o0:')),'the two men of the tower, no others: '+posts);
 });
+// KEEP-HEART: the middle anchor of the keep's sector lay under a training ground (Portoreale): every man
+// inside searched a way to it again every second, 268 whole searches in one minute of battle.
+test('men in the keep sector go to a free spot of it, and do not search for ever a way there is not',()=>{
+  const yard=[{id:'yard',type:'house',x:100,y:100,w:4,h:4,angle:0}],crowd=Array.from({length:6},(_,i)=>A('k'+i,'infantry',95+(i%3)*.7,95+Math.floor(i/3)*.7));
+  const start=()=>{reset([],crowd.map(e=>({...e})));sandbox.qaS2=yard;run('State.structures.push(...qaS2);invalidateNavigation(true);qaSearches=0;qaDeadEnd=null')};
+  start();assert.ok(run('pointBlockedForPeasant({x:100,y:100})'),'the heart is built over');tick(600);
+  assert.ok(run('qaSearches')<=16,'searches of six men in a minute, no way there: '+run('qaSearches'));
+  run('var qaSnap=window.ConquerCircle.getSnapshot;window.ConquerCircle.getSnapshot=()=>{const s=qaSnap();s.compartments[1].anchors=[0,{x:104.5,y:104.5},{x:100,y:100}];return s}');
+  try{start();tick(300);const near=run('State.combat.enemy').filter(e=>Math.hypot(e.x-104.5,e.y-104.5)<=2.6).length;assert.ok(near>=5,'at the free anchor: '+near+' of 6');
+    assert.ok(run('qaSearches')<=18,'searches: '+run('qaSearches'));
+  }finally{run('window.ConquerCircle.getSnapshot=qaSnap')}
+});
 test('a breach joins the lost outer sector to the approach of the inner gate',()=>{
   reset([],[A('breacher','infantry',100,85)]);
   sandbox.qaBreach=true;

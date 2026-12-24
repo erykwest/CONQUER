@@ -2424,7 +2424,7 @@
     // gate passages could be walked (ASSEDIO, 23/12/2026) the climbers went back out after him.
     const campaign=circleData(),keep=campaign&&keepOf(campaign);
     const below=best(combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&(!campaign?.sectorAt||!!campaign.sectorAt(u))),u=>Math.hypot(u.x-e.x,u.y-e.y));
-    const goal=below||keep?.anchors?.[2]||keep?.centroid;
+    const goal=below||keep&&keepHeart(keep);
     if(goal&&seekBudget>0){seekBudget--;const legs=planLegs(e,{ground:{x:goal.x,y:goal.y}},{down:'stairs'});if(legs){e.legs=legs;e.cameDown=true}}
   }
   // Torch-bearers: walk to the nearest standing thing that burns (ConquerFire.parts) and
@@ -2775,6 +2775,19 @@
     const crew=new Set(free.sort((a,b)=>dist(a,near)-dist(b,near)).slice(0,RAM_CREW[variant]+2));
     for(const e of combat.enemy){const k=keep.get(e);if(k&&!crew.has(e)){e.assault=k.assault;e.legs=k.legs;e.cameDown=k.cameDown}}
   }
+  // Where the men who are in stand: the middle anchor of the keep's sector, or, when something is built
+  // over it, the next one that a man can stand on.
+  // heartMiss: the last search that found no way there; it holds for the men around as well.
+  let heartKey='',heartAt=null,heartMiss=null;
+  function keepHeart(keep){
+    const list=[2,1,3,0,4].map(i=>keep.anchors?.[i]).concat(keep.centroid).filter(Boolean);if(!list.length)return null;
+    const key=navKey()+':'+keep.id+':'+list.map(p=>p.x+','+p.y).join(';');
+    if(key!==heartKey){
+      heartKey=key;heartMiss=null;const parts=meleeObstacles();
+      heartAt=list.find(p=>!militaryNav(()=>pointBlockedForPeasant(p,undefined,parts)))||list[0];
+    }
+    return heartAt;
+  }
   function campaignThink(e,now,d){
     if(window.ConquerFormationGame?.owns(e))return;
     if(e.engaged||e.climbing||unitWall(e)||now<(e.nextThink||0))return;
@@ -2796,8 +2809,15 @@
     if(!route.hop){
       // In the keep's sector (or nowhere to go): stand at its heart.
       e.atKeep=here===route.keep.id;
-      const at=route.keep.anchors?.[2]||route.keep.centroid;
-      if(at&&Math.hypot(at.x-e.x,at.y-e.y)>2&&seekBudget>0){seekBudget--;const leg=groundLeg(e,at,e);if(leg.points.length>=2){e.legs=[leg];e.campaignLegs=true}}
+      const at=keepHeart(route.keep);
+      if(at&&Math.hypot(at.x-e.x,at.y-e.y)>2&&seekBudget>0){
+        const near=heartMiss&&dist(e,heartMiss)<6;
+        if(near&&now<heartMiss.until){e.nextThink=heartMiss.until;return}
+        seekBudget--;const leg=groundLeg(e,at,e);
+        if(leg.points.length>=2){e.legs=[leg];e.campaignLegs=true}
+        // No way there: they stand where they are and ask less and less often (a failed search is a whole one).
+        else{const n=Math.min(6,near?heartMiss.n+1:1);heartMiss={x:e.x,y:e.y,n,until:now+5000*n};e.nextThink=heartMiss.until}
+      }
       return;
     }
     const gate=gateById(route.hop.portal.id);if(!gate)return;
