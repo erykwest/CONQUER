@@ -71,6 +71,33 @@ assert.equal(M.march(loaded,enemy.x,enemy.y),true,'return to a conquered fief to
 M.advance(loaded,loaded.company.route.length);
 assert.equal(M.unload(loaded)>0,true,'company may deposit raid loot at conquered fief');
 assert.equal(M.cargoUsed(loaded),0,'deposited loot clears company load');
+// Tactical assault in /assedio: the real outcome (losses, breach or retreat) comes back to MARCH.
+assert.match(ui,/\.\.\/assedio\/\?/,'the tactical assault opens the reverse siege page');
+assert.match(ui,/M\.applyAssaultOutcome\(state,outcome\)/);
+{
+  const t=M.initial(),f=t.fiefs.find(x=>x.id==='blackfen');
+  M.march(t,f.x,f.y);M.advance(t,t.company.route.length);
+  assert.equal(M.assaultQuery(t),null,'no assault before the siege starts');
+  M.besiege(t);
+  const q=new URLSearchParams(M.assaultQuery(t));
+  assert.equal(q.get('fief'),'blackfen');assert.equal(q.get('spearmen'),'24');assert.equal(q.get('garrison'),String(f.garrison));
+  assert.ok(q.get('launch'),'each assault has its own launch token');
+  const start={...t.company.troops};
+  assert.equal(M.applyAssaultOutcome(t,{fief:'hollowmere',result:'victory',survivors:start,start}),false,'outcome for another fief is ignored');
+  assert.equal(M.applyAssaultOutcome(t,{fief:'blackfen',result:'withdrawn',survivors:{spearmen:15,archers:11,knights:6},start,garrisonLeft:20}),true);
+  assert.equal(t.operation,null,'a retreat ends the operation');
+  assert.deepEqual(t.company.troops,{spearmen:15,archers:11,knights:6},'battle losses are kept');
+  assert.equal(f.garrison,20,'defenders lost in the assault stay lost');
+  assert.equal(f.owner,'enemy');
+  M.besiege(t)||(M.march(t,f.x,f.y),M.advance(t,1),M.besiege(t));
+  assert.equal(t.operation.phase,'siege');
+  assert.equal(M.applyAssaultOutcome(t,{fief:'blackfen',result:'victory',survivors:{spearmen:99,archers:5,knights:6},start,garrisonLeft:3}),true);
+  assert.equal(t.company.troops.spearmen,15,'survivors never exceed the men who went in');
+  assert.equal(t.operation.phase,'breached');assert.equal(f.garrison,0);assert.equal(f.owner,'enemy','victory is not conquest');
+  assert.equal(M.conquer(t),true);
+  assert.ok(M.valid(t));
+}
+console.log('MARCH tactical assault outcome: losses, retreat, breach without annexation PASS');
 store.set(M.KEY,'{"version":7}');
 assert.ok(M.valid(M.load(storage)),'unknown schema resets to sandbox fixture');
 console.log('MARCH skeleton: routing, partial raiding, withdrawal, optional conquest, persistence PASS');

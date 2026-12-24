@@ -10,8 +10,16 @@
   - Finché il passaggio manca la macchina aspetta sulla riva esterna; poi almeno 2 uomini la spingono a 0,5 U/s. Impalcato richiesto all'ariete: 0,75 U.
   - A piedi: passo ×0,5 nel fossato asciutto, ×0,25 in acqua (`movementMultiplier`), anche per i difensori e per i reggimenti in formazione, che marciano al passo del più lento finché almeno un decimo degli uomini è nel fossato.
   - Mantelletto: copertura dell'80% dai tiri entro 60° dal fronte, per chi sta entro 0,5 U di lato e 1,6 U dietro. Lo portano da soli almeno 4 arcieri fermi davanti a una porta chiusa (a 9 U) e gli assalti con almeno 8 uomini fermi a un fossato; dopo il riempimento si sposta di lato. Un masso lo rompe, un dardo toglie un quarto.
+  - Esercito del giocatore (`/assedio/`, D-ATTACK-261117): stesse regole; portano il mantelletto solo gli arcieri in assalto libero, mai quelli in «tieni posizione»; se restano solo arcieri e c'è una scala o una torre, vanno su.
   - Porta aperta: l'ariete non la batte, gli uomini entrano. Una porta chiusa davanti a chi arriva lo ferma. Chi aspetta alla porta prende il posto dei caduti all'ariete.
 - **NON DECISO:** macchine costruite al campo e spinte fino alle mura; mantelletto con balista.
+
+## D-ATTACK-261117 — Assedio al contrario (17/11/2026)
+
+- **DECISO (product owner, 17/11/2026):** scenario in cui il giocatore arriva in un territorio nemico (per ora IA) e lo assedia. Scelte: pagina `/assedio/` collegata a MARCH; **comando diretto RTS** dell'esercito; castello **Portoreale** (`layouts/TEST.json`); **solo assalto** in questa iterazione (niente blocco, fame o resa).
+- **CONTRATTO TECNICO:** nessun secondo motore. Gli assedianti sono il lato `enemy` di `ConquerCombat` con fazione `player_army` e stance (`hold`, `assault`, `free`); la guarnigione è il lato `units`, guidata dall'IA. Tutto è dietro `window.__CONQUER_ATTACK_MODE__`; fuori dalla pagina il motore cambia solo nel posto d'attesa davanti a una porta chiusa (24/12: dal lato dell'uomo, vedi STATUS). Il castello vive in uno slot `conquer.assedio.schema2.<feudo>`, mai nel salvataggio del Builder né nel cloud.
+- **CONTRATTO CON MARCH:** l'esito `{fief, result: victory|defeat|withdrawn, survivors, start, garrisonLeft}` passa da `localStorage['conquer.march.assaultOutcome']`; la vittoria apre la breccia ma **non annette** (la conquista resta un comando separato, come da `docs/march.md`). Il bottone di TEST di MARCH resta per lo sviluppo.
+- **APERTO:** castello diverso per feudo, bilanciamento, difese IA più ricche (sortite, rinforzo alla porta), integrazione con la campagna P2 (`march/campaign-engine.js`, D-CAMPAIGN-SIEGE-261222): lì l'assedio è astratto (blocco, fame, resa, assalto automatico), qui l'assalto si gioca a mano e oggi parla solo con lo skeleton MARCH V0. Nessuno dei due sostituisce l'altro.
 
 ## D-WEATHER-FX-261223 — Meteo con effetti di gioco: cantieri, movimento, combattimento e abitanti (23/12/2026)
 
@@ -80,6 +88,24 @@
   - le animazioni che dipendono dall'orologio reale (polvere e caduta dei crolli, girata dei civili) non seguono la velocità di riproduzione.
 - **CODICE:** `feature/match-replay` (PR #377).
 
+## D-CAMPAIGN-VIEW-261224 — Vista della campagna e ponte con l'insediamento (24/12/2026)
+
+- **Già nel PRD #333 e nell'issue #339 (nessuna decisione nuova del product owner):** una pagina dove il giocatore gioca il ciclo strategico contro l'avversario di #337, combatte le campali nel gioco vero e sincronizza le scorte con l'insediamento tramite un contratto esplicito; il motore non legge mai lo stato del Builder. Il salvataggio vero è #340.
+- **PROPOSTA TECNICA #339, da confermare:**
+  1. **Ingresso:** link «Campagna» nell'intestazione del gioco, quindi solo nell'interfaccia classica: con `?ui=2` l'intestazione è nascosta.
+  2. **Capitale:** l'insediamento della campagna è una **copia** di quello del giocatore e fa da capitale (Roccalta). Il salvataggio abituale non cambia mai.
+  3. **Scambio:** lo sceglie il giocatore quando esce dalla visita, 1:1; cibo, legno e oro nei due versi, gli uomini solo verso la campagna; può mandare anche le scorte che aveva già. Un villaggio fondato durante la campagna tiene sempre le sue scorte di fondazione.
+  4. **Tempo:** un giorno di campagna chiuso = un giorno d'insediamento; nessun giorno sotto assedio.
+  5. **Uomini:** sono i soldati liberi della Caserma e non tornano.
+  6. **Porte chiuse:** nella capitale assediata o persa non si entra.
+  7. **Nessuna nebbia di guerra,** né sulla mappa né in battaglia; di una marcia nemica si vede solo la prossima regione.
+  8. **Terreno e meteo** non contano in CAMPAL; il meteo della battaglia è sempre neutro.
+  9. **«Abbandona la campagna»** è l'unica uscita dalle partite che non finiscono.
+  10. **Partenza e difficoltà** invariate; in battaglia la velocità 100× è nascosta.
+- **Scelte di architettura, stessa proposta:** il gioco gira in una cornice (iframe della stessa origine) nuova a ogni ingresso, invece di salvare e ripristinare la sessione; `src/campaign-mode.js` sostituisce `localStorage` con una vista che copia alla scrittura, così la protezione dei salvataggi sta in un punto solo; la partita vive in `sessionStorage`, quindi finisce con la scheda; gli assalti li decide sempre l'automatico.
+- **APERTO (product owner):** le undici domande sono in CAMPAIGN-06 di [BACKLOG](BACKLOG.md).
+- **STATO:** codice sulla branch `feature/campaign-view`, PR #385 non unita (24/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Vista e ponte (P2-f, #339)».
+
 ## D-CAMPAIGN-CAMPAL-261223 — Battaglia CAMPAL come risolutore di campagna (23/12/2026)
 
 - **Già nel PRD #333 e nell'issue #338 (nessuna decisione nuova del product owner):** un'unica interfaccia di risoluzione con due implementazioni intercambiabili; quella CAMPAL costruisce lo scenario per Formation Engine e Battle AI dagli eserciti di campagna, lo esegue senza interfaccia e traduce lo stato finale nell'esito standard. Criteri d'accettazione: gira in Node con seme fissato; stessa suite di scenari di #335; superstiti e morale tornano sulla mappa.
@@ -102,7 +128,7 @@
   - il terreno deve contare? Oggi in CAMPAL palude, bosco e colline non esistono: 20 cavalieri battono 80 leve anche in palude (automatico: mai);
   - il pareggio al calare della notte è giusto?
   - il vantaggio di chi tiene la regione è giusto? Con un'oste per lato vince 20 volte su 20 (automatico: 12), ma dipende dalla grandezza: con tre osti per lato vince sempre l'attaccante, come nella battaglia vera da 390 contro 390 (6 semi su 6).
-- **STATO:** codice nella PR #370 (23/12/2026). Specifica e misure: [docs/campaign.md](../campaign.md), sezione «Battaglia CAMPAL (P2-e, #338)».
+- **STATO:** codice in `main` (PR #370, 23/12/2026). Specifica e misure: [docs/campaign.md](../campaign.md), sezione «Battaglia CAMPAL (P2-e, #338)».
 
 ## D-CAMPAIGN-OPPONENT-261223 — Avversario scriptato minimo della campagna (23/12/2026)
 

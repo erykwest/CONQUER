@@ -48,6 +48,9 @@
     // heraldry-shapes.js / heraldry-symbols.js), in its livery colours (standards board, 09/12/2026).
     dev_hostile:{livery:{main:'#171716',alt:'#2f5fb3',mainDark:'#090909',altDark:'#1d3a6e',
       arms:{pattern:'perPale',c1:'#171716',c2:'#2f5fb3',symbol:'raven',c3:'#e8dcc0',c4:'#111111'}}},
+    // /assedio: the lord of the besieged castle (its garrison) and the player's own army (realm look).
+    enemy_lord:{livery:{main:'#7d1f24',alt:'#d9d4c4',mainDark:'#4a1013',altDark:'#8f8a7c'}},
+    player_army:{livery:null},
     // Outlaws wear no colours of a lord: undyed wool and forest green; a bear on their own rag.
     outlaw:{livery:{main:'#4a5233',alt:'#7a6446',mainDark:'#2c3120',altDark:'#4c3e2b',
       arms:{pattern:'chevron',c1:'#7a6446',c2:'#4a5233',symbol:'bear',c3:'#1d1a12',c4:'#d8c9a4'}}}

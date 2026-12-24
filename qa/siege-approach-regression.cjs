@@ -99,7 +99,19 @@ test('a saved siege goes on filling its moat',()=>{
   run('window.ConquerCombat.restore(JSON.parse(JSON.stringify(State.combat)))');
   const s=run('State.combat.storms')[0];assert.ok(s.ditch&&s.goal,'still held');for(let i=0;i<900&&!s.blows;i++)tick(1);
   assert.ok(s.blows>0,'filled, pushed up and battering');
-});for(const f of ['formation-core','formation-game'])run(fs.readFileSync(__dirname+'/../src/combat-formation/'+f+'.js','utf8'));
+});test('the player as besieger: only his free archers bring a mantlet, no knight works the ram',()=>{
+  run('window.__CONQUER_ATTACK_MODE__=true');
+  try{
+    const army=(e,stance)=>({...e,faction:'player_army',stance,...(stance==='hold'?{order:{x:e.x,y:e.y}}:{})});
+    siege([...men(5,'archer',68,'h').map(e=>army(e,'hold')),...men(5,'archer',70,'f').map(e=>army(e,'free')),...men(6,'infantry',73,'i').map(e=>army(e,'free')),...men(3,'knight',66,'k').map(e=>army(e,'free'))]);
+    for(let i=0;i<500;i++)tick(1);
+    const storms=run('State.combat.storms'),of=k=>{const s=storms.find(x=>x.kind===k);return s?run('State.combat.enemy').filter(e=>e.assault===s.id).map(e=>String(e.id)[0]):[]};
+    assert.ok(of('mantlet').length>=4&&of('mantlet').every(k=>k==='f'),'behind the mantlet: '+of('mantlet').join(''));
+    assert.ok(of('ram').length>=2&&of('ram').every(k=>k==='i'),'at the ram: '+of('ram').join(''));
+    assert.ok(run('State.combat.enemy').filter(e=>String(e.id)[0]==='h').every(e=>!e.assault&&Math.hypot(e.x-e.order.x,e.y-e.order.y)<2),'those told to hold stay');
+  }finally{run('delete window.__CONQUER_ATTACK_MODE__')}
+});
+for(const f of ['formation-core','formation-game'])run(fs.readFileSync(__dirname+'/../src/combat-formation/'+f+'.js','utf8'));
 test('a regiment wades a moat at the pace of its men, and marches over a filled crossing',()=>{
   const FG=()=>run('window.ConquerFormationGame');
   const cross=(variant,fills=[])=>{
