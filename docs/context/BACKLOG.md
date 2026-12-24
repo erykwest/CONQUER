@@ -136,6 +136,7 @@ Branch `feature/campaign-view`, PR #385. Specifica: [docs/campaign.md](../campai
 - **Limiti e lavoro che resta:**
   - [ ] Provare la pagina in Firefox e Safari: finora solo Chromium senza finestra.
   - [ ] Sotto i 400 px di larghezza, con la riga di nota su una regione, il cartello di un esercito in marcia può ancora toccare un nome (da 6 a 8 posizioni su 160).
+  - [x] Fra 851 e circa 1185 px di larghezza la mappa copriva «Marcia» e la lista delle destinazioni: corretto in `fix/campaign-map-overlap`, con un controllo a sette larghezze nella prova del browser.
   - [ ] Con la nuova interfaccia (`?ui=2`) l'intestazione è nascosta e il link «Campagna» non si vede: serve un ingresso anche lì, oppure si apre `march/campaign.html` a mano.
   - [ ] Risolutore CAMPAL in un Worker (vedi CAMPAIGN-05): la pagina usa la battaglia giocata o l'automatico.
 - **Difetti già presenti, trovati qui e non riparati in #339:**
