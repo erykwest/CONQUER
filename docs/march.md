@@ -50,7 +50,7 @@ Questi sono **rapporti di velocità strategica**: non stabiliscono né una dista
 
 1. **World/Feudal:** la mappa 9×7 è *solo un mock*. In futuro servirà un adapter che legga ID, coordinate, terreno percorribile, proprietari e scorte dai feudi reali, senza generare una seconda mappa.
 2. **Combat:** il roster V0 è un dato di scenario, non un insieme di unità e perdite reali; non esiste ancora il passaggio World → Combat.
-3. **Siege:** nessun risultato inventato: il comando «Esito assalto: successo (TEST)» sostituisce temporaneamente l'evento verificato di un assalto nel sistema già esistente ConquerSiege/ConquerCombat. Attesa, fame e resa automatica rimangono assenti.
+3. **Siege:** nessun risultato inventato. Dal 17/11/2026 (branch `feature/reverse-siege`, D-ATTACK-261117) il pulsante **«Assalto tattico ▸»** apre `/assedio/`: la battaglia si gioca nel motore ConquerCombat/ConquerSiege con il giocatore al comando degli assedianti e l'IA che difende, e l'esito (vittoria, sconfitta, ritirata, con le perdite reali) torna a MARCH tramite `ConquerMarch.applyAssaultOutcome`. Il castello è per ora Portoreale (`layouts/TEST.json`) per tutti i feudi. Il comando «Esito assalto: successo (TEST)» resta come scorciatoia di sviluppo. Attesa, fame e resa automatica rimangono assenti.
 4. **Economia:** scorte e danni delle fixture appartengono solo allo scenario MARCH; in produzione l'autorità sarebbe il ledger del feudo e l'integrità localizzata delle strutture. Non duplicare stock reali in un secondo motore.
 5. **Camp/strutture:** bivacco, accampamento e macchine d'assedio devono riusare i sottosistemi già presenti e il lavoro dedicato, non queste fixture.
 

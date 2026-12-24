@@ -67,6 +67,7 @@
     $('unload').disabled=!M.atFief(state)||M.atFief(state).owner!=='player'||M.cargoUsed(state)===0;
     $('raid').disabled=!canAct||c.morale===0;
     $('siege').disabled=!canAct||!['approach','raiding'].includes(op.phase);
+    $('assault').disabled=!canAct||op.phase!=='siege';
     $('testVictory').disabled=!canAct||op.phase!=='siege'||op.days<1;
     $('conquer').disabled=!canAct||!op.breached;
     $('withdraw').disabled=!op;
@@ -82,6 +83,20 @@
   $('advance5').addEventListener('click',()=>act(()=>M.advance(state,5)));
   $('raid').addEventListener('click',()=>act(()=>M.raid(state)));
   $('siege').addEventListener('click',()=>act(()=>M.besiege(state)));
+  // The tactical assault is played in the game (/assedio/); its outcome comes back on return.
+  $('assault').addEventListener('click',()=>{
+    const query=M.assaultQuery(state);if(!query){message='Assalto disponibile solo durante un assedio.';render();return}
+    M.save(state,window.localStorage);window.location.href='../assedio/?'+query;
+  });
+  function collectOutcome(){
+    let outcome=null;
+    try{outcome=JSON.parse(window.localStorage.getItem(M.OUTCOME_KEY)||'null')}catch(_){outcome=null}
+    if(!outcome)return;
+    window.localStorage.removeItem(M.OUTCOME_KEY);
+    if(M.applyAssaultOutcome(state,outcome)){message='Esito dell\'assalto tattico registrato.';M.save(state,window.localStorage);render()}
+  }
+  window.addEventListener('pageshow',collectOutcome);
+  window.addEventListener('focus',collectOutcome);
   $('testVictory').addEventListener('click',()=>act(()=>M.reportAssaultVictory(state)));
   $('conquer').addEventListener('click',()=>act(()=>M.conquer(state)));
   $('withdraw').addEventListener('click',()=>act(()=>M.withdraw(state)));
@@ -93,4 +108,5 @@
     M.save(state,window.localStorage);render();
   });
   render();
+  collectOutcome();
 })();

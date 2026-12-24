@@ -12,6 +12,27 @@
 - [ ] Comando del signore per unire due lotti: da decidere.
 - [ ] Regole di auto-upgrade delle case (salita di ceto): da definire col product owner, fuori da questa dinamica.
 
+## 2026-12-24 — ASSET-AUDIT-BALANCE · Audit completo del Lab in CI
+
+- [x] I 6 job `browser (N/6)` divisi sul tempo misurato, non sul numero di stati (PR #388, su branch).
+- [ ] `qa/asset-audit.mjs` passa `{timeout:120000}` a `waitForFunction` come argomento e non come opzione: l'attesa del motore è di 30 s, non di 120. In CI basta; su un PC carico il Lab non fa in tempo ad avviarsi.
+- [ ] Il test della galleria dura da 6 a 10 minuti in un job solo: è il limite sotto cui l'attesa non può scendere aggiungendo job.
+
+### 2026-12-24 — ATTACK-261117 · Assedio al contrario (il giocatore assedia un castello IA)
+
+**IMPLEMENTATO SU BRANCH `feature/reverse-siege`, NON MERGE.** Dettagli in [STATUS](STATUS.md), decisione [D-ATTACK-261117](DECISIONS.md).
+- [x] Pagina `/assedio/` con castello IA (Portoreale, `layouts/TEST.json`) in uno slot di salvataggio separato.
+- [x] Comando diretto dell'esercito: selezione, movimento, macchine (scala, torre, ariete, trabucco, fascine), tieni posizione / assalto libero / assalto generale, ritirata.
+- [x] Difesa IA: porte chiuse, uomini sul muro attaccato, ripiegamento e arcieri del motore esistente.
+- [x] Esito (vittoria, sconfitta, ritirata) con perdite reali restituito a MARCH («Assalto tattico ▸»).
+- [x] Percorsi condivisi dall'esercito, attesa dal lato giusto della porta chiusa, assalto generale che usa torre o scala già appoggiate.
+- [ ] Collegare la battaglia a mano alla campagna P2 (`march/campaign-engine.js`): oggi parla solo con lo skeleton MARCH V0.
+- [ ] Castello per feudo (layout diversi o generati per taglia) invece di Portoreale per tutti.
+- [ ] Bilanciamento attaccanti/difensori e durata dell'assalto.
+- [ ] Nascondere sul castello nemico gli strumenti di costruzione del Builder e gli avvisi economici del castello.
+- [ ] Blocco, fame e resa (fuori scope di questa iterazione).
+- [ ] Sortite della guarnigione e difesa attiva della porta sotto l'ariete.
+
 ## 2026-12-23 — WEATHER-FX · Meteo con effetti di gioco (D-WEATHER-FX-261223)
 
 - [x] Battaglia: vista, gittata, mira, fuoco (PR 375, su branch).
