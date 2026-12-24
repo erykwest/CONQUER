@@ -115,13 +115,13 @@ Sono stati controllati i nomi delle branch di destinazione prima della rimozione
 - **Guardia:** `qa/asset-audit-scope-regression.cjs` verifica che ogni voce sia in un solo job, che i livelli di una variante restino insieme, che una famiglia stia solo in job vicini, che i job durino tra il 90% e il 110% della media (galleria compresa), che la matrice copra tutto il catalogo e che la galleria giri nell'ultimo job.
 - **Misure (job intero, minuti):**
 
-  | job | prima, 8 run riusciti del 23-24/12 (min-mediana-max) | dopo, [PR #388](https://github.com/erykwest/CONQUER/actions/runs/51558024096) |
-  |---|---|---|
-  | 1/6 | 27,2 - 30,5 - 39,4 | 11,3 |
-  | 2/6 | 9,0 - 12,3 - 14,2 | 11,4 |
-  | 3/6 | 5,0 - 6,8 - 7,7 | 11,3 |
-  | 4/6 | 1,3 - 1,6 - 1,7 | 11,8 |
-  | 5/6 | 1,4 - 1,6 - 1,8 | 8,8 |
-  | 6/6 | 7,4 - 9,4 - 12,7 | 12,0 |
+  | job | prima, 8 run riusciti del 23-24/12 (min-mediana-max) | dopo, PR #388: [primo run](https://github.com/erykwest/CONQUER/actions/runs/51558024096) | [secondo run](https://github.com/erykwest/CONQUER/actions/runs/51561103512) |
+  |---|---|---|---|
+  | 1/6 | 27,2 - 30,5 - 39,4 | 11,3 | 13,5 |
+  | 2/6 | 9,0 - 12,3 - 14,2 | 11,4 | 12,0 |
+  | 3/6 | 5,0 - 6,8 - 7,7 | 11,3 | 10,7 |
+  | 4/6 | 1,3 - 1,6 - 1,7 | 11,8 | 11,1 |
+  | 5/6 | 1,4 - 1,6 - 1,8 | 8,8 | 7,5 |
+  | 6/6 | 7,4 - 9,4 - 12,7 | 12,0 | 13,6 |
 
-  Copertura a confronto con sei run precedenti: stessi 847 asset e 2107 render, ognuno in un solo job, e 6344 controlli fissi, compresi i 15 `altezza-per-livello`. Cambia solo il numero di avvisi `danno-visibile`, scritti solo quando scattano: 19, contro 18-22 prima. La differenza che resta tra i job (8,8-12 minuti) viene in buona parte dal runner assegnato: lo stesso lavoro varia di circa il 40% da un run all'altro.
+  Copertura a confronto con sei run precedenti: stessi 847 asset e 2107 render, ognuno in un solo job, e 6344 controlli fissi, compresi i 15 `altezza-per-livello`. Cambia solo il numero di avvisi `danno-visibile`, scritti solo quando scattano: 19, contro 18-22 prima. La differenza che resta tra i job (7,5-13,6 minuti) viene in buona parte dal runner assegnato: lo stesso lavoro varia di circa il 40% da un run all'altro.
