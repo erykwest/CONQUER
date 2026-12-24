@@ -12,7 +12,8 @@ const Campal=require('../march/campaign-campal.js');
 const ROOT=path.resolve(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(ROOT,file),'utf8');
 const MODULES=Object.freeze(['src/spatial-grid.js','src/settlement-combat-rules.js','src/combat-formation/formation-core.js',
-  'src/combat-formation/formation-ai.js','src/combat-formation/formation-commander.js','src/combat-formation/formation-game.js']);
+  'src/combat-formation/formation-ai.js','src/combat-formation/formation-group.js','src/combat-formation/formation-strategist.js',
+  'src/combat-formation/formation-commander.js','src/combat-formation/formation-game.js']);
 
 function mulberry(seed){
   let a=seed|0;
@@ -49,7 +50,8 @@ function createKit(){
 // regiments, restore. own = the side that goes in ConquerCombat units, the player's list; the other is in enemy. By default
 // the west side, the order of the light host: only that one can be compared man by man.
 const SESSION_FILES=Object.freeze(['src/spatial-grid.js','src/settlement-architecture.js','src/settlement-combat-appearance.js',
-  'src/combat-formation/formation-core.js','src/combat-formation/formation-ai.js','src/combat-formation/formation-commander.js',
+  'src/combat-formation/formation-core.js','src/combat-formation/formation-ai.js','src/combat-formation/formation-group.js',
+  'src/combat-formation/formation-strategist.js','src/combat-formation/formation-commander.js',
   'src/combat-formation/formation-game.js']);
 function createSession(scene,own){
   const harness=read('qa/urban-regression.cjs').split('let passed=0;')[0];

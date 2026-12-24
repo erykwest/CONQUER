@@ -1,4 +1,41 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-24 — BATTLE-AI-3: IA di battaglia a tre livelli, unità, gruppo comandato, avversario stratega (`feature/battle-ai-3-levels`)
+
+- **Richiesta (23/12):** «vera ia di combattimento SMART / 3 livelli livelli / unità / gruppo comandato / avversario strtega». Contratto in DECISIONS, D-BATTLE-AI-3-261223; API in `docs/combat-formation/API.md`.
+- **CODICE (su branch, non in main):**
+  - **Unità** (`formation-ai.js`): sceglie il bersaglio per valore e non per vicinanza, si gira verso chi sta per colpirla, tiene ferme le picche contro la cavalleria, prende sul fianco chi è già impegnato. La cavalleria non carica una fronte di picche libera, salvo ordine del giocatore. Solo i reparti di un esercito comandato dall'IA riprendono fiato prima di caricare e cedono terreno se sopraffatti.
+  - **Gruppo comandato** (`formation-group.js`, nuovo): più reparti con una missione. La fanteria si allinea fuori tiro, riprende fiato, entra insieme e inchioda; gli archi seguono e coprono; la cavalleria colpisce il fianco di chi è inchiodato e protegge il proprio. Se il nemico arriva per primo, lo riceve a piè fermo. Lo usano le ali del generale IA e il giocatore quando manda due o più reparti contro un nemico.
+  - **Avversario stratega** (`formation-strategist.js`, nuovo; dottrina `auto`): legge solo ciò che il suo esercito vede, prova in anticipo i piani (aspettare, centro, obliquo a sinistra o a destra, prima gli archi) contro le risposte possibili e cambia piano quando un altro è chiaramente migliore. Comanda i nemici di CAMPAL · IA.
+- **Misura** (`qa/battle-ai-arena.cjs`: motore e regole veri, eserciti uguali, campo invertito, 5 eserciti, semi 51 e 52 mai usati per la taratura, 20 battaglie per riga). Margine = quota di esercito rimasta meno quella nemica.
+
+  | Chi | Contro la vecchia IA che attacca | Contro la vecchia IA che difende |
+  |---|---|---|
+  | IA di prima, in attacco | alla pari per costruzione | 1 vinta, 1 pari (margine −0,30) |
+  | Livello 1, in attacco | 10 su 20 (+0,01) | 3 vinte, 3 pari (−0,24) |
+  | Livello 2, in attacco | 19 su 20 (+0,34) | 16 su 20 (+0,16) |
+  | Livello 3, stratega | 20 su 20 (+0,39) | 16 vinte, 2 pari (+0,16) |
+
+  Livello 3 contro livello 2: 16 vinte e 1 pari su 20 se il 2 attacca, 14 su 20 se difende. L'unità da sola non batte la vecchia IA; il salto viene dal gruppo. Lo stratega si stacca dal livello 2 nello scontro diretto, non contro la vecchia IA.
+  Si ripete con `node qa/battle-ai-arena.cjs --a 3:auto --b 0:defense_depth --first 51 --seeds 2`: stesso comando, stessi numeri.
+- **Livello 0 = IA di prima:** 24 battaglie su 24 identiche a `main`, uomini e tempi.
+- **Costo** (28 reparti):
+  - unità: 0,06–0,09 ms di processore per tick contro 0,05–0,07 di `main`; limite del test 1 ms, invariato;
+  - gruppi di due generali: circa 0,06 ms di processore per tick;
+  - due stratega con i loro gruppi: circa 1 ms di processore per tick; limite del test nuovo 1,5 ms;
+  - nel browser, CAMPAL · IA: generale, gruppi e stratega 0,36 ms per tick in media.
+- **QA:** PASS (Node) tutte le `combat-formation-*` nelle parti funzionali, `campaign-campal` anche con `--full`, le altre `combat-*` e `campaign-*`, `mass-battle`, `archer-cadence`, `regression-runner`. I due test a tempo reale (costo dell'unità e del generale, 1 ms) falliscono a macchina satura (quello del generale anche su `main`); sul codice unito passano, eseguiti da soli. Nuova `combat-formation-strategist` (23). `combat-formation-commander`: due test sulle posizioni dei singoli reparti ora fissano il livello 1, che è ciò che descrivono; il test di costo misura il solo generale, collegato ai gruppi come nel gioco (il loro costo è nel test nuovo). La prima versione del livello 1 faceva fallire `campaign-campal` (un reparto passava davanti a un nemico fresco per raggiungere gli arcieri dietro di lui): corretta, con un test. Trovati in revisione e corretti, con tre test che falliscono sul codice di prima: lo stratega richiamava l'esercito dopo la ritirata generale, i suoi gruppi restavano attivi a generale spento, un reparto in rotta si radunava con la posizione del gruppo e non con quella del giocatore. Browser: una battaglia CAMPAL · IA fino alla ritirata, nessun errore; a pannello nascosto, quindi senza controllo visivo e con gli ordini d'apertura dati da console in quel giro. NON ESEGUITA: la CI completa.
+- **Unione di `main`, fino a `40936a1a`** (artiglieria in campo, meteo in battaglia, assedio al contrario, vista della campagna): conflitti nei quattro documenti, in `index.html` e in `formation-game.js`, risolti tenendo entrambe le parti.
+  - **Archi dell'IA e meteo, corretto:** il meteo accorcia la gittata nelle regole (pioggia −2, neve −1, tempesta −4), ma l'IA si fermava alla distanza del bel tempo e non colpiva nessuno. Prova con 12 tiratori contro 15 fanti fermi, 90 s, uomini colpiti: arcieri con la pioggia da 0 a 10, con la neve da 0 a 4; balestrieri da 0 a 15 e da 0 a 11; tempesta quasi sempre 0. Col sole numeri identici.
+  - Con la tempesta lo stratega non considera il piano «prima gli archi»: per tirare dovrebbe già essere in mischia.
+  - **Arena sul codice unito:** col sole 16 battaglie su 16 identiche a prima dell'unione, quindi la tabella vale ancora; con la pioggia (`--weather rain`, seme 51, quattro eserciti) lo stratega vince 8 su 8 contro la vecchia IA che difende e 8 su 8 contro quella che attacca.
+  - **Browser, codice unito:** CAMPAL · IA fino alla ritirata senza errori (lo scenario impone il sole; lo stratega perde, 78 uomini contro 165); la gittata dell'IA segue il meteo anche nel gioco (15, pioggia 13, tempesta 11).
+- **Limiti:**
+  - Lo stratega non tiene conto del passo rallentato da fango e neve, né della vista ridotta dalla nebbia, e non conosce l'artiglieria in campo.
+  - Punti deboli: sola fanteria contro una difesa (1 vinta, 2 pari su 4), molta cavalleria contro un livello 2 che attacca (1 pari su 4), l'esercito di CAMPAL contro un livello 2 che difende (1 su 4).
+  - La battaglia di campagna (`march/campaign-campal.js`) usa ancora le dottrine `attack` e `defend`: riceve il livello 1, non lo stratega.
+  - In assedio il difensore ripiega per settori come prima.
+  - Numeri provvisori, da provare giocando.
+
 ### 2026-12-24 — SIEGE-APPROACH: porta aperta, fossato e mantelletto nell'assalto (`fix/siege-gate-ghost-shooter`, NON MERGE)
 
 - **CODICE (su branch), decisione D-SIEGE-MOAT-261224:**

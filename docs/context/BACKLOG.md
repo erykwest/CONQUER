@@ -1,4 +1,19 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-24 — BATTLE-AI-3 · IA di battaglia a tre livelli
+
+- [x] Livello 1, unità: bersagli per valore, minacce, picche ferme, fianchi.
+- [x] Livello 2, gruppo comandato: per le ali del generale IA e per gli ordini del giocatore a più reparti.
+- [x] Livello 3, avversario stratega (dottrina `auto`), attivo in CAMPAL · IA.
+- [x] Arena IA contro IA per misurare ogni livello (`qa/battle-ai-arena.cjs`), anche con il maltempo (`--weather`).
+- [x] Gittata dell'IA accorciata dal meteo come nelle regole: con pioggia e neve i tiratori si fermavano fuori tiro.
+- [ ] Stratega e meteo: passo nel fango e nella neve nella previsione, vista ridotta con la nebbia anche per l'IA.
+- [ ] Stratega e artiglieria in campo: non la vede e non la evita.
+- [ ] Balestrieri aggressivi contro fanteria ferma, col sole: avanzano e arretrano al limite della gittata e tirano poco (già così prima dei tre livelli).
+- [ ] Prova giocata del product owner: difficoltà e leggibilità dello stratega.
+- [ ] Stratega nella battaglia di campagna (`march/campaign-campal.js`): oggi usa `attack`/`defend`. Cambia gli esiti già validati con la #370, da rimisurare.
+- [ ] Sola fanteria contro una difesa, e molta cavalleria contro un livello 2 che attacca: i casi in cui lo stratega rende meno.
+- [ ] Assedio: l'attaccante e il difensore non hanno ancora piani dello stratega.
+
 ## 2026-12-24 — UI-SMALTI · Interfaccia «Smalti» nel gioco
 
 Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
@@ -129,7 +144,7 @@ Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
 - [x] Profili, classe di movimento a cavallo, comportamento da schermagliatori, figure, scenario LEGGERI.
 - [ ] Arco dell'arciere a cavallo anche nelle 6 viste non di profilo (pipeline Blender dall'arte approvata).
 - [ ] Dove compaiono nel gioco come nemici (raider, eserciti nemici); eventuale reclutamento per il giocatore (decisione rimandata).
-- [ ] Il generale IA tiene gli arcieri sempre difensivi: un esercito di soli schermagliatori non attacca da solo (lo scenario li mette aggressivi).
+- [x] Il generale IA teneva gli arcieri sempre difensivi: un esercito di soli arcieri non attaccava da solo. Con lo stratega (BATTLE-AI-3) va a tiro e tira; lo scenario LEGGERI continua a metterli aggressivi.
 
 ## 2026-12-24 — CAMPAIGN-06 · Vista della campagna e ponte con l'insediamento (P2-f #339, PRD #333)
 

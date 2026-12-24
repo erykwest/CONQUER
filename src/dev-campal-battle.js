@@ -184,10 +184,11 @@
     const ai=ConquerFormationGame.ai();if(!ai)throw Error('Battle AI not loaded');
     const K=ConquerFormationGame.commander();
     if(K){
-      // one AI general per army: the hostile side attacks (centre and wings), the realm holds
-      // its line with a deep reserve; both see only what their regiments see
+      // one AI general per army: the hostile side is led by the strategist (formation-strategist.js:
+      // no fixed doctrine, he picks and changes his plan), the realm holds its line with a deep
+      // reserve; both see only what their regiments see
       ai.setDoctrine('dev_hostile','commander');ai.setDoctrine('realm','commander');
-      K.configure('dev_hostile',{doctrine:'center_wings'});K.configure('realm',{doctrine:'defense_depth'});
+      K.configure('dev_hostile',{doctrine:'auto'});K.configure('realm',{doctrine:'defense_depth'});
     }else{ai.setDoctrine('dev_hostile','attack');ai.setDoctrine('realm','defend')}
     return ai.doctrine();
   }

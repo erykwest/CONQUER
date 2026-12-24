@@ -9,7 +9,7 @@
 // hooks; with this file absent the Combat Engine behaves exactly as before.
 (function(){
   const W=typeof window!=='undefined'?window:globalThis;
-  let engine=null,ai=null,commander=null,snapshot=null,snapshotTick=-1,ticks=0,serial=1;
+  let engine=null,ai=null,groups=null,commander=null,snapshot=null,snapshotTick=-1,ticks=0,serial=1;
   const CLASS_BY_KIND={infantry:'infantry',archer:'archer',knight:'cavalry'};
   // A horse archer (profile 'horseArcher', kind 'archer' to shoot) rides in his own movement class.
   const classOf=u=>u.profile==='horseArcher'?'horseArcher':CLASS_BY_KIND[u.kind];
@@ -73,7 +73,9 @@
   function ensure(){
     if(!engine){const F=Core();if(!F)return null;engine=F.createEngine({world,seed:1,maxBrain:W.ConquerCombatRules?.MAX_B||150});
       const A=W.ConquerBattleAI||globalThis.ConquerBattleAI;ai=A?A.createBattleAI(engine):null;
-      const K=W.ConquerBattleCommander||globalThis.ConquerBattleCommander;commander=ai&&K?K.createCommander(engine,ai):null}
+      // commanded groups: one set for the generals and for the player's orders to several regiments
+      const G=W.ConquerBattleGroups||globalThis.ConquerBattleGroups;groups=ai&&G?G.createGroups(engine,ai):null;
+      const K=W.ConquerBattleCommander||globalThis.ConquerBattleCommander;commander=ai&&K?K.createCommander(engine,ai,{groups}):null}
     return engine;
   }
   function unitsByIds(ids){
@@ -177,6 +179,7 @@
     if(ticks%4===0)entangle();
     // stances, targets, charges and regiment morale read this tick's rout/rally events
     if(ai)ai.tick(dt);
+    if(groups)groups.tick(dt);
     if(commander)commander.tick(dt);
     const fireRanks=Core()?.FORM?.FIRE_RANKS??2;
     for(const r of E.regiments){
@@ -277,7 +280,9 @@
   // Input hook: a click on an enemy regiment member with only regiment members selected.
   function handleGroupAttack(units,foe,o={}){
     const ids=units.length?regimentsOf(units):null;if(!ids?.length||!ai||!foe?.regimentId||!engine.get(foe.regimentId))return null;
-    const n=ai.attack(ids,foe.regimentId,o);
+    // several regiments sent at one enemy attack it as a group (formation-group.js: foot pins, horse in
+    // the flank); one alone, or ordered to charge at once, goes as before
+    const n=ids.length>1&&!o.charge&&groups?.attack(ids,foe.regimentId)||ai.attack(ids,foe.regimentId,o);
     return n?{ordered:n,target:foe.regimentId}:null;
   }
   // Ids of the regiments the given units belong to (members outside regiments are skipped).
@@ -285,7 +290,7 @@
   const api={
     world,ensure,formRegiment,disband,owns,moraleOf,suppressedOf,energyOf,chargingAgainst,lancingOf,unhorse,dismounted:()=>[...foot],tick,handleGroupMove,handleGroupAttack,regimentIdsOf,
     knockDown,adoptCrew,releaseCrew,shakeMorale:(id,a)=>engine?.shakeMorale(id,a)??null,
-    engine:()=>engine,ai:()=>ai,commander:()=>commander,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
+    engine:()=>engine,ai:()=>ai,groups:()=>groups,commander:()=>commander,regiments:()=>engine?engine.regiments.map(r=>engine.state(r.id)):[],
     move:(id,p,o)=>engine?.orderMove(id,p,o),face:(id,h,m)=>engine?.orderFace(id,h,m),wheel:(id,a,s)=>engine?.orderWheel(id,a,s),
     charge:(id,t)=>engine?.orderCharge(id,t),retreat:(id,p)=>engine?.orderRetreat(id,p),stop:id=>engine?.orderStop(id),
     // the player's choice: the battle AI keeps its hands off this regiment's formation
@@ -294,7 +299,7 @@
     group:(ids,p,o)=>engine?.orderGroup(ids,p,o),
     // slot + footprint preview for the input layer (data only; drawing is the renderer's job)
     preview:(id,p,o)=>engine?.preview(id,p,o)||null,
-    reset(){if(engine)for(const r of engine.regiments)release(r);foot.clear();crews.clear();engine=null;ai=null;commander=null;snapshot=null;snapshotTick=-1}
+    reset(){if(engine)for(const r of engine.regiments)release(r);foot.clear();crews.clear();engine=null;ai=null;groups=null;commander=null;snapshot=null;snapshotTick=-1}
   };
   W.ConquerFormationGame=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
