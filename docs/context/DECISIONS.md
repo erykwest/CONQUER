@@ -1,5 +1,19 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-SIEGE-MOAT-261224 — Fossato, mantelletto e porta aperta nell'assalto (24/12/2026)
+
+- **DECISO dal product owner (24/12/2026)**, tra le alternative proposte:
+  - **Fossato:** ferma ariete e torri mobili finché gli uomini non lo hanno riempito con le fascine, sotto il tiro dei difensori (più uomini, più veloce; l'acqua richiede più tempo). Le scale passano a piedi, rallentate. Un ponte o un levatoio abbassato basta all'ariete. Scartati: fermare anche le scale; solo rallentare.
+  - **Mantelletto:** copre dalle frecce chi gli sta dietro, arcieri e riempitori; non dai massi; può prendere fuoco. Scartati: coprire solo gli arcieri; lasciarlo senza effetto.
+- **CONTRATTO** (`settlement-combat.js` «moats and mantlets», `settlement-crossings.js` `heavyObstacle`, `settlement-combat-rules.js` `MANTLET_COVER`). Valori provvisori, da bilanciare:
+  - 8 uomini riempiono un fossato asciutto in 45 s, uno d'acqua in 72 s; al lavoro al massimo 9. Il passaggio è quello già esistente di `progressFilling` (resta nel fossato e nel salvataggio).
+  - Finché il passaggio manca la macchina aspetta sulla riva esterna; poi almeno 2 uomini la spingono a 0,5 U/s. Impalcato richiesto all'ariete: 0,75 U.
+  - A piedi: passo ×0,5 nel fossato asciutto, ×0,25 in acqua (`movementMultiplier`), anche per i difensori e per i reggimenti in formazione, che marciano al passo del più lento finché almeno un decimo degli uomini è nel fossato.
+  - Mantelletto: copertura dell'80% dai tiri entro 60° dal fronte, per chi sta entro 0,5 U di lato e 1,6 U dietro. Lo portano da soli almeno 4 arcieri fermi davanti a una porta chiusa (a 9 U) e gli assalti con almeno 8 uomini fermi a un fossato; dopo il riempimento si sposta di lato. Un masso lo rompe, un dardo toglie un quarto.
+  - Esercito del giocatore (`/assedio/`, D-ATTACK-261117): stesse regole. Con il pulsante «Mantelletto» del pannello (richiesto dal PO il 24/12) lo portano gli uomini selezionati, altrimenti gli arcieri senza macchina più vicini; da soli lo portano gli arcieri in assalto libero, mai quelli in «tieni posizione»; se restano solo arcieri e c'è una scala o una torre, vanno su.
+  - Porta aperta: l'ariete non la batte, gli uomini entrano. Una porta chiusa davanti a chi arriva lo ferma. Chi aspetta alla porta prende il posto dei caduti all'ariete.
+- **NON DECISO:** macchine costruite al campo e spinte fino alle mura; mantelletto con balista.
+
 ## D-LOCAL-HEX-261117 — Mappa locale ereditata dal territorio esagonale (17/11/2026)
 
 - **DECISO dal product owner:** la mappa locale eredita il contorno del territorio regionale; la zona edificabile ha la forma della cella e il bordo esterno è un offset di 50U. La griglia regionale è esagonale: i biomi dell'anello vengono dai vicini **fisici** (di norma 6), e strade e rotte marine vanno ripensate su questa base.

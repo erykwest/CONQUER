@@ -403,6 +403,10 @@
     return hits;
   }
   const SLIT_COVER=.9,MERLON_COVER=.7,ROOF_COVER=.9;
+  // A man behind a mantlet (target.shield: the way it faces, set by settlement-combat.js) is covered
+  // from the shots that come from its front, 60 degrees either side.
+  const MANTLET_COVER=.8;
+  const behindShield=(t,s)=>{const dx=s.x-t.x,dy=s.y-t.y;return dx*t.shield.x+dy*t.shield.y>=.5*Math.hypot(dx,dy)};
   // A tower archer is an unarmoured archer (armour 0) before the slit's cover.
   const postHit=()=>{const die=roll();return die===6||(die!==1&&die+PROFILES.archer.aim+weatherAim()>=6)};
   function shooterRange(shooter,target){
@@ -478,7 +482,7 @@
       shooter.reload=reloadTime(profile.reload);
       // Cover against arrows: a slit stops 90% of the hits, merlons on a wall walk 70%.
       // A covered ram's shed covers its crew at their posts (90%).
-      const cover=target.post?target.post.cover??SLIT_COVER:target.underRoof?ROOF_COVER:target.wall?MERLON_COVER:0;
+      const cover=target.post?target.post.cover??SLIT_COVER:target.underRoof?ROOF_COVER:target.wall?MERLON_COVER:target.shield&&behindShield(target,shooter)?MANTLET_COVER:0;
       const hit=(target.post?postHit():shotHit(shooter,target))&&!(cover&&Math.random()<cover),shot=arrow(shooter,target,hit,profile.trajectory==='flat');shot.kind=profile.thrown?'javelin':profile.trajectory==='flat'?'bolt':'arrow';
       shooter.onLoose?.(target,hit);
       if(profile.thrown&&owner)window.ConquerCombatAnim?.strike(owner,target);   // the arm hurls the javelin
