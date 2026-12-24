@@ -14,6 +14,14 @@ Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
 - [ ] **4. Campagna:** dipende da #339 (vista) e #340 (salvataggio).
 - [ ] **5. Multigiocatore:** dipende da server e lobby (MP-01…MP-06).
 
+## 2026-12-23 — WEATHER-FX · Meteo con effetti di gioco (D-WEATHER-FX-261223)
+
+- [x] Battaglia: vista, gittata, mira, fuoco (PR 375, su branch).
+- [x] Fango e neve su mezzi, convogli via terra e truppe in marcia (PR 376, su branch).
+- [ ] Mostrare al giocatore perché i carri rallentano (`weatherGroundLabel()` non è ancora usato).
+- [ ] Barche in porto con temporale o vento forte; piccioni fermi con nebbia o temporale.
+- [ ] Cantieri e lavoro all'aperto; abitanti (freddo senza legna, feste rimandate, meno arrivi in inverno).
+
 ## 2026-12-22 — ASSEDIO · Scenario DEV d'assedio completo
 
 - [x] Scenario `ASSEDIO` nel menu DEV: castello a doppia cerchia (interna = 1/4 dell'area), 300 invasori dal confine est, marcia, campo, trabucchi, ariete, torri d'assedio, scale; 60 difensori più la leva.
@@ -23,6 +31,8 @@ Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
 - [ ] Tratto casa → prima porta ancora a griglia per molte case di Portoreale: la strada che scende dalla casa in (100,72) è tagliata da un ostacolo in (99,0; 75,3) (probabile recinzione su strada nel layout TEST) e la rete stradale non lo aggira; 5 case cadono sulla ricerca diretta. Ripulire il layout o far aggirare l'ostacolo alla rete stradale.
 - [ ] Routine dei civili non evacuati calcolate nel disegno (`drawPeasants` → `socialDestination`/`nearestVenue` → `roadNetworkPath`): ~47% della CPU tra 68 e 110 s nell'ASSEDIO, causa dei fotogrammi da 1–4 s; serve una cache per abitante o il calcolo fuori dal disegno.
 - [x] Attaccanti bloccati sulle macerie (23/12): i soldati scavalcano i cumuli dei crolli a metà passo (`withMilitaryNav`); civili e macchine d'assedio restano fermi, il moncone e le macerie in fiamme bloccano tutti (`qa/rubble-crossing-regression.cjs`).
+- [x] Immagini dello scenario dal replay (23/12, MATCH-REPLAY): la partita gira senza screenshot, le immagini si prendono dopo dal visore.
+- [ ] Ariete contro la porta interna: in r1 sfonda la porta esterna e poi quella interna verso i 420 s; verificare dal replay se è l'equilibrio voluto (la porta interna resiste quanto quella esterna).
 - [ ] Le formazioni (`ConquerFormationGame`, CAMPAL) usano ancora le macerie come muro: allinearle se un reggimento dovrà assaltare una breccia.
 - [x] Ripiegamento sulla cerchia interna (22–23/12): soglia in parità su tutto il settore, porta interna sorvegliata e sbarrata dietro chi ripiega, passaggio a folla e soglia liberata; t9: 31 dei 32 superstiti dentro, porta sbarrata, cerchia interna tenuta a 420 s.
 - [x] Schieramento (PO 22/12): tiratori prima nelle torri (piattaforma → bertesche → feritoie), poi sulle mura; fanti sulle mura, nessuna riserva nel cortile.
@@ -50,7 +60,6 @@ Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
 - [ ] `laborAllocation` (`settlement-economy.js`) senza cache, ricalcolata più volte per frame dai disegni (`drawWorkers`, turni dei campi): ~3% nel villaggio TEST.
 - [ ] `archerSlots` (`settlement-siege.js`): la chiave `slotKey` serializza tutta la torre e scorre tutte le strutture a ogni disegno, per ogni torre: ~0,75% nel villaggio TEST.
 - [ ] Scheduler a registro per il ciclo (ritmi dichiarati, misura per sistema): utile per i ritmi, non per saltare i moduli inattivi, che non costano.
-
 
 ## 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri
 
@@ -2892,6 +2901,8 @@ Fonti precise: [ECONOMY](sources/ECONOMY-2026-10-12.md), [VISUAL/AUDIO](sources/
 ## Nota voice — meteo con effetti reali su cantieri e lavoratori
 
 > Requisito progettuale da sviluppare, **non implementazione confermata**.
+>
+> **Ambito deciso il 23/12/2026 (D-WEATHER-FX-261223):** sì a cantieri, movimento/logistica e combattimento/abitanti (priorità a quest'ultimo); no a previsioni ed economia stagionale.
 
 - **Meteo simulato:** condizioni meteorologiche variabili (sereno, pioggia, pioggia intensa, neve, gelo, vento forte) con durata e stagionalità, collegate al calendario già presente.
 - **Impatto prioritario sui cantieri:** il maltempo deve **rallentare l'avanzamento effettivo** delle costruzioni e prolungare i tempi di completamento, senza limitarsi a effetti grafici. Intensità e tipo di fenomeno determinano penalità differenti; eventi estremi possono sospendere temporaneamente specifici lavori all'aperto.

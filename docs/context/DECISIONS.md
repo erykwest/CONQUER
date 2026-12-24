@@ -15,6 +15,18 @@
   - la battaglia per l'ospite senza account: WEB-D05 prevede solo il villaggio;
   - l'ingresso della bozza PR #292 (`gamesite`) copre in parte lo stesso percorso: da riusare o sostituire.
 
+## D-WEATHER-FX-261223 — Meteo con effetti di gioco: cantieri, movimento, combattimento e abitanti (23/12/2026)
+
+- **DECISO dal product owner (23/12/2026):** sulle cinque proposte di effetti reali del meteo: «1 si, 2 no, 3 si assolutamente, 4 no, 5 si soprattutto».
+  - **SÌ — Cantieri e lavoro all'aperto:** moltiplicatori meteo × tipo di lavoro (muratura, scavi, tetti/quota); i lavori al coperto non vengono toccati; il pannello del cantiere mostra causa e peso del rallentamento e la data di fine ricalcolata (nota vocale del backlog).
+  - **SÌ, assolutamente — Movimento e logistica:** fango sulle strade sterrate con la pioggia (le lastricate resistono), neve che rallenta di più i carri pesanti, barche in porto con temporale/vento forte, piccioni fermi con nebbia/temporale. Sono i modificatori di tratta lasciati aperti in D-CARGO-261221.
+  - **SÌ, soprattutto — Combattimento e abitanti:** la nebbia riduce visibilità e gittata e permette agguati, la pioggia riduce il tiro e il fuoco, il vento spinge gli incendi (S-17); freddo senza legna porta malattie e calo d'umore, feste rimandate con la pioggia, meno visitatori/arrivi in inverno.
+  - **NO:** previsioni del meteo nel calendario; effetti sull'economia stagionale (raccolti, siccità, pesca, mulini, consumo di legna).
+- **DECISO (23/12/2026), fango:** per ora **tutte le strade sono sterrate** (niente lastricato); fango e neve rallentano **carri e convogli** e **truppe in marcia**, non abitanti a piedi né migranti/visitatori. Pioggia ×0,8, temporale ×0,7, neve ×0,85 (portatori, muli, fanteria) e ×0,65 (carri, carrozze, cavalleria). Il convoglio prende il meteo del giorno di partenza; la carica non rallenta.
+- **VINCOLO:** penalità moderate, nessun blocco totale oltre un giorno; il clima non deve rendere impossibile la progressione.
+- **NON DECISO:** tutti i valori; l'intensità del meteo (pioggia intensa, gelo); ordine di implementazione.
+- **CODICE:** su branch: battaglia (PR 375), fango e neve (PR 376). Cantieri e abitanti: nessuno.
+
 ## D-FIELD-ART-261222 — Artiglieria campale: massi che schiacciano e buttano a terra, dardi che trafiggono, fuoco, serventi al lavoro (22/12/2026)
 
 - **Regola di bersaglio in difesa** (PO 23/12/2026, «le macchine d'assedio in difesa cercano per primi invece proprio i macchinari d'assedio come regola di targeting»): le macchine del regno (sulle torri o in campo) scelgono prima una macchina d'assedio nemica a tiro e in vista (trabucco 4, torre d'assalto, ariete, macchina da campo 3, scala 1; a parità la più vicina), poi i reggimenti, poi gli uomini fuori dai reggimenti. Un colpo rompe il legname (`WRECK`, provvisorio: masso 0,25 ariete, 0,5 ariete leggero, 0,2 torre, 1 scala; dardo 0,06 / 0,15 / 0,05 / 0,5); a 1 la macchina è persa (`ConquerCombat.hitStorm`, come una bruciata); l'incendiario la incendia. I serventi dei trabucchi muoiono sotto i colpi (`crewHit`).
@@ -112,6 +124,7 @@
   - **N = 120 giorni** nella regressione (partita più lunga misurata sui semi della suite: 88).
 - **APERTO:** come finisce una partita quando le due parti sono sfinite (pareggio, resa di una fazione o produzione); ritmo di mobilitazione (oggi un reggimento al giorno per insediamento in pace, attesa fino a 20 reggimenti) e livelli di difficoltà; nebbia di guerra per l'avversario; taratura su una seconda mappa.
 - **STATO:** codice in `main` (PR #366, 23/12/2026). Specifica: [docs/campaign.md](../campaign.md), sezione «Avversario scriptato (P2-d, #337)».
+
 
 ## D-CAMPAIGN-SIEGE-261222 — Assedio di campagna: blocco, resa, assalto, conquista volontaria (22/12/2026)
 

@@ -12,6 +12,20 @@
 - **Non provato:** fondazione di un villaggio, touch e schermi sotto 1280 px.
 - **Mockup:** `docs/mockups/smalti-completo.html`.
 
+### 2026-12-23 — WEATHER-FX, secondo blocco: fango e neve rallentano (`feature/weather-mud`, PR 376, impilata sulla 375)
+
+- **CODICE (su branch):** `weatherGroundFactor(heavy)` in `settlement-weather.js`, letto dalla velocità dei mezzi (`settlement-vehicles.js`), dai giorni di viaggio via terra (`settlement-convoys.js`, meteo del giorno di partenza) e dalla marcia dei reggimenti (`formation-core.js`; la carica non rallenta). `weatherGroundLabel()` è pronto ma nessun pannello lo mostra ancora.
+- **Prove:** `qa/weather-combat-regression.cjs` esteso PASS. Non visto un convoglio muoversi dal vivo sotto la pioggia.
+- **CI della PR, corretta il 23/12:** i rossi di `integrity` e `camp-smoke` venivano dalla #375 e arrivano già corretti da lì; aggiunte le voci di contesto mancanti.
+
+### 2026-12-23 — WEATHER-FX, primo blocco: il meteo conta in battaglia (`feature/weather-combat`, PR 375)
+
+- **CODICE (su branch):** `settlement-weather.js` espone `weatherCombat()` (vista, gittata e mira per tipo di meteo), `weatherGroundWet()` e `weatherFireWind()`. Li leggono `combatVisionFactor` (`settlement-combat.js`), i tiri di `settlement-combat-rules.js` e la propagazione di `settlement-fire.js`. Valori provvisori, decisione D-WEATHER-FX-261223.
+- **Prove:** nuovo `qa/weather-combat-regression.cjs` PASS. Non provata una battaglia completa con la nebbia.
+- **CI della PR, corretta il 23/12:**
+  - `qa/seasonal-solar-regression.cjs` cercava il testo esatto di `combatVisionFactor`, che ora moltiplica anche per il meteo. Il test esegue la funzione: un terzo del raggio di notte, per il fattore del meteo, e nessun cambiamento dove `settlement-weather.js` non è caricato. Fallisce se la notte viene ignorata.
+  - `wiki/catalog.json` rigenerato (`node tools/export-codex.cjs`): cambia solo `sourceDigest`.
+
 ### 2026-12-23 — SIEGE-STALL: blocco all'inizio dell'assalto e inseguimento fuori dal castello (`feature/campal-artillery`, PR #380, NON MERGE)
 
 - **Blocco, causa misurata (profiler di Chrome, ASSEDIO):** quando il regista ordina l'assalto, ~170 uomini chiedono insieme la strada verso scale, torri e ariete; ognuno faceva per intero la propria ricerca a griglia, 1-2 s l'una, senza limiti. 42 ricerche = 72 s reali per 0,4 s di gioco. Il 45% del tempo era in `ConquerCoast.shore()`, che riscriveva tutta la costa in JSON a ogni punto campionato.
@@ -72,12 +86,14 @@
 - **Trabucco a doppio colpo (23/12, segnalazione utente «torri troppo fragili»):** misurato nello scenario: la torre so2 (livello 3, 489 punti vita) perdeva ~45,5 punti a tiro invece dei 3,5 dichiarati, perché l'impatto della pietra incendiaria (`ConquerFire.volley`) applicava un secondo colpo da trabucco a forza 6. Piano alto perso al 4° tiro, un solo piano al 6°, torre rasa in ~16 tiri (meno di 40 s con due trabucchi). Corretto: la pietra del trabucco incendia soltanto (`force:0`). fire-regression e trebuchet-regression: PASS. Cadenza scelta dal PO: un tiro ogni 20 s (`RELOAD_S`, lancio di 6 s poi ricarica a braccio fermo) con pietra a forza 1,5 (10,5 punti vita su pietra; piano alto di una torre di livello 3 dopo ~16 tiri, torre rasa dopo ~47); bombardamento dello scenario portato a 160 s.
 - **Prova t11** (540 s a 3×, trabucco a 20 s): bombardamento 118→270 s, 9 tiri per trabucco, arcieri nelle torri da 36 a 32 (un solo piano alto perso); assalto a 270 s; ripiegamento a 329 s con 46 uomini; 42 nella cerchia interna a 436 s; porta interna sbarrata a 460 s (riaperta una volta per 3 ritardatari, richiusa a 496 s); a 541 s cerchia interna tenuta con 46 difensori, invasori 300 → 236. trebuchet, fire, siege-engines, siege-assault, gate-breach: PASS.
 - **Ripiegamento più rapido (23/12, prove t12–t13, 450–480 s a 3×):** arrivo appena passata la porta interna (non più al punto di raccolta in fondo alla cerchia), passo svelto 1,15, ultimatum di 3,5 U (scelta PO: nemico vicino alla porta → si chiude, i ritardatari restano fuori e non la fanno riaprire). t12 (solo arrivo e passo): ordine a 296 s con 51 uomini, 4 ancora fuori a 346 s, porta sbarrata a 420 s per 5 fermi sulla soglia. t13 (tutto): ordine a 295 s con 55 uomini, porta sbarrata a 366 s con 45 dentro (**70 s**, erano 131 s in t11); a 450 s cerchia interna in allerta con 45 difensori, invasori 300 → 249; nessun errore. circle-siege-integration, circle-control, circle-end-to-end, military-circle-roster, siege-assault, gate-breach, combat-engage, melee-outnumbered, patrol: PASS.
+- **Prova r1 con il replay (23/12, dopo il merge di MATCH-REPLAY #377, 540 s a 4×):** il runner registra la partita (`ConquerReplay`) e prende le immagini dal visore dopo la fine, posizionandosi sul giorno di gioco di ogni checkpoint; durante la partita solo numeri. Registrazione: 2118 campioni, 3,5 MB compressi (`r1.conquer-replay`), 5,8 ms per campione (picco 64 ms); 36 checkpoint, 72 immagini, nessun errore. Partita: assalto a 235 s; ripiegamento a 294 s con 49 uomini; porta interna sbarrata a 337 s con 44 dentro (**43 s**); porta esterna e porta interna sfondate dall'ariete verso i 420 s; a 541 s 30 difensori nella cerchia interna contesa, invasori 300 → 211. FPS mediani 9 (minimi 1–2), 0,85 s reali per secondo di gioco senza screenshot.
 - **Macerie attraversabili dai soldati (23/12):** i cumuli dei crolli (una torre ridotta a moncone lascia 218 celle di macerie fino a 3,7 U, tutte sopra la soglia di blocco) fermano civili e macchine ma non i soldati, che li scavalcano a metà passo; moncone e macerie in fiamme bloccano tutti. `qa/rubble-crossing-regression.cjs`: chi resta sotto il crollo ne esce (6,75 s), chi lo attraversa arriva (5 s). refactor-app-population, collapse, wall-bays, fire, movement-path-performance, patrol, patrol-route, siege-assault, siege-engines, gate-breach, gate-roads, gate-tower-entrance, combat-engage, melee-outnumbered, mass-battle, combat-formation-traits, trebuchet, military-circle-roster, keep-entrance, circle-*: PASS. Non verificato: un assalto vero attraverso una breccia con le macerie di una torre (con il trabucco a 20 s nell'ASSEDIO le torri non crollano più).
 - **Regressioni dopo i checkpoint (23/12):** refactor-app-population, gate-breach, gate-fittings, gate-roads, gate-tower-entrance, alarm-bell, keep-entrance, female-routines, urban (36), military-circle-roster, patrol, siege-assault, combat-engage, mass-battle, melee-outnumbered, combat-render: PASS.
 - **Regressioni dopo il ripiegamento (23/12):** refactor-app-population, gate-breach, gate-fittings, alarm-bell, keep-entrance, military-circle-roster, patrol, patrol-route, siege-assault, siege-engines, melee-outnumbered, combat-engage, mass-battle, female-routines, urban (36), combat-render, circle-control, circle-end-to-end, circle-siege-integration: PASS.
 - **Non verificato / aperto:** il costo dell'evacuazione resta alto (ricerche a griglia casa → sala fino a 0,5–2 s): proposta di checkpoint di percorso nel BACKLOG.
 
 ### 2026-12-21 — FORMATION-MOVE: controlli di segmento della mischia e dei fanti più leggeri (`perf/formation-movement`, NON MERGE)
+
 
 ### 2026-12-23 — FRAMED-TOP-STOREY: il graticcio delle torri W3 torna a un solo piano (`fix/framed-top-one-storey`)
 
@@ -87,6 +103,7 @@
 - **Non cambia:** altezza, tetto, costi, incendio (brucia un piano, la torre perde un livello) e numero di posti da arciere, ora tutti dietro una feritoia disegnata.
 - **Limite noto, già presente prima:** con mura della stessa altezza (L2 con mura H2) la porta si apre sul piano in legno e resta nascosta dietro lo sbalzo.
 - **Prove:** `qa/tower-openings-regression.cjs` e `qa/tower-framed-top-regression.cjs` estese: falliscono su `main`, passano sul branch. Render del motore confrontati con `main` su 7 casi e 3 rotazioni.
+
 
 ### 2026-12-22 — LOOP-PROFILE: costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`, PR #360)
 
@@ -131,6 +148,7 @@
   - **Prove in locale (SwiftShader):** ordine vecchio su `main` `d8f85767`: velocità tornata a 1 e da 13.351 a 14.598 pixel diversi fra foto uguali. Ordine nuovo: 0 pixel diversi in 4 confronti a scala 1,6 e in 3 a scala 6. Pose dal worker 54 e 52, come nei run verdi della CI: la copertura non cala.
 - **`browser`, sempre rosso su `main` dalla #365:** `qa/vehicle-cards-browser.mjs` cercava la vista della carrozza in fondo alla chiave, dove ora ci sono animale e telone. Ripresa la correzione `c9e3c53d` della #360, identica, per non creare un conflitto con quella PR.
 - Nessun file di gioco toccato.
+
 
 ### 2026-12-23 — LIGHT-TROOPS: fanteria leggera (giavellotti) e arcieri a cavallo (`feature/light-troops`)
 

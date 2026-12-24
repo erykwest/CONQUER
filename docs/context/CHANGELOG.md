@@ -10,6 +10,17 @@
 - Aggiunto il mockup navigabile `docs/mockups/smalti-completo.html` e la decisione D-UI-SMALTI-261224: merli del feudo sul muro in basso, menu dallo stemma, Difendi ed Esercito separati.
 - BACKLOG: voce UI-SMALTI con i cinque pezzi da portare nel gioco. ROADMAP invariata.
 
+### 2026-12-23 — WEATHER-FX · Fango e neve rallentano mezzi e truppe (`feature/weather-mud`, PR 376)
+
+- Pioggia, temporale e neve rallentano carri, carrozze, muli e portatori, i convogli via terra (meteo del giorno di partenza) e la marcia dei reggimenti; la carica e le navi no. Valori provvisori, mai sotto 0,6.
+- DECISIONS: D-WEATHER-FX-261223 precisata (tutte le strade sterrate). ROADMAP invariata.
+
+### 2026-12-23 — WEATHER-FX · Il meteo conta in battaglia (`feature/weather-combat`, PR 375)
+
+- Nebbia, pioggia, temporale e neve accorciano la vista; vento, pioggia, temporale e neve accorciano il tiro degli archi; il temporale peggiora la mira. Il bagnato frena il fuoco, il vento lo spinge. Valori provvisori.
+- `qa/seasonal-solar-regression.cjs` esegue il fattore di vista invece di cercarne il testo; `wiki/catalog.json` rigenerato.
+- DECISIONS: aggiunta D-WEATHER-FX-261223. ROADMAP invariata.
+
 ### 2026-12-23 — SIEGE-STALL · Blocco all'inizio dell'assalto e inseguimento fuori dal castello (`feature/campal-artillery`, PR #380)
 
 - Gli assalitori di una scala, torre o ariete condividono la strada, cercata a fette nel tempo di gioco: l'inizio dell'assalto dell'ASSEDIO non ferma più la pagina (da 72 s reali a 0,25 s nel tick peggiore). Chi non ha una strada aspetta invece di comparire ai piedi della scala.
@@ -50,7 +61,6 @@
 - Merge di `main` `41024e2d`: porta la correzione di `qa/figure-hands-feet-regression.cjs` (#373), che faceva cadere `settlement-qa` su questa PR. Poi merge di `main` `d0f532e8` (CIVIL-ROUTES, MATCH-REPLAY, #378 e altri): conflitti solo nei documenti e nei token di `index.html`.
 - ROADMAP e DECISIONS invariate.
 
-
 ### 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri (`fix/tower-top-openings`)
 
 - Le torri in pietra hanno feritoie e finestre anche all'ultimo piano, rimasto cieco da quando la griglia dei piani (#299) ne ha aggiunto uno. Vale per tutte le forme e per le L1. Ogni torre guadagna i posti da arciere di quel piano.
@@ -66,7 +76,6 @@
 - `qa/vehicle-cards-browser.mjs` legge la vista della carrozza nel suo campo della chiave (rosso su `main` dalla #365). Nessun file di gioco cambiato. ROADMAP e DECISIONS invariate.
 
 ### 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (`feature/light-troops`)
-
 
 Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balestra era 13), giavellotto 7 (era 5), pietre dagli spalti 1.
 
@@ -166,6 +175,7 @@ Nuova decisione D-CARGO-261221: ogni merce ha peso e ingombro, ogni mezzo un lim
 - Trabucco (23/12): `ConquerFire.volley(..., {force})`; il trabucco passa `force:0`, quindi un solo colpo per tiro (prima 3,5 + 42 punti vita). Scelta PO: un tiro ogni 20 s (`ConquerTrebuchets.RELOAD_S`) con `FORCE` 1,5; scenario con bombardamento di 160 s.
 - Ripiegamento più rapido (23/12, prove t12–t13): chi ripiega ha finito appena passata la porta del rifugio (fuori dal passaggio e a 3,5 U dalla soglia) anche se cammina ancora verso il punto di raccolta (`retreatArrived`, `retreatInside` per attraversare i compagni fino in fondo); passo svelto 1,15 invece di 0,8; ultimatum (PO 23/12): un nemico entro `RETREAT_DOOR_U=3,5` dalla porta la chiude subito, entra solo chi è già sotto l'arco, e la porta resta sigillata (`combat.sealedGates`). Dall'ordine alla porta sbarrata: 131 s (t11) → 70 s (t13).
 - Macerie (23/12): `withMilitaryNav` (navigazione) fa ignorare ai controlli militari il nucleo alto dei cumuli dei crolli (`rubbleBlocks`), non il fuoco; `safeMilitarySegment`, `cliffClearForFootprint`, `infantryRoute`, la griglia delle pattuglie e la via di riserva in fila ci girano dentro. `stepLegs` dimezza il passo sulle macerie (`rubbleFactor`). Prima chi restava sotto una torre crollata, o davanti a una breccia mescolata alle macerie di una torre, si fermava («Cliff or obstruction blocks unit footprint»). Nuova `qa/rubble-crossing-regression.cjs` (browser, nel workflow `converge-regression`); `refactor-app-population` conosce i due nuovi agganci.
+- Runner (23/12, dopo #377): `qa/siege-assedio-scenario.cjs` registra la partita con `ConquerReplay` e cattura le due inquadrature dal visore (`?replay=<id>`, `seek` al giorno di ogni checkpoint, nebbia spenta, avvisi nascosti); scrive anche `<prova>.conquer-replay`. `ASSEDIO_REPLAY=0` torna agli screenshot durante la partita.
 - Scenario: tiratori nelle torri, fanti sulle mura, nebbia spenta; runner con due inquadrature ogni 15 s, FPS, secondi reali per secondo di gioco, diagnosi del ripiegamento e `<prova>-flipbook.html`.
 - ROADMAP e DECISIONS invariate (scenario di prova; la leva automatica in partita resta una decisione PO aperta; la soglia di ripiegamento è un parametro del motore, non una decisione di prodotto).
 
