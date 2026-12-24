@@ -35,11 +35,10 @@ for(const [seed,biome] of [[12345,'plains'],[4242,'forest'],[77,'hills']])check(
  const before=run('JSON.stringify([State.structures,State.village,State.environment.map(f=>f.holes?.length||0)])');
  open();drain();
  assert.equal(run('JSON.stringify([State.structures,State.village,State.environment.map(f=>f.holes?.length||0)])'),before,'planning ahead must not touch the game');
- assert.equal(run('foundingRoadsReady(State.structures[0])'),true);
+ assert.equal(run('foundingDraft.done&&foundingDraftValid(foundingDraft)'),true);
  run('globalThis.__searches=0;globalThis.__search=findRoadRepairWork;findRoadRepairWork=function*(...a){__searches++;return yield* __search(...a)}');
  confirm();
  assert.equal(run('roadList().length'),0,'roads are laid by the job, not inside the name handler');
- assert.equal(run('draws'),0,'one redraw, with the roads');
  drain();
  assert.equal(run('__searches'),0,'no path is searched again after the confirmation');
  run('findRoadRepairWork=__search');
@@ -66,7 +65,7 @@ check('a building placed before the confirmation is still avoided',()=>{
 });
 check('a changed landscape drops a stale plan',()=>{
  prepare(12345,'plains');open();drain();
- run('environmentRevision++');assert.equal(run('foundingRoadsReady(State.structures[0])'),false);
+ run('environmentRevision++');assert.equal(run('foundingDraft.done&&foundingDraftValid(foundingDraft)'),false);
  confirm();drain();assert.equal(run('ensureRoadPlan().filter(r=>arterialRouteContinuous(r.id)).length'),4);
 });
 check('woodland layouts after the road grooves equal a cold rebuild',()=>{

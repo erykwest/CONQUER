@@ -664,8 +664,6 @@ document.getElementById('confirmVillageBtn').onclick=()=>{
   window.ConquerEconomy?.foundingCharter?.(well.id);
   const yard=window.ConquerStorageYard?.ensureForWell?.(well);
   closeVillageModal();
-  // Roads already planned while the name was typed: they land within a few frames, one redraw will do.
-  const roadsReady=typeof foundingRoadsReady==='function'&&foundingRoadsReady(well);
   // Report a failed placement in the persistent founding status below.
   connectBorderMainRoadsInFrames(mainSegments=>{
     // No route reached a border (an isolated plateau): the village grows along its own main street.
@@ -680,7 +678,7 @@ document.getElementById('confirmVillageBtn').onclick=()=>{
   markDirty(true,['ground','base']);
   renderUI();
   status(`${name} founded — connecting border main roads…${yard?' · Piazzale 2×2U':' · ⚠ nessun lotto magazzino libero entro 7U'}`);
-  if(!roadsReady)draw();
+  draw();
 };
 document.getElementById('cancelVillageBtn').onclick=()=>{const id=State.pendingWellId;closeVillageModal();if(id)deleteStructure(id)};
 document.getElementById('villageNameInput').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('confirmVillageBtn').click()});

@@ -2590,7 +2590,6 @@ function foundingDraftValid(d){
 }
 // The scene behind the naming dialog rests while the plan is computed: a redraw per slice doubled the time.
 function planningFoundingDraft(){return !!foundingDraft&&!foundingDraft.done&&State.pendingWellId===foundingDraft.well.id}
-function foundingRoadsReady(well){return !!foundingDraft?.done&&foundingDraft.well===well&&foundingDraftValid(foundingDraft)}
 // Hands the plan over to the village just founded: same targets, so the search can also go on.
 function takeFoundingDraft(well){
   const d=foundingDraft;foundingDraft=null;
