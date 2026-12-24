@@ -1,5 +1,5 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-24 — LOT-MERGE: due lotti vicini si uniscono e recuperano la terra di risulta (`feature/lot-merge`, NON MERGE)
+### 2026-12-24 — LOT-MERGE: due lotti vicini si uniscono e recuperano la terra di risulta (`feature/lot-merge`, PR 386, NON MERGE)
 
 - **Prima:** ogni lotto è la cella di Voronoi della casa, tagliata a 3,4U. Dietro le case restava terra che nessuno poteva usare. A villaggio saturo la crescita tentava una casa nuova e falliva sempre.
 - **Cosa cambia** (decisione D-LOT-MERGE-261224): dopo tre impulsi senza posto, due famiglie vicine dello stesso ceto uniscono i lotti. Al posto delle due case nasce una schiera di due abitazioni, e il lotto si estende sulla terra di risulta dietro.
