@@ -126,6 +126,69 @@ function localStorageBranch(){
   const repoIndex=parts.indexOf('CONQUER');
   return repoIndex>=0&&parts[repoIndex+1]?parts[repoIndex+1]:'main';
 }
+// SAVED GAMES (D-UI-SMALTI-261224). One place per game: the village everybody already has is «main» and keeps its
+// key; a game started from the entry (src/ui/smalti-entry.js) has its own, key+'.slot.'+id. sessionStorage says which
+// game this tab is playing, so F5 and a layout reload come back to it; it is read once, so another tab can never
+// send this one's saves elsewhere. The cloud holds one settlement only and stays with «main».
+const PLAY_KEY='conquer.play',NEW_GAME_KEY='conquer.play.new',MAIN_GAME='main',GAME_ID=/^g[0-9a-z]{8,20}$/;
+// A frame of the campaign (src/campaign-mode.js) shares this tab's sessionStorage but knows only the first village.
+let playedGame=(()=>{if(window.__CONQUER_CAMPAIGN__)return null;try{const id=sessionStorage.getItem(PLAY_KEY);return id===MAIN_GAME||GAME_ID.test(id||'')?id:null}catch{return null}})();
+// The entry opens the page only with ?ui=3 (in the address, or remembered by src/ui/shell.js), and not on the tab
+// that is already playing. window.__CONQUER_ENTRY__: 'title' over a loaded game; 'land' when State is only a
+// preview (no game yet, or the land being chosen). Nothing is saved from either (saveBlocked).
+window.__CONQUER_ENTRY__=(()=>{
+  if(playedGame||window.__CONQUER_ASSET_LAB__||window.__CONQUER_REPLAY__||window.__CONQUER_REGIONAL_DEMO__||window.__CONQUER_CAMP_MODE__||window.__CONQUER_ATTACK_MODE__||window.__CONQUER_CAMPAIGN__)return null;
+  try{
+    if((new URLSearchParams(location.search).get('ui')||localStorage.getItem('conquer.ui.v2'))!=='3')return null;
+    playedGame=savedGames().find(g=>!g.broken)?.id||null;
+  }catch{return null}
+  return playedGame?'title':'land';
+})();
+function gameKey(id){
+  const pagesBranch=localStorageBranch(),key=pagesBranch
+    ?`conquer.pages.${pagesBranch}.schema${LOCAL_STORAGE_SCHEMA}.settlement.0.0`
+    :'conquer.settlement.0.0';
+  return id&&id!==MAIN_GAME?key+'.slot.'+id:key;
+}
+// What the entry shows of each saved game, latest first, read from the saves themselves (no index to keep in step).
+function savedGames(){
+  const base=gameKey(MAIN_GAME),out=[],ids=[MAIN_GAME];
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),id=k?.startsWith(base+'.slot.')?k.slice(base.length+6):'';if(GAME_ID.test(id))ids.push(id)}
+  for(const id of ids){
+    const raw=localStorage.getItem(gameKey(id));if(!raw)continue;
+    let x;try{x=JSON.parse(raw)}catch{out.push({id,broken:true,savedAt:0});continue}
+    // «main» exists as soon as the classic page opens: an empty map nobody has touched is not a game.
+    if(!x||id===MAIN_GAME&&!x.village?.founded&&!x.structures?.some?.(s=>!s.auto))continue;
+    out.push({id,name:x.village?.founded&&x.village.name||null,seed:x.seed,biome:x.biome,day:Math.max(0,Number(x.clock?.day)||0),
+      difficulty:x.combat?.threats?.difficulty||'normal',heraldry:x.heraldry||null,savedAt:Number(x.savedAt)||0});
+  }
+  return out.sort((a,b)=>b.savedAt-a.savedAt||(b.id===MAIN_GAME)-(a.id===MAIN_GAME));
+}
+function playGame(id){playedGame=id;try{sessionStorage.setItem(PLAY_KEY,id);return true}catch{return false}}   // false: a reload would not find it
+window.ConquerSaves=Object.freeze({
+  current:()=>playedGame||MAIN_GAME,
+  list:()=>{try{return savedGames()}catch{return[]}},
+  play:playGame,
+  // Back to the title: F5 opens the entry again. The page still holds this game, and its saves still go to its own place.
+  leave:()=>{try{sessionStorage.removeItem(PLAY_KEY)}catch{}},
+  // A new game waits for the reload that gives it a clean page (takeNewGame, at boot).
+  request:game=>{try{sessionStorage.setItem(NEW_GAME_KEY,JSON.stringify(game));return true}catch{return false}},
+  newId:()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6).padEnd(4,'0'),
+  // The save, its set-aside copies and its journal. The entry reloads after deleting the game under the title.
+  remove(id){
+    if(id!==MAIN_GAME&&!GAME_ID.test(id||''))return false;
+    const key=gameKey(id),seed=id===MAIN_GAME&&savedGames().find(g=>g.id===id)?.seed,dead=[];   // journals: src/ui/shell.js
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k===key||k?.startsWith(key+'.corrupt.')||k===`conquer.journal.${seed}`||id!==MAIN_GAME&&k?.startsWith(`conquer.journal.${id}.`))dead.push(k)}
+    dead.forEach(k=>localStorage.removeItem(k));return dead.length>0;
+  }
+});
+function takeNewGame(){
+  try{
+    const raw=sessionStorage.getItem(NEW_GAME_KEY);if(!raw)return null;
+    sessionStorage.removeItem(NEW_GAME_KEY);
+    const x=JSON.parse(raw);return x&&GAME_ID.test(x.id||'')&&x.id===playedGame&&!localStorage.getItem(gameKey(x.id))?x:null;
+  }catch{return null}
+}
 function localStorageKey(){
   if(window.__CONQUER_REGIONAL_DEMO__)return 'conquer.regional-demo.sandbox';
   // Asset Lab sandbox: reads an empty slot, so the player's own settlement is never loaded or touched.
@@ -135,10 +198,7 @@ function localStorageKey(){
   if(window.__CONQUER_CAMP_MODE__)return 'conquer.camp.schema'+LOCAL_STORAGE_SCHEMA+'.settlement.0.0';
   // /assedio: the besieged enemy castle lives in its own slot, never the player's settlement.
   if(window.__CONQUER_ATTACK_MODE__)return 'conquer.assedio.schema'+LOCAL_STORAGE_SCHEMA+'.'+(window.__CONQUER_ATTACK_FIEF__||'portoreale');
-  const pagesBranch=localStorageBranch();
-  return pagesBranch
-    ?`conquer.pages.${pagesBranch}.schema${LOCAL_STORAGE_SCHEMA}.settlement.0.0`
-    :'conquer.settlement.0.0';
+  return gameKey(playedGame);
 }
 // DEV sessions keep the old 10000 starting floor on load; players get exactly what was saved.
 function loadResourceFloor(){
@@ -167,6 +227,8 @@ function markLoadFailed(raw,err){
 }
 function saveBlocked(){
   if(window.__CONQUER_SCRIPT_LOAD_FAILURES__?.length)return true;   // a page script did not arrive (index.html guard): never save a half-built game
+  // The title only shows the game (another tab may be playing it on), a land being chosen is nobody's, a battle is never saved.
+  if(window.__CONQUER_ENTRY__||window.__CONQUER_BATTLE__)return true;
   if(State.loadFailed&&State.loadFailed.seed!==State.seed)State.loadFailed=false;   // a new map was generated
   return !!State.loadFailed;
 }
@@ -177,7 +239,7 @@ function saveBlocked(){
 function holdAutosave(){saveLocal();State.unsavedBattle={seed:State.seed}}
 function autosaveHeld(seed=State.seed){return !!State.unsavedBattle&&String(State.unsavedBattle.seed)===String(seed)}
 // The local save as a string (MATCH-REPLAY: a recording starts from this same snapshot).
-function localSavePayload(){return JSON.stringify({schema:LOCAL_STORAGE_SCHEMA,ambientAutoV1:true,buildMasonryMaterial:State.buildMasonryMaterial,stonePaletteId:State.stonePaletteId,seed:State.seed,biome:State.biome,season:State.season,seasonOverride:State.seasonOverride||null,neighborBiomes:State.neighborBiomes,landscape:{version:LANDSCAPE_GENERATION_VERSION,relief:State.relief,environment:State.environment},structures:State.structures,resources:State.resources,economy:State.economy||null,diplomacy:State.diplomacy||null,siege:State.siege||null,policies:State.policies,heraldry:State.heraldry||null,village:State.village,clock:{day:State.clock.day,speed:0},view:State.view,combat:window.ConquerCombat?.serialize()||State.combat})}
+function localSavePayload(){return JSON.stringify({schema:LOCAL_STORAGE_SCHEMA,savedAt:Date.now(),ambientAutoV1:true,buildMasonryMaterial:State.buildMasonryMaterial,stonePaletteId:State.stonePaletteId,seed:State.seed,biome:State.biome,season:State.season,seasonOverride:State.seasonOverride||null,neighborBiomes:State.neighborBiomes,landscape:{version:LANDSCAPE_GENERATION_VERSION,relief:State.relief,environment:State.environment},structures:State.structures,resources:State.resources,economy:State.economy||null,diplomacy:State.diplomacy||null,siege:State.siege||null,policies:State.policies,heraldry:State.heraldry||null,village:State.village,clock:{day:State.clock.day,speed:0},view:State.view,combat:window.ConquerCombat?.serialize()||State.combat})}
 let localSaveTimer=null;
 function saveLocal(){
   if(window.__CONQUER_ASSET_LAB__)return;
@@ -207,7 +269,7 @@ function loadLocal(){if(window.__CONQUER_REGIONAL_DEMO__)return;let raw=null;try
     window.ConquerEconomy?.syncBuilderResources?.();
   }else State.resources={...PROVISIONAL_RESOURCES};
   window.ConquerSiege?.syncAutoMastio?.();const savedLandscape=x.landscape;if(savedLandscape?.version===LANDSCAPE_GENERATION_VERSION&&Array.isArray(savedLandscape.relief?.hills)&&Array.isArray(savedLandscape.environment)){State.relief=savedLandscape.relief;State.environment=savedLandscape.environment;widenWatercourses();clearReliefBandCache()}else{State.relief=null;State.environment=[];ensureStaticLandscape();saveLocal()}window.ConquerStorageYard?.ensureForWell?.();ensureBorderEntrySelection();syncPrimaryRoadBridges();for(const structure of State.structures)if(window.ConquerIndustries?.is(structure))window.ConquerIndustries.normalizeFootprint(structure);if(State.village.founded)connectBorderMainRoadsInFrames(()=>{markDirty(true,['ground','base']);renderUI();draw()});rebuildSecondaryRoadsOnLoad();reconcileReactiveRoadNetwork();syncCompletedTowerWallColliders(true);reconcileGateMainConnections(true);reconcileSettlementAccessRoads(Infinity,true);invalidateSceneCache();['tax','rations'].forEach(k=>document.getElementById(k).value=State.policies[k])}}catch(err){console.warn('Local state ignored',err);if(raw)markLoadFailed(raw,err)}}
-async function initSupabase(){if(window.__CONQUER_ASSET_LAB__)return;if(window.__CONQUER_REPLAY__)return;if(window.__CONQUER_REGIONAL_DEMO__)return;if(window.__CONQUER_CAMP_MODE__){document.getElementById('dbNote').textContent='CAMP · Salvataggio locale separato';return;}if(window.__CONQUER_ATTACK_MODE__){document.getElementById('dbNote').textContent='ASSEDIO · Salvataggio locale separato';return;}for(let i=0;i<30&&!window.__createSupabaseClient;i++)await new Promise(r=>setTimeout(r,50));if(!window.__createSupabaseClient)return;State.supabase=window.__createSupabaseClient(SUPABASE_URL,SUPABASE_KEY);const {data}=await State.supabase.auth.getSession();State.user=data?.session?.user||null;if(State.user){document.getElementById('dbNote').textContent='Supabase authenticated — loading cloud save.';document.getElementById('saveState').textContent='cloud loading';if(await loadCloud())document.getElementById('dbNote').textContent='Supabase authenticated — cloud save enabled.'}else document.getElementById('dbNote').textContent='Local autosave active. Sign-in can be added next; RLS already protects cloud rows.'}
+async function initSupabase(){if(window.__CONQUER_ASSET_LAB__)return;if(window.__CONQUER_REPLAY__)return;if(window.__CONQUER_REGIONAL_DEMO__)return;if(window.__CONQUER_CAMP_MODE__){document.getElementById('dbNote').textContent='CAMP · Salvataggio locale separato';return;}if(window.__CONQUER_ATTACK_MODE__){document.getElementById('dbNote').textContent='ASSEDIO · Salvataggio locale separato';return;}if(window.__CONQUER_ENTRY__==='land'||playedGame&&playedGame!==MAIN_GAME)return;for(let i=0;i<30&&!window.__createSupabaseClient;i++)await new Promise(r=>setTimeout(r,50));if(!window.__createSupabaseClient)return;State.supabase=window.__createSupabaseClient(SUPABASE_URL,SUPABASE_KEY);const {data}=await State.supabase.auth.getSession();State.user=data?.session?.user||null;if(State.user){document.getElementById('dbNote').textContent='Supabase authenticated — loading cloud save.';document.getElementById('saveState').textContent='cloud loading';if(await loadCloud())document.getElementById('dbNote').textContent='Supabase authenticated — cloud save enabled.'}else document.getElementById('dbNote').textContent='Local autosave active. Sign-in can be added next; RLS already protects cloud rows.'}
 // Cloud writes require a successful read, including a confirmed empty slot.
 let cloudLoadState='idle';
 function cloudReadFailed(error){

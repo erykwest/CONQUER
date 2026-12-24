@@ -172,6 +172,7 @@ function simulationFrame(now){
   const rawDtMs=now-simLast;
   window.__conquerAnalytics?.frame(now,rawDtMs);
   const dt=Math.min(.25,rawDtMs/1000);simLast=now;
+  if(window.__CONQUER_ENTRY__==='land')return;   // the entry is choosing a land: State is a sketch, not a game
   window.ConquerRoadSignTests?.tick?.(dt);
   // MATCH-REPLAY viewer (?replay=<id>, src/match-replay.js): nothing is simulated. The viewer writes the
   // recorded state of this instant into the live objects (clock, men, structures, fire, engines) and

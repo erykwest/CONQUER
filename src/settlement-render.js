@@ -165,6 +165,7 @@ function structureMemoEpoch(){
 }
 let lastCivicCutawayId=null;
 function draw(){
+  if(window.__CONQUER_ENTRY__==='land')return;   // the entry is choosing a land (src/ui/smalti-entry.js): no scene to show
   window.ConquerLOD?.beginFrame?.();   // one camera-motion answer per draw (settlement-lod.js)
   // A selected church / inn is drawn in cutaway inside the base layer; Escape and the
   // panel's close button deselect without invalidating it.
