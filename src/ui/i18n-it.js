@@ -380,7 +380,7 @@ export const T = {
     patrolAdd: '+ 2 picchieri', patrolRemove: '− Pattuglia',
     bell: 'Campana', alarmModes: { off: 'Spenta', green: 'Zone verdi', hall: 'Sale comuni' }, release: 'Rilascia',
     buckets: 'Secchi',
-    tests: { intruder: 'Intruso', torch: 'Torcia', arrows: 'Frecce', stone: 'Pietra', ladder: 'Scala', tower: 'Torre', ram: 'Ariete', fill: 'Colmata', clear: 'Rimuovi' },
+    tests: { intruder: 'Intruso', torch: 'Torcia', arrows: 'Frecce', stone: 'Pietra', ladder: 'Scala', tower: 'Torre', ram: 'Ariete', mantlet: 'Mantelletto', fill: 'Colmata', clear: 'Rimuovi' },
     testGroups: { place: 'Attaccanti', fire: 'Fuoco', assault: 'Assalto' },
     notActive: 'La difesa si attiva dopo la fondazione del villaggio (pozzo).'
   },
@@ -398,7 +398,7 @@ export const T = {
     tests: 'Strumenti di prova: piazzano attaccanti, fuoco o macchine d\'assalto per verificare la difesa.',
     intruder: 'Clic sul terreno per piazzare un nemico di prova.', torch: 'Attaccante con torcia: incendia la cosa più vicina che brucia.',
     arrows: 'Clic su una struttura: raffica di frecce incendiarie.', stone: 'Clic su una struttura: pietra infuocata da trabucco.',
-    ladder: 'Scala d\'assalto contro un muro.', tower: 'Torre d\'assalto contro un muro.', ram: 'Ariete contro una porta.',
+    ladder: 'Scala d\'assalto contro un muro.', tower: 'Torre d\'assalto contro un muro.', ram: 'Ariete contro una porta.', mantlet: 'Mantelletto davanti a una porta o a un muro: copre dalle frecce gli arcieri che ha dietro.',
     fill: 'Colma un fossato fino al pianoro: tre colmate per livello, scavate dalla fanteria.', clear: 'Rimuove tutti gli intrusi e gli assalti.'
   },
   manageTitle: 'Insediamento',
