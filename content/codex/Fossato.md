@@ -8,7 +8,7 @@ aliases: ["Fossato","fossati","fossato"]
 
 # Fossato
 
-Fossato appartiene agli [[Edifici|edifici]] e alle opere dell’insediamento. Le [[Costruzioni|costruzioni]] dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco. In [[Combattimento E Assedio|assedio]] ferma arieti e torri mobili finché gli uomini non lo hanno riempito di fascine, a meno che ci sia un ponte; chi lo attraversa a piedi rallenta, di più se c’è acqua.
+Fossato appartiene agli [[Edifici|edifici]] e alle opere dell’insediamento. Le [[Costruzioni|costruzioni]] dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco. In [[Combattimento E Assedio|assedio]] ferma arieti e torri mobili finché gli uomini non lo hanno riempito di fascine; all’ariete basta anche un ponte. Chi lo attraversa a piedi rallenta, di più se c’è acqua.
 
 ## Collegamenti
 
