@@ -9,8 +9,8 @@
 - **MISURE (pagina reale, passi fissi, porta esterna dell'ASSEDIO):** primo colpo d'ariete con 10 uomini 15 s → 65 s con fossato asciutto, 89 s d'acqua; primo uomo sul muro dalla torre 13 → 67 s; porta aperta 30 colpi e nessuno dentro → 0 colpi e 10 dentro; 9 arcieri per 60 s sotto 6 arcieri di torre: 81 colpi allo scoperto, 14 dietro il mantelletto.
 - **Prove:** nuovo `qa/siege-approach-regression.cjs` (13 casi); un caso nuovo in `qa/combat-formation-movement-regression.cjs`.
 - **Reggimenti nel fossato:** `ConquerCombat.wading()` alimenta `world.speedAt` del Formation Engine (nullo se la mappa non ha fossati). Ogni uomo rallenta dove si trova (`r.wade`) e il reggimento marcia al passo del più lento finché almeno un decimo dei suoi uomini è nel fossato (`feelGround`), carica compresa. Su un passaggio riempito o un ponte il passo è pieno. Costo, 960 uomini in 40 reggimenti: nessuno senza fossati, circa +10 ms per passo con tutti dentro (banco in Node, PC non dedicato).
-- **Con `/assedio/` (#384):** merge di main; `qa/attack-siege-scenario.cjs` PASS sul codice unito.
-- **Non coperto:** lo scenario ASSEDIO e il castello di `/assedio/` non hanno fossati; il pannello di `/assedio/` non ha ancora il pulsante del mantelletto; il percorso di un reggimento non preferisce il ponte.
+- **Con `/assedio/` (#384):** merge di main. Pulsante «Mantelletto» fra le macchine del pannello (24/12): clic su una porta o su un muro; lo portano gli uomini selezionati, altrimenti i 9 arcieri senza macchina più vicini, anche se tengono la posizione (`mantletRecruits`). `qa/attack-siege-scenario.cjs` PASS: usa il pulsante e il clic sulla porta con il mouse, 8 arcieri al riparo dopo 60 s (il campo è a 30 U).
+- **Non coperto:** lo scenario ASSEDIO e il castello di `/assedio/` non hanno fossati; il percorso di un reggimento non preferisce il ponte.
 
 ### 2026-12-24 — GATE-GHOST: le porte e le sezioni vuote non tirano più frecce (`fix/siege-gate-ghost-shooter`, NON MERGE)
 

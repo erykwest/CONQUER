@@ -109,7 +109,16 @@ test('a saved siege goes on filling its moat',()=>{
     assert.ok(of('mantlet').length>=4&&of('mantlet').every(k=>k==='f'),'behind the mantlet: '+of('mantlet').join(''));
     assert.ok(of('ram').length>=2&&of('ram').every(k=>k==='i'),'at the ram: '+of('ram').join(''));
     assert.ok(run('State.combat.enemy').filter(e=>String(e.id)[0]==='h').every(e=>!e.assault&&Math.hypot(e.x-e.order.x,e.y-e.order.y)<2),'those told to hold stay');
-  }finally{run('delete window.__CONQUER_ATTACK_MODE__')}
+    // By hand: the nearest archers go, also those holding their ground; with men selected, only they go.
+    const place=()=>run("window.ConquerCombat.addMantletStorm(State.structures.find(s=>s.id==='go'))"),crew=s=>run('State.combat.enemy').filter(e=>e.assault===s.id);
+    siege([...men(12,'archer',68,'h').map(e=>army(e,'hold')),...men(4,'infantry',73,'i').map(e=>army(e,'hold'))]);
+    const s=place();assert.ok(crew(s).length===9&&crew(s).every(e=>e.kind==='archer'),'nine archers: '+crew(s).length);
+    for(let i=0;i<400;i++)tick(1);
+    assert.ok(!s.goal&&run('State.combat.enemy').filter(e=>e.shield).length>=8,'pushed up, the archers behind it');
+    siege(men(12,'archer',68,'h').map(e=>army(e,'hold')));run("window.ConquerCombat.selectUnits(State.combat.enemy.slice(0,5))");
+    const own=place();assert.deepEqual(crew(own).map(e=>e.id).sort(),['h0','h1','h2','h3','h4'],'only the men selected');
+    run("window.ConquerCombat.setArmyStance(State.combat.enemy,'hold')");assert.equal(crew(own).length,0,'called back by an order');
+  }finally{run('window.ConquerCombat.clearSelection?.();delete window.__CONQUER_ATTACK_MODE__')}
 });
 for(const f of ['formation-core','formation-game'])run(fs.readFileSync(__dirname+'/../src/combat-formation/'+f+'.js','utf8'));
 test('a regiment wades a moat at the pace of its men, and marches over a filled crossing',()=>{

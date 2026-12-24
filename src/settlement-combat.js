@@ -2097,20 +2097,28 @@
       const p=along(at,out,d);if(!free(p)||near&&apartByCircuit(near,p)){if(near)break;continue}
       near??=p;reach=d;
     }
-    if(reach<4){status('No open ground for a mantlet here');return null}
+    if(reach<4){status(attackMode()?'Qui davanti non c\'è spazio per un mantelletto':'No open ground for a mantlet here');return null}
     const stop=Math.min(MANTLET.from,reach),place=d=>({origin:along(at,out,d),foot:along(at,out,d+.6)});
     const storm={id:'storm-'+uid(),kind:'mantlet',...id,heading:Math.atan2(-out.y,-out.x),...place(reach)};
     if(reach>stop)storm.goal=place(stop);
     (combat.storms||(combat.storms=[])).push(storm);
     return storm;
   }
-  // DEV tool: the archers outside take it (every hostile, if there is no archer).
+  // Set by hand: the archers outside take it (every hostile, if there is no archer). /assedio: the men the
+  // player selected, or else his nearest archers with no engine of their own, as for the other engines.
+  function mantletRecruits(storm){
+    const bow=e=>(e.combatKind||e.kind)==='archer',ready=e=>livingUnit(e)&&!e.wall&&!e.climbing;
+    const picked=attackMode()?selectedArmy().filter(ready):[];
+    const pool=picked.length?picked:attackMode()?armyUnits().filter(e=>ready(e)&&!e.assault):combat.enemy.filter(ready);
+    const bows=pool.filter(bow);
+    return(bows.length?bows:pool).sort((a,b)=>dist(a,storm.foot)-dist(b,storm.foot)).slice(0,MANTLET.men);
+  }
   function addMantletStorm(target){
     const storm=addMantlet(target);if(!storm)return null;
-    // /assedio: the men the player selected, or his free ones; never those told to hold.
-    const own=attackMode()?selectedArmy():[],out=(own.length?own:combat.enemy.filter(e=>!isArmy(e)||e.stance==='free')).filter(e=>livingUnit(e)&&!e.wall),bows=out.filter(e=>(e.combatKind||e.kind)==='archer'),men=(bows.length?bows:out).slice(0,MANTLET.men);
-    for(const e of men){e.assault=storm.id;e.legs=null;e.nextThink=0;e.cameDown=false}
-    changed();status('Mantlet brought up · '+men.length+' attacker(s)');
+    const men=mantletRecruits(storm);
+    for(const e of men)Object.assign(e,{assault:storm.id,legs:null,nextThink:0,cameDown:false,...(isArmy(e)?{stance:'assault',order:null,campaignLegs:false}:{})});
+    changed();
+    status(attackMode()?(men.length?'Mantelletto · '+men.length+' uomini lo portano avanti':'Mantelletto piazzato: nessun uomo libero per spingerlo'):'Mantlet brought up · '+men.length+' attacker(s)');
     return storm;
   }
   // Archers held up by a shut gate: at least minMen of them bring up a mantlet, the others join it.
@@ -2119,7 +2127,7 @@
     let m=all.find(s=>!s.done&&!s.burnt);
     if(!m){
       if(all.some(s=>s.burnt&&now-(s.burntAt||0)<ENGINE_REBUILD_MS)||now<(mantletRetry.get(gate.id)||0))return false;
-      const bows=combat.enemy.filter(o=>livingUnit(o)&&!o.routing&&!o.assault&&!unitWall(o)&&(o.combatKind||o.kind)==='archer'&&(!isArmy(o)||o.stance==='free')&&dist(o,gate)<35);
+      const bows=combat.enemy.filter(o=>livingUnit(o)&&!o.routing&&!o.assault&&!unitWall(o)&&(o.combatKind||o.kind)==='archer'&&(!isArmy(o)||o.stance!=='hold')&&dist(o,gate)<35);
       if(bows.length<MANTLET.minMen)return false;
       m=addMantlet(gate);if(!m){mantletRetry.set(gate.id,now+ENGINE_REBUILD_MS);return false}
       status('The archers bring up a mantlet');
@@ -3134,7 +3142,7 @@
     if(kind==='combat-storm'&&State.tool.stormKind==='mantlet'){
       e.preventDefault();e.stopImmediatePropagation();
       const s=structureAtScreen(pointerScreen(e))||structureAt(p),hit=s?.type==='gate'?s:WW()?.pickScreen(pointerScreen(e))||WW()?.locate(p,1.2);
-      if(!hit){status('Click a gate or the top of a wall to bring a mantlet before it');return}
+      if(!hit){status(attackMode()?'Clicca una porta o la sommità di un muro':'Click a gate or the top of a wall to bring a mantlet before it');return}
       if(addMantletStorm(hit))setTool({kind:'select',label:'Select'});
       syncButtons();draw();return;
     }

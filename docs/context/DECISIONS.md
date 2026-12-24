@@ -10,7 +10,7 @@
   - Finché il passaggio manca la macchina aspetta sulla riva esterna; poi almeno 2 uomini la spingono a 0,5 U/s. Impalcato richiesto all'ariete: 0,75 U.
   - A piedi: passo ×0,5 nel fossato asciutto, ×0,25 in acqua (`movementMultiplier`), anche per i difensori e per i reggimenti in formazione, che marciano al passo del più lento finché almeno un decimo degli uomini è nel fossato.
   - Mantelletto: copertura dell'80% dai tiri entro 60° dal fronte, per chi sta entro 0,5 U di lato e 1,6 U dietro. Lo portano da soli almeno 4 arcieri fermi davanti a una porta chiusa (a 9 U) e gli assalti con almeno 8 uomini fermi a un fossato; dopo il riempimento si sposta di lato. Un masso lo rompe, un dardo toglie un quarto.
-  - Esercito del giocatore (`/assedio/`, D-ATTACK-261117): stesse regole; portano il mantelletto solo gli arcieri in assalto libero, mai quelli in «tieni posizione»; se restano solo arcieri e c'è una scala o una torre, vanno su.
+  - Esercito del giocatore (`/assedio/`, D-ATTACK-261117): stesse regole. Con il pulsante «Mantelletto» del pannello (richiesto dal PO il 24/12) lo portano gli uomini selezionati, altrimenti gli arcieri senza macchina più vicini; da soli lo portano gli arcieri in assalto libero, mai quelli in «tieni posizione»; se restano solo arcieri e c'è una scala o una torre, vanno su.
   - Porta aperta: l'ariete non la batte, gli uomini entrano. Una porta chiusa davanti a chi arriva lo ferma. Chi aspetta alla porta prende il posto dei caduti all'ariete.
 - **NON DECISO:** macchine costruite al campo e spinte fino alle mura; mantelletto con balista.
 
