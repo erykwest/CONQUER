@@ -2088,16 +2088,22 @@
   }
   // Pace of a man on foot through a moat (ConquerCrossings.movementMultiplier): asked only inside one.
   let moatBoxes=[],moatBoxKey='';
-  function moatPace(u){
+  function moatAreas(){
     const key=navKey();
     if(key!==moatBoxKey){
       moatBoxKey=key;
       moatBoxes=State.structures.filter(s=>s.type==='moat'&&s.a&&s.b).map(s=>{const w=(Number(s.width)||1.5)/2;
         return[Math.min(s.a.x,s.b.x)-w,Math.max(s.a.x,s.b.x)+w,Math.min(s.a.y,s.b.y)-w,Math.max(s.a.y,s.b.y)+w]});
     }
-    for(const b of moatBoxes)if(u.x>b[0]&&u.x<b[1]&&u.y>b[2]&&u.y<b[3])return window.ConquerCrossings?.movementMultiplier?.(u)??1;
+    return moatBoxes;
+  }
+  function moatPace(u){
+    for(const b of moatAreas())if(u.x>b[0]&&u.x<b[1]&&u.y>b[2]&&u.y<b[3])return window.ConquerCrossings?.movementMultiplier?.(u)??1;
     return 1;
   }
+  // For the regiments (formation-game.js world.speedAt): null while there is no moat to wade.
+  const wadePoint={x:0,y:0},wadeAt=(x,y)=>{wadePoint.x=x;wadePoint.y=y;return Math.max(.1,moatPace(wadePoint))};
+  const wading=()=>moatAreas().length?wadeAt:null;
   const RAM_RETRY_MS=4000;
   // Swing the rams that are manned; a blow lands at 72% of each swing.
   function ramStep(dt){
@@ -3211,7 +3217,7 @@
       return{N,STEP,heights,forests,deep,sightU:FOREST_SIGHT_U,sight:combatForestSight(),
         observers:sources.map(s=>({x:s.x,y:s.y,h:s.h,r:s.r,forest:forestAt(s)})),cpuVisible:visible.slice(),cpuMs:window.__conquerPerf?.combatFogMs};
     },get unitStore(){return unitStore},_spottedForTest:spotted,spotted,hostileObservers,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
-    dynamicMeshes,addStorm,addRamStorm,addMantletStorm,addKeepStorm,hitStorm,storms:()=>combat?.storms||[],issueWallOrder,planLegs,areaOf,
+    dynamicMeshes,wading,addStorm,addRamStorm,addMantletStorm,addKeepStorm,hitStorm,storms:()=>combat?.storms||[],issueWallOrder,planLegs,areaOf,
     // DEV/QA: the shared civilian checkpoint legs (keys of the failed ones).
     checkpointStats:()=>({legs:checkpointLegs.size,failed:[...checkpointLegs].filter(([,v])=>!v).map(([k])=>k)}),inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],

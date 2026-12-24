@@ -99,4 +99,21 @@ test('a saved siege goes on filling its moat',()=>{
   run('window.ConquerCombat.restore(JSON.parse(JSON.stringify(State.combat)))');
   const s=run('State.combat.storms')[0];assert.ok(s.ditch&&s.goal,'still held');for(let i=0;i<900&&!s.blows;i++)tick(1);
   assert.ok(s.blows>0,'filled, pushed up and battering');
-});`+sectors.slice(end))(require,__dirname);
+});for(const f of ['formation-core','formation-game'])run(fs.readFileSync(__dirname+'/../src/combat-formation/'+f+'.js','utf8'));
+test('a regiment wades a moat at the pace of its men, and marches over a filled crossing',()=>{
+  const FG=()=>run('window.ConquerFormationGame');
+  const cross=(variant,fills=[])=>{
+    const men=Array.from({length:18},(_,i)=>({id:'R'+i,kind:'infantry',combatKind:'infantry',faction:'realm',x:40+((i%6)-2.5)*.6,y:34-Math.floor(i/6)*.7}));
+    const field=variant?[{...moatN(variant),id:'field',a:{x:20,y:40},b:{x:60,y:40},length:40,fills}]:[];
+    FG().reset?.();siege([],field,[],men);
+    assert.equal(!!FG().world.speedAt,!!variant,'asked only where there is a moat');
+    const res=FG().formRegiment(men.map(u=>u.id),{id:'R',frontage:6,heading:Math.PI/2});assert.ok(res.ok,JSON.stringify(res));
+    assert.ok(FG().move('R',{x:40,y:47}).ok);
+    for(let i=0;i<1500;i++){tick(1);const r=FG().regiments()[0];if(r.state==='idle'&&Math.hypot(r.x-40,r.y-47)<.2)return i/10}
+    return Infinity;
+  };
+  const land=cross(null),dry=cross('dry'),wet=cross('water'),over=cross('water',[{at:20,span:6,progress:1}]);
+  assert.ok(land<Infinity&&dry>land+2&&wet>dry+4,'open ground '+land+' s, dry moat '+dry+', wet '+wet);
+  assert.ok(over<land+1.5,'filled crossing '+over);
+});
+`+sectors.slice(end))(require,__dirname);

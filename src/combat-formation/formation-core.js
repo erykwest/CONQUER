@@ -302,6 +302,8 @@
     this.slotOf=new Int32Array(n);        // member index -> slot index (-1 none)
     this.memberAt=new Int32Array(n);      // slot index -> member index
     this.vx=new Float64Array(n);this.vy=new Float64Array(n);
+    // slow ground (world.speedAt: a moat): the factor where each man stands, and the regiment's own pace
+    this.wade=new Float64Array(n).fill(1);this.wading=false;this.ground=1;
     this.stuckT=new Float64Array(n);this.detourT=new Float64Array(n);this.foe=new Array(n).fill(null);
     // the last rider who rode over each man while he was down, and the tick a horse last moved him
     this.downBy=new Array(n).fill(null);this.shovedTick=new Int32Array(n).fill(-9);this.horseAt=new Float64Array(n).fill(-1e9);this.trampleN=new Uint8Array(n);
@@ -763,7 +765,7 @@
         // a charge runs at the charge speed and does not slow down for its end: it hits at speed
         const charging=(!!r.charging||r.breaking)&&!r.retreating,acc=charging?Math.max(r.accel,r.chargeAccel):r.accel;
         // riding into / through the enemy: never faster than the speed the breakthrough has left
-        const vTop=Math.min(r.speedCap,(charging&&!r.walkCharge?r.topSpeed():(r.runOrder?r.run:r.walk)*fatigueSpeed(r)*r.pace()),r.breaking?r.breakV:Infinity)*(r.retreating?.6:1)*lagK*(world.speedAt?world.speedAt(r.ax,r.ay):1)*trafficFactor(r);
+        const vTop=Math.min(r.speedCap,(charging&&!r.walkCharge?r.topSpeed():(r.runOrder?r.run:r.walk)*fatigueSpeed(r)*r.pace()),r.breaking?r.breakV:Infinity)*(r.retreating?.6:1)*lagK*groundPace(r)*trafficFactor(r);
         let vWant=Math.max(0,Math.min(vTop-Math.abs(r.omega)*halfW,charging?Infinity:Math.sqrt(2*acc*rem)));
         if(!r.retreating&&Math.abs(turn)>Math.PI/3)vWant=Math.min(vWant,.15*r.walk);   // sharp corner: pivot nearly at a halt
         r.v+=clamp(vWant-r.v,-acc*dt,acc*dt);if(r.v<0)r.v=0;
@@ -1241,12 +1243,27 @@
       return out;   // beyond the end: keep the slot
     }
 
+    // Slow ground under the men (D-SIEGE-MOAT-261224): world.speedAt is null where there is none. Each man's
+    // factor is asked every third tick; the regiment marches at the pace of the slowest while a tenth
+    // of its men are in it, so the front does not walk away from the ranks still wading.
+    const GROUND_SHARE=.1;
+    function feelGround(r,speedAt){
+      if(!speedAt){if(r.wading){r.wade.fill(1);r.wading=false;r.ground=1}return}
+      let slow=0,least=1;
+      for(let i=0;i<r.members.length;i++){
+        const m=r.members[i];if(!r.living(m))continue;
+        if((tickCount+i)%3===0||!r.wading)r.wade[i]=speedAt(m.x,m.y);
+        if(r.wade[i]<1){slow++;if(r.wade[i]<least)least=r.wade[i]}
+      }
+      r.wading=true;r.ground=slow>=r.alive*GROUND_SHARE?least:1;
+    }
+    function groundPace(r){const at=world.speedAt;return at?Math.min(r.ground,at(r.ax,r.ay)):1}
     // ---- soldiers ----------------------------------------------------------------
     // PROVENANCE #5/#9 — slot following: seek + arrive (godot seek, war-host _steer).
     function stepMembers(dt){
-      let n=0,anyBreaking=false;
+      let n=0,anyBreaking=false;const speedAt=world.speedAt;
       for(let ri=0;ri<regiments.length;ri++){
-        const r=regiments[ri];
+        const r=regiments[ri];feelGround(r,speedAt);
         for(let i=0;i<r.members.length;i++){
           const m=r.members[i];
           if(!r.living(m))continue;
@@ -1298,7 +1315,7 @@
         const dx=tmp.x-m.x,dy=tmp.y-m.y,d=len2(dx,dy);
         let vx=0,vy=0;
         // running pace, or the charge speed while charging (topSpeed)
-        const top=r.topSpeed();
+        const top=r.topSpeed()*r.wade[i];
         if(d>.02){
           // arrive: catch up faster than the anchor, never above that pace, no overshoot
           let sp=Math.min(top,fighting?top:r.v+d*1.4,d/dt);
@@ -1348,7 +1365,7 @@
           }
         }
         // the whole displacement (steering + separation) never exceeds running pace: no teleport
-        const r=regiments[REG[q]],lim=r.topSpeed()*dt;
+        const r=regiments[REG[q]],lim=r.topSpeed()*r.wade[MEM[q]]*dt;
         let tx=xi+sxp-X[q],ty=yi+syp-Y[q];const tl=len2(tx,ty);
         if(tl>lim){tx*=lim/tl;ty*=lim/tl}
         NX[q]=X[q]+tx;NY[q]=Y[q]+ty;

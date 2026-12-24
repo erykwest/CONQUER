@@ -29,7 +29,7 @@
 - [x] Chi prende il muro non esce più dalla porta aperta per inseguire una squadra fuori dal castello (23/12, SIEGE-STALL).
 - [x] Tiratore fantasma (24/12, GATE-GHOST): porte merlate e sezioni edificate avevano un arciere fisso senza uomo; ora tira solo chi occupa una torre o sta davvero sulle mura o a terra.
 - [x] Fossato nell'assalto (24/12, D-SIEGE-MOAT-261224): ariete e torri aspettano che sia riempito, a piedi si rallenta.
-- [ ] Reggimenti in formazione attraverso un fossato: oggi non rallentano (`formation-core.js` non legge `movementMultiplier`).
+- [x] Reggimenti in formazione attraverso un fossato (24/12): rallentano uomo per uomo e il reggimento aspetta le file posteriori.
 - [x] Mantelletto (24/12, D-SIEGE-MOAT-261224): copre dalle frecce arcieri e riempitori, si rompe con i massi e brucia.
 - [ ] Macchine d'assedio costruite al campo e spinte fino alle mura (oggi ariete, torri e scale compaiono già al muro).
 - [x] Doppio colpo del trabucco (23/12): ogni tiro colpiva due volte, 3,5 punti vita dal trabucco più 42 dalla pietra incendiaria (`ConquerFire.volley` a forza 6), cioè 13 volte il previsto; una torre di livello 3 (489 punti vita) perdeva il piano alto in 4 colpi e cadeva in ~16. Ora la pietra del trabucco incendia soltanto (`opts.force:0`).

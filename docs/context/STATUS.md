@@ -7,8 +7,9 @@
   - **Fossato:** `ConquerCrossings.heavyObstacle` trova il primo fossato non riempito né attraversabile su un ponte lungo la via della macchina; ariete e torre aspettano sulla riva (`storm.hold`/`ditch`/`goal`), gli uomini riempiono (`fillStep` → `progressFilling`), poi la spingono (`rollStep`). A piedi il fossato rallenta (`moatPace` in `stepLegs`).
   - **Mantelletto:** nuova macchina `kind:'mantlet'` in `combat.storms`, portata dagli arcieri davanti a una porta chiusa (`joinMantlet`) o dagli uomini fermi a un fossato (`setGuard`), e dal pulsante DEV «Mantelletto». Copertura in `ConquerCombatRules` (`target.shield`, `MANTLET_COVER`); brucia e si rompe come le altre.
 - **MISURE (pagina reale, passi fissi, porta esterna dell'ASSEDIO):** primo colpo d'ariete con 10 uomini 15 s → 65 s con fossato asciutto, 89 s d'acqua; primo uomo sul muro dalla torre 13 → 67 s; porta aperta 30 colpi e nessuno dentro → 0 colpi e 10 dentro; 9 arcieri per 60 s sotto 6 arcieri di torre: 81 colpi allo scoperto, 14 dietro il mantelletto.
-- **Prove:** nuovo `qa/siege-approach-regression.cjs` (11 casi).
-- **Non coperto:** i reggimenti in formazione non rallentano nel fossato. Lo scenario ASSEDIO non ha fossati.
+- **Prove:** nuovo `qa/siege-approach-regression.cjs` (12 casi); un caso nuovo in `qa/combat-formation-movement-regression.cjs`.
+- **Reggimenti nel fossato:** `ConquerCombat.wading()` alimenta `world.speedAt` del Formation Engine (nullo se la mappa non ha fossati). Ogni uomo rallenta dove si trova (`r.wade`) e il reggimento marcia al passo del più lento finché almeno un decimo dei suoi uomini è nel fossato (`feelGround`), carica compresa. Su un passaggio riempito o un ponte il passo è pieno. Costo, 960 uomini in 40 reggimenti: nessuno senza fossati, circa +10 ms per passo con tutti dentro (banco in Node, PC non dedicato).
+- **Non coperto:** lo scenario ASSEDIO non ha fossati; il percorso di un reggimento non preferisce il ponte.
 
 ### 2026-12-24 — GATE-GHOST: le porte e le sezioni vuote non tirano più frecce (`fix/siege-gate-ghost-shooter`, NON MERGE)
 

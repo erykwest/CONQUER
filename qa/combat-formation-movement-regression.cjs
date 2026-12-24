@@ -165,4 +165,23 @@ test('set formation block -> wedge keeps the centre and reassigns without crossi
   near(r.centreX(),cx,1e-9);assert.equal(crossings(r),0);
   const m=run(e,30,{until:settled(e,['a'])});assert.ok(m.metrics.slotErrorMean<.12);assert.equal(m.maxOverlaps,0);
 });
+// D-SIEGE-MOAT-261224: slow ground (a moat) holds back each man in it, and the regiment keeps together.
+test('slow ground: every man wades it, the regiment waits for its rear ranks and arrives formed',()=>{
+  const cross=(k,unitClass='infantry')=>{
+    const speedAt=k<1?x=>x>5&&x<6.5?k:1:null,e=engineWith(makeWorld({speedAt})),r=spawnRegiment(e,{id:'w'+k,n:24,frontage:6,unitClass});
+    e.orderMove('w'+k,{x:14,y:0});let t=0,over=0,worst=0,spread=0;
+    for(;t<120&&(r.ax<13.9||r.state!=='idle');t+=DT){
+      const from=r.members.map(m=>({x:m.x,y:m.y}));e.tick(DT);
+      r.members.forEach((m,i)=>{const p=from[i];if(p.x>5.1&&p.x<6.4&&m.x>5.1&&m.x<6.4){const v=Math.hypot(m.x-p.x,m.y-p.y)/DT;if(v>r.run*k+1e-6)over++}});
+      if(r.ax>4&&r.ax<12)worst=Math.max(worst,e.metrics('w'+k).slotErrorMean);
+    }
+    return{t,over,worst,formed:e.metrics('w'+k).slotErrorMean};
+  };
+  const even=cross(1),dry=cross(.5),wet=cross(.25);
+  assert.equal(dry.over+wet.over,0,'nobody crosses faster than the ground allows ('+dry.over+', '+wet.over+')');
+  assert.ok(dry.t>even.t+3&&wet.t>dry.t+5,'even '+even.t.toFixed(1)+' s, half pace '+dry.t.toFixed(1)+', a quarter '+wet.t.toFixed(1));
+  assert.ok(dry.worst<.6&&wet.worst<.6,'in ranks while wading: '+dry.worst.toFixed(2)+', '+wet.worst.toFixed(2));
+  assert.ok(dry.formed<.15&&wet.formed<.15,'formed at the end');
+  const horse=cross(1,'cavalry'),ford=cross(.5,'cavalry');assert.ok(ford.t>horse.t+1&&!ford.over,'riders too');
+});
 done();
