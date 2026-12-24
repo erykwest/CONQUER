@@ -99,22 +99,58 @@ if(require.main===module){
   fs.appendFileSync(output,formatOutput(plan));
   console.log('Asset audit scope: '+JSON.stringify(plan));
 }
-// Full audits are split by whole catalogue groups (category|family) so that cross checks,
-// which compare states and levels inside one family, never straddle two shards. Greedy by cost:
-// an engine-staged entry renders every state, any other entry one view.
+// Full audits are split by measured time, not by number of entries. Seconds per render on the CI
+// runners (median of six full audits, 23-24/12/2026): an engine capture costs the same in every
+// state, anything else (3D meshes, models, figures, files) is about 75 times cheaper. The report
+// lists the real times per family ("Tempi per famiglia"): update these numbers when they drift.
+const COST=Object.freeze({capture:2.3,view:.03,
+  families:Object.freeze({'Fortificazioni|Torri':2.2,'Fortificazioni|Mura':2.55,'Fortificazioni|Porte':2.85,
+    'Fortificazioni|Torri su bordo collina':1.3}),
+  // The gallery test (qa/asset-catalog-browser.mjs) runs in the last shard, before its slice of the audit.
+  gallery:445});
+const familyOf=x=>(x.category||'')+'|'+(x.family||'');
+const isCapture=(x,state)=>x.kind==='castle'&&state!=='3d';
+function entryCost(x){
+  const states=Array.isArray(x.states)&&x.states.length?x.states.map(s=>s&&s.id):[null];
+  const capture=COST.families[familyOf(x)]??COST.capture;
+  return states.reduce((a,s)=>a+(isCapture(x,s)?capture:COST.view),0);
+}
+// What must stay in one shard: an entry with all its states, and the levels of one variant
+// (`levelGroup`, from the audit engine), the only entries that cross checks compare with each other.
+// The units, kept in catalogue order family by family, are laid on one time line and cut into
+// `count` equal parts: a family is split only where a cut falls, into neighbouring shards.
 function shardIds(catalog,index,count){
   if(!Number.isInteger(count)||count<1||!Number.isInteger(index)||index<0||index>=count)
     throw Error('bad shard '+index+'/'+count);
-  const groups=new Map();
+  const families=new Map();
   for(const x of catalog){
-    const g=(x.category||'')+'|'+(x.family||'');
-    if(!groups.has(g))groups.set(g,{ids:[],cost:0});
-    const e=groups.get(g);e.ids.push(x.id);e.cost+=Array.isArray(x.states)&&x.states.length?x.states.length:1;
+    const f=familyOf(x),u=x.levelGroup?'levels:'+x.levelGroup:'id:'+x.id;
+    if(!families.has(f))families.set(f,new Map());
+    const units=families.get(f);
+    if(!units.has(u))units.set(u,{ids:[],cost:0});
+    const unit=units.get(u);unit.ids.push(x.id);unit.cost+=entryCost(x);
   }
-  const bins=Array.from({length:count},()=>({ids:[],cost:0}));
-  for(const [,g] of [...groups].sort((a,b)=>b[1].cost-a[1].cost||(a[0]<b[0]?-1:1))){
-    const bin=bins.reduce((m,b)=>b.cost<m.cost?b:m);bin.ids.push(...g.ids);bin.cost+=g.cost;
+  const units=[...families.values()].flatMap(f=>[...f.values()]);
+  const part=(units.reduce((a,u)=>a+u.cost,0)+COST.gallery)/count,ids=[];
+  let at=0;
+  for(const u of units){
+    if(Math.min(count-1,Math.floor((at+u.cost/2)/part))===index)ids.push(...u.ids);
+    at+=u.cost;
   }
-  return bins[index].ids.sort();
+  return ids.sort();
 }
-module.exports={REGISTRY_SOURCES,isImage,isUiOnly,isUiOnlyIndexDiff,planChanges,resolveTargets,formatOutput,shardIds};
+// Real times of a finished audit, per family, slowest first (results of ConquerAssetAudit.run).
+function familyTimes(results){
+  const out=new Map();
+  for(const r of results){
+    const f=familyOf(r);
+    if(!out.has(f))out.set(f,{family:f,ids:new Set(),captures:0,views:0,captureMs:0,viewMs:0});
+    const e=out.get(f),kind=isCapture(r,r.state)?'capture':'view';
+    e.ids.add(r.id);e[kind+'s']++;e[kind+'Ms']+=r.ms||0;
+  }
+  return[...out.values()].map(({ids,captureMs,viewMs,...e})=>({...e,entries:ids.size,
+    seconds:+((captureMs+viewMs)/1000).toFixed(1),
+    secondsPerCapture:e.captures?+(captureMs/1000/e.captures).toFixed(2):null}))
+    .sort((a,b)=>b.seconds-a.seconds||(a.family<b.family?-1:1));
+}
+module.exports={REGISTRY_SOURCES,isImage,isUiOnly,isUiOnlyIndexDiff,planChanges,resolveTargets,formatOutput,COST,entryCost,shardIds,familyTimes};

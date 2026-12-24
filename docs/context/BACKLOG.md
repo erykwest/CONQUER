@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-24 — ASSET-AUDIT-BALANCE · Audit completo del Lab in CI
+
+- [x] I 6 job `browser (N/6)` divisi sul tempo misurato, non sul numero di stati (PR #388, su branch).
+- [ ] `qa/asset-audit.mjs` passa `{timeout:120000}` a `waitForFunction` come argomento e non come opzione: l'attesa del motore è di 30 s, non di 120. In CI basta; su un PC carico il Lab non fa in tempo ad avviarsi.
+- [ ] Il test della galleria dura da 6 a 10 minuti in un job solo: è il limite sotto cui l'attesa non può scendere aggiungendo job.
+
 ### 2026-12-24 — ATTACK-261117 · Assedio al contrario (il giocatore assedia un castello IA)
 
 **IMPLEMENTATO SU BRANCH `feature/reverse-siege`, NON MERGE.** Dettagli in [STATUS](STATUS.md), decisione [D-ATTACK-261117](DECISIONS.md).
