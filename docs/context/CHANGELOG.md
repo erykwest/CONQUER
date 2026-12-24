@@ -31,11 +31,9 @@
 - **In assedio** («adesso rivediamo il comportamento in assedio»): le torri d'angolo tirano anche d'infilata lungo le proprie mura e davanti alla porta (arco ±135°), mai dentro il castello; mangani e baliste del regno colpiscono il trabucco nemico e ne uccidono i serventi, finché si ferma; i serventi del trabucco d'assedio lavorano con le stesse animazioni di caricamento.
 - **Serventi nel mondo 3D** («occhio all'occlusion dei serventi ... usa i capsuloidi come tutto il resto»): disegnati come le altre figure, con la profondità del capsuloide: la macchina, i merli o un muro davanti li coprono.
 
-
 ### 2026-12-23 — FRAMED-TOP-STOREY · Graticcio delle torri W3 a un solo piano (`fix/framed-top-one-storey`)
 
 - Scelta del product owner sul confronto per immagini («La proposta»): il piano alto in legno copre solo l'ultimo piano; sotto torna la pietra con le sue aperture e le porte sul camminamento. ROADMAP e DECISIONS invariate.
-
 
 ### 2026-12-22 — LOOP-PROFILE · Costo per sistema del ciclo di gioco; `fisherIds` una volta per frame; lupi e orsi con l'istantanea degli ostacoli (`perf/fisher-ids-frame-memo`, PR #360)
 
@@ -46,7 +44,6 @@
 - `qa/vehicle-cards-browser.mjs` legge la vista della carrozza nel suo campo della chiave: dopo la PR #365 il test falliva su `main`.
 - Merge di `main` `41024e2d`: porta la correzione di `qa/figure-hands-feet-regression.cjs` (#373), che faceva cadere `settlement-qa` su questa PR. Poi merge di `main` `d0f532e8` (CIVIL-ROUTES, MATCH-REPLAY, #378 e altri): conflitti solo nei documenti e nei token di `index.html`.
 - ROADMAP e DECISIONS invariate.
-
 
 ### 2026-12-23 — TOWER-TOP-OPENINGS · Aperture all'ultimo piano delle torri (`fix/tower-top-openings`)
 
@@ -62,9 +59,7 @@
 - `qa/tile-worker-browser.mjs` mette in pausa dopo che `start()` ha avviato la battaglia da sola: prima, su un runner lento, la pausa veniva annullata e il test falliva a caso.
 - `qa/vehicle-cards-browser.mjs` legge la vista della carrozza nel suo campo della chiave (rosso su `main` dalla #365). Nessun file di gioco cambiato. ROADMAP e DECISIONS invariate.
 
-
 ### 2026-12-23 — LIGHT-TROOPS · Fanteria leggera e arcieri a cavallo (`feature/light-troops`)
-
 
 Gittate in scala: balista 22 U, arco 15, arco a cavallo e balestra 10 (la balestra era 13), giavellotto 7 (era 5), pietre dagli spalti 1.
 
