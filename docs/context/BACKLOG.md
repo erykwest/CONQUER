@@ -4,7 +4,7 @@
 Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
 
 - [x] **1. Cornice in gioco** (`?ui=3`): barra, quadrante, stemma con menu, quattro modalità, muro con i merli del feudo, avvisi sul bordo.
-  - [ ] Provare gli ordini ai reggimenti in CAMPAL e la fondazione di un villaggio.
+  - [ ] Provare la fondazione di un villaggio.
   - [ ] Decreto della leva direttamente da Esercito (oggi il pulsante apre il Profilo).
   - [ ] Merli, tetti ed equipaggiamento in Governa (oggi solo nel Profilo).
   - [ ] Spaccato della torre nell'ispettore, come nel mockup.

@@ -6,10 +6,10 @@
   - **Costruisci:** gli strumenti di `CATALOG` per famiglie, con immagine, opzioni e costo (`read.toolQuote`).
   - **Governa:** le pagine di `ManageCard` su un foglio solo.
   - **Difendi:** allarme, arcieri per torre, porte, pattuglie, nebbia, zone, secchi.
-  - **Esercito:** caserma (arruola, congeda), uomini per ruolo con il loro stendardo, cavalieri, atteggiamento e formazione dei reggimenti scelti (`read.army`, `commands.regimentOrder`).
+  - **Esercito:** caserma (arruola, congeda), uomini per ruolo con il loro stendardo, cavalieri, atteggiamento e formazione dei reggimenti scelti (`read.army`, `commands.regimentOrder`). Aprendola si prende lo strumento «Ordini» del gioco, per scegliere gli uomini sulla mappa.
 - **Corretto:** `describeStructure` andava in errore su ogni torre in pietra dal #297 (un argomento di troppo nella scelta delle garitte), quindi in `?ui=2` l'ispettore delle torri non si apriva.
-- **Prove:** `qa/ui-smalti-regression.mjs` (8). Nel gioco vero, su TEST · Portoreale in Chrome headless a 1440×860 e 1280×640: strumenti di ogni famiglia, prezzi uguali a quelli del gioco, ispettore, menu, stemma, merli, arcieri, porta, allarme, arruolamento, sette pagine di governo, velocità. Controllate anche `?ui=1` e `?ui=2`.
-- **Non provato:** ordini ai reggimenti in battaglia, fondazione di un villaggio, touch e schermi sotto 1280 px.
+- **Prove:** `qa/ui-smalti-regression.mjs` (8). Nel gioco vero, su TEST · Portoreale in Chrome headless a 1440×860 e 1280×640: strumenti di ogni famiglia, prezzi uguali a quelli del gioco, ispettore, menu, stemma, merli, arcieri, porta, allarme, arruolamento, sette pagine di governo, velocità, minimappa. In CAMPAL: un reggimento scelto con un clic riceve atteggiamento e formazione. Controllate anche `?ui=1` e `?ui=2`.
+- **Non provato:** fondazione di un villaggio, touch e schermi sotto 1280 px.
 - **Mockup:** `docs/mockups/smalti-completo.html`.
 
 ### 2026-12-23 — SIEGE-STALL: blocco all'inizio dell'assalto e inseguimento fuori dal castello (`feature/campal-artillery`, PR #380, NON MERGE)

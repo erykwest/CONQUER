@@ -147,13 +147,15 @@ export function createSmalti(kit) {
   }
 
   // ---------- Esercito: who is under arms, and the orders ----------
-  function Army({ game, cmd }) {
-    const a = game.read.army(), so = a.soldiers, k = a.knights, roles = ['fanti', 'arc', 'armi', 'leva', 'arcl', 'cav'];
+  function Army({ game, snap, cmd }) {
+    // Entering takes up the game's order tool (choose men on the map, then send them); leaving puts it down.
+    useEffect(() => { if (Object.keys(game.read.army().count).length && (State.tool?.kind || 'select') === 'select') cmd.defense('orders'); return () => { if (State.tool?.kind === 'combat-orders') cmd.press('[data-tool="select"]'); }; }, []);
+    const picking = snap.tool.kind === 'combat-orders', a = game.read.army(), so = a.soldiers, k = a.knights, roles = ['fanti', 'arc', 'armi', 'leva', 'arcl', 'cav'];
     const orders = (list, cur, kind, label) => html`<div class="sm-ord" role="group" aria-label=${label}>${list.map(([v, tip, svg]) => html`<button type="button" class=${cur === v ? 'on' : ''} aria-pressed=${cur === v} aria-label=${tip} data-tip=${tip} onClick=${() => cmd.regimentOrder(kind, v)} ...${raw(svg)}></button>`)}</div>`;
     return html`<${Wall} cls="posts"><div class="sm-bar2"><h2><${Ic} n="barracks" s=${30} />${L.barracks}</h2>${so && html`<p>${L.posts(so.enlisted, so.posts)}<br />${L.free(so.free)}</p>
         <div><button type="button" class="sm-bt" disabled=${so.enlisted >= so.posts || so.enlistable <= 0 || (State.resources.gold || 0) < so.recruitCost} data-tip=${L.enlist} data-tip-body=${L.barracksRule} onClick=${cmd.enlistSoldier}>${L.enlist}<${Ic} n="gold" s=${20} />${so.recruitCost}</button><button type="button" class="sm-bt" disabled=${so.enlisted <= 0} onClick=${cmd.dismissSoldier}>${L.dismiss}</button></div>`}</div>
       <div class="sm-cards still">${roles.filter(r => a.count[r] || r === 'fanti' || r === 'leva' || r === 'cav').map(r => html`<div class=${'post' + (a.count[r] ? '' : ' off')} key=${r}><span class="im" ...${raw(standard(r))}></span><strong>${L.roles[r]}</strong>${r === 'cav' && k ? html`<button type="button" class="sm-bt" disabled=${k.current >= k.limit} data-tip=${L.recruit} data-tip-body=${L.knightRule} onClick=${cmd.recruitKnight}><${Ic} n="stables" s=${22} />${L.recruit} ${k.current}/${k.limit}</button>` : r === 'leva' ? html`<button type="button" class="sm-bt" data-tip=${L.levy} data-tip-body=${L.levyTip} onClick=${cmd.openProfile}>${a.count[r] ? L.men(a.count[r]) : L.levy}</button>` : html`<small>${a.count[r] ? L.men(a.count[r]) : L.none}</small>`}</div>`)}</div>
-      <div class="sm-cfg"><h2>${a.regiments ? L.regiments(a.regiments) : L.orders}</h2>${a.regiments ? html`${orders(STANCE, a.stance, 'stance', L.stance)}${orders(FORMS, a.form, 'form', L.form)}` : html`<p>${L.noRegiment}</p>`}</div></${Wall}>`;
+      <div class="sm-cfg"><h2>${a.regiments ? L.regiments(a.regiments) : L.orders}</h2>${a.regiments ? html`${orders(STANCE, a.stance, 'stance', L.stance)}${orders(FORMS, a.form, 'form', L.form)}` : html`<p>${L.noRegiment}</p>`}<div class="sm-pick"><button type="button" class=${'sm-bt' + (picking ? ' on' : '')} aria-pressed=${picking} onClick=${() => cmd.defense('orders')}>${L.pick}</button>${snap.tool && game.read.defense()?.selected > 0 && html`<button type="button" class="sm-bt" onClick=${() => cmd.defense('deselect')}>${T.defend.deselect}</button>`}</div></div></${Wall}>`;
   }
 
   // The game's one-line message: refusals and results show for a while, placement verdicts as long as the tool
