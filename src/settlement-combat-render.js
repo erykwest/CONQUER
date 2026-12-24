@@ -424,6 +424,8 @@
       if(attackerEyes&&!u.defeated&&!spotted(u,ownSources))continue;
       // Defeated units stay on screen while their fall animation plays.
       if(u.defeated&&!anim?.dying(u))continue;
+      // a field engine's crewman at work is posed and drawn by settlement-field-artillery.js
+      if(u.artilleryCrew&&window.ConquerFieldArtillery?.drawsCrew(u))continue;
       const z=.08+(u.z||0);
       if(u.campState==='camped'&&!u.defeated){
         // Preserve the cavalry figure for a lone knight; larger formations
@@ -466,6 +468,7 @@
       }
       const own=!!window.__CONQUER_ATTACK_MODE__&&e.faction==='player_army';
       if(!seeAll&&!attackerEyes&&!own&&!spotted(e,sightSources))continue;
+      if(e.artilleryCrew&&window.ConquerFieldArtillery?.drawsCrew(e))continue;
       const baseType=e.atRam?'unarmed':e.kind==='knight'||e.combatKind==='knight'?'knight':e.kind==='archer'||e.combatKind==='archer'?'archer':e.weapon==='axe'?'axeman':'spearman';
       const type=window.ConquerCombatAppearance?.typeOf(e,baseType)||baseType;
       characters.push({p:e,type,id:e.id,unit:e,z:.08+(e.z||0),hostile:true,
@@ -626,6 +629,8 @@
     // collapses and scene requests, avoiding a second draw in the same RAF.
     drawRiderless(g);
     drawEffects(g,(p,z)=>w2sRaw(p,z),window.ConquerCombatRules?.visualEffects?.());
+    // field artillery: stones and bolts in flight, dust, fires (settlement-field-artillery.js)
+    window.ConquerFieldArtillery?.drawOverlay?.(g,(p,z)=>w2sRaw(p,z));
     window.ConquerDiplomacy?.draw(g);
     window.ConquerSoldiers?.draw(g);   // outpost relay riders and burning signal fires
     const focused=combat.units.find(u=>u.id===selected);

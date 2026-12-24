@@ -346,12 +346,18 @@ function peasantObstacleSnapshot(){
 // A quay built over the rocks is walkable.
 function quayAt(p){return(State.structures||[]).some(s=>s.type==='quay'&&window.ConquerQuay&&pointInPolygonSimple(p,window.ConquerQuay.footprint(s)))}
 function pointInPolygonSimple(p,poly){let k=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)k=!k}return k}
+// Soldiers climb over collapse rubble (difficult terrain: ConquerSiege.rubbleFactor halves their
+// pace); for everyone else its high core is a wall. Combat runs its checks and searches inside
+// withMilitaryNav. Before this, men caught under a falling tower, or facing a breach whose heap
+// mixed with a tower's, stood stuck ("Cliff or obstruction blocks unit footprint", ASSEDIO 22/12/2026).
+let militaryNavDepth=0;
+function withMilitaryNav(fn){militaryNavDepth++;try{return fn()}finally{militaryNavDepth--}}
 function pointBlockedForPeasant(p,sourceHouseId,obstacleParts=null){
   if(urbanFencePointBlocked(p,PEASANT_CLEARANCE))return true;
   if(window.ConquerCoast?.rockAt(p)&&!quayAt(p))return true;            // shore rocks (settlement-coast.js)
   if(terrainSlopeKind(p)==='steep'&&!window.ConquerCrossings?.onBridge(p))return true;
   if(window.ConquerSlopeways?.blocksPoint(p))return true;     // raised sides of a ramp/stairway
-  if(window.ConquerSiege?.rubbleBlocks?.(p))return true;      // the high core of a collapse heap
+  if(militaryNavDepth?window.ConquerFire?.blocks?.(p):window.ConquerSiege?.rubbleBlocks?.(p))return true;      // the high core of a collapse heap (burning rubble only, for soldiers)
   for(const s of (obstacleParts?.near?obstacleParts.near(p):State.structures)){
     if(s.id===sourceHouseId&&s.type!=='house')continue;
     if(!['house','tower','gate','wall','palisade','built','well','market','tavern','church','training','plaza','civicAnnex','ruin'].includes(s.type))continue;
@@ -361,6 +367,10 @@ function pointBlockedForPeasant(p,sourceHouseId,obstacleParts=null){
     if(s.type==='market'||s.type==='plaza')continue;
     if(s.type==='gate'){
       if(window.ConquerCrossings?.drawbridgeBlocks(p,s))return true;
+      // The passage runs out past the body's clearance band: with the plain .08 pad a walker's
+      // clearance left a 7 cm sealed strip at each mouth, and only a coarse sampling stepped over
+      // it (no grid route through any gate; ASSEDIO 22/12/2026).
+      {const m=toLocalPoint(s,p),info=gatePassageInfo(s);if(info&&Math.abs(m.x)<=info.halfLength+PEASANT_CLEARANCE+.02&&Math.abs(m.y)<=info.halfWidth+.08&&!gatePointInPassage(s,p,.08)){if(window.ConquerSiege?.gateClosed?.(s)||window.ConquerGates?.portcullisBlocks?.(s))return true;continue}}
       // A closed gate with its door still whole shuts the passage (settlement-siege.js).
       // So does a lowered portcullis (settlement-gate-fittings.js).
       if(gatePointInPassage(s,p,.08)){if(window.ConquerSiege?.gateClosed?.(s)||window.ConquerGates?.portcullisBlocks?.(s))return true;continue}
@@ -429,7 +439,9 @@ function peasantSegmentTravelCost(a,b){
 const SEGMENT_MEMO_MAX=60000;
 function peasantSegmentClear(a,b,sourceHouseId,obstacleParts=null){
   if(!obstacleParts||obstacleParts!==sharedObstacles)return peasantSegmentClearWork(a,b,sourceHouseId,obstacleParts);
-  const memo=obstacleParts.segmentMemo||(obstacleParts.segmentMemo=new Map());
+  // Soldiers climb collapse rubble (withMilitaryNav), civilians do not: two answers, two memories.
+  const memo=militaryNavDepth?obstacleParts.segmentMemoMilitary||(obstacleParts.segmentMemoMilitary=new Map()):
+    obstacleParts.segmentMemo||(obstacleParts.segmentMemo=new Map());
   const key=a.x.toFixed(3)+','+a.y.toFixed(3)+'>'+b.x.toFixed(3)+','+b.y.toFixed(3);
   let open=memo.get(key);
   if(open===undefined){
@@ -452,12 +464,12 @@ function peasantSegmentClearWork(a,b,sourceHouseId,obstacleParts=null){
 function* smoothPeasantPathWork(points,sourceHouseId,allowedAt=null,obstacleParts=null){
   if(points.length<=2)return points;
   const prefix=[0];
-  for(let i=0;i<points.length-1;i++){prefix.push(prefix.at(-1)+peasantSegmentTravelCost(points[i],points[i+1]));if(i%32===0)yield}
+  for(let i=0;i<points.length-1;i++){prefix.push(prefix.at(-1)+peasantSegmentTravelCost(points[i],points[i+1]));if(i%16===0)yield}
   const out=[points[0]];let i=0;
   while(i<points.length-1){
     let chosen=i+1;
     for(let j=points.length-1;j>i+1;j--){
-      if(j%8===0)yield;
+      yield;                                                             // one long shortcut test: up to a few ms
       if(!peasantSegmentClear(points[i],points[j],sourceHouseId,obstacleParts))continue;
       if(allowedAt){const length=dist(points[i],points[j]);let valid=true;for(let k=0;k<=Math.ceil(length/.5);k++){const t=k/Math.max(1,Math.ceil(length/.5));if(!allowedAt({x:points[i].x+(points[j].x-points[i].x)*t,y:points[i].y+(points[j].y-points[i].y)*t},obstacleParts)){valid=false;break}}if(!valid)continue;}
       const originalCost=prefix[j]-prefix[i],shortcutCost=peasantSegmentTravelCost(points[i],points[j]);
