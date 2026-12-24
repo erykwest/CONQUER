@@ -134,14 +134,17 @@
   }
   function renderTacticalBackdrop(pixelRatio){
     if(combat.zones&&activeWell())updateZoneUnion();
-    const signature=(combat.fog?fogRevision:'off')+'|'+(combat.zones?zoneRevision:'off')+
+    // «Smalti» shows the land behind its title, and the one still waiting for its well, without the veil
+    // (src/ui/smalti-entry.js). Only the drawing changes: the fog is on, and who is seen stays the same.
+    const veil=combat.fog&&!window.__CONQUER_CLEAR_LAND__?.();
+    const signature=(veil?fogRevision:'off')+'|'+(combat.zones?zoneRevision:'off')+
       '|'+!!activeWell();
     if(signature!==backdropSignature){
       backdropSignature=signature;
       const c=backdropCtx,t0=performance.now();
       c.setTransform(1,0,0,1,0,0);
       c.clearRect(0,0,ZONE_SIZE,ZONE_SIZE);
-      if(combat.fog){
+      if(veil){
         c.imageSmoothingEnabled=false;
         c.globalAlpha=1;
         c.drawImage(fog,0,0,ZONE_SIZE,ZONE_SIZE);
@@ -162,7 +165,7 @@
       if(window.__conquerPerf)window.__conquerPerf.combatBackdropMs=ms;
       if(ms>30)window.__conquerAnalytics?.event('COMBAT_BACKDROP_SLOW',{ms:+ms.toFixed(1)},'warn',3000);
     }
-    if(!combat.fog&&!combat.zones)return;
+    if(!veil&&!combat.zones)return;
     const a=w2sRaw({x:0,y:0},0),bx=w2sRaw({x:1/ZONE_PIXELS,y:0},0),by=w2sRaw({x:0,y:1/ZONE_PIXELS},0);
     g.save();
     g.setTransform(pixelRatio*(bx.x-a.x),pixelRatio*(bx.y-a.y),pixelRatio*(by.x-a.x),pixelRatio*(by.y-a.y),pixelRatio*a.x,pixelRatio*a.y);

@@ -1,4 +1,18 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-24 — UI-SMALTI: ingresso con `?ui=3` — titolo, tipo di partita, nuovo villaggio, partite salvate (`feature/ui-smalti`, NON MERGE)
+
+- **Caricamento:** con `?ui=3` `index.html` mostra dal primo istante un muro che sale con i file arrivati, al posto della pagina classica a metà. Lo toglie `shell.js`; se un file dell'ingresso manca, propone di ricaricare o di aprire la classica.
+- **Titolo:** sotto c'è l'ultima partita, già caricata e ferma, di giorno. «Continua» entra subito. Chi non ha partite vede un'immagine.
+- **Tipo di partita:** solo Villaggio e Battaglia, le due cose che si possono giocare oggi.
+- **Nuovo villaggio:** stemma, seme, quattro terre, tre livelli di minacce (`ConquerThreats`). Il modellino è dipinto dai dati veri del generatore (`smalti-land.js`): la terra mostrata è quella che si gioca. Si comincia alle 8, col pozzo in mano e una guida; la finestra del nome è in italiano.
+- **Battaglia:** avvia gli scontri di `dev-campal-battle.js` (campo aperto, con un generale, balestre, cariche, artiglieria). Non si salva e non tocca i villaggi. Mancano esito e replay.
+- **Salvataggi** (`ConquerSaves` in `settlement-app-persistence.js`): il villaggio di sempre resta in `conquer.settlement.0.0`; ogni partita nuova ha `….slot.<id>`. La scheda ricorda in `sessionStorage` quale partita sta giocando, quindi F5 e «Interfaccia classica» riaprono quella. Il cloud resta legato solo al villaggio di sempre. Il salvataggio ha un campo in più, `savedAt`.
+- **Regola da non rompere:** mentre si sceglie la terra `State` è una bozza (`__CONQUER_ENTRY__` = `'land'`) e `saveBlocked()` ferma ogni salvataggio. Per tornare a una partita si ricarica la pagina.
+- **Classica e `?ui=2`:** nessun ingresso, stesso avvio e stessa chiave.
+- **Nebbia:** resta attiva come da D-FOG; con Smalti il velo non viene disegnato dietro il titolo e finché non c'è un villaggio.
+- **Prove:** `qa/saved-games-regression.cjs` (12) e `qa/ui-smalti-regression.mjs` (11). Nel gioco vero, in Chrome: prima visita dal caricamento alla fondazione; ritorno con Portoreale (chiave del villaggio identica byte per byte mentre se ne sceglie, crea e fonda un altro); due partite, F5, classica, eliminazione, memoria del browser piena; battaglia avviata e lasciata; un file mancante; sette misure di finestra da 1920×1080 a 390×844; `?ui=1` e `?ui=2` senza ingresso.
+- **Non provato:** touch, Firefox e Safari, accesso cloud.
+
 ### 2026-12-24 — UI-SMALTI: cornice «Smalti» in gioco con `?ui=3` (`feature/ui-smalti`, NON MERGE)
 
 - **Attivazione:** `?ui=3` (ricordata nel browser; `?ui=1` o «Interfaccia classica» nel menu tornano indietro). La classica resta quella predefinita; `?ui=2` non cambia. I file di Smalti si caricano solo con `?ui=3`.
@@ -9,7 +23,7 @@
   - **Esercito:** caserma (arruola, congeda), uomini per ruolo con il loro stendardo, cavalieri, atteggiamento e formazione dei reggimenti scelti (`read.army`, `commands.regimentOrder`). Aprendola si prende lo strumento «Ordini» del gioco, per scegliere gli uomini sulla mappa.
 - **Corretto:** `describeStructure` andava in errore su ogni torre in pietra dal #297 (un argomento di troppo nella scelta delle garitte), quindi in `?ui=2` l'ispettore delle torri non si apriva.
 - **Prove:** `qa/ui-smalti-regression.mjs` (8). Nel gioco vero, su TEST · Portoreale in Chrome headless a 1440×860 e 1280×640: strumenti di ogni famiglia, prezzi uguali a quelli del gioco, ispettore, menu, stemma, merli, arcieri, porta, allarme, arruolamento, sette pagine di governo, velocità, minimappa. In CAMPAL: un reggimento scelto con un clic riceve atteggiamento e formazione. Controllate anche `?ui=1` e `?ui=2`.
-- **Non provato:** fondazione di un villaggio, touch e schermi sotto 1280 px.
+- **Non provato:** touch e schermi sotto 1280 px (la cornice in partita).
 - **Mockup:** `docs/mockups/smalti-completo.html`.
 
 ### 2026-12-23 — WEATHER-FX, secondo blocco: fango e neve rallentano (`feature/weather-mud`, PR 376, impilata sulla 375)

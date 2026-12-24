@@ -5,7 +5,7 @@ import { html, useState, useEffect, useRef } from '../vendor/htm-preact-3.1.1.js
 import { icon, MERLONS, standard, STANCE, FORMS } from './smalti-icons.js?v=smalti1';
 
 const HERE = new URL('.', import.meta.url);
-const raw = markup => ({ dangerouslySetInnerHTML: { __html: markup } });
+export const raw = markup => ({ dangerouslySetInnerHTML: { __html: markup } });
 const Ic = ({ n, s = 28 }) => html`<span class="sm-ic" aria-hidden="true" ...${raw(icon(n, s))}></span>`;
 const lum = hex => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
 const inkOn = hex => lum(hex) > .3 ? '#15171A' : '#FFFFFF';
@@ -13,16 +13,30 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 // ---------- the arms, on a gonfalon and on the valance ----------
 let clipId = 0;
-function gonfalon(h) {
-  const shapes = window.ConquerHeraldryShapes, field = shapes?.PATTERNS[h.pattern] ?? '';
+export function chargeSvg(h, x, y, size) {
   const sym = (window.CONQUER_HERALDRY_SYMBOLS || []).find(s => s.id === h.symbol), src = sym && window.CONQUER_HERALDRY_SOURCES?.[sym.source];
+  return src ? `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="${sym.viewBox.join(' ')}" overflow="hidden"><path d="${src.path}" fill="${h.c3}" stroke="${h.c4}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>` : '';
+}
+export function gonfalon(h) {
+  const field = window.ConquerHeraldryShapes?.PATTERNS[h.pattern] ?? '', charge = chargeSvg(h, 14, 42, 104);
   const id = 'sm-g' + (++clipId), cloth = 'M3-6H129V182L108 163 87 203 66 168 45 203 24 163 3 182Z';
-  const charge = src ? `<svg x="14" y="42" width="104" height="104" viewBox="${sym.viewBox.join(' ')}" overflow="hidden"><path d="${src.path}" fill="${h.c3}" stroke="${h.c4}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>` : '';
   return `<svg viewBox="0 0 132 206" aria-hidden="true"><defs><clipPath id="${id}"><path d="${cloth}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="132" height="206" fill="${h.c2}"/><path d="${field}" fill="${h.c1}" transform="scale(1.32 1.76)"/>${charge}</g><path d="${cloth}" fill="none" stroke="#15171A" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 }
 const svgUrl = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 const valance = (a, b) => svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='52' height='19'><g stroke='#15171A' stroke-linejoin='round'><path d='M0 1H26V9L13 17 0 9Z' fill='${a}'/><path d='M26 1H52V9L39 17 26 9Z' fill='${b}'/></g></svg>`);
 const merlons = style => { const [w, d] = MERLONS[style] || MERLONS.flat; return [svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='18'><path d='${d}'/></svg>`), w + 'px']; };
+// The realm's two tinctures dress the frame; the merlons are those of the castle. Shared with smalti-entry.js.
+export function useDress(h, style) {
+  useEffect(() => {
+    const css = document.getElementById('ui2').style, a = HEX.test(h.c1) ? h.c1 : '#B8262A', b = HEX.test(h.c2) ? h.c2 : '#EDBF4F', [url, w] = merlons(style), [dark, light] = lum(a) <= lum(b) ? [a, b] : [b, a];
+    for (const [k, v] of [['--t1', dark], ['--t2', light], ['--t1x', inkOn(dark)], ['--t2x', inkOn(light)], ['--sm-val', valance(a, b)], ['--sm-merlon', url], ['--sm-merlon-w', w]]) css.setProperty(k, v);
+    document.body.style.setProperty('--sm-found', dark); document.body.style.setProperty('--sm-found-ink', inkOn(dark));   // the naming window lies outside #ui2
+  }, [h.c1, h.c2, style]);
+}
+// The frame is drawn for 1500×790 and shrinks with the window, down to .62.
+export function useFit() {
+  useEffect(() => { const fit = () => document.body.style.setProperty('--sm-z', Math.max(.62, Math.min(1, innerWidth / 1500, innerHeight / 760))); fit(); addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, []);
+}
 
 // ---------- quadrant: months wheel, sky band with sun or moon, date ----------
 const MON = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
@@ -59,7 +73,8 @@ const ALERT_ICON = [[/fire|incend/, 'fire'], [/food|cibo|starv|kitchen|cucin/, '
 
 export function createSmalti(kit) {
   const { T, CATALOG, activeEntry, WELL_UPGRADES, Inspector, ManageCard, MANAGE_SECTIONS, Row, Seg, alertCenter, ALERT_ACTIONS, runAlertAction, canFocus, statusText, devEnabled } = kit, L = T.smalti, V = T.values;
-  document.head.append(...[[HERE.href + 'smalti.css?v=smalti1'], ['https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@500;600;700&display=swap']].map(([href]) => Object.assign(document.createElement('link'), { rel: 'stylesheet', href })));
+  // The typefaces come with the loading screen of index.html.
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: HERE.href + 'smalti.css?v=smalti2' }));
   const fmt = n => Math.round(Number(n) || 0).toLocaleString('it-IT');
   const Steps = ({ n, max, onStep, label }) => html`<div class="sm-step"><button type="button" aria-label=${label + ' −'} disabled=${n <= 0} onClick=${() => onStep(-1)}><${Ic} n="minus" s=${16} /></button><b>${max == null ? n : n + '/' + max}</b><button type="button" aria-label=${label + ' +'} disabled=${max != null && n >= max} onClick=${() => onStep(1)}><${Ic} n="plus" s=${16} /></button></div>`;
   const Cost = ({ quote }) => quote ? html`<div class="sm-cost">${Object.entries(quote.cost).filter(([, v]) => v > 0).map(([k, v]) => html`<span class=${quote.missing.includes(k) ? 'ko' : ''} data-tip=${T.resourcesLong[k] || k}><${Ic} n=${RES_ICON[k] || 'crate'} s=${20} />${fmt(v)}</span>`)}<em>${quote.missing.length ? L.missing(quote.missing.map(k => (T.resourcesLong[k] || k).toLowerCase()).join(', ')) : quote.days ? L.days(String(Math.round(quote.days * 10) / 10).replace('.', ',')) : L.instant}</em></div>` : null;
@@ -67,14 +82,14 @@ export function createSmalti(kit) {
   // ---------- top edge ----------
   function Top({ game, snap, cmd, mode, setMode, openMenu }) {
     const eco = game.read.economy(), people = eco ? Object.values(eco.population).reduce((a, b) => a + b, 0) : 0, c = snap.clock;
-    return html`<div class="sm-bar"><h1>${snap.village || L.noVillage}</h1>
+    return html`<div class="sm-bar"><h1>${window.__CONQUER_BATTLE__ ? L.battle : snap.village || L.noVillage}</h1>
         <ul aria-label=${T.aria.resources}><li data-tip=${L.people} tabindex="0"><${Ic} n="people" s=${28} /><div><b>${fmt(people)}</b><span>${L.people}</span></div></li>
           ${Object.keys(T.resources).filter(k => k !== 'population').map(k => html`<li class=${k === 'food' && eco?.jobs?.foodRisk ? 'al' : snap.resources[k] ? '' : 'no'} data-tip=${T.resourcesLong[k]} tabindex="0"><${Ic} n=${RES_ICON[k] || 'crate'} s=${28} /><div><b>${fmt(snap.resources[k])}</b><span>${T.resources[k]}</span></div></li>`)}</ul>
         ${devEnabled && html`<button type="button" class="sm-txt" onClick=${cmd.toggleDev}>${T.dev}</button>`}
         <button type="button" class="sm-txt" onClick=${() => window.ConquerWikiHost?.open()}><${Ic} n="codex" s=${25} /><span>${T.codex}</span></button>
         <div class="sm-spd" role="group" aria-label=${T.time.pause}>${[0, 1, 3, 10, 100].map(n => html`<button type="button" class=${c.speed === n ? 'on' : ''} aria-pressed=${c.speed === n} aria-label=${n ? T.time.speed(n) : T.time.pause} data-tip=${n ? T.time.speed(n) : T.time.pause} onClick=${() => cmd.setSpeed(n)}>${n ? n + '×' : html`<${Ic} n="pause" s=${18} />`}</button>`)}</div></div>
       <div class="sm-val"></div>
-      <nav class="sm-modes sm-ink" aria-label=${T.aria.modes}>${[['build', 'build'], ['manage', 'govern'], ['defend', 'tower'], ['army', 'defend']].map(([m, i], k) => html`<button type="button" class=${mode === m ? 'on' : ''} aria-pressed=${mode === m} data-tip=${L.modes[m]} data-tip-body=${T.modeKey(k + 1)} onClick=${() => setMode(m)}><${Ic} n=${i} s=${34} />${L.modes[m]}</button>`)}</nav>
+      <nav class="sm-modes sm-ink" aria-label=${T.aria.modes}>${[['build', 'build'], ['manage', 'govern'], ['defend', 'tower'], ['army', 'defend']].filter(([m]) => m === 'army' || !window.__CONQUER_BATTLE__).map(([m, i], k) => html`<button type="button" class=${mode === m ? 'on' : ''} aria-pressed=${mode === m} data-tip=${L.modes[m]} data-tip-body=${T.modeKey(k + 1)} onClick=${() => setMode(m)}><${Ic} n=${i} s=${34} />${L.modes[m]}</button>`)}</nav>
       <${Crest} game=${game} openMenu=${openMenu} /><${Dial} clock=${c} />`;
   }
   function Crest({ game, openMenu }) {
@@ -150,43 +165,51 @@ export function createSmalti(kit) {
   function Army({ game, snap, cmd }) {
     // Entering takes up the game's order tool (choose men on the map, then send them); leaving puts it down.
     useEffect(() => { if (Object.keys(game.read.army().count).length && (State.tool?.kind || 'select') === 'select') cmd.defense('orders'); return () => { if (State.tool?.kind === 'combat-orders') cmd.press('[data-tool="select"]'); }; }, []);
-    const picking = snap.tool.kind === 'combat-orders', a = game.read.army(), so = a.soldiers, k = a.knights, roles = ['fanti', 'arc', 'armi', 'leva', 'arcl', 'cav'];
+    const picking = snap.tool.kind === 'combat-orders', a = game.read.army(), so = window.__CONQUER_BATTLE__ ? null : a.soldiers, k = window.__CONQUER_BATTLE__ ? null : a.knights, roles = ['fanti', 'arc', 'armi', 'leva', 'arcl', 'cav'];
     const orders = (list, cur, kind, label) => html`<div class="sm-ord" role="group" aria-label=${label}>${list.map(([v, tip, svg]) => html`<button type="button" class=${cur === v ? 'on' : ''} aria-pressed=${cur === v} aria-label=${tip} data-tip=${tip} onClick=${() => cmd.regimentOrder(kind, v)} ...${raw(svg)}></button>`)}</div>`;
-    return html`<${Wall} cls="posts"><div class="sm-bar2"><h2><${Ic} n="barracks" s=${30} />${L.barracks}</h2>${so && html`<p>${L.posts(so.enlisted, so.posts)}<br />${L.free(so.free)}</p>
+    return html`<${Wall} cls="posts"><div class="sm-bar2"><h2><${Ic} n=${so ? 'barracks' : 'defend'} s=${30} />${so ? L.barracks : L.yourMen}</h2>${!so && html`<p>${L.men(Object.values(a.count).reduce((x, y) => x + y, 0))}</p>`}${so && html`<p>${L.posts(so.enlisted, so.posts)}<br />${L.free(so.free)}</p>
         <div><button type="button" class="sm-bt" disabled=${so.enlisted >= so.posts || so.enlistable <= 0 || (State.resources.gold || 0) < so.recruitCost} data-tip=${L.enlist} data-tip-body=${L.barracksRule} onClick=${cmd.enlistSoldier}>${L.enlist}<${Ic} n="gold" s=${20} />${so.recruitCost}</button><button type="button" class="sm-bt" disabled=${so.enlisted <= 0} onClick=${cmd.dismissSoldier}>${L.dismiss}</button></div>`}</div>
-      <div class="sm-cards still">${roles.filter(r => a.count[r] || r === 'fanti' || r === 'leva' || r === 'cav').map(r => html`<div class=${'post' + (a.count[r] ? '' : ' off')} key=${r}><span class="im" ...${raw(standard(r))}></span><strong>${L.roles[r]}</strong>${r === 'cav' && k ? html`<button type="button" class="sm-bt" disabled=${k.current >= k.limit} data-tip=${L.recruit} data-tip-body=${L.knightRule} onClick=${cmd.recruitKnight}><${Ic} n="stables" s=${22} />${L.recruit} ${k.current}/${k.limit}</button>` : r === 'leva' ? html`<button type="button" class="sm-bt" data-tip=${L.levy} data-tip-body=${L.levyTip} onClick=${cmd.openProfile}>${a.count[r] ? L.men(a.count[r]) : L.levy}</button>` : html`<small>${a.count[r] ? L.men(a.count[r]) : L.none}</small>`}</div>`)}</div>
+      <div class="sm-cards still">${roles.filter(r => a.count[r] || r === 'fanti' || r === 'leva' || r === 'cav').map(r => html`<div class=${'post' + (a.count[r] ? '' : ' off')} key=${r}><span class="im" ...${raw(standard(r))}></span><strong>${L.roles[r]}</strong>${r === 'cav' && k ? html`<button type="button" class="sm-bt" disabled=${k.current >= k.limit} data-tip=${L.recruit} data-tip-body=${L.knightRule} onClick=${cmd.recruitKnight}><${Ic} n="stables" s=${22} />${L.recruit} ${k.current}/${k.limit}</button>` : r === 'leva' && so ? html`<button type="button" class="sm-bt" data-tip=${L.levy} data-tip-body=${L.levyTip} onClick=${cmd.openProfile}>${a.count[r] ? L.men(a.count[r]) : L.levy}</button>` : html`<small>${a.count[r] ? L.men(a.count[r]) : L.none}</small>`}</div>`)}</div>
       <div class="sm-cfg"><h2>${a.regiments ? L.regiments(a.regiments) : L.orders}</h2>${a.regiments ? html`${orders(STANCE, a.stance, 'stance', L.stance)}${orders(FORMS, a.form, 'form', L.form)}` : html`<p>${L.noRegiment}</p>`}<div class="sm-pick"><button type="button" class=${'sm-bt' + (picking ? ' on' : '')} aria-pressed=${picking} onClick=${() => cmd.defense('orders')}>${L.pick}</button>${snap.tool && game.read.defense()?.selected > 0 && html`<button type="button" class="sm-bt" onClick=${() => cmd.defense('deselect')}>${T.defend.deselect}</button>`}</div></div></${Wall}>`;
   }
 
   // The game's one-line message: refusals and results show for a while, placement verdicts as long as the tool
   // is in hand. Its idle hints and the tool's own label (already on the wall) are left out.
+  const inWords = text => { for (const [re, say] of L.say) { const m = re.exec(text); if (m) return say(...m.slice(1)); } return text; };
   const IDLE = [T.status.select, T.status['Select a build tool']];
   function Tell({ snap }) {
-    const bad = snap.saveStatus === 'error', said = statusText(snap.status), [old, setOld] = useState(said);
+    const bad = snap.saveStatus === 'error', said = inWords(statusText(snap.status)), [old, setOld] = useState(said);
     useEffect(() => { const t = setTimeout(() => setOld(said), 7000); return () => clearTimeout(t); }, [said]);
     const text = bad ? T.saveError : IDLE.includes(said) || said === statusText(snap.tool.label) || snap.tool.kind === 'select' && said === old ? '' : said;
     return text ? html`<div class=${'sm-tell' + (bad ? ' bad' : '')} role="status">${text}</div>` : null;
   }
 
+  // ---------- before the village: the well comes first ----------
+  function Found({ snap, cmd, setMode }) {
+    const held = snap.tool.kind === 'well', take = () => { setMode('build'); cmd.press('[data-well]'); };
+    useEffect(() => { if ((State.tool?.kind || 'select') === 'select' && State.selectedId == null) take(); }, []);
+    useEffect(() => {   // the game's own naming window, in the language of this frame
+      const box = document.querySelector('#foundVillageModal .modal-card'), [title, text] = L.found.name; if (!box) return;
+      box.querySelector('h2').textContent = title; box.querySelector('p').textContent = text; box.querySelector('input').placeholder = L.found.placeholder;
+      box.querySelector('#cancelVillageBtn').textContent = L.found.move; box.querySelector('#confirmVillageBtn').textContent = L.found.confirm;
+    }, []);
+    return html`<aside class="sm-found"><div><h2>${L.found.title}</h2><p>${L.found.text}</p>${!held && html`<button type="button" onClick=${take}>${L.found.take}</button>`}</div></aside>`;
+  }
+
   // ---------- menu, from the crest or Esc ----------
-  function Menu({ game, cmd, close }) {
-    const ref = useRef(null), speed = useRef(game.snapshot().clock.speed);
+  function Menu({ game, cmd, close, toTitle }) {
+    const [stuck, setStuck] = useState(false), battle = !!window.__CONQUER_BATTLE__, ref = useRef(null), speed = useRef(game.snapshot().clock.speed);
     useEffect(() => { cmd.setSpeed(0); ref.current.showModal(); const d = ref.current, end = () => { if (speed.current) cmd.setSpeed(speed.current); close(); }; d.addEventListener('close', end); return () => d.removeEventListener('close', end); }, []);
     const leave = fn => () => { speed.current = 0; ref.current.close(); fn(); };
-    return html`<dialog class="sm-menu" ref=${ref} aria-labelledby="sm-menu-h"><header><h2 id="sm-menu-h">${L.menu}</h2></header><p>${L.paused}</p>
-      <button type="button" class="main" onClick=${() => ref.current.close()}>${L.resume}</button><button type="button" onClick=${() => { cmd.saveCloud(); ref.current.close(); }}>${L.save}</button><button type="button" onClick=${leave(cmd.openHeraldry)}>${L.arms}</button><button type="button" onClick=${leave(cmd.openProfile)}>${L.profile}</button><button type="button" onClick=${leave(() => window.ConquerWikiHost?.open())}>${T.codex}</button><button type="button" onClick=${() => { location.search = '?ui=1'; }}>${L.classic}</button></dialog>`;
+    return html`<dialog class="sm-menu" ref=${ref} aria-labelledby="sm-menu-h"><header><h2 id="sm-menu-h">${L.menu}</h2></header><p role=${stuck ? 'alert' : null}>${stuck ? L.stuck : battle ? L.pausedBattle : L.paused}</p>
+      <button type="button" class="main" onClick=${() => ref.current.close()}>${L.resume}</button>${!battle && html`<button type="button" onClick=${() => { cmd.saveCloud(); ref.current.close(); }}>${L.save}</button><button type="button" onClick=${leave(cmd.openHeraldry)}>${L.arms}</button><button type="button" onClick=${leave(cmd.openProfile)}>${L.profile}</button>`}
+      <button type="button" onClick=${() => { speed.current = 0; if (!toTitle(stuck)) setStuck(true); }}>${stuck ? L.leaveUnsaved : battle ? L.leaveBattle : L.title}</button><button type="button" onClick=${leave(() => window.ConquerWikiHost?.open())}>${T.codex}</button><button type="button" onClick=${() => { location.search = '?ui=1'; }}>${L.classic}</button></dialog>`;
   }
   const Turn = ({ snap, cmd }) => html`<div class="sm-turn sm-ink"><button type="button" aria-label=${T.time.rotateLeft} data-tip=${T.time.rotateLeft} onClick=${() => cmd.rotate(-1)}><${Ic} n="left" s=${21} /></button><button type="button" class=${snap.view.plan ? 'on' : ''} aria-pressed=${snap.view.plan} aria-label=${T.time.plan} data-tip=${T.time.plan} onClick=${cmd.togglePlan}><${Ic} n="plan" s=${19} /></button><button type="button" aria-label=${T.time.rotateRight} data-tip=${T.time.rotateRight} onClick=${() => cmd.rotate(1)}><${Ic} n="right" s=${21} /></button></div>`;
 
-  return function Smalti({ game, snap, cmd, mode, setMode, section, setSection }) {
+  return function Smalti({ game, snap, cmd, mode, setMode, section, setSection, toTitle }) {
     const [menu, setMenu] = useState(false), style = game.read.crenelStyle(), h = game.read.heraldry();
-    // The realm's two tinctures dress the frame; the merlons are those of the castle.
-    useEffect(() => {
-      const css = document.getElementById('ui2').style, a = HEX.test(h.c1) ? h.c1 : '#B8262A', b = HEX.test(h.c2) ? h.c2 : '#EDBF4F', [url, w] = merlons(style), [dark, light] = lum(a) <= lum(b) ? [a, b] : [b, a];
-      for (const [k, v] of [['--t1', dark], ['--t2', light], ['--t1x', inkOn(dark)], ['--t2x', inkOn(light)], ['--sm-val', valance(a, b)], ['--sm-merlon', url], ['--sm-merlon-w', w]]) css.setProperty(k, v);
-    }, [h.c1, h.c2, style]);
-    // The frame is drawn for 1500×790 and shrinks with the window, down to .62.
-    useEffect(() => { const fit = () => document.body.style.setProperty('--sm-z', Math.max(.62, Math.min(1, innerWidth / 1500, innerHeight / 760))); fit(); addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, []);
+    useDress(h, style); useFit();
     useEffect(() => { document.body.dataset.smMode = mode; }, [mode]);
     // Esc closes the tool or the selection first (the game does it); with nothing open it brings the menu.
     useEffect(() => {
@@ -195,9 +218,9 @@ export function createSmalti(kit) {
     }, []);
     const p = { game, snap, cmd };
     return html`<div class="sm"><${Top} ...${{ ...p, mode, setMode }} openMenu=${() => setMenu(true)} />
-      <${Notices} cmd=${cmd} openJournal=${() => { setMode('manage'); setSection('journal'); }} /><${Turn} ...${p} /><${Tell} snap=${snap} />
+      <${Notices} cmd=${cmd} openJournal=${() => { setMode('manage'); setSection('journal'); }} /><${Turn} ...${p} /><${Tell} snap=${snap} />${!snap.village && !window.__CONQUER_BATTLE__ && html`<${Found} ...${p} setMode=${setMode} />`}
       ${mode === 'build' ? html`<${Build} ...${p} />` : mode === 'manage' ? html`<${Govern} ...${{ game, section, setSection }} />` : mode === 'defend' ? html`<${Defend} ...${p} />` : html`<${Army} ...${p} />`}
       ${snap.selection?.detail && html`<div class="sm-ins"><${Inspector} snap=${snap} cmd=${cmd} /></div>`}
-      ${menu && html`<${Menu} game=${game} cmd=${cmd} close=${() => setMenu(false)} />`}</div>`;
+      ${menu && html`<${Menu} game=${game} cmd=${cmd} toTitle=${toTitle} close=${() => setMenu(false)} />`}</div>`;
   };
 }

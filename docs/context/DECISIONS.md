@@ -9,11 +9,12 @@
   - lo stemma in alto a sinistra apre il **menu**, non l'araldica;
   - due palette distinte: **Difendi** (icona della torre) ed **Esercito** (icona dell'elmo).
 - **SCELTE DELL'AGENTE, DA CONFERMARE:** l'araldica diventa la voce «Stemma» del menu; niente pulsante «Menu» nella barra; il tipo di partita si sceglie dopo «Nuova partita» e «Continua» lo salta; nel gioco Smalti si attiva con `?ui=3` e l'interfaccia classica resta quella predefinita finché non è completa.
+  - ingresso (24/12): al primo rilascio si vedono solo Villaggio e Battaglia; ogni partita ha il suo posto e il villaggio di sempre non cambia chiave; aprire un'altra partita ricarica la pagina, perché `generateNewMap` non azzera tutto (politiche, incendi, convogli); la terra si sceglie su un modellino dei dati veri, non sulla scena completa, che su certe colline è lenta.
 - **APERTO:**
   - lingua: WEB-D02 vuole il sito in inglese, Smalti è in italiano;
-  - al primo rilascio, mostrare solo Villaggio e Battaglia o anche Campagna e Multigiocatore «in arrivo» (WEBSITE-SRS §2 vieta di promettere funzioni solo progettate);
+  - mostrare anche Campagna e Multigiocatore «in arrivo» (WEBSITE-SRS §2 vieta di promettere funzioni solo progettate);
   - la battaglia per l'ospite senza account: WEB-D05 prevede solo il villaggio;
-  - l'ingresso della bozza PR #292 (`gamesite`) copre in parte lo stesso percorso: da riusare o sostituire.
+  - l'ingresso della bozza PR #292 (`gamesite`): di là sono stati ripresi i posti separati e la partenza di giorno, non il codice. Resta da decidere se ridurre la bozza a sito e newsletter.
 
 ## D-WEATHER-FX-261223 — Meteo con effetti di gioco: cantieri, movimento, combattimento e abitanti (23/12/2026)
 

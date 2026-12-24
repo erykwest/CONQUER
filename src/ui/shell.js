@@ -3,7 +3,7 @@
 // ?ui=3 keeps these commands, inspector, pages and alerts and swaps the frame around them for
 // «Smalti» (smalti.js, D-UI-SMALTI-261224), loaded only then.
 import { html, render, useState, useEffect, useRef } from '../vendor/htm-preact-3.1.1.js';
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-ui3a';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-ui3b';
 import { createAlertCenter } from './alerts.js?v=alerts4';
 import { createWatchers } from './alert-watchers.js?v=alerts4';
 
@@ -813,7 +813,9 @@ let journalSeed = null, journalTimer = 0;
 // A page whose own script did not arrive (index.html guard) never writes over the stored journal.
 const saveJournal = () => { if (journalSeed != null && !globalThis.__CONQUER_SCRIPT_LOAD_FAILURES__?.length) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
 function syncJournalStore() {
-  const seed = typeof State !== 'undefined' ? State.seed : null;
+  if (typeof State === 'undefined') return;
+  // One journal per game: the first village keeps the seed as its key, the others add their own id (two may share a seed).
+  const id = window.ConquerSaves?.current() || 'main', seed = id === 'main' ? State.seed : id + '.' + State.seed;
   if (seed == null || String(seed) === journalSeed) return;
   clearTimeout(journalTimer);
   saveJournal();
@@ -852,13 +854,29 @@ function LegacyAlerts() {
 }
 
 const MODES = smalti ? ['build', 'manage', 'defend', 'army'] : ['build', 'manage', 'defend'];
-let SmaltiFrame = null;
-function App() {
+let SmaltiFrame = null, SmaltiEntry = null;
+// With ?ui=3 the page opens on the entry (title, new game, saved games); the frame comes after it, and its menu goes back.
+function Root() {
+  const [entry, setEntry] = useState(!!(SmaltiEntry && window.__CONQUER_ENTRY__));
+  if (entry) return html`<${SmaltiEntry} enter=${() => setEntry(false)} /><${Tooltip} />`;
+  // False: the game was not saved, and the player has not said to leave anyway.
+  const toTitle = anyway => {
+    const battle = window.__CONQUER_BATTLE__, saved = battle || saveLocal() !== false;
+    if (!saved && !anyway) return false;
+    window.ConquerSaves.leave();
+    if (battle || !saved) { window.__CONQUER_ENTRY__ = 'land'; location.reload(); return true; }
+    window.__CONQUER_ENTRY__ = 'title'; setEntry(true); return true;
+  };
+  return html`<${App} toTitle=${toTitle} />`;
+}
+function App({ toTitle }) {
   const game = window.ConquerGame;
   useAlertWatchers(game);
   const [snap, setSnap] = useState(game.snapshot());
-  const [mode, setModeState] = useState(MODES.includes(recall(MODE_KEY)) ? recall(MODE_KEY) : 'build');
-  const setMode = m => { setModeState(m); remember(MODE_KEY, m); if (m !== 'build') game.commands.press('[data-tool="select"]'); };
+  // A battle has an army and nothing to build or govern.
+  const battle = !!window.__CONQUER_BATTLE__, modes = battle ? ['army'] : MODES;
+  const [mode, setModeState] = useState(battle ? 'army' : MODES.includes(recall(MODE_KEY)) ? recall(MODE_KEY) : 'build');
+  const setMode = m => { setModeState(m); if (!battle) remember(MODE_KEY, m); if (m !== 'build') game.commands.press('[data-tool="select"]'); };
   const [section, setSectionState] = useState(MANAGE_SECTIONS.includes(recall('conquer.ui.manage')) ? recall('conquer.ui.manage') : 'overview');
   const setSection = s => { setSectionState(s); remember('conquer.ui.manage', s); };
   const [defSection, setDefSectionState] = useState(DEFEND_SECTIONS.includes(recall('conquer.ui.defend')) ? recall('conquer.ui.defend') : 'command');
@@ -869,14 +887,14 @@ function App() {
     const onKey = e => {
       const tag = e.target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'select' || tag === 'textarea' || e.target?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
-      const m = MODES[Number(e.key) - 1];
+      const m = modes[Number(e.key) - 1];
       if (m) { e.preventDefault(); setMode(m); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mode]);
   const cmd = game.commands;
-  if (SmaltiFrame) return html`<${SmaltiFrame} ...${{ game, snap, cmd, mode, setMode, section, setSection }} /><${Tooltip} />`;
+  if (SmaltiFrame) return html`<${SmaltiFrame} ...${{ game, snap, cmd, mode, setMode, section, setSection, toTitle }} /><${Tooltip} />`;
   // A selected structure shows its inspector in every mode; closing it brings the mode card back.
   return html`
     <${ModeBar} mode=${mode} setMode=${setMode} />
@@ -896,7 +914,14 @@ function App() {
 if (enabled) {
   document.body.classList.add('ui2');
   if (smalti) {
-    const { createSmalti } = await import('./smalti.js?v=smalti1');
+    // A file that does not arrive must not leave the loading wall up for ever.
+    const [{ createSmalti }, entry] = await Promise.all([import('./smalti.js?v=smalti2'), import('./smalti-entry.js?v=entry1')]).catch(error => {
+      const box = document.getElementById('smBoot'), E = T.entry;
+      if (box) { box.setAttribute('role', 'alert'); box.innerHTML = '<div style="font-size:32px;font-weight:700"></div><div></div><p></p>'; box.children[0].textContent = E.failed; box.children[1].textContent = E.failedSub;
+        for (const [label, act] of [[E.retry, () => location.reload()], [E.classic, () => { location.search = '?ui=1'; }]]) box.lastChild.append(Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: act, style: 'font:inherit;padding:8px 18px;margin:0 6px;cursor:pointer' })); }
+      throw error;
+    });
+    SmaltiEntry = entry.Entry;
     SmaltiFrame = createSmalti({ T, CATALOG, activeEntry, WELL_UPGRADES, Inspector, ManageCard, MANAGE_SECTIONS, Row, Seg, alertCenter, ALERT_ACTIONS, runAlertAction, canFocus, statusText, devEnabled });
     document.body.classList.add('ui3');
   }
@@ -906,7 +931,8 @@ if (enabled) {
   document.getElementById('wrap').appendChild(root);
   // The map now fills the window: let the game re-measure its canvases.
   if (typeof resize === 'function') resize();
-  render(html`<${App} />`, root);
+  render(html`<${Root} />`, root);
+  window.__CONQUER_BOOT_COVER__?.();
 } else if (window.ConquerGame && !window.__CONQUER_ASSET_LAB__ && document.getElementById('wrap')) {
   // Legacy UI: only the alert overlay (#ui2 is pointer-transparent; body keeps no .ui2 class).
   const root = document.createElement('div');
