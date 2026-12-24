@@ -1,0 +1,93 @@
+/* Interface «Smalti» (?ui=3): flat pewter panels, one ink line, accents in the realm's own tinctures (--t1 dark, --t2
+   light, set by smalti.js). Loaded only by smalti.js; theme.css still hides the classic chrome (body.ui2). */
+body.ui3 #ui2{
+  --sm-p:#C0C6C5;--sm-p2:#ABB3B2;--io:#15171A;--sm-mu:#363D40;--sm-al:#7E1A08;--haz:repeating-linear-gradient(135deg,#C9341A 0 7px,#F6F6F2 7px 14px);
+  --u2-panel:var(--sm-p);--u2-sunken:var(--sm-p2);--u2-chip:var(--sm-p2);--u2-chip-hi:var(--t2);--u2-line:#15171A44;--u2-line-gold:var(--io);--u2-gold:var(--io);--u2-gold-fill:var(--t1);--u2-ink:var(--t1x);
+  --u2-text:var(--io);--u2-strong:var(--io);--u2-muted:var(--sm-mu);--u2-soft:var(--io);--u2-good:#2F6B40;--u2-bad:var(--sm-al);--u2-radius:0px;--u2-row:32px;
+  --u2-display:'Grenze','Palatino Linotype',serif;--u2-body:'Grenze','Palatino Linotype',Palatino,serif;font:500 17px/1.2 var(--u2-body);font-variant-numeric:lining-nums;color:var(--io)}
+body.ui3 .sm{position:absolute;inset:0;zoom:var(--sm-z,1);pointer-events:none}
+body.ui3 .sm>*{pointer-events:auto}
+/* Resets weigh one class: every rule below wins over them. */
+:where(body.ui3) .sm :where(h1,h2,p,ul){margin:0;padding:0;list-style:none}
+:where(body.ui3) .sm :where(button){border:0;padding:0;background:none;border-radius:0;color:inherit;text-align:inherit}
+:where(body.ui3) .sm :where(svg,.sm-ic){display:block;flex:none}
+body.ui3 #ui2 .sm button:focus-visible{outline:3px solid var(--t2);outline-offset:-3px;box-shadow:inset 0 0 0 5px var(--io)}
+body.ui3 .sm-ink{filter:drop-shadow(1px 0 0 var(--io)) drop-shadow(-1px 0 0 var(--io)) drop-shadow(0 1px 0 var(--io)) drop-shadow(0 -1px 0 var(--io))}
+
+/* ---- top edge ---- */
+.sm-bar{position:absolute;inset:0 0 auto;height:48px;background:var(--sm-p);display:flex;align-items:stretch;padding:0 200px 0 148px;z-index:5}
+#ui2 .sm .sm-bar h1{font:600 33px/45px 'Grenze Gotisch','Palatino Linotype',serif;margin-right:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;flex:none}
+.sm-bar ul{display:flex;flex:1;min-width:0;overflow:hidden}
+.sm-bar li{display:flex;align-items:center;gap:6px;padding:0 9px 0 6px;cursor:default}
+.sm-bar li b{display:block;font:700 21px/20px var(--u2-body);font-variant-numeric:lining-nums tabular-nums}.sm-bar li span{display:block;font-size:14px;line-height:14px;color:var(--sm-mu);white-space:nowrap}
+.sm-bar li .sm-ic{color:var(--io)}.sm-bar li.no b{color:var(--sm-mu)}.sm-bar li.al{background:#15171A;color:#fff;box-shadow:inset 0 -5px 0 #C9341A}.sm-bar li.al span{color:#fff}
+#ui2 .sm .sm-bar .sm-txt{display:flex;align-items:center;gap:6px;padding:0 12px;font-weight:600}#ui2 .sm .sm-bar .sm-txt:hover,#ui2 .sm .sm-spd button:not(.on):hover{background:var(--sm-p2)}.sm-txt .sm-ic{color:var(--io)}
+.sm-spd{display:flex}#ui2 .sm .sm-spd button{width:41px;display:grid;place-items:center;font:700 17.5px/1 var(--u2-body)}#ui2 .sm .sm-spd .on{background:var(--t1);color:var(--t1x)}
+.sm-val{position:absolute;inset:48px 0 auto;height:16px;background:var(--sm-val) 0 0/auto 16px repeat-x;z-index:5;pointer-events:none!important}
+#ui2 .sm .sm-gon{position:absolute;left:20px;top:0;width:112px;height:175px;z-index:6;transform-origin:50% 0;animation:sm-sway 7s ease-in-out infinite;transition:scale .2s}.sm-gon svg{width:100%;height:100%}#ui2 .sm .sm-gon:hover{scale:1 1.045}
+@keyframes sm-sway{0%,100%{transform:skewX(-1.1deg)}50%{transform:skewX(1.1deg)}}
+.sm-modes{position:absolute;left:148px;top:48px;display:flex;gap:6px;z-index:3}
+#ui2 .sm .sm-modes button{width:86px;height:88px;padding-top:21px;background:var(--sm-p);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 12px),0 100%);display:flex;flex-direction:column;align-items:center;gap:1px;font-weight:600;font-size:16px;transition:height .22s cubic-bezier(.3,1.5,.5,1)}
+#ui2 .sm .sm-modes button:not(.on):hover{height:95px}#ui2 .sm .sm-modes .on{height:105px;padding-top:26px;background:var(--t1);color:var(--t1x)}
+.sm-dial{position:absolute;right:0;top:0;width:200px;height:200px;z-index:7;overflow:hidden;font-family:var(--u2-body);pointer-events:none!important}
+
+/* ---- notices ---- */
+.sm-al{position:absolute;left:0;top:216px;display:grid;gap:7px;justify-items:start;z-index:4}
+.sm-al li{display:flex;align-items:center;height:42px;background:var(--sm-p);clip-path:polygon(0 0,100% 0,calc(100% - 12px) 50%,100% 100%,0 100%);padding-right:20px}
+#ui2 .sm .sm-al li>button:first-child{display:flex;align-items:center;gap:9px;height:42px;padding:0 8px 0 11px;font-weight:600}.sm-al li span:not(.sm-ic){white-space:nowrap;max-width:430px;overflow:hidden;text-overflow:ellipsis}
+.sm-al .sev-danger{background:linear-gradient(#15171A,#15171A) 0 0/calc(100% - 28px) 100% no-repeat,var(--haz);color:#fff;--io:#F6F6F2;padding-right:34px}.sm-al .sev-danger .go{background:#F6F6F2!important;color:#15171A!important}.sm-al .done{opacity:.75}
+#ui2 .sm .sm-al .go{height:28px;padding:0 11px;background:#15171A;color:#fff;font-weight:600;white-space:nowrap}#ui2 .sm .sm-al .x{width:30px;height:30px;display:grid;place-items:center;margin-left:4px}#ui2 .sm .sm-al .x:hover{background:var(--t2)}.sm-al .more{font-weight:600}
+
+/* ---- bottom left: the minimap of the game, and the camera ---- */
+body.ui3 #conquerMinimap{left:16px;right:auto;bottom:calc(16px*var(--sm-z,1));width:calc(212px*var(--sm-z,1));padding:0;background:none;border:0;border-radius:0;box-shadow:none;z-index:11}
+body.ui3 #conquerMinimap .minimap-head{display:none}body.ui3 #conquerMinimap canvas{width:calc(212px*var(--sm-z,1))!important;height:calc(212px*var(--sm-z,1))!important;display:block;border:0;border-radius:0;outline:3px solid #C0C6C5;box-shadow:0 0 0 4px #15171A}
+.sm-turn{position:absolute;left:238px;bottom:16px;display:grid;gap:5px;z-index:4}#ui2 .sm .sm-turn button{width:38px;height:38px;display:grid;place-items:center;background:var(--sm-p)}#ui2 .sm .sm-turn button:hover,#ui2 .sm .sm-turn .on{background:var(--t2);color:var(--t2x)}
+
+/* ---- the wall ---- */
+.sm-wall{position:absolute;left:290px;right:20px;bottom:0;z-index:4;max-width:1400px}
+.sm-edge{height:18px;background:var(--sm-p);margin-bottom:-1px;-webkit-mask:var(--sm-merlon) 0 0/var(--sm-merlon-w) 18px;mask:var(--sm-merlon) 0 0/var(--sm-merlon-w) 18px}
+.sm-body{background:var(--sm-p);display:flex;height:206px;overflow:hidden}.sm-wall.low{right:auto}.sm-wall.low .sm-body{height:44px}
+.sm-tools{width:54px;flex:none;display:grid;grid-template-rows:repeat(3,1fr);background:var(--sm-p2)}.low .sm-tools{width:auto;display:flex}#ui2 .sm .sm-tools button{display:grid;place-items:center;min-width:44px}#ui2 .sm .sm-tools button:hover,#ui2 .sm .sm-tools .on{background:var(--t2);color:var(--t2x)}
+.sm-main{flex:1;min-width:0;display:flex;flex-direction:column}.sm-tabs{display:flex;height:42px;flex:none;overflow:hidden}#ui2 .sm .sm-tabs button{display:flex;align-items:center;gap:6px;padding:0 12px 0 8px;font-weight:600;font-size:16.5px;white-space:nowrap}
+#ui2 .sm .sm-tabs button:not(.on):hover{background:var(--sm-p2)}#ui2 .sm .sm-tabs .on{background:var(--t1);color:var(--t1x)}
+.sm-shelf{display:flex;height:164px;min-height:0}.sm-cards{flex:1;display:flex;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--sm-mu) transparent}
+#ui2 .sm .sm-cards>button{flex:none;min-width:122px;padding:10px 8px 0;display:flex;flex-direction:column;align-items:center}.sm-cards .im{height:86px;width:100%;display:grid;place-items:end center}.sm-cards .im img{max-height:86px;max-width:104px}.sm-cards strong{font-size:16px;font-weight:600;white-space:nowrap;margin-top:7px}
+#ui2 .sm .sm-cards>button:not(.on):hover{background:var(--sm-p2)}#ui2 .sm .sm-cards>.on{background:var(--t2);color:var(--t2x)}
+.sm-cfg{width:330px;flex:none;background:var(--sm-p2);padding:10px 14px;display:flex;flex-direction:column;gap:5px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--sm-mu) transparent}#ui2 .sm .sm-cfg h2{font:700 21px/1 var(--u2-body)}.sm-cfg p{line-height:1.25}body.ui3 #ui2 .sm-cfg .u2-seg button{height:28px}body.ui3 #ui2 .sm-cfg .u2-seg.u2-wrap button{height:26px}
+.sm-cost{margin-top:auto;display:flex;flex-wrap:wrap;gap:2px 9px;align-items:center;font-weight:600;font-variant-numeric:lining-nums tabular-nums}.sm-cost span{display:flex;align-items:center;gap:3px}.sm-cost em{margin-left:auto;font-style:normal}.sm-cost .ko{color:var(--sm-al);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}
+/* defence and army */
+.sm-lv{width:190px;flex:none;display:grid;grid-template-rows:repeat(3,1fr)}#ui2 .sm .sm-lv button{display:flex;align-items:center;gap:10px;padding:0 14px;font:700 19px/1 var(--u2-body);background:var(--sm-p2)}#ui2 .sm .sm-lv button:not(.on):hover{background:var(--t2);color:var(--t2x)}
+#ui2 .sm .sm-lv .a0.on{background:#3F7D4E;color:#fff}#ui2 .sm .sm-lv .a1.on{background:var(--t2);color:var(--t2x)}#ui2 .sm .sm-lv .a2.on{background:linear-gradient(#15171A,#15171A) padding-box,var(--haz) border-box;border:6px solid transparent;padding:0 8px;color:#fff;--io:#F6F6F2}
+.sm-cards.still{justify-content:space-around}.sm-cards .post{flex:1 0 128px;max-width:200px;padding:12px 6px 8px;display:flex;flex-direction:column;align-items:center}.post.off .im{opacity:.45}.post small{font-size:16px;color:var(--sm-mu);margin-top:4px}#ui2 .sm .post strong{margin-bottom:5px}
+.sm-step{display:flex;align-items:center}#ui2 .sm .sm-step button{width:34px;height:34px;display:grid;place-items:center;background:var(--sm-p2)}#ui2 .sm .sm-step button:hover{background:var(--t2)}.sm-step b{min-width:52px;text-align:center;font-size:18px}
+#ui2 .sm .sm-bt{height:34px;padding:0 11px;display:inline-flex;align-items:center;gap:6px;background:var(--sm-p2);font-weight:600;font-size:16px;white-space:nowrap}#ui2 .sm .sm-bt:hover{background:var(--t2);color:var(--t2x)}.sm button:disabled{opacity:.42;cursor:default;pointer-events:none}
+.sm-bar2{width:236px;flex:none;background:var(--sm-p2);padding:12px 14px;display:flex;flex-direction:column;gap:8px}#ui2 .sm .sm-bar2 h2{font:700 22px/1 var(--u2-body);display:flex;align-items:center;gap:9px}.sm-bar2>div{display:flex;gap:4px;margin-top:auto}#ui2 .sm .sm-bar2 .sm-bt{background:var(--sm-p)}#ui2 .sm .sm-bar2 .sm-bt:hover{background:var(--t2)}
+.sm-ord{display:flex;gap:3px}#ui2 .sm .sm-ord button{width:44px;height:44px;display:grid;place-items:center;background:var(--sm-p)}#ui2 .sm .sm-ord button:hover{background:var(--t2);color:var(--t2x)}#ui2 .sm .sm-ord .on{background:var(--io);color:#fff}.sm-note{padding:16px 18px;max-width:46ch;font-size:18px;line-height:1.3}
+
+/* ---- Governa: the pages of shell.js on one tall sheet ---- */
+.sm-wall.govern{left:auto;width:min(860px,calc(100% - 330px))}.govern .sm-body{height:auto;max-height:calc(100vh/var(--sm-z,1) - 200px);min-height:360px}
+.govern nav{width:190px;flex:none;background:var(--sm-p2);padding:10px 0}#ui2 .sm .govern nav button{display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 13px;font-weight:600;font-size:17px;line-height:1.05}#ui2 .sm .govern nav button:not(.on):hover{background:var(--t2);color:var(--t2x)}#ui2 .sm .govern nav .on{background:var(--t1);color:var(--t1x)}
+.sm-page{flex:1;min-width:0;display:flex}
+#ui2 .sm-page .u2-card{position:static;width:auto;flex:1;max-height:none;border:0;box-shadow:none}#ui2 .sm-page .u2-card header{border:0;background:none;color:inherit;height:auto;padding:16px 26px 4px}#ui2 .sm-page .u2-card h2{font:600 42px/1 'Grenze Gotisch','Palatino Linotype',serif}#ui2 .sm-page .u2-body{padding:8px 26px 20px;gap:9px}#ui2 .sm-page .u2-card footer{background:none;padding:8px 26px 14px}
+
+/* ---- the selected building: a sheet with the realm's colour on its head ---- */
+.sm-ins{position:absolute;right:20px;top:214px;bottom:226px;width:340px;z-index:8;pointer-events:none!important}.sm-ins>*{pointer-events:auto}
+#ui2 .sm-ins .u2-card{position:static;width:auto;max-height:100%;border:1px solid var(--io);box-shadow:none}#ui2 .sm-ins .u2-card header{background:var(--t1);color:var(--t1x);align-items:center;padding:10px 8px 10px 16px;border:0}#ui2 .sm-ins .u2-card h2{color:inherit;font-size:25px}#ui2 .sm-ins .u2-sub,#ui2 .sm-ins .u2-close{color:inherit;font-size:16px}#ui2 .sm-ins .u2-close{font-size:26px;width:36px;height:36px;display:grid;place-items:center}
+
+/* ---- the pieces shared with shell.js, in this dress ---- */
+body.ui3 #ui2 .u2-seg{background:none;padding:0;gap:3px}body.ui3 #ui2 .u2-seg button{background:var(--sm-p);border-radius:0;font-size:15.5px;font-weight:600;text-align:center;padding:0 7px}body.ui3 #ui2 .sm-page .u2-seg button,body.ui3 #ui2 .sm-ins .u2-seg button{background:var(--sm-p2)}
+body.ui3 #ui2 .u2-seg button:hover:not(:disabled){background:var(--t2);color:var(--t2x)}body.ui3 #ui2 .u2-seg button.on{background:var(--io)!important;color:#fff;box-shadow:none}
+body.ui3 #ui2 .u2-row{grid-template-columns:92px minmax(0,1fr)}body.ui3 #ui2 .u2-label{font-size:16px;letter-spacing:0;text-transform:none;color:var(--io)}body.ui3 #ui2 .u2-label i{display:none}body.ui3 #ui2 .u2-row .u2-label{white-space:normal;line-height:1.05}body.ui3 #ui2 .u2-codex-link{color:var(--io);font-size:16px;font-weight:600}
+body.ui3 #ui2 .u2-stat{border-radius:0}body.ui3 #ui2 .u2-stat span,body.ui3 #ui2 .u2-table thead th,body.ui3 #ui2 .u2-cost small{font-size:14.5px;letter-spacing:0;text-transform:none}body.ui3 #ui2 .u2-stat b{font-size:18px}body.ui3 #ui2 .u2-table{font-size:17px}body.ui3 #ui2 .u2-table th,body.ui3 #ui2 .u2-table td{height:38px;border-color:#15171A33}
+body.ui3 #ui2 .u2-hint,body.ui3 #ui2 .u2-warn,body.ui3 #ui2 .u2-meter small,body.ui3 #ui2 .u2-log{font-size:16px}body.ui3 #ui2 .u2-bar{border-radius:0;height:10px;border:1px solid var(--io)}body.ui3 #ui2 .u2-bar i{border-radius:0;background:#3F7D4E}
+body.ui3 #ui2 select,body.ui3 #ui2 input[type=number],body.ui3 #ui2 input[type=text]{border-radius:0;border-color:var(--io);background:#F1F3F0;font-size:16px;color:#15171A}
+body.ui3 #ui2 .u2-mini,body.ui3 #ui2 .u2-primary,body.ui3 #ui2 .u2-icon-btn{border-radius:0;border:0;background:var(--sm-p2);color:var(--io);font-size:16px;font-weight:600}body.ui3 #ui2 .u2-primary{background:var(--t1);color:var(--t1x);height:42px;padding:0 18px}body.ui3 #ui2 .u2-mini:hover,body.ui3 #ui2 .u2-icon-btn:hover{background:var(--t2);color:var(--t2x)}body.ui3 #ui2 .u2-room span{color:var(--io);font-size:15px}
+body.ui3 #ui2 .u2-tip{border-radius:0;background:#15171A;color:#fff;font-size:17px;padding:8px 12px;box-shadow:none}body.ui3 #ui2 .u2-tip span{color:#DDE1DF;font-size:15.5px}
+.sm-tell{position:absolute;left:50%;bottom:232px;transform:translateX(-50%);z-index:5;background:#15171A;color:#fff;padding:8px 14px 9px;font-weight:600;max-width:min(720px,60%)}.sm-tell.bad{box-shadow:inset 7px 0 0 #C9341A;padding-left:20px}
+body.ui3[data-sm-mode=army] #regimentPanel{display:none!important}
+
+/* ---- menu ---- */
+.sm-menu{border:1px solid #15171A;padding:0 0 20px;background:var(--sm-p);color:var(--io);width:min(440px,calc(100vw - 24px));font:500 19px/1.3 var(--u2-body)}.sm-menu::backdrop{background:#15171Aa8}
+#ui2 .sm .sm-menu header{background:var(--t1);color:var(--t1x);padding:14px 20px 15px}#ui2 .sm .sm-menu h2{font:700 29px/1.08 var(--u2-body)}#ui2 .sm .sm-menu p{padding:14px 20px 4px}
+#ui2 .sm .sm-menu>button{display:block;width:calc(100% - 40px);margin:8px 20px 0;height:46px;padding:0 18px;background:var(--sm-p2);font-weight:600}#ui2 .sm .sm-menu>button:hover{background:var(--t2);color:var(--t2x)}#ui2 .sm .sm-menu>.main{background:var(--t1);color:var(--t1x)}
+@media (prefers-reduced-motion:reduce){body.ui3 .sm *{animation:none!important;transition:none!important}}

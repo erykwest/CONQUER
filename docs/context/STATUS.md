@@ -1,8 +1,16 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-24 — UI-SMALTI: mockup dell'interfaccia completa (`feature/ui-smalti`, NON MERGE)
+### 2026-12-24 — UI-SMALTI: cornice «Smalti» in gioco con `?ui=3` (`feature/ui-smalti`, NON MERGE)
 
-- **Solo mockup:** `docs/mockups/smalti-completo.html` copre sito, schermata titolo, scelta del tipo di partita, preparazione, gioco e lobby. Non è collegato al gioco.
-- **Prove:** percorsi cliccati e otto formati di schermo in Chrome headless, sul mockup e non sul gioco.
+- **Attivazione:** `?ui=3` (ricordata nel browser; `?ui=1` o «Interfaccia classica» nel menu tornano indietro). La classica resta quella predefinita; `?ui=2` non cambia. I file di Smalti si caricano solo con `?ui=3`.
+- **Cosa c'è:** barra con risorse vere, quadrante con ora e stagione, gonfalone con lo stemma della partita che apre il menu (anche con Esc), quattro modalità, avvisi sul bordo sinistro, minimappa, muro in basso con i merli di `crenelStyle`.
+  - **Costruisci:** gli strumenti di `CATALOG` per famiglie, con immagine, opzioni e costo (`read.toolQuote`).
+  - **Governa:** le pagine di `ManageCard` su un foglio solo.
+  - **Difendi:** allarme, arcieri per torre, porte, pattuglie, nebbia, zone, secchi.
+  - **Esercito:** caserma (arruola, congeda), uomini per ruolo con il loro stendardo, cavalieri, atteggiamento e formazione dei reggimenti scelti (`read.army`, `commands.regimentOrder`).
+- **Corretto:** `describeStructure` andava in errore su ogni torre in pietra dal #297 (un argomento di troppo nella scelta delle garitte), quindi in `?ui=2` l'ispettore delle torri non si apriva.
+- **Prove:** `qa/ui-smalti-regression.mjs` (8). Nel gioco vero, su TEST · Portoreale in Chrome headless a 1440×860 e 1280×640: strumenti di ogni famiglia, prezzi uguali a quelli del gioco, ispettore, menu, stemma, merli, arcieri, porta, allarme, arruolamento, sette pagine di governo, velocità. Controllate anche `?ui=1` e `?ui=2`.
+- **Non provato:** ordini ai reggimenti in battaglia, fondazione di un villaggio, touch e schermi sotto 1280 px.
+- **Mockup:** `docs/mockups/smalti-completo.html`.
 
 ### 2026-12-23 — SIEGE-STALL: blocco all'inizio dell'assalto e inseguimento fuori dal castello (`feature/campal-artillery`, PR #380, NON MERGE)
 

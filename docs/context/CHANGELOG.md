@@ -1,4 +1,10 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — UI-SMALTI · Cornice Smalti in gioco con `?ui=3` (`feature/ui-smalti`, NON MERGE)
+
+- Nuovi `src/ui/smalti.js`, `smalti.css`, `smalti-icons.js` e le immagini `src/assets/ui-smalti/` (viste dei modelli dell'Asset Lab già usate nel mockup). `shell.js` sceglie la cornice; `game-api.js` aggiunge letture e comandi per costi, porte ed esercito.
+- Correzione: ispettore delle torri in `?ui=2`, rotto dal #297.
+- Test `qa/ui-smalti-regression.mjs` nel workflow degli avvisi. ROADMAP invariata.
+
 ### 2026-12-24 — UI-SMALTI · Mockup dell'interfaccia completa e decisioni (`feature/ui-smalti`, NON MERGE)
 
 - Aggiunto il mockup navigabile `docs/mockups/smalti-completo.html` e la decisione D-UI-SMALTI-261224: merli del feudo sul muro in basso, menu dallo stemma, Difendi ed Esercito separati.

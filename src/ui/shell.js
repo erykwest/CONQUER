@@ -1,7 +1,9 @@
 // CONQUER interface v2 ("Isole"): floating wood-and-gold tablets over a full-bleed map.
 // Opt-in with ?ui=2 (persisted; ?ui=1 goes back). Reads the game only through window.ConquerGame.
+// ?ui=3 keeps these commands, inspector, pages and alerts and swaps the frame around them for
+// «Smalti» (smalti.js, D-UI-SMALTI-261224), loaded only then.
 import { html, render, useState, useEffect, useRef } from '../vendor/htm-preact-3.1.1.js';
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-ui3a';
 import { createAlertCenter } from './alerts.js?v=alerts4';
 import { createWatchers } from './alert-watchers.js?v=alerts4';
 
@@ -9,9 +11,10 @@ const STORE_KEY = 'conquer.ui.v2', MODE_KEY = 'conquer.ui.mode', DEV_KEY = 'conq
 const params = new URLSearchParams(location.search);
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
 const recall = key => { try { return localStorage.getItem(key); } catch { return null; } };
-if (params.has('ui')) remember(STORE_KEY, params.get('ui') === '2' ? '1' : '0');
+if (params.has('ui')) remember(STORE_KEY, { 2: '1', 3: '3' }[params.get('ui')] || '0');
 if (params.has('dev')) remember(DEV_KEY, params.get('dev') === '1' ? '1' : '0');
-const enabled = recall(STORE_KEY) === '1' && window.ConquerGame;
+const smalti = recall(STORE_KEY) === '3';
+const enabled = (smalti || recall(STORE_KEY) === '1') && window.ConquerGame;
 const devEnabled = recall(DEV_KEY) === '1';
 
 // ---------- icons (stroke paths, 24×24) ----------
@@ -848,11 +851,13 @@ function LegacyAlerts() {
       footer=${html`<${JournalFooter} />`}><${Journal} game=${game} /></${Card}>`}`;
 }
 
+const MODES = smalti ? ['build', 'manage', 'defend', 'army'] : ['build', 'manage', 'defend'];
+let SmaltiFrame = null;
 function App() {
   const game = window.ConquerGame;
   useAlertWatchers(game);
   const [snap, setSnap] = useState(game.snapshot());
-  const [mode, setModeState] = useState(['build', 'manage', 'defend'].includes(recall(MODE_KEY)) ? recall(MODE_KEY) : 'build');
+  const [mode, setModeState] = useState(MODES.includes(recall(MODE_KEY)) ? recall(MODE_KEY) : 'build');
   const setMode = m => { setModeState(m); remember(MODE_KEY, m); if (m !== 'build') game.commands.press('[data-tool="select"]'); };
   const [section, setSectionState] = useState(MANAGE_SECTIONS.includes(recall('conquer.ui.manage')) ? recall('conquer.ui.manage') : 'overview');
   const setSection = s => { setSectionState(s); remember('conquer.ui.manage', s); };
@@ -864,13 +869,14 @@ function App() {
     const onKey = e => {
       const tag = e.target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'select' || tag === 'textarea' || e.target?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
-      const m = { 1: 'build', 2: 'manage', 3: 'defend' }[e.key];
+      const m = MODES[Number(e.key) - 1];
       if (m) { e.preventDefault(); setMode(m); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mode]);
   const cmd = game.commands;
+  if (SmaltiFrame) return html`<${SmaltiFrame} ...${{ game, snap, cmd, mode, setMode, section, setSection }} /><${Tooltip} />`;
   // A selected structure shows its inspector in every mode; closing it brings the mode card back.
   return html`
     <${ModeBar} mode=${mode} setMode=${setMode} />
@@ -889,6 +895,11 @@ function App() {
 
 if (enabled) {
   document.body.classList.add('ui2');
+  if (smalti) {
+    const { createSmalti } = await import('./smalti.js?v=smalti1');
+    SmaltiFrame = createSmalti({ T, CATALOG, activeEntry, WELL_UPGRADES, Inspector, ManageCard, MANAGE_SECTIONS, Row, Seg, alertCenter, ALERT_ACTIONS, runAlertAction, canFocus, statusText, devEnabled });
+    document.body.classList.add('ui3');
+  }
   if (devEnabled) document.body.classList.add('ui2-dev');
   const root = document.createElement('div');
   root.id = 'ui2';

@@ -241,6 +241,18 @@
     },
     saveCloud: () => press('#saveBtn'),
     openCaravans: () => { window.ConquerDiplomacy?.openCaravans(); emit(); },
+    enlistSoldier: () => { const ok = !!window.ConquerSoldiers?.recruit?.(); if (ok) scheduleLocalSave(200); emit(); return ok; },
+    dismissSoldier: () => { const ok = !!window.ConquerSoldiers?.dismiss?.(); if (ok) scheduleLocalSave(200); emit(); return ok; },
+    // Orders to the regiments of the combat selection, as in formation-panel.js: 'stance' or 'form'.
+    regimentOrder: (kind, value) => {
+      const FG = window.ConquerFormationGame, ids = selectedRegiments();
+      if (!ids.length) return false;
+      if (kind === 'stance') FG.ai().setStance(ids, value);
+      else if (kind === 'form') for (const id of ids) FG.setFormation(id, value);
+      window.ConquerFormationPanel?.sync?.(); emit();
+      return true;
+    },
+    openHeraldry: () => { press('#profileBtn'); return press('[data-profile-tab="heraldry"]'); },
     recruitKnight: () => { const ok = !!window.ConquerCombat?.recruitKnight?.(); emit(); return ok; },
 
     // ---- Difendi: the combat module's own controls stay the single implementation ----
@@ -260,6 +272,16 @@
       return ids[action] ? press(ids[action]) : false;
     }
   };
+
+  function selectedRegiments() {
+    const FG = window.ConquerFormationGame, C = window.ConquerCombat;
+    if (!FG?.ai?.() || !FG.engine?.() || !C) return [];
+    const sel = new Set(C.selectedUnitIds?.() || []);
+    return sel.size ? FG.regimentIdsOf((C.units?.() || []).filter(u => sel.has(u.id))) : [];
+  }
+  // Men under arms by the role that carries its own standard (D-STANDARDS-261214).
+  const ROLE_OF = { levySpear: 'leva', levyArcher: 'arcl', archer: 'arc', crossbowman: 'arc', manAtArms: 'armi', knight: 'cav' };
+  const roleOf = u => ROLE_OF[u.troopRole] || (u.kind === 'knight' ? 'cav' : u.kind === 'archer' ? 'arc' : 'fanti');
 
   // CIRCLE supplies the zone identity. A tower's parentTowerId forms the
   // authoritative macro-structure; never count its subtowers as separate rows.
@@ -371,6 +393,32 @@
   // ---- read models for the panels that are not part of every snapshot ----
   const ECON_GOODS = ['food', 'wood', 'stone', 'metal', 'equipment', 'luxury'];
   const read = {
+    army() {
+      const FG = window.ConquerFormationGame, ids = selectedRegiments(), count = {};
+      for (const u of window.ConquerCombat?.units?.() || []) if (!u.defeated) { const k = roleOf(u); count[k] = (count[k] || 0) + 1; }
+      const infos = ids.map(id => FG.ai().info(id)), same = (list, f) => list.length && list.every(x => f(x) === f(list[0])) ? f(list[0]) : null;
+      return { count, soldiers: window.ConquerSoldiers?.summary?.() || null, knights: window.ConquerCombat?.knightRecruitment?.() || null,
+        regiments: ids.length, stance: same(infos, i => i?.stance), form: same(ids, id => FG.engine().get(id)?.type) };
+    },
+    // What the current tool costs: per U of length for walls, otherwise for one building.
+    toolQuote() {
+      const t = State.tool || {}, m = { masonryMaterial: State.buildMasonryMaterial };
+      const s = t.placementSpec?.type ? { ...m, ...t.placementSpec }
+        : t.kind === 'well' ? { type: 'well', ...m }
+        : t.kind === 'tower' ? { type: 'tower', material: t.material, woodStyle: t.woodStyle, woodRoof: t.woodRoof, shape: t.shape, [t.shape === 'round' ? 'r' : 'size']: t.size, level: t.level || 1, ...m }
+        : t.kind === 'gate' ? { type: 'gate', material: t.material, ...(t.material === 'wood' ? { w: 1, h: 1.5 } : { size: t.size, ...m }), level: t.level || 1 } : null;
+      if (!s) return null;
+      try {
+        const cost = constructionCost(s), days = buildDuration(s);
+        return { cost, days: Number.isFinite(days) ? days : null, missing: Object.keys(cost).filter(k => cost[k] > (State.resources[k] || 0)) };
+      } catch { return null; }
+    },
+    gates() {
+      return State.structures.filter(s => s.type === 'gate' && !s.destroyed && !(typeof underConstruction === 'function' && underConstruction(s))).slice(0, 3)
+        .map(s => { const g = StructureCommands.describeStructure(s.id)?.gate; return g && { id: s.id, wood: s.material === 'wood', closed: !!g.closed, broken: !!g.broken }; }).filter(Boolean);
+    },
+    crenelStyle: () => typeof crenelStyle === 'function' ? crenelStyle() : 'flat',
+    heraldry: () => ({ ...window.ConquerHeraldryShapes?.DEFAULT, ...State.heraldry }),
     defense() { return window.ConquerCombat?.uiState?.() || null; },
     knights() { return window.ConquerCombat?.knightRecruitment?.() || null; },
     militaryAssignments(){ return militaryCircleRoster(); },

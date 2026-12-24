@@ -2,6 +2,19 @@
 export const T = {
   brand: 'Conquer',
   modes: { build: 'Costruisci', manage: 'Gestisci', defend: 'Difendi' },
+  // Frame «Smalti» (?ui=3)
+  smalti: {
+    modes: { build: 'Costruisci', manage: 'Governa', defend: 'Difendi', army: 'Esercito' },
+    noVillage: 'Nessun villaggio', people: 'Abitanti', menu: 'Menu', menuKey: 'Menu (Esc)', hour: h => 'ore ' + h,
+    cats: { fort: 'Fortificazioni', civic: 'Civili', work: 'Produzione', ways: 'Strade e acque', land: 'Terreno', field: 'Opere campali', law: 'Giustizia' },
+    towerD: 'Torre a D', towerHalf: 'Semitorre', stoneGate: 'Porta in pietra', woodGate: 'Porta lignea', noRows: 'Nessuna scelta: clicca sulla mappa.', missing: n => 'manca ' + n, days: n => n + ' giorni', instant: 'subito', closeWall: 'Abbassa il muro',
+    paused: 'Il tempo è fermo.', resume: 'Riprendi', save: 'Salva adesso', arms: 'Stemma', profile: 'Profilo della partita', classic: 'Interfaccia classica',
+    archers: 'Arcieri', noTowers: 'Nessuna torre finita: costruiscine una per metterci gli arcieri.', patrols: 'Pattuglie', gate: 'Porta', open: 'Apri', close: 'Chiudi', view: 'Vista',
+    roles: { fanti: 'Fanti', leva: 'Fanti di leva', arcl: 'Arcieri di leva', arc: 'Arcieri', armi: 'Uomini d’arme', cav: 'Cavalieri' },
+    barracks: 'Caserma', posts: (n, m) => n + ' soldati su ' + m + ' posti', free: n => n + ' liberi', enlist: 'Arruola', dismiss: 'Congeda', recruit: 'Recluta', men: n => n === 1 ? '1 uomo' : n + ' uomini', none: 'nessuno',
+    knightRule: 'Servono una stanza nobile e una scuderia.', barracksRule: 'Servono posti in una Caserma e un popolano libero.', levy: 'Leva straordinaria', levyTip: 'È un decreto del consiglio: Profilo, Erario.',
+    orders: 'Ordini', noRegiment: 'Scegli un reggimento sulla mappa per dargli un ordine.', regiments: n => n === 1 ? 'Un reggimento' : n + ' reggimenti', stance: 'Atteggiamento', form: 'Formazione'
+  },
   resources: { gold: 'Oro', population: 'Pop.', food: 'Cibo', wood: 'Legno', stone: 'Pietra', clay: 'Argilla', metal: 'Metallo', equipment: 'Equip.' },
   resourcesLong: { gold: 'Oro', population: 'Popolazione', food: 'Cibo', wood: 'Legno', stone: 'Pietra', clay: 'Argilla', metal: 'Metallo', equipment: 'Equipaggiamento' },
   resourcesShort: { gold: 'Oro', stone: 'Pie', wood: 'Leg', metal: 'Met', clay: 'Arg', food: 'Cibo', equipment: 'Equ' },
