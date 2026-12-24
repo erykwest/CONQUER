@@ -257,8 +257,8 @@
   // alight) and the hostiles' field engines (their crews are men: the blast, the bolt). The most dangerous
   // kind first (MACHINE_RANK), then the nearest. WRECK: how much of an engine's timbers one hit breaks
   // (1 = lost): provisional.
-  const MACHINE_RANK=Object.freeze({trebuchet:4,tower:3,ram:3,field:3,ladder:1});
-  const WRECK=Object.freeze({stone:Object.freeze({ram:.25,ramLight:.5,tower:.2,ladder:1}),bolt:Object.freeze({ram:.06,ramLight:.15,tower:.05,ladder:.5})});
+  const MACHINE_RANK=Object.freeze({trebuchet:4,tower:3,ram:3,field:3,ladder:1,mantlet:1});
+  const WRECK=Object.freeze({stone:Object.freeze({ram:.25,ramLight:.5,tower:.2,ladder:1,mantlet:1}),bolt:Object.freeze({ram:.06,ramLight:.15,tower:.05,ladder:.5,mantlet:.25})});
   const STORM_FIRE=Object.freeze({stone:.35,bolt:.15});
   const STORM_HALF_U=.8,ENGINE_HALF_U=.6,BOLT_ENGINE_KILL=.6;
   const trebPlace=t=>({x:t.x,y:t.y,z:ground(t),heading:t.heading});
@@ -267,13 +267,13 @@
     if(e.side!=='realm')return[];
     const out=[];
     for(const t of window.ConquerTrebuchets?.list?.()||[])if(t.crew>0)out.push({kind:'trebuchet',id:'treb:'+t.id,t});
-    for(const st of CB()?.storms?.()||[])if(!st.burnt&&st.origin&&st.kind!=='keep'&&!(st.kind==='ram'&&st.done))
-      out.push({kind:st.kind==='ram'?'ram':st.kind==='ladder'?'ladder':'tower',id:'storm:'+st.id,s:st});
+    for(const st of CB()?.storms?.()||[])if(!st.burnt&&st.origin&&st.kind!=='keep'&&!(['ram','mantlet'].includes(st.kind)&&st.done))
+      out.push({kind:['ram','ladder','mantlet'].includes(st.kind)?st.kind:'tower',id:'storm:'+st.id,s:st});
     for(const o of list)if(o.side!==e.side&&!o.mount&&crewWorking(o).length)out.push({kind:'field',id:'engine:'+o.id,o});
     return out;
   }
   const machineAt=m=>m.t?{x:m.t.x,y:m.t.y}:m.s?{x:m.s.origin.x,y:m.s.origin.y}:{x:m.o.x,y:m.o.y};
-  const machineLive=m=>m.t?m.t.crew>0:m.s?!m.s.burnt&&!(m.s.kind==='ram'&&m.s.done):crewWorking(m.o).length>0;
+  const machineLive=m=>m.t?m.t.crew>0:m.s?!m.s.burnt&&!(['ram','mantlet'].includes(m.s.kind)&&m.s.done):crewWorking(m.o).length>0;
   function pickMachine(e){
     let best=null;
     for(const m of machines(e)){

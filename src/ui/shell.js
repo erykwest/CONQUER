@@ -1,7 +1,7 @@
 // CONQUER interface v2 ("Isole"): floating wood-and-gold tablets over a full-bleed map.
 // Opt-in with ?ui=2 (persisted; ?ui=1 goes back). Reads the game only through window.ConquerGame.
 import { html, render, useState, useEffect, useRef } from '../vendor/htm-preact-3.1.1.js';
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-smoat1';
 import { createAlertCenter } from './alerts.js?v=alerts4';
 import { createWatchers } from './alert-watchers.js?v=alerts4';
 
@@ -759,7 +759,7 @@ function DefendCard({ section, game, snap }) {
       opt(D.tests.clear, 'clear', { a: 'clearEnemies' })]} onPick=${o => def(o.a)} /></${Row}>
     <${Row} label=${D.testGroups.fire}><${Seg} options=${['arrows', 'stone'].map(k =>
       opt(D.tests[k], k, { active: tool.kind === 'combat-fire' && tool.fireKind === k, k }))} onPick=${o => def('fire', o.k)} /></${Row}>
-    <${Row} label=${D.testGroups.assault}><${Seg} options=${['ladder', 'tower', 'ram', 'fill'].map(k =>
+    <${Row} label=${D.testGroups.assault}><${Seg} options=${['ladder', 'tower', 'ram', 'mantlet', 'fill'].map(k =>
       opt(D.tests[k], k, { active: tool.kind === 'combat-storm' && tool.stormKind === k, k }))} onPick=${o => def('storm', o.k)} /></${Row}>`;
   return html`<${Card} title=${D.sections[section]} sub=${D.alert[s.alert] || ''}>
     <div class="u2-stats u2-stats-4">

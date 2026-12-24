@@ -1,4 +1,15 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-24 — SIEGE-APPROACH: porta aperta, fossato e mantelletto nell'assalto (`fix/siege-gate-ghost-shooter`, NON MERGE)
+
+- **CODICE (su branch), decisione D-SIEGE-MOAT-261224:**
+  - **Porta aperta:** l'ariete non la batte più, i suoi uomini entrano (`ramStep`, `passable`). Una porta chiusa davanti a un assalitore in cammino lo ferma (`heldAtGate`): prima attraversava il battente chiuso.
+  - **Equipaggio dell'ariete:** chi aspetta alla porta prende il posto dei caduti (`rigRam`). Prima un ariete rimasto con meno di 2 uomini non colpiva più e impediva di portarne un altro.
+  - **Fossato:** `ConquerCrossings.heavyObstacle` trova il primo fossato non riempito né attraversabile su un ponte lungo la via della macchina; ariete e torre aspettano sulla riva (`storm.hold`/`ditch`/`goal`), gli uomini riempiono (`fillStep` → `progressFilling`), poi la spingono (`rollStep`). A piedi il fossato rallenta (`moatPace` in `stepLegs`).
+  - **Mantelletto:** nuova macchina `kind:'mantlet'` in `combat.storms`, portata dagli arcieri davanti a una porta chiusa (`joinMantlet`) o dagli uomini fermi a un fossato (`setGuard`), e dal pulsante DEV «Mantelletto». Copertura in `ConquerCombatRules` (`target.shield`, `MANTLET_COVER`); brucia e si rompe come le altre.
+- **MISURE (pagina reale, passi fissi, porta esterna dell'ASSEDIO):** primo colpo d'ariete con 10 uomini 15 s → 65 s con fossato asciutto, 89 s d'acqua; primo uomo sul muro dalla torre 13 → 67 s; porta aperta 30 colpi e nessuno dentro → 0 colpi e 10 dentro; 9 arcieri per 60 s sotto 6 arcieri di torre: 81 colpi allo scoperto, 14 dietro il mantelletto.
+- **Prove:** nuovo `qa/siege-approach-regression.cjs` (11 casi).
+- **Non coperto:** i reggimenti in formazione non rallentano nel fossato. Lo scenario ASSEDIO non ha fossati.
+
 ### 2026-12-24 — GATE-GHOST: le porte e le sezioni vuote non tirano più frecce (`fix/siege-gate-ghost-shooter`, NON MERGE)
 
 - **CAUSA:** `archers()` in `settlement-combat.js` dava un tiratore fisso a ogni porta merlata (`<id>:gate-roof`) e a ogni sezione edificata del castello (`<id>:arrow-slit`, comprese long house e annessi in legno): nessun uomo assegnato, nessuna figura disegnata, non colpibile. Residuo dell'8/10: il 9/10 la regola «tira solo chi occupa una postazione» era stata applicata alle sole torri.

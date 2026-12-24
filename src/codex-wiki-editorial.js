@@ -1,7 +1,7 @@
 // Generated from content/codex/*.md. Do not edit; run node tools/export-codex-content.cjs.
 (function(root){root.ConquerWikiEditorial={
   "schemaVersion": 1,
-  "sourceDigest": "08900a16977165ae43922545c3f2cdd086705253e890fd32ae96c84d49ce5576",
+  "sourceDigest": "62e6bd1853751af6cba2b38d0c53837d53326bdd6a0ffea053b5a9a558b49cd9",
   "pages": [
     {
       "id": "building:balivo",
@@ -567,7 +567,7 @@
       "blocks": [
         {
           "type": "paragraph",
-          "text": "Fossato appartiene agli [[Edifici|edifici]] e alle opere dell’insediamento. Le [[Costruzioni|costruzioni]] dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco.",
+          "text": "Fossato appartiene agli [[Edifici|edifici]] e alle opere dell’insediamento. Le [[Costruzioni|costruzioni]] dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco. In [[Combattimento E Assedio|assedio]] ferma arieti e torri mobili finché gli uomini non lo hanno riempito di fascine, a meno che ci sia un ponte; chi lo attraversa a piedi rallenta, di più se c’è acqua.",
           "tokens": [
             {
               "text": "Fossato appartiene agli "
@@ -584,13 +584,20 @@
               "id": "topic:construction"
             },
             {
-              "text": " dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco."
+              "text": " dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco. In "
+            },
+            {
+              "text": "assedio",
+              "id": "topic:combat"
+            },
+            {
+              "text": " ferma arieti e torri mobili finché gli uomini non lo hanno riempito di fascine, a meno che ci sia un ponte; chi lo attraversa a piedi rallenta, di più se c’è acqua."
             }
           ]
         }
       ],
       "text": [
-        "Fossato appartiene agli edifici e alle opere dell’insediamento. Le costruzioni dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco."
+        "Fossato appartiene agli edifici e alle opere dell’insediamento. Le costruzioni dipendono dai materiali, dal territorio e dalle condizioni funzionali effettive del gioco. In assedio ferma arieti e torri mobili finché gli uomini non lo hanno riempito di fascine, a meno che ci sia un ponte; chi lo attraversa a piedi rallenta, di più se c’è acqua."
       ],
       "related": [
         "category:building",
@@ -3719,7 +3726,7 @@
       "blocks": [
         {
           "type": "paragraph",
-          "text": "Il mantelletto appartiene alle [[Macchine Da Guerra|macchine da guerra]]. Il modello e l’animazione sono disponibili; la sola presenza visiva non certifica un effetto difensivo completo nel [[Combattimento E Assedio|combattimento]].",
+          "text": "Il mantelletto appartiene alle [[Macchine Da Guerra|macchine da guerra]]. È uno scudo su ruote: chi gli sta dietro è riparato dalle frecce che arrivano di fronte, non dai massi, e può prendere fuoco. In [[Combattimento E Assedio|assedio]] ripara gli arcieri che tirano alle mura e gli uomini che riempiono il [[Fossato|fossato]].",
           "tokens": [
             {
               "text": "Il mantelletto appartiene alle "
@@ -3729,11 +3736,18 @@
               "id": "category:siege-engine"
             },
             {
-              "text": ". Il modello e l’animazione sono disponibili; la sola presenza visiva non certifica un effetto difensivo completo nel "
+              "text": ". È uno scudo su ruote: chi gli sta dietro è riparato dalle frecce che arrivano di fronte, non dai massi, e può prendere fuoco. In "
             },
             {
-              "text": "combattimento",
+              "text": "assedio",
               "id": "topic:combat"
+            },
+            {
+              "text": " ripara gli arcieri che tirano alle mura e gli uomini che riempiono il "
+            },
+            {
+              "text": "fossato",
+              "id": "building:moat"
             },
             {
               "text": "."
@@ -3742,7 +3756,7 @@
         }
       ],
       "text": [
-        "Il mantelletto appartiene alle macchine da guerra. Il modello e l’animazione sono disponibili; la sola presenza visiva non certifica un effetto difensivo completo nel combattimento."
+        "Il mantelletto appartiene alle macchine da guerra. È uno scudo su ruote: chi gli sta dietro è riparato dalle frecce che arrivano di fronte, non dai massi, e può prendere fuoco. In assedio ripara gli arcieri che tirano alle mura e gli uomini che riempiono il fossato."
       ],
       "related": [
         "category:siege-engine",
