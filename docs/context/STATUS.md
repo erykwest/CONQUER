@@ -1,10 +1,11 @@
 # Livello 2 — Stato tecnico e prove
-### 2026-12-24 — ASSET-AUDIT-BALANCE: audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`, PR del 24/12, NON MERGE)
+### 2026-12-24 — ASSET-AUDIT-BALANCE: audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`, PR #388, NON MERGE)
 
 - **CODICE (solo CI, su branch):** `shardIds` in `qa/asset-audit-scope.cjs` divide l'audit completo in 6 job di uguale durata, con i secondi misurati sui run (`COST`), invece che per numero di stati. Prima la famiglia Torri occupava da sola `browser (1/6)`, 27-39 minuti e a volte oltre il limite di 40.
 - Restano insieme un asset con tutti i suoi stati e i livelli della stessa variante (`levelGroup`, dichiarato da `src/asset-audit.js` con la funzione che usa il controllo `altezza-per-livello`). Catalogo, stati, controlli e limite di 40 minuti invariati.
 - `report.md` e `report.json` elencano i tempi per famiglia.
-- **Prove:** `asset-audit-scope`, `asset-catalog`, `ci-p1` PASS in locale; quattro alterazioni volute della divisione fanno fallire la regressione. Misure «dopo» in attesa del run della PR.
+- **Prove:** `asset-audit-scope`, `asset-catalog`, `ci-p1` PASS in locale; quattro alterazioni volute della divisione fanno fallire la regressione. Audit completo in CI verde: i 6 job durano da 8,8 a 12,0 minuti; stessi 847 asset, 2107 render e controlli dei run precedenti.
+- **Test instabile corretto:** `combat-formation-breakthrough` misura a caso la quota di cavalli abbattuti dalle frecce; con 3000 tiri (circa 230 colpi) la tolleranza era di 2 deviazioni standard e `settlement-qa` diventava rosso da solo in circa un run su 20. Ora 15000 tiri, stessa soglia.
 
 ### 2026-12-23 — WEATHER-FX, secondo blocco: fango e neve rallentano (`feature/weather-mud`, PR 376, impilata sulla 375)
 

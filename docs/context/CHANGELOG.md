@@ -1,7 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
-### 2026-12-24 — ASSET-AUDIT-BALANCE · Audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`)
+### 2026-12-24 — ASSET-AUDIT-BALANCE · Audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`, PR #388)
 
 - Solo CI, nessun cambio nel gioco: i 6 job dell'audit completo hanno durate vicine; le famiglie Torri e Mura si dividono tra job vicini, con stati e livelli di una variante sempre insieme. Nessun controllo tolto, limite invariato.
+- `combat-formation-breakthrough`: più tiri nel test dei cavalli abbattuti, che falliva a caso; soglia invariata.
 - Il report dell'audit elenca i tempi per famiglia. ROADMAP e DECISIONS invariate.
 
 ### 2026-12-23 — WEATHER-FX · Fango e neve rallentano mezzi e truppe (`feature/weather-mud`, PR 376)
