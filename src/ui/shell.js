@@ -1,7 +1,7 @@
 // CONQUER interface v2 ("Isole"): floating wood-and-gold tablets over a full-bleed map.
 // Opt-in with ?ui=2 (persisted; ?ui=1 goes back). Reads the game only through window.ConquerGame.
 import { html, render, useState, useEffect, useRef } from '../vendor/htm-preact-3.1.1.js';
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-lotmerge1';
 import { createAlertCenter } from './alerts.js?v=alerts4';
 import { createWatchers } from './alert-watchers.js?v=alerts4';
 
@@ -397,7 +397,7 @@ function Inspector({ snap, cmd }) {
   // Demolition (or cancelling a site) is not undoable: ask first.
   const demolish = () => {
     const name = structureTitle(d) || d.label || '';
-    if (confirm(d.building ? I.cancelSiteConfirm(name) : I.demolishConfirm(name))) cmd.demolish(d.id);
+    if (confirm(d.building?.merge ? I.cancelMergeConfirm : d.building ? I.cancelSiteConfirm(name) : I.demolishConfirm(name))) cmd.demolish(d.id);
   };
   // Construction has a different palette from the operational inspector.
   // This branch intentionally precedes every completed-building control.
@@ -807,8 +807,9 @@ function Toast({ snap }) {
 const alertCenter = createAlertCenter();
 const JOURNAL_KEY = 'conquer.journal.';
 let journalSeed = null, journalTimer = 0;
-// A page whose own script did not arrive (index.html guard) never writes over the stored journal.
-const saveJournal = () => { if (journalSeed != null && !globalThis.__CONQUER_SCRIPT_LOAD_FAILURES__?.length) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
+// A page whose own script did not arrive (index.html guard) never writes over the stored journal,
+// nor does a DEV battle built in place of the settlement (autosaveHeld, settlement-app-persistence.js).
+const saveJournal = () => { if (journalSeed != null && !globalThis.__CONQUER_SCRIPT_LOAD_FAILURES__?.length && !globalThis.autosaveHeld?.(journalSeed)) try { localStorage.setItem(JOURNAL_KEY + journalSeed, JSON.stringify(alertCenter.exportJournal())); } catch {} };
 function syncJournalStore() {
   const seed = typeof State !== 'undefined' ? State.seed : null;
   if (seed == null || String(seed) === journalSeed) return;

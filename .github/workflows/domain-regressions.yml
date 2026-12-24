@@ -88,6 +88,7 @@ jobs:
               qa/environment-contains-perf-regression.cjs
               qa/heatmap-overlay-regression.cjs
               qa/house-archetypes-regression.cjs
+              qa/lot-merge-regression.cjs
               qa/movement-path-performance-regression.cjs
               qa/occlusion-clip-regression.cjs
               qa/organic-forest-regression.cjs

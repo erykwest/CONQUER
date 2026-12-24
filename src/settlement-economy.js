@@ -50,11 +50,13 @@
   const classKey=n=>'L'+n;
   const dateAt=day=>typeof calendarDateFromDay==='function'?calendarDateFromDay(day):{month:0,year:1,day:1};
   const complete=s=>!(typeof underConstruction==='function'&&underConstruction(s));
+  // Families whose lots are being merged stay home during the works (LOT-MERGE).
+  const lived=h=>complete(h)||typeof houseInhabited==='function'&&houseInhabited(h);
   const foundingWorkers=()=>State.village?.founded?
     Math.max(0,Math.floor(finite(State.village?.foundingWorkers))):0;
   const population=()=>{
     const counts={L1:foundingWorkers(),L2:0,L3:0,L4:0};
-    for(const h of State.structures||[])if(h.type==='house'&&complete(h)){
+    for(const h of State.structures||[])if(h.type==='house'&&lived(h)){
       const lvl=window.ConquerSocialClasses?.tierOfHouse?.(h)??clamp(Math.floor(finite(h.houseLevel,1)),1,4);
       counts[classKey(lvl)]+=window.ConquerSocialClasses?.capacity?.(h)??lvl*3;
     }
@@ -457,7 +459,7 @@
       L2:Math.floor(pop.L2/3),L3:Math.floor(pop.L3/3),L4:pop.L4
     };
     const remaining={...limits},allocated={},assignedL1={};
-    const houses=(State.structures||[]).filter(s=>s.type==='house'&&complete(s)&&
+    const houses=(State.structures||[]).filter(s=>s.type==='house'&&lived(s)&&
       (window.ConquerSocialClasses?.tierOfHouse?.(s)??clamp(Math.floor(finite(s.houseLevel,1)),1,4))===1).sort((a,b)=>
       typeof peasantHash==='function'?
         peasantHash(String(a.id))-peasantHash(String(b.id)):
@@ -471,11 +473,16 @@
     const workers=h=>(window.ConquerSocialClasses?.householdHeadIds?.(h)||[String(h.id)+':m:0'])
       .map(id=>({id,houseId:h.id}));
     // One adult stays with a flock/fishing boat; other adults remain assignable.
-    const herdPool=houses.filter(herdHouse).flatMap(h=>workers(h).slice(0,1));
+    // Two herding families on a merged lot (LOT-MERGE) keep a herder each.
+    const herdsOf=h=>h.mergedLot?.herds===2?2:1;
+    const herdPool=houses.filter(herdHouse).flatMap(h=>workers(h).slice(0,herdsOf(h)));
+    // On a merged lot only the herding families' adults go back to the flock, not their neighbours.
+    const strangers=new Set(houses.filter(h=>h.mergedLot&&herdHouse(h)).flatMap(h=>workers(h).slice(herdsOf(h)).map(w=>w.id)));
+    const herds=w=>herdIds.has(w.houseId)&&!strangers.has(w.id);
     // Fishermen go out with their boat every working day: never in the L1 job pool.
     const fishHouse=h=>!!window.ConquerFishers?.isFisher(h),fishers=houses.filter(fishHouse).flatMap(h=>workers(h).slice(0,1));
     const l1Available=[
-      ...houses.flatMap(h=>workers(h).filter((_,i)=>i>0||(!herdHouse(h)&&!fishHouse(h)))), 
+      ...houses.flatMap(h=>workers(h).filter((_,i)=>i>=(herdHouse(h)?herdsOf(h):1)||(!herdHouse(h)&&!fishHouse(h)))), 
       ...Array.from({length:foundingWorkers()},(_,i)=>({
         id:'founder:'+wellId+':'+i,founderIndex:i
       }))
@@ -532,7 +539,7 @@
         return n;
       });
       const idle=[];
-      for(const w of l1Available)(herdIds.has(w.houseId)?herders:idle).push(w);
+      for(const w of l1Available)(herds(w)?herders:idle).push(w);
       // Construction receives ONLY its own roster: manual limits cannot be
       // bypassed by the generic spare-L1 fallback used in legacy mode.
       remaining.L1=builders.length;
@@ -585,7 +592,7 @@
     }
     // Unneeded herders return to their flocks; everyone else waits as idle labor.
     const idle=[];
-    for(const w of l1Available)(herdIds.has(w.houseId)?herders:idle).push(w);
+    for(const w of l1Available)(herds(w)?herders:idle).push(w);
     remaining.L1=Math.max(0,Math.min(remaining.L1,builders.length+idle.length));
     return{allocated,remaining,limits,assignedL1,spareL1:[...builders,...idle],builders,
       herders,herdReserve,fishers,shipwrights,carters,idle,

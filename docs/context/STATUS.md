@@ -24,7 +24,7 @@
   - due stratega con i loro gruppi: circa 1 ms di processore per tick; limite del test nuovo 1,5 ms;
   - nel browser, CAMPAL · IA: generale, gruppi e stratega 0,36 ms per tick in media.
 - **QA:** PASS (Node) tutte le `combat-formation-*` nelle parti funzionali, `campaign-campal` anche con `--full`, le altre `combat-*` e `campaign-*`, `mass-battle`, `archer-cadence`, `regression-runner`. I due test a tempo reale (costo dell'unità e del generale, 1 ms) falliscono a macchina satura (quello del generale anche su `main`); sul codice unito passano, eseguiti da soli. Nuova `combat-formation-strategist` (23). `combat-formation-commander`: due test sulle posizioni dei singoli reparti ora fissano il livello 1, che è ciò che descrivono; il test di costo misura il solo generale, collegato ai gruppi come nel gioco (il loro costo è nel test nuovo). La prima versione del livello 1 faceva fallire `campaign-campal` (un reparto passava davanti a un nemico fresco per raggiungere gli arcieri dietro di lui): corretta, con un test. Trovati in revisione e corretti, con tre test che falliscono sul codice di prima: lo stratega richiamava l'esercito dopo la ritirata generale, i suoi gruppi restavano attivi a generale spento, un reparto in rotta si radunava con la posizione del gruppo e non con quella del giocatore. Browser: una battaglia CAMPAL · IA fino alla ritirata, nessun errore; a pannello nascosto, quindi senza controllo visivo e con gli ordini d'apertura dati da console in quel giro. NON ESEGUITA: la CI completa.
-- **Unione di `main` `381a27d7`** (artiglieria in campo, meteo in battaglia, assedio al contrario, vista della campagna): conflitti nei quattro documenti, in `index.html` e in `formation-game.js`, risolti tenendo entrambe le parti.
+- **Unione di `main`, fino a `80fdd7a7`** (artiglieria in campo, meteo in battaglia, assedio al contrario, vista della campagna): conflitti nei quattro documenti, in `index.html` e in `formation-game.js`, risolti tenendo entrambe le parti.
   - **Archi dell'IA e meteo, corretto:** il meteo accorcia la gittata nelle regole (pioggia −2, neve −1, tempesta −4), ma l'IA si fermava alla distanza del bel tempo e non colpiva nessuno. Prova con 12 tiratori contro 15 fanti fermi, 90 s, uomini colpiti: arcieri con la pioggia da 0 a 10, con la neve da 0 a 4; balestrieri da 0 a 15 e da 0 a 11; tempesta quasi sempre 0. Col sole numeri identici.
   - Con la tempesta lo stratega non considera il piano «prima gli archi»: per tirare dovrebbe già essere in mischia.
   - **Arena sul codice unito:** col sole 16 battaglie su 16 identiche a prima dell'unione, quindi la tabella vale ancora; con la pioggia (`--weather rain`, seme 51, quattro eserciti) lo stratega vince 8 su 8 contro la vecchia IA che difende e 8 su 8 contro quella che attacca.
@@ -35,6 +35,40 @@
   - La battaglia di campagna (`march/campaign-campal.js`) usa ancora le dottrine `attack` e `defend`: riceve il livello 1, non lo stratega.
   - In assedio il difensore ripiega per settori come prima.
   - Numeri provvisori, da provare giocando.
+
+### 2026-12-24 — LOT-MERGE: due lotti vicini si uniscono e recuperano la terra di risulta (`feature/lot-merge`, PR 386, NON MERGE)
+
+- **Prima:** ogni lotto è la cella di Voronoi della casa, tagliata a 3,4U. Dietro le case restava terra che nessuno poteva usare. A villaggio saturo la crescita tentava una casa nuova e falliva sempre.
+- **Cosa cambia** (decisione D-LOT-MERGE-261224): dopo tre impulsi senza posto, due famiglie vicine dello stesso ceto uniscono i lotti. Al posto delle due case nasce una schiera di due abitazioni, e il lotto si estende sulla terra di risulta dietro.
+- **CODICE:**
+  - `settlement-lot-merge.js` (`ConquerLotMerge`, nuovo): condizioni, scelta della coppia che recupera più terra, posto della schiera, cantiere, annullamento.
+  - `settlement-urban.js`: `urbanMergedLotFor` (inviluppo convesso dei due lotti, fascia di risulta dentro la sola area di Voronoi dei due centri). I vicini conservano i confini.
+  - `settlement-core.js` e `settlement-house3d.js`: pianta a schiera (`houseRow`), due porte, due camini, muro in comune cieco. Nessun modello nuovo.
+  - `settlement-world.js`: innesco in `processVillageGrowth`. `settlement-migration.js`: famiglie a coppie. Economia, botteghe, figure e assedio contano le famiglie anche durante i lavori. Un gregge o una barca restano alla casa che li aveva; due greggi restano due pastori.
+- **Regole aggiunte dal product owner lo stesso giorno:** le case piazzate a mano si uniscono come le altre, con lo stesso cantiere privato. I nobili si allargheranno comprando il lotto vicino: qui è pronta e provata la sola geometria (`ConquerLotMerge.annex`, più lotti per una famiglia), l'acquisto arriva con l'auto-upgrade.
+- **Misura** (tre villaggi saturi da 16 case, un pozzo, codice reale in Node): 12 fusioni, cioè 24 case su 48. Il lotto unito guadagna da 0 a 35% di terra, 16% di mediana. Restano escluse le coppie con confine corto o su strade diverse.
+- **Nel gioco (browser), partendo da villaggi già saturi:** unità rimosse, cibo e felicità L1 tenuti alti a mano.
+  - Terreno piatto: prima fusione al terzo impulso a vuoto; 52 abitanti prima, durante e dopo; con la fame le unioni si fermano; «Annulla cantiere» riporta le due case. Nessun errore in console.
+  - Bosco con rilievo e fiume (seme 4242): 5 fusioni in 45 giorni; nel frattempo è nata anche una casa nuova.
+- **Costo:** un impulso di crescita con ricerca della coppia dura 19–78 ms, ogni 2,5 giorni di gioco e solo a villaggio saturo. Il ricalcolo dei lotti passa da 27 a 49 ms con 5 lotti uniti (bosco, PC carico): avviene quando cambia il catasto, non a ogni frame.
+- **Limite:** non provata una partita intera dalla fondazione, con economia e assedi non toccati.
+- **Prove:** nuova `qa/lot-merge-regression.cjs` (16 controlli, in `domain-regressions.yml`); aggiornate le liste di funzioni di `house3d` e `houses3d`; `wiki/catalog.json` rigenerato. Suite completa (`tools/run-regressions.cjs --jobs 4`): 275 PASS su 276; è caduta `combat-formation-breakthrough-regression`, che controlla una frequenza casuale (10% ± 4, uscito 5,5%), non usa file di questo branch e passa 10 volte su 10 da sola.
+- **Dopo l'unione con main (`a174c600`: artiglieria, meteo):** conflitti solo nei documenti, nelle chiavi di cache di `index.html` e nel catalogo (rigenerato). PASS le 16 prove dedicate, `urban`, `weather-combat`, `rubble-crossing`, `codex-wiki` e `context-guard`. Nel gioco, villaggio nel bosco: 2 fusioni in 16 giorni, 52 abitanti prima e dopo, lotti uniti conservati nel salvataggio, nessun errore in console. Suite completa in CI (279 test, `settlement-qa`): PASS. Anche `camp/index.html` carica 13 dei file cambiati: chiavi di cache aggiornate. Seconda unione con main (`b38e9b30`: assedio al contrario, audit del Lab): stessi file in conflitto, nessuno nel codice del gioco; 14 test sui file toccati PASS, suite completa affidata alla CI.
+- **Asset Lab:** famiglia «Case a schiera (lotti uniti)», L1 e L2 su tre lotti, intatta e in cantiere. Audit della famiglia: 24 render, 0 errori, 0 avvisi; 24 voci aggiunte a `qa/asset-audit-baseline.json`, le altre invariate.
+
+### 2026-12-24 — DEV-BATTLE-SAVE: le battaglie DEV non sovrascrivono più il salvataggio (`fix/dev-campal-save`, NON MERGE)
+
+- **Difetto (su main, trovato lavorando alla #339):** i layout CAMPAL, CAMPAL·IA, BALESTRE, LEGGERI, CARICHE, GIOSTRE e ARTIGLIERIA sostituiscono l'insediamento della sessione, ma l'autosalvataggio lo scriveva nella partita del giocatore. Misurato in Chrome con `layouts/TEST.json`: da 167 strutture a 1 in 0,8 s (il salvataggio già programmato; senza, ci arriva il ciclo ogni 5 s). Anche il diario degli avvisi riceveva quelli della battaglia.
+- **CODICE (su branch):**
+  - `ConquerCampalBattle.build()` chiama `holdAutosave()` (`settlement-app-persistence.js`): salva l'insediamento com'è, poi `saveLocal()` non scrive più. Vale per tutti i percorsi automatici, che passano da lì (ciclo, salvataggi programmati, camera, pannelli). L'indicatore resta «non salvato».
+  - Il diario degli avvisi (`src/ui/shell.js`), scritto anche alla chiusura della pagina, si ferma allo stesso modo.
+  - Il blocco finisce quando il giocatore salva (pulsante o Ctrl+S): da quel momento la battaglia è la sua partita e l'autosalvataggio riprende. Finisce anche con una nuova mappa o con il caricamento della partita dal cloud.
+  - Replay: `console.error('CONQUER_REPLAY_FRAME_ERROR',…)` ora è una stringa. Prima un errore del visore diventava un `ReferenceError` dentro il `catch`.
+- **Prove:**
+  - `qa/save-safety-regression.cjs` esegue il vero `build()` con il vero codice di salvataggio (locale; il ramo cloud di `saveCloud` non è eseguito). `qa/match-replay-regression.cjs` esegue la riga del `catch`. Entrambi falliscono sul codice di main.
+  - Passano le 87 regressioni node che leggono i file toccati o `index.html`.
+  - **Chrome, TEST poi CAMPAL:** dopo 12 s di battaglia, una rotazione della vista, un salvataggio programmato e la chiusura della pagina il salvataggio ha ancora 167 strutture, compresa la modifica fatta un attimo prima della battaglia. Dopo «Salva» contiene la battaglia.
+- **Non verificato:** il salvataggio cloud con un utente autenticato.
 
 ### 2026-12-24 — ASSET-AUDIT-BALANCE: audit del Lab diviso sul tempo misurato (`ci/asset-audit-balance`, PR #388, NON MERGE)
 

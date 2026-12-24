@@ -37,7 +37,7 @@
     if(frame!==null&&m&&m.frame===frame&&m.list===list&&m.n===list.length&&m.ships===ships&&m.shipN===ships.length&&m.seed===State.seed)return cache.ids;
     frameMemo=frame===null?null:{frame,list,n:list.length,ships,shipN:ships.length,seed:State.seed};
     const works=harbour(),founded=!!State.village?.founded;
-    const able=list.filter(h=>h.type==='house'&&houseLevel(h)===1&&!underConstruction(h)&&!h.destroyed&&!h.abandoned);
+    const able=list.filter(h=>h.type==='house'&&houseLevel(h)===1&&(!underConstruction(h)||typeof houseInhabited==='function'&&houseInhabited(h))&&!h.destroyed&&!h.abandoned);
     const key=(State.seed||0)+'|'+list.length+'|'+founded+'|'+works.map(w=>w.id).join()+'|'+ships.filter(s=>s.berth&&!s.fisher).length+'|'+able.map(h=>h.id).join();
     if(cache.key===key)return cache.ids;
     const ids=new Set();

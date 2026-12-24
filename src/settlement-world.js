@@ -105,7 +105,8 @@ function removeOverlappingAuto(manual){
     if(hit){removed++;if(s.type==='road')roads.push({...s,a:{...s.a},b:{...s.b}})}
     return !hit;
   });
-  if(clearedHouses.size)invalidateUrbanGeometry();
+  // The leftover strip of a merged lot (LOT-MERGE) draws back from the new building.
+  if(clearedHouses.size||urbanLots().some(l=>l.merged))invalidateUrbanGeometry();
   return{removed,roads};
 }
 const ROAD_REPAIR_INDEX_CELL=4;
@@ -2830,6 +2831,7 @@ function processVillageGrowth(){
       window.__conquerAnalytics?.measure('SPAWN_'+spawnKind.toUpperCase(),performance.now()-t0,{
         step,ok,houses,roads,fields,structures:State.structures.length
       });
+      if(spawnKind==='house')State.village.houseMisses=ok?0:(State.village.houseMisses||0)+1;
       return ok;
     };
     let ok=attempt(kind);
@@ -2837,6 +2839,11 @@ function processVillageGrowth(){
     // While four arterial routes are being built in the background, do not
     // launch competing route repairs from the growth pulse.
     if(!ok&&kind!=='road'&&!planningBorderRoads)ok=attempt('road');
+    // LOT-MERGE: no room for a new house several pulses running. Two neighbours join their lots.
+    const Merge=window.ConquerLotMerge;
+    if(!planningBorderRoads&&Merge&&(State.village.houseMisses||0)>=Merge.RULES.misses&&Merge.grow()){
+      State.village.houseMisses=0;changed++;
+    }
     State.village.growthStep=step+1;
     State.village.nextGrowthDay+=GROWTH_INTERVAL_DAYS;
     if(ok){
