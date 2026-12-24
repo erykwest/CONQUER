@@ -33,6 +33,10 @@ check('the village everybody has keeps its key; the others have their own',()=>{
     assert.equal(page({flags:{[flag]:true}}).entry,null,flag+' has no entry');
   }
 });
+check('a frame of the campaign shares the tab, not the game played in it',()=>{
+  const p=page({session:{'conquer.play':A},local:{'conquer.ui.v2':'3',[slot(A)]:save()},search:'?campaign=settlement',flags:{__CONQUER_CAMPAIGN__:'settlement'}});
+  assert.equal(p.run('localStorageKey()'),MAIN);assert.equal(p.entry,null);assert.equal(p.saves.current(),'main');
+});
 check('the entry opens with ?ui=3 only, and not on the tab that is already playing',()=>{
   assert.equal(page().entry,'land','no game yet: State is only a preview');
   assert.equal(page({local:{[MAIN]:save()}}).entry,'title');

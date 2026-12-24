@@ -21,7 +21,7 @@
 
 **Nuovo filone MARCH (30/10/2026):** [specifica modalità attacco](../march.md). Skeleton su branch feature/march-skeleton: prototipo locale su fixture, non world map/feudi integrati. Il ritiro lascia danni e bottino persistenti nello scenario, la conquista è volontaria.
 
-**Filone P2 WORLD (PRD #333, 15/12/2026):** motore di campagna → [docs/campaign.md](../campaign.md). In main #334 (motore), #335 (battaglie), #336 (assedi) e #337 (avversario); #338 (battaglia CAMPAL) nella PR #370. Seguono #339–#340.
+**Filone P2 WORLD (PRD #333, 15/12/2026):** motore di campagna → [docs/campaign.md](../campaign.md). In main #334 (motore), #335 (battaglie), #336 (assedi), #337 (avversario) e #338 (battaglia CAMPAL, PR #370); #339 (pagina `march/campaign.html` e ponte con l'insediamento) nella PR #385. Segue #340 (salvataggio).
 
 
 > **Stato corrente (20/12/2026, `main` `4042f54b`):** lo stato live è nelle prime voci di [STATUS](STATUS.md) e [CHANGELOG](CHANGELOG.md), mantenute dal guard «Context sync» su ogni PR. Il 20/12 i registri sono stati ripuliti dalla duplicazione introdotta il 04/12 (merge #327) e le voci «NON MERGE» già integrate riportano ora la PR di merge. Le priorità di [ROADMAP](ROADMAP.md) restano quelle del 05/11 e vanno riviste (nota in testa alla roadmap).

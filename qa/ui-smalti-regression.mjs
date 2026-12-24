@@ -18,6 +18,7 @@ test('opt-in: loaded only by ?ui=3, the other interfaces do not import it', () =
   // The loading wall of index.html: only for ?ui=3, taken away by the shell, below the script-load alert.
   const cover = [...index.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes("box.id = 'smBoot'"))[1];
   assert.match(cover, /!== '3'\) return; \} catch \{ return; \}/);
+  assert.match(cover, /query\.get\('campaign'\)\) return;/);
   assert.match(shell, /window\.__CONQUER_BOOT_COVER__\?\.\(\);/);
   assert.ok(Number(cover.match(/z-index:(\d+)/)[1]) < 2147483647);
 });

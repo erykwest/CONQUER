@@ -936,7 +936,6 @@ if (enabled) {
   // The map now fills the window: let the game re-measure its canvases.
   if (typeof resize === 'function') resize();
   render(html`<${Root} />`, root);
-  window.__CONQUER_BOOT_COVER__?.();
 } else if (window.ConquerGame && !window.__CONQUER_ASSET_LAB__ && document.getElementById('wrap')) {
   // Legacy UI: only the alert overlay (#ui2 is pointer-transparent; body keeps no .ui2 class).
   const root = document.createElement('div');
@@ -945,3 +944,4 @@ if (enabled) {
   document.getElementById('wrap').appendChild(root);
   render(html`<${LegacyAlerts} />`, root);
 }
+window.__CONQUER_BOOT_COVER__?.();   // whatever this page turned out to be, the loading wall of index.html comes down

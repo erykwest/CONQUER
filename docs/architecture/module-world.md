@@ -2,7 +2,7 @@
 
 > **Base:** `origin/main` `da80b8e0` (22/12/2026). Fotografia del codice presente, generata con il metodo descritto in [00-system-map.md](00-system-map.md#metodo-e-limiti): i numeri sono simboli distinti e sono limiti inferiori. ← [Mappa del sistema](00-system-map.md)
 
-La mappa locale: generazione del rilievo e dei biomi, acque, costa, rete stradale e pozzi, paesaggio disegnato e meteo. Contiene anche i prototipi isolati di MARCH e del motore di campagna (`march/`). Domini: World › Territory & regions, Campaign › March.
+La mappa locale: generazione del rilievo e dei biomi, acque, costa, rete stradale e pozzi, paesaggio disegnato e meteo. Contiene anche il prototipo isolato di MARCH e il motore di campagna (`march/`), che dal 24/12/2026 ha una pagina collegata al gioco (#339, PR #385): vedi [Osservazioni](#osservazioni). Domini: World › Territory & regions, Campaign › March.
 
 ## Diagramma
 
@@ -135,7 +135,7 @@ classDiagram
 | `Acque e regione` | [regional-biome-rules.js](../../src/regional-biome-rules.js)<br>[regional-demo.js](../../src/regional-demo.js)<br>[settlement-hydrology.js](../../src/settlement-hydrology.js)<br>[settlement-regional-landscape.js](../../src/settlement-regional-landscape.js) | 52 KB | Rete di drenaggio, composizione regionale, regole dei biomi, anteprime | 28 | 0 |
 | `Costa` | [settlement-coast.js](../../src/settlement-coast.js)<br>[settlement-gulls.js](../../src/settlement-gulls.js) | 26 KB | Spiagge, scogli, onde; gabbiani | 14 | 6 |
 | `Meteo` | [settlement-snow-tracks.js](../../src/settlement-snow-tracks.js)<br>[settlement-weather.js](../../src/settlement-weather.js) | 16 KB | Profili meteo e strati animati; impronte sulla neve | 30 | 12 |
-| `Prototipi MARCH e campagna` | [march/campaign-engine.js](../../march/campaign-engine.js)<br>[march/campaign-scenarios.js](../../march/campaign-scenarios.js)<br>[march/engine.js](../../march/engine.js)<br>[march/ui.js](../../march/ui.js) | 59 KB | Prototipo strategico e motore di campagna, puri e deterministici; pagina `march/` e test | 70 | 0 |
+| `Prototipi MARCH e campagna` | [march/campaign-engine.js](../../march/campaign-engine.js)<br>[march/campaign-scenarios.js](../../march/campaign-scenarios.js)<br>[march/engine.js](../../march/engine.js)<br>[march/ui.js](../../march/ui.js) | 59 KB | Prototipo strategico e motore di campagna, puri e deterministici; pagina `march/` e test. La pagina della campagna (#339) è successiva a questi numeri: vedi [Osservazioni](#osservazioni) | 70 | 0 |
 
 **(parte)** vuol dire che il file è diviso tra più box in base al nome dei simboli che definisce. Quando quel file usa altri moduli, l'uso è attribuito al suo box principale.
 
@@ -174,4 +174,4 @@ classDiagram
 - **Dipendenze in entrambe le direzioni** con `builder` (35 in uscita, 37 in entrata), `render` (6 in uscita, 56 in entrata), `core` (39 in uscita, 3 in entrata), `app` (4 in uscita, 33 in entrata), `ui` (1 in uscita, 28 in entrata), `economy` (5 in uscita, 16 in entrata), `population` (6 in uscita, 11 in entrata), `combat` (1 in uscita, 7 in entrata), `naval` (2 in uscita, 4 in entrata).
 - **Tre cose in un file.** `settlement-world.js` (134 KB, 227 globali) tiene insieme le primitive geometriche generiche (`pointInPolygon` è usata da 16 file di altri moduli, `pointSegmentDistance` da 15), la generazione del terreno e la rete stradale (119 simboli). Qui i box lo dividono per nome.
 - **Il renderer conosce l'interno del paesaggio:** `render` legge 56 simboli di `world`.
-- **I prototipi in `march/` non hanno legami con il gioco:** `campaign-engine.js` non è caricato da nessuna pagina e lo usano solo i test.
+- **Il prototipo MARCH in `march/` (`engine.js`, `ui.js`) non ha legami con il gioco.** La campagna sì, dal 24/12/2026 (#339, PR #385, dopo la fotografia di questa pagina): `march/campaign.html` carica il motore, l'avversario, l'adattatore CAMPAL e la vista (`campaign-view.js`, `campaign-ui.js`), e apre il gioco vero in una cornice, dove lo guida `src/campaign-mode.js`. Il motore di campagna non legge mai lo stato del gioco: vedi [docs/campaign.md](../campaign.md), «Vista e ponte».

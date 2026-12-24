@@ -131,12 +131,13 @@ function localStorageBranch(){
 // game this tab is playing, so F5 and a layout reload come back to it; it is read once, so another tab can never
 // send this one's saves elsewhere. The cloud holds one settlement only and stays with «main».
 const PLAY_KEY='conquer.play',NEW_GAME_KEY='conquer.play.new',MAIN_GAME='main',GAME_ID=/^g[0-9a-z]{8,20}$/;
-let playedGame=(()=>{try{const id=sessionStorage.getItem(PLAY_KEY);return id===MAIN_GAME||GAME_ID.test(id||'')?id:null}catch{return null}})();
+// A frame of the campaign (src/campaign-mode.js) shares this tab's sessionStorage but knows only the first village.
+let playedGame=(()=>{if(window.__CONQUER_CAMPAIGN__)return null;try{const id=sessionStorage.getItem(PLAY_KEY);return id===MAIN_GAME||GAME_ID.test(id||'')?id:null}catch{return null}})();
 // The entry opens the page only with ?ui=3 (in the address, or remembered by src/ui/shell.js), and not on the tab
 // that is already playing. window.__CONQUER_ENTRY__: 'title' over a loaded game; 'land' when State is only a
 // preview (no game yet, or the land being chosen). Nothing is saved from either (saveBlocked).
 window.__CONQUER_ENTRY__=(()=>{
-  if(playedGame||window.__CONQUER_ASSET_LAB__||window.__CONQUER_REPLAY__||window.__CONQUER_REGIONAL_DEMO__||window.__CONQUER_CAMP_MODE__||window.__CONQUER_ATTACK_MODE__)return null;
+  if(playedGame||window.__CONQUER_ASSET_LAB__||window.__CONQUER_REPLAY__||window.__CONQUER_REGIONAL_DEMO__||window.__CONQUER_CAMP_MODE__||window.__CONQUER_ATTACK_MODE__||window.__CONQUER_CAMPAIGN__)return null;
   try{
     if((new URLSearchParams(location.search).get('ui')||localStorage.getItem('conquer.ui.v2'))!=='3')return null;
     playedGame=savedGames().find(g=>!g.broken)?.id||null;
