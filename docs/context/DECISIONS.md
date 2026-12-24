@@ -7,9 +7,10 @@
   - **SÌ, assolutamente — Movimento e logistica:** fango sulle strade sterrate con la pioggia (le lastricate resistono), neve che rallenta di più i carri pesanti, barche in porto con temporale/vento forte, piccioni fermi con nebbia/temporale. Sono i modificatori di tratta lasciati aperti in D-CARGO-261221.
   - **SÌ, soprattutto — Combattimento e abitanti:** la nebbia riduce visibilità e gittata e permette agguati, la pioggia riduce il tiro e il fuoco, il vento spinge gli incendi (S-17); freddo senza legna porta malattie e calo d'umore, feste rimandate con la pioggia, meno visitatori/arrivi in inverno.
   - **NO:** previsioni del meteo nel calendario; effetti sull'economia stagionale (raccolti, siccità, pesca, mulini, consumo di legna).
+- **DECISO (23/12/2026), fango:** per ora **tutte le strade sono sterrate** (niente lastricato); fango e neve rallentano **carri e convogli** e **truppe in marcia**, non abitanti a piedi né migranti/visitatori. Pioggia ×0,8, temporale ×0,7, neve ×0,85 (portatori, muli, fanteria) e ×0,65 (carri, carrozze, cavalleria). Il convoglio prende il meteo del giorno di partenza; la carica non rallenta.
 - **VINCOLO:** penalità moderate, nessun blocco totale oltre un giorno; il clima non deve rendere impossibile la progressione.
 - **NON DECISO:** tutti i valori; l'intensità del meteo (pioggia intensa, gelo); ordine di implementazione.
-- **CODICE:** nessuno.
+- **CODICE:** su branch: battaglia (PR 375), fango e neve (PR 376). Cantieri e abitanti: nessuno.
 
 ## D-FIELD-ART-261222 — Artiglieria campale: massi che schiacciano e buttano a terra, dardi che trafiggono, fuoco, serventi al lavoro (22/12/2026)
 

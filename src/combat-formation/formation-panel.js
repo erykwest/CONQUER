@@ -33,12 +33,15 @@
       '#regimentPanel .rp-sep{height:1px;align-self:stretch;background:#4a3f31}'+
       '#regimentPanel button{width:30px;height:30px;display:grid;place-items:center;padding:0;background:#3b3228;color:#e8dcc6;'+
       'border:1px solid #6b5a43;border-radius:5px;cursor:pointer}#regimentPanel button:hover{background:#4a3f31}'+
-      '#regimentPanel button.on{background:#8a6a33;border-color:#d0a75a;color:#fff}</style>';
+      '#regimentPanel button.on{background:#8a6a33;border-color:#d0a75a;color:#fff}'+
+      '#regimentPanel .rp-ground{font:11px/1.3 sans-serif;color:#e8dcc6;padding:1px 4px}#regimentPanel .rp-ground[hidden]{display:none}</style>';
     const group=(list,attr)=>{const g=document.createElement('div');g.className='rp-group';
       for(const [v,title,icon] of list){const b=document.createElement('button');b.type='button';b.dataset[attr]=v;b.title=title;b.setAttribute('aria-label',title);b.innerHTML=icon;g.append(b)}
       return g};
     const sep=document.createElement('div');sep.className='rp-sep';
-    root.append(group(STANCE,'stance'),sep,group(FORMS,'form'));
+    // Mud or snow slowing the march (settlement-weather.js), with the share it takes off.
+    const ground=document.createElement('div');ground.className='rp-ground';ground.dataset.ground='';ground.hidden=true;
+    root.append(group(STANCE,'stance'),sep,group(FORMS,'form'),ground);
     root.addEventListener('click',onClick);
     root.hidden=true;document.body.append(root);
   }
@@ -65,6 +68,14 @@
     const {ai,ids,E}=c,infos=ids.map(ai.info);
     root.querySelectorAll('[data-stance]').forEach(b=>b.classList.toggle('on',infos.every(i=>i.stance===b.dataset.stance)));
     root.querySelectorAll('[data-form]').forEach(b=>b.classList.toggle('on',ids.every(id=>E.get(id).type===b.dataset.form)));
+    const g=root.querySelector('[data-ground]');
+    if(g){
+      const label=typeof W.weatherGroundLabel==='function'?W.weatherGroundLabel():'';
+      const cav=ids.some(id=>E.get(id)?.unitClass==='cavalry');
+      const f=label&&typeof W.weatherGroundFactor==='function'?W.weatherGroundFactor(cav):1;
+      g.hidden=!(f<1);
+      if(f<1)g.textContent='Marcia rallentata '+(label==='neve'?'dalla neve':'dal fango')+': −'+Math.round((1-f)*100)+'%';
+    }
   }
   W.ConquerFormationPanel={sync,hide(){if(root)root.hidden=true}};
 })();

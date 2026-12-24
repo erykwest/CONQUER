@@ -64,6 +64,17 @@ function weatherGroundWet(){
 function weatherFireWind(){
   try{return 1+.8*Math.max(0,Math.min(1,Number(currentWeather().wind)||0))}catch{return 1}
 }
+// Mud and snow on the move (D-WEATHER-FX-261223): factor on the pace of carts, convoys and marching
+// troops. Every road is dirt for now (product owner, 23/12/2026: no paving yet), so rain makes mud
+// everywhere. heavy: wheeled carts, wagons and coaches, which snow bogs down more than porters and
+// pack mules. Values provisional, never below 0.6.
+const WEATHER_GROUND={rain:{light:.8,heavy:.8},storm:{light:.7,heavy:.7},snow:{light:.85,heavy:.65}};
+function weatherGroundFactor(heavy=false){
+  try{const g=WEATHER_GROUND[currentWeather().kind];return g?(heavy?g.heavy:g.light):1}catch{return 1}
+}
+function weatherGroundLabel(){
+  try{const k=currentWeather().kind;return k==='snow'?'neve':k==='rain'||k==='storm'?'fango':''}catch{return ''}
+}
 function weatherNoise(seed,index){return weatherHash01(seed^Math.imul(index+1,0x85ebca6b))}
 let cloudLayerKey='';
 function clearWeatherCloudLayer(){

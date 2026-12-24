@@ -27,3 +27,18 @@ for(const k of ['sun','clear','wind','rain','storm','snow','fog']){const v=at(k)
 assert.match(read('settlement-combat.js'),/weatherCombat\(\)\.sight/);
 assert.match(read('settlement-fire.js'),/weatherFireWind\(\)/);
 console.log('weather-combat-regression: ok');
+// Mud and snow on the move: every road is dirt, wheels bog down more in snow, never below 0.6.
+const g=(k,h)=>{State.weatherOverride=k;return ctx.weatherGroundFactor(h)};
+assert.equal(g('sun',true),1);assert.equal(g('fog',true),1);assert.equal(g('wind',false),1);
+assert.ok(g('rain',false)<1&&g('storm',true)<g('rain',true));
+assert.ok(g('snow',true)<g('snow',false),'snow: wheels slower than porters');
+for(const k of ['rain','storm','snow'])for(const h of [true,false])assert.ok(g(k,h)>=.6,'moderate mud '+k);
+State.weatherOverride='rain';assert.equal(ctx.weatherGroundLabel(),'fango');
+assert.match(read('settlement-vehicles.js'),/weatherGroundFactor/);
+assert.match(read('settlement-convoys.js'),/weatherGroundFactor/);
+assert.match(read('combat-formation/formation-core.js'),/weatherGroundFactor/);
+console.log('weather-mud: ok');
+// The player reads the cause: convoys on the road and the regiment panel.
+assert.match(read('settlement-convoys.js'),/rallentato '\+\(j\.slowedBy==='neve'\?'dalla neve':'dal fango'\)/);
+assert.match(read('combat-formation/formation-panel.js'),/Marcia rallentata/);
+console.log('weather-mud-ui: ok');
