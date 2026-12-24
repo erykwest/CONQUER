@@ -22,7 +22,7 @@ const opts={category:arg('category')||undefined,family:arg('family')||undefined,
 const changedSources=arg('sources')?.split(',').filter(Boolean)||[];
 if(changedSources.length&&(flag('update-baseline')||opts.ids||opts.category||opts.family))
   throw Error('Incremental audit cannot overwrite the baseline or combine with manual filters');
-// --shard=1/4: one quarter of the whole catalogue (whole families), for parallel CI jobs.
+// --shard=1/6: a sixth of the whole catalogue by measured time (scope.shardIds), for parallel CI jobs.
 const shardArg=arg('shard'),shard=shardArg?shardArg.split('/').map(Number):null;
 if(shard&&(changedSources.length||flag('update-baseline')||opts.ids||opts.category||opts.family))
   throw Error('A shard is a slice of the full audit: no baseline update, sources or manual filters');
@@ -76,6 +76,7 @@ try{
     return{...r,results:r.results.map(({image,...rest})=>rest)};
   },opts);
   report.durationMs=Date.now()-t0;report.url=url;report.pageErrors=errors;
+  report.families=scope.familyTimes(report.results);
   report.scope={mode:auditMode,reason:auditReason,sources:changedSources,selectedIds:opts.ids||null};
   if(baselineForShard){
     // The page skips the "disappeared" check on filtered runs; a shard does it for its own entries.
@@ -114,6 +115,8 @@ try{
     '## Da rivedere (nuovi / cambiati rispetto alla baseline)','',
     ...report.results.filter(r=>r.baseline!=='ok').map(r=>`- ${r.baseline}: ${r.title} · ${r.state??''}${r.baselineDistance!=null?' (distanza '+r.baselineDistance+')':''}`),
     ...(report.missing.length?['','## Spariti dalla baseline','',...report.missing.map(k=>'- '+k)]:[]),
+    '','## Tempi per famiglia','','| famiglia | asset | catture del motore | altre viste | secondi | s/cattura |','|---|---:|---:|---:|---:|---:|',
+    ...report.families.filter(f=>f.seconds>=1).map(f=>`| ${f.family.replace('|',' · ')} | ${f.entries} | ${f.captures} | ${f.views} | ${f.seconds} | ${f.secondsPerCapture??''} |`),
     '','## Fogli provini','',...sheets.map(f=>`- ${f}`),''].join('\n');
   fs.writeFileSync(path.join(out,'report.md'),md);
 

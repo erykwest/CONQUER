@@ -35,8 +35,8 @@ Ledger introdotto dal refactor `refactor/extended-ecc-20261124`. Eseguire dalla 
 ## Runner e CI
 
 - Consumer: tutte le suite deterministiche e workflow `Settlement routing and spawn regression`.
-- Evidenza: `node tools/run-regressions.cjs --list`; `rg -n 'run-regressions|qa/\*-regression.cjs' .github/workflows tools`.
-- Accettazione: `node qa/regression-runner-regression.cjs`; `node qa/ci-p0-regression.cjs`; `node qa/ci-p1-regression.cjs`; `node tools/run-regressions.cjs --report output/qa/regressions.json`.
+- Evidenza: `node qa/regression-runner-regression.cjs` (piano completo: ogni test una volta sola); `rg -n 'run-regressions|qa/\*-regression.cjs' .github/workflows tools`.
+- Accettazione: `node qa/regression-runner-regression.cjs`; `node qa/ci-p0-regression.cjs`; `node qa/ci-p1-regression.cjs`; `node tools/run-regressions.cjs`.
 - Propagazione: cambi a discovery/esecuzione richiedono l'intera suite. RUNNER-001 prova errore, segnale e fallimento di avvio senza interrompere le suite successive.
 
 ## Registrazione dell'esecuzione

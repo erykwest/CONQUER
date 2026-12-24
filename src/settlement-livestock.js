@@ -109,9 +109,6 @@
     return !!z?.allowed&&!z.yellow&&!z.green&&
       p.x>1&&p.y>1&&p.x<WORLD-1&&p.y<WORLD-1;
   }
-  function whiteAt(p){
-    return whiteZoneAt(p)&&!pointBlockedForPeasant(p,null);
-  }
   // No part of a grazing circle may occupy woodland, waterways, open
   // water or rocky/steep relief. Checking only the centre and a few compass
   // points allowed narrow streams and forest borders through the pasture.

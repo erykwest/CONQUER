@@ -2,8 +2,8 @@
 // The immutable snapshot is the existing local-save JSON string. Local storage
 // writes it directly; the cloud adapter derives its row from that same content.
 (function(){
-  function capture(state,{schema,landscapeVersion,combat=state.combat}={}){
-    return JSON.stringify({schema,ambientAutoV1:true,buildMasonryMaterial:state.buildMasonryMaterial,
+  function capture(state,{schema,savedAt,landscapeVersion,combat=state.combat}={}){
+    return JSON.stringify({schema,savedAt,ambientAutoV1:true,buildMasonryMaterial:state.buildMasonryMaterial,
       stonePaletteId:state.stonePaletteId,seed:state.seed,biome:state.biome,season:state.season,
       seasonOverride:state.seasonOverride||null,neighborBiomes:state.neighborBiomes,
       landscape:{version:landscapeVersion,relief:state.relief,environment:state.environment},
@@ -14,7 +14,7 @@
   }
   function cloud(snapshot,{userId,updatedAt=new Date().toISOString()}={}){
     const x=JSON.parse(snapshot);
-    const {schema,seed,biome,neighborBiomes,structures,resources,view,policies,clock,...saved}=x;
+    const {schema,savedAt,seed,biome,neighborBiomes,structures,resources,view,policies,clock,...saved}=x;
     return{user_id:userId,world_cell_x:0,world_cell_y:0,terrain_seed:seed,biome,
       neighbor_biomes:neighborBiomes,structures,resources,camera:view,updated_at:updatedAt,
       policies:{...policies,...saved,clock:{day:clock.day}}};

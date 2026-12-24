@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceDigest": "9d6a3b71802c725650df11e9145020d1944b18c4a7459913a3353b7f40f93f6f",
+  "sourceDigest": "c280b9edb09738b775c2f532c543f892fa5b3ee1afdfdc1a551f0b6f2b964424",
   "catalog": {
     "schemaVersion": 1,
     "categories": [
@@ -5794,6 +5794,106 @@
         }
       },
       {
+        "id": "unit:crossbow",
+        "key": "crossbow",
+        "label": "crossbow",
+        "category": "unit",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-combat-rules.js",
+          "symbol": "PROFILES.crossbow"
+        },
+        "properties": {
+          "kind": "combat-profile",
+          "statistics": {
+            "hp": 7,
+            "combat": 1,
+            "armor": 1,
+            "aim": 3,
+            "front": 1,
+            "range": 10,
+            "dmg": 1,
+            "reload": 4.666666666666667,
+            "armorPiercing": 1,
+            "trajectory": "flat"
+          }
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "unit:horseArcher",
+        "key": "horseArcher",
+        "label": "horseArcher",
+        "category": "unit",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-combat-rules.js",
+          "symbol": "PROFILES.horseArcher"
+        },
+        "properties": {
+          "kind": "combat-profile",
+          "statistics": {
+            "hp": 9,
+            "combat": 1,
+            "armor": 0,
+            "aim": 2,
+            "front": 1,
+            "range": 10,
+            "dmg": 1,
+            "reload": 2.3333333333333335
+          }
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
         "id": "unit:infantry",
         "key": "infantry",
         "label": "infantry",
@@ -5841,6 +5941,56 @@
         }
       },
       {
+        "id": "unit:javelin",
+        "key": "javelin",
+        "label": "javelin",
+        "category": "unit",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-combat-rules.js",
+          "symbol": "PROFILES.javelin"
+        },
+        "properties": {
+          "kind": "combat-profile",
+          "statistics": {
+            "hp": 7,
+            "combat": 2,
+            "armor": 0,
+            "aim": 2,
+            "front": 1,
+            "range": 7,
+            "dmg": 2,
+            "reload": 3.3333333333333335,
+            "thrown": true
+          }
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
         "id": "unit:knight",
         "key": "knight",
         "label": "knight",
@@ -5859,6 +6009,53 @@
             "aim": null,
             "front": 1,
             "dmg": 2
+          }
+        },
+        "relations": [],
+        "assets": [],
+        "requirements": {
+          "physical": [],
+          "functional": [],
+          "knowledge": {
+            "status": "unmapped",
+            "ids": []
+          }
+        },
+        "providers": {
+          "cost": null,
+          "time": null,
+          "compatibility": null
+        },
+        "quotes": {
+          "cost": {
+            "status": "unmapped",
+            "value": null
+          },
+          "time": {
+            "status": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "id": "unit:knightFoot",
+        "key": "knightFoot",
+        "label": "knightFoot",
+        "category": "unit",
+        "status": "present",
+        "source": {
+          "file": "src/settlement-combat-rules.js",
+          "symbol": "PROFILES.knightFoot"
+        },
+        "properties": {
+          "kind": "combat-profile",
+          "statistics": {
+            "hp": 20,
+            "combat": 3,
+            "armor": 3,
+            "aim": null,
+            "front": 1,
+            "dmg": 1
           }
         },
         "relations": [],

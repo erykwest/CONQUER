@@ -508,7 +508,6 @@ function isWoodTower(s){return !!s&&s.type==='tower'&&s.material==='wood'}
 // frameTower3 (BC-261124): the frame tower with a third, framed-top storey (plastered and
 // jettied, pitched roof, no parapet gallery).
 const WOOD_TOWER_STYLES=Object.freeze(['watchtower','palisadeTower','frameTower','frameTower3']);
-function isFrameTower(s){return isWoodTower(s)&&['frameTower','frameTower3'].includes(s.woodStyle)}
 function woodTowerStyle(s){return isWoodTower(s)?(WOOD_TOWER_STYLES.includes(s.woodStyle)?s.woodStyle:'palisadeTower'):undefined}
 function woodTowerSize(style){return style==='watchtower'?1:1.5}
 function woodTowerLevel(style){return style==='frameTower3'?3:style==='frameTower'?2:1}
@@ -677,7 +676,16 @@ function houseDimensionScale(house,axis,part='main'){
   hash^=hash>>>16;
   return .8+.4*((hash>>>0)/4294967295);
 }
+// LOT-MERGE (D-LOT-MERGE-261224): an L1/L2 house on a merged lot is a row of two dwellings, one per
+// family, side by side under one ridge (mergedLot.row = {w:[left,right],h}, local X). L3/L4 merged
+// lots need no row: their streetfront buildings already follow the wider lot.
+function houseRow(s){
+  const row=s?.mergedLot?.row;
+  return row&&!s.urbanCompact&&houseLevel(s)<=2&&Array.isArray(row.w)&&row.w.length===2?row:null;
+}
 function houseFootprintDimensions(s){
+  const row=houseRow(s);
+  if(row)return{w:row.w[0]+row.w[1],h:row.h};
   return{
     w:(Number(s.w)||1.5)*houseDimensionScale(s,'x'),
     h:(Number(s.h)||1)*houseDimensionScale(s,'y')
@@ -758,8 +766,9 @@ function houseCornerSide(s){
 function houseFootprintParts(s){
   // Streetfront volumes have already received their independent ±20% sizes.
   const {w,h}=s.urbanCompact?{w:Number(s.w)||1.5,h:Number(s.h)||1}:houseFootprintDimensions(s);
-  const gable=!!s.gableFront;
-  const parts=[{kind:'body',cx:0,cy:0,w,h,roofTurn:gable?Math.PI/2:0}];
+  const gable=!!s.gableFront,row=houseRow(s);
+  const parts=row?row.w.map((rw,i)=>({kind:'body',cx:i?w/2-rw/2:rw/2-w/2,cy:0,w:rw,h,roofTurn:0,dwelling:i})):
+    [{kind:'body',cx:0,cy:0,w,h,roofTurn:gable?Math.PI/2:0}];
   if(houseLevel(s)>=3){
     const sign=(peasantHash(s.id)&2)?1:-1,plan=housePlanType(s);
     if(gable){
@@ -823,15 +832,17 @@ function houseRidgeHeight(s){
 // wall/normal: where it meets the wall (kit piece, and the gable window it replaces). Ignores the
 // construction state, so the facade plan of a site matches the finished cottage.
 const L1_CHIMNEY_DEPTH=.22,L1_CHIMNEY_HALF_W=.2;
-function houseSideChimney(s){
+function houseSideChimney(s,dwelling=0){
   if(!s||s.type!=='house'||houseLevel(s)!==1)return null;
-  const body=houseFootprintParts(s).find(p=>p.kind==='body');if(!body)return null;
-  const a=s.angle||0,end=(peasantHash((s.id||'house')+'-chimney')&1)?1:-1;
+  const body=houseFootprintParts(s).filter(p=>p.kind==='body')[dwelling];if(!body)return null;
+  // A row (LOT-MERGE) has one hearth per dwelling, each on its own free gable end.
+  const a=s.angle||0,end=houseRow(s)?(dwelling?1:-1):(peasantHash((s.id||'house')+'-chimney')&1)?1:-1;
   const normal={x:Math.cos(a)*end,y:Math.sin(a)*end};
   const wall={x:body.center.x+normal.x*body.w/2,y:body.center.y+normal.y*body.w/2};
   return{center:{x:wall.x+normal.x*L1_CHIMNEY_DEPTH/2,y:wall.y+normal.y*L1_CHIMNEY_DEPTH/2},angle:a,
-    z0:0,z1:houseRidgeHeight(s)+.31,index:0,side:true,wall,normal};
+    z0:0,z1:houseRidgeHeight(s)+.31,index:dwelling,side:true,wall,normal};
 }
+function houseSideChimneys(s){return(houseRow(s)?[0,1]:[0]).map(i=>houseSideChimney(s,i)).filter(Boolean)}
 function houseStructureHeight(s){const turret=houseTurretInfo(s);return turret?Math.max(houseRidgeHeight(s),turret.roofH):houseRidgeHeight(s)}
 const CIVIC_TYPES=Object.freeze(['market','tavern','church','training','plaza','townhall','guild','bargello','balivo']);
 const CIVIC_LEVEL_TYPES=Object.freeze(['market','tavern','church','plaza','townhall','guild','bargello','balivo']);
@@ -1133,6 +1144,9 @@ function constructionProgress(s){
   return clamp((State.clock.day-a)/(b-a),0,1);
 }
 function underConstruction(s){return constructionProgress(s)<1}
+// The families of two merging houses stay home during the works (LOT-MERGE): they are still
+// counted, fed and at work, unlike a house rebuilt for another class.
+function houseInhabited(s){return !underConstruction(s)||!!s.construction?.upgrade?.merge}
 function remainingDays(s){
   if(!s?.construction)return 0;
   const c=s.construction;
@@ -1142,6 +1156,7 @@ function remainingDays(s){
 function constructionWorkStatus(s){
   const c=s?.construction;
   if(!c||!underConstruction(s))return '';
+  if(c.upgrade?.merge)return 'Unione di due lotti: le due famiglie restano in casa';
   if(c.version!==2)return 'Procedural construction';
   if(devBuildMode('fastBuild')&&constructionMaterialInfo(s).progress<1-1e-8)return 'Fast build: in attesa dei materiali';
   const wd=((Math.floor(State.clock.day)%7)+7)%7;

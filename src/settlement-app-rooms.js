@@ -6,7 +6,6 @@ function roomEsc(v){return window.ConquerPanels?.escapeHtml?.(v)??String(v).repl
 // Inspector layout: the panel title names the selection (no "Selected" row), explanatory legends
 // stay hidden until the ⓘ header button shows them, and only `.legend.live` (current state) is
 // always visible. Prototype test controls (siege damage) need a DEV build switch on.
-function inspectorDev(){return typeof State!=='undefined'&&Object.values(State.devBuild||{}).some(Boolean)}
 function inspectorTitle(html){
   const panel=document.getElementById('functionPanel'),head=panel?.querySelector?.('.panel-head');
   if(!head)return;
@@ -213,6 +212,7 @@ function renderFunctionPanel(){
   // a merchant L3 house runs an advanced workshop with two hired L2 hands (D-SHOP-L3-261119).
   const commerce=window.ConquerCommerce;
   const houseTier=s.type==='house'?(window.ConquerSocialClasses?.tierOfHouse?.(s)??houseLevel(s)):0;
+  if(s.mergedLot&&!building)info.innerHTML+='<div class="legend live">'+(window.ConquerLotMerge.familiesOf(s)>1?'Lotto unito · casa di due famiglie':'Lotto allargato · '+s.mergedLot.sites.length+' lotti')+'</div>';
   const shopState=shop=>commerce.WORKSHOP_STATES?.includes(shop.state)?shop.state:'closed';
   if(houseTier===2){
     const c=commerce?.state?.(),shop=c?.shops?.[s.id];

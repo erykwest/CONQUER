@@ -32,10 +32,18 @@ La conversione dei ceti già codificata sullo stesso branch è descritta in [CIV
 1. **Dati affidabili:** adapter da `State.structures` (pozzo, piazze, civici, industrie, lavoro), viabilità e accessi, mura **chiuse e valicabili**, presidio/guardie, eventi e rischio del sistema Crime. Mantenere Crime come fonte primaria, non due indici in competizione.
 2. **Domanda reale:** contabilizzare famiglie L1–L4 in cerca di alloggio e capacità disponibile per ceto; la heatmap rappresenta l'idoneità geografica, non crea popolazione. Congelare l'upgrade quando mancano residenti realmente assegnabili.
 3. **Prestigio:** abbellimenti e degrado ambientale con effetti duraturi e decadimento nel tempo; evitare anelli auto-rinforzanti fra ceto, prestigio e criminalità. I crimini isolati non devono demolire reputazione in una giornata.
-4. **Catasto e densità:** calcolare capienza effettiva in persone/famiglie e intensità di copertura del lotto; preservare i confini Voronoi e le collisioni. Solo dopo consentire suddivisioni virtuali, edifici multipli o sopraelevazioni.
+4. **Catasto e densità:** calcolare capienza effettiva in persone/famiglie e intensità di copertura del lotto; preservare i confini Voronoi e le collisioni (eccezione: due lotti che si uniscono, D-LOT-MERGE-261224; i confini dei vicini non cambiano). Solo dopo consentire suddivisioni virtuali, edifici multipli o sopraelevazioni.
 5. **Motore ricostruzioni:** trigger governato da soglie persistenti/isteresi, risorse e costo; ricostruzione completa con migrazione controllata di occupanti, lavoro, proprietà, arredi e salvataggi.
 6. **Migrazione classi:** L1+L2 precedenti → nuovo L1 dove applicabile; vecchi L3 artigiani → nuovo L2; vecchi L4 mercanti → nuovo L3; nuovi L4 solo nobili. Richiede audit di occupazioni, case, prezzi, routine, Job Manager, Merchant, Crime e testi, non una rinomina.
 7. **Builder:** overlay selezionabile per ciascuna delle 4 mappe (domanda separabile nei 4 ceti), legenda e inspector del lotto; UI di debug non equivale al comportamento attivo.
 
 ## QA minima V0
 `qa/urban-heatmaps-regression.cjs` è richiamato da `qa/urban-regression.cjs`. Verifica 7 canali, effetti opposti industria e piazza, sicurezza da guardie/mura, crimine locale, griglia, interpolazione, lotti, niente crescita senza domanda, import browser/Node. Il test del nuovo modulo deve superare la CI prima di dichiarare il completamento dello skeleton. Richieste ancora aperte: comportamento browser, salvataggi/migrazioni e QA urbanistica con densificazione reale.
+
+## Archetipi residenziali 3D — HOUSE-ARCH-01 (27/11/2026)
+
+Dei 12 archetipi teorici ne esistono **8** (decisione 27/11/2026): L1 D1 capanna rurale, D2 schiera di casupole, D3 casamento · L2 D2 casa-bottega, D3 bottega a torre stretta · L3 D2 casa mercantile con corte, D3 casa-torre · L4 D1 maniero con corte. **Esclusi** L2-D1, L3-D1, L4-D2, L4-D3; `resolve()` ripiega sulla densità esistente più vicina dello stesso ceto.
+
+Catalogo dati in `src/settlement-house-archetypes.js` (`window.ConquerHouseArchetypes`, CommonJS per QA); modelli World 3D in `settlement-house3d.js` (`buildArchetype`) con il kit Blender delle case. **Solo Asset Lab** (famiglia «Case L1–L4 × D1–D3»): le case in partita non portano `archetype` e mantengono i piani `houseLevel`. Restano da fare collisioni/occlusione e lotti sugli archetipi, fallback 2.5D, scelta in gioco da `socialTier`+`densityLevel`, ricostruzione. Test: `node qa/house-archetypes-regression.cjs`.
+
+**Aggiornamento 09/12/2026 — HOUSE-ARCH-03:** gli archetipi non sono più modelli fissi ma **regole** (stile, piani, sbalzi, muri in aderenza, finestre, tetto, vetrina, comignolo) applicate a ogni corpo della pianta procedurale del lotto: dimensioni, ali e torrette variano come prima. Nel Lab ogni archetipo compare su 3 lotti.

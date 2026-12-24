@@ -1,43 +1,92 @@
+#!/usr/bin/env node
 'use strict';
-// One portable owner of discovery, failure aggregation and machine-readable QA evidence.
-const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
+// The complete deterministic suite: every qa/*-regression.cjs, each in its own process.
+// Tests that assert on real elapsed time run first, one at a time on an idle machine; all the
+// others share a pool of processes. A failure never stops the run and is reported by name.
+// Usage: node tools/run-regressions.cjs [--jobs N]   (default: one process per core)
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawn}=require('node:child_process');
+
+// Real-time limits with little margin: CPU contention alone would turn these red.
+const SOLO=[
+  'qa/founding-regression.cjs', // 100 ms per planning slice
+  'qa/combat-formation-ai-regression.cjs', // 1 ms of AI per tick
+  'qa/combat-formation-commander-regression.cjs', // 1 ms per commander think
+];
+// Slowest first, so that no long test starts when the pool is about to finish. Only a hint on
+// the order: a missing or outdated entry costs time, never coverage.
+const HEAVY=['hills-zone','stream-count','campaign-campal','biome-recipes','hydrology-network','plains-woods','regional-surroundings',
+  'swamp-balance','regional-boundary-drainage','stream-hierarchy','valley-hills','sporadic-hills','settlement-freshwater',
+  'regional-mountain-placement','landscape-order','island-coast','organic-hills','campaign-opponent','combat-sectors',
+  'boundary-river','marsh','woodland-density'].map(name=>'qa/'+name+'-regression.cjs');
+// In CI a hung test must be named before the 15-minute job limit cancels everything; the slowest
+// one takes about 190 s there. No limit elsewhere: on a busy PC a healthy test can take longer.
+const TEST_TIMEOUT_MS=process.env.CI?10*60*1000:0;
+
 function discover(root){
   return fs.readdirSync(path.join(root,'qa')).filter(f=>f.endsWith('-regression.cjs')).sort().map(f=>'qa/'+f);
 }
-function runSuite(root,files,{run,log=console.log,timeout=0}={}){
-  // Preserve the previous shell runner's job-level time budget. Callers may opt
-  // into a per-suite timeout; slower local machines get no additional deadline.
-  const invoke=run||((file)=>spawnSync(process.execPath,[file],{cwd:root,stdio:'inherit',timeout}));
+
+function plan(files,{solo=SOLO,heavy=HEAVY}={}){
+  const missing=solo.filter(f=>!files.includes(f));
+  if(missing.length)throw Error('SOLO lists tests that do not exist: '+missing.join(', '));
+  const rank=f=>{const i=heavy.indexOf(f);return i<0?heavy.length:i};
+  return{solo:files.filter(f=>solo.includes(f)),
+    pool:files.filter(f=>!solo.includes(f)).sort((a,b)=>rank(a)-rank(b))};
+}
+
+function runTest(root,file,timeout,running){
+  return new Promise(resolve=>{
+    const start=Date.now(),output=[];let error=null,timedOut=false;
+    const child=spawn(process.execPath,[file],{cwd:root,stdio:['ignore','pipe','pipe']});
+    running.set(file,child);
+    const timer=timeout?setTimeout(()=>{timedOut=true;child.kill('SIGKILL')},timeout):null;
+    child.stdout.on('data',d=>output.push(d));child.stderr.on('data',d=>output.push(d));
+    child.on('error',e=>{error=e});
+    child.on('close',(code,signal)=>{
+      clearTimeout(timer);running.delete(file);
+      const reason=error?'could not start: '+error.message:timedOut?'no result after '+timeout/1000+' s':
+        signal?'killed by '+signal:code?'exit code '+code:null;
+      resolve({file,ok:!reason,reason,ms:Date.now()-start,output:Buffer.concat(output).toString('utf8')});
+    });
+  });
+}
+
+async function runSuite(root,{solo,pool},{jobs=os.availableParallelism(),timeout=TEST_TIMEOUT_MS,log=console.log,running=new Map()}={}){
   const results=[];
-  for(const file of files){
-    if(!/^qa\/[A-Za-z0-9_-]+-regression\.cjs$/.test(file))throw Error('Invalid regression path: '+file);
-  }
-  for(const file of files){
-    log('::group::'+file);const start=Date.now();let result;
-    try{result=invoke(file)||{error:Error('Runner returned no result')}}catch(error){result={error}}
-    const ok=result.status===0&&!result.error&&!result.signal;
-    const entry={file,ok,exitCode:result.status??null,signal:result.signal||null,durationMs:Date.now()-start};
-    if(result.error)entry.error=String(result.error.message||result.error);
-    results.push(entry);log('::endgroup::');
-    if(!ok)log('::error file='+file+'::Regression failed'+(entry.error?': '+entry.error:''));
-  }
-  return{total:results.length,passed:results.filter(r=>r.ok).length,failed:results.filter(r=>!r.ok).length,results};
-}
-if(require.main===module){
-  try{
-    const root=path.resolve(__dirname,'..'),args=process.argv.slice(2),files=discover(root);
-    if(args.includes('--list'))console.log(files.join('\n'));
-    else{
-      const report=runSuite(root,files),i=args.indexOf('--report');
-      if(i>=0){
-        if(!args[i+1])throw Error('--report requires a path');
-        const target=path.resolve(root,args[i+1]),relative=path.relative(root,target);
-        if(relative==='..'||relative.startsWith('..'+path.sep)||path.isAbsolute(relative))throw Error('Report must stay inside the workspace');
-        fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,JSON.stringify(report,null,2)+'\n');
-      }
-      console.log(`${report.passed}/${report.total} deterministic regressions passed; ${report.failed} failed.`);
-      process.exitCode=report.failed?1:0;
+  const lane=async queue=>{
+    for(let file;(file=queue.shift());){
+      const r=await runTest(root,file,timeout,running);results.push(r);
+      // One write per test: the output of tests running together never interleaves.
+      log(`::group::${r.ok?'PASS':'FAIL'} ${file} (${(r.ms/1000).toFixed(1)} s${r.ok?'':', '+r.reason})\n${r.output.trimEnd()}\n::endgroup::`);
     }
-  }catch(error){console.error(error.message);process.exitCode=1}
+  };
+  await lane([...solo]);
+  const queue=[...pool];
+  await Promise.all(Array.from({length:Math.max(1,Math.min(jobs,queue.length))},()=>lane(queue)));
+  return results;
 }
-module.exports={discover,runSuite};
+
+async function main(args){
+  const root=path.resolve(__dirname,'..'),i=args.indexOf('--jobs');
+  const jobs=i<0?os.availableParallelism():Number(args[i+1]);
+  if(!Number.isInteger(jobs)||jobs<1||args.length!==(i<0?0:2))throw Error('usage: run-regressions.cjs [--jobs N]');
+  const files=discover(root),order=plan(files),running=new Map(),start=Date.now();
+  // A cancelled job must say what it was waiting for.
+  for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{
+    console.log('Interrupted by '+signal+' while running: '+[...running.keys()].join(', '));
+    for(const child of running.values())child.kill('SIGKILL');
+    process.exit(1);
+  });
+  console.log(`${files.length} deterministic regressions: ${order.solo.length} alone, then ${order.pool.length} on ${jobs} processes.`);
+  const results=await runSuite(root,order,{jobs,running});
+  const seconds=ms=>(ms/1000).toFixed(1)+' s',failed=results.filter(r=>!r.ok);
+  console.log('Slowest: '+[...results].sort((a,b)=>b.ms-a.ms).slice(0,10).map(r=>r.file.slice(3,-15)+' '+seconds(r.ms)).join(', '));
+  console.log(`Total ${seconds(Date.now()-start)} for ${seconds(results.reduce((sum,r)=>sum+r.ms,0))} of tests.`);
+  for(const r of failed)console.log(`::error file=${r.file}::${r.file} failed (${r.reason})`);
+  if(results.length!==files.length)throw Error(`only ${results.length} of ${files.length} regressions ran`);
+  if(failed.length)throw Error(failed.length+' deterministic regression(s) failed.');
+  console.log('All deterministic regressions passed.');
+}
+
+if(require.main===module)main(process.argv.slice(2)).catch(e=>{console.error(e.message);process.exitCode=1});
+module.exports={discover,plan,runSuite,SOLO,HEAVY};

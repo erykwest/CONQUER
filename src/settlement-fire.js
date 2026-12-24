@@ -93,7 +93,7 @@
   // From a burning seat p (r: how far the fire reaches out from it, e.g. the burning
   // building's own size) to anything flammable within reach of its edge.
   function spreadFrom(p,heat,flam,reach,dt,skipId,r=0){
-    const rate=(wet()?.3:1)*heat*flam;
+    const rate=(wet()?.3:1)*(typeof weatherFireWind==='function'?weatherFireWind():1)*heat*flam;
     for(const t of State.structures){
       if(t.id===skipId||burning(t.id))continue;
       const list=parts(t);if(!list.length)continue;
@@ -150,7 +150,11 @@
     const shots=store().shots;
     if(kind==='stone'){
       const to=aimPoint(s,rnd),dur=launch?Math.max(1.2,Math.min(3,Math.hypot(to.x-from.x,to.y-from.y)/12)):2.2;
-      shots.push({kind,id:s.id,from,to,t:0,delay:0,dur});loop();return 1;
+      // opts.force: the stone's blow where it lands (default 6, a burning stone loosed by hand);
+      // a trebuchet passes 0, its own hit is the shot (ASSEDIO 23/12/2026: each trebuchet shot
+      // struck twice, 3.5 + 42 hp, and a level-3 tower lost its crown in 4 shots).
+      const force=Number.isFinite(opts.force)?opts.force:6;
+      shots.push({kind,id:s.id,from,to,t:0,delay:0,dur,force});loop();return 1;
     }
     for(let i=0;i<8;i++)shots.push({kind:'arrow',id:s.id,from:{x:from.x+(rnd()-.5)*1.5,y:from.y+(rnd()-.5)*1.5,z:from.z},to:aimPoint(s,rnd),t:0,delay:i*.12,dur:.9+rnd()*.2});
     loop();return 8;
@@ -160,7 +164,7 @@
     store().sparks.push({x:p.x,y:p.y,z:p.z,age:0,big:shot.kind==='stone'});
     if(!s)return;
     if(shot.kind==='stone'){
-      window.ConquerSiege?.attackStructure(s.id,'trebuchet',6,s.a?{x:p.x,y:p.y}:'core');
+      if(shot.force>0)window.ConquerSiege?.attackStructure(s.id,'trebuchet',shot.force,s.a?{x:p.x,y:p.y}:'core');
       if(find(shot.id))ignite(shot.id,{x:p.x,y:p.y,z:p.z-groundAt(p),heat:.5});
     }else{
       const list=parts(s).filter(q=>q.part!=='door');

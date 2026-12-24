@@ -414,7 +414,7 @@ const StructureCommands=(()=>{
       d.building={progress:constructionProgress(s),days:remainingDays(s),
         priority:constructionPriority(s),priorities:CONSTRUCTION_PRIORITIES,
         materialsProgress:material.progress,materials:material.rows,
-        status:constructionWorkStatus(s),editable:s.construction?.version===2&&(!s.auto||!!s.construction.upgrade)};
+        status:constructionWorkStatus(s),merge:!!s.construction?.upgrade?.merge,editable:s.construction?.version===2&&(!s.auto||!!s.construction.upgrade)};
     }
     const cost=s.buildCost||constructionCost(s);
     d.cost=d.building?constructionMaterialInfo(s).required:cost;
@@ -462,6 +462,7 @@ const StructureCommands=(()=>{
     if(house){
       const pop=housePopulationCapacity(s),level=houseLevel(s);
       d.facts.push({key:'household',value:pop.total},{key:'residents',value:pop.male+' · '+pop.female+' · '+pop.children});
+      if(s.mergedLot)d.facts.push({key:'mergedLot',value:window.ConquerLotMerge?.familiesOf(s)>1?'2 famiglie':s.mergedLot.sites.length+' lotti'});
       d.house={level,canDown:level>1,canUp:level<4};
     }
     const masonry=typeof masonryMaterial==='function'?masonryMaterial(s):null;
@@ -528,7 +529,7 @@ const StructureCommands=(()=>{
         }
         if(variantSchema(s)?.bartizan){
           const off=!towerBartizanAllowed(s);
-          d.controls.push(choice('bartizan','setTowerBartizan','setTowerBartizanCount',[{value:'none',word:'none'},{value:'battlement',word:'battlement',disabled:off},{value:'pitched',word:'spire',disabled:off}],structureVariant(s,'bartizan')));
+          d.controls.push(choice('bartizan','setTowerBartizan',[{value:'none',word:'none'},{value:'battlement',word:'battlement',disabled:off},{value:'pitched',word:'spire',disabled:off}],structureVariant(s,'bartizan')));
           const noBz=towerBartizan(s)==='none';
           d.controls.push(choice('bartizanCount','setTowerBartizanCount',['1','2','3','4'].map(v=>({value:v,label:v,disabled:noBz})),structureVariant(s,'bartizanCount')));
         }

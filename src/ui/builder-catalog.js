@@ -1,5 +1,5 @@
 // Pure construction read model: only snapshots and localized labels, no DOM or simulation.
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-harmony261125';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-lotmerge1-ui3b';
 
 /**
  * Plain command union shared by both Builder adapters; never a selector or DOM node.
@@ -30,7 +30,7 @@ const INDUSTRIES = [
   ['windmill', {industry:"windmill"}, t => t.industry === 'windmill'],
   ['watermill', {industry:"watermill"}, t => t.industry === 'watermill']
 ];
-const WELL_UPGRADES = ['townhall', 'guild', 'bargello'];
+export const WELL_UPGRADES = ['townhall', 'guild', 'bargello'];
 export const CATALOG = [
   { id: 'select', hint: T.hints.select, command: {tool:"select"}, is: s => s.tool.kind === 'select' },
   { id: 'towers', hint: T.hints.point, command: {tower:"square",size:"1.5"}, is: s => s.tool.kind === 'tower',

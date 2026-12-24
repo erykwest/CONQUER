@@ -405,7 +405,7 @@
     return{accepted};
   }
   function civilians(){
-    return State.structures.reduce((sum,s)=>sum+(s.type==='house'&&!underConstruction(s)?housePopulationCapacity(s).total:0),0);
+    return State.structures.reduce((sum,s)=>sum+(s.type==='house'&&(!underConstruction(s)||typeof houseInhabited==='function'&&houseInhabited(s))?housePopulationCapacity(s).total:0),0);
   }
   function dailyFoodDemand(){
     const cap=capacity(),civ=civilians();
@@ -439,12 +439,17 @@
     const id=C.sectorAt({x:w.x,y:w.y});
     return !!id&&C.controlState?.(id)?.safe!==false;
   }
+  // Why the wells are cut off: 'open' when they lie outside every enclosed sector (the settlement
+  // is not closed or protected), 'breach' when their sector is no longer safe, 'nowell' with none.
   function water(){
     const cap=capacity(),people=civilians()+cap.soldiers+cap.knights;
     const wells=State.structures.filter(s=>s.type==='well'&&!underConstruction(s));
-    if(!hostilesInField()||wells.some(wellReachable))return{people,source:'wells',served:people,short:0};
+    if(!hostilesInField()||wells.some(wellReachable))return{people,source:'wells',served:people,short:0,cause:null};
     const served=Math.min(people,cap.water);
-    return{people,source:served>0?'cistern':'none',served,short:people>0?(people-served)/people:0};
+    const short=people>0?(people-served)/people:0;
+    const sectorless=wells.every(w=>!window.ConquerCircle?.sectorAt?.({x:w.x,y:w.y}));
+    const cause=!wells.length?'nowell':sectorless?'open':'breach';
+    return{people,source:served>0?'cistern':'none',served,short,cause:short>0?cause:null};
   }
   // Where the bucket brigade draws water from a cistern: just outside its tower's ground door.
   function cisternTaps(){
@@ -973,7 +978,8 @@
     }
     return rubbleGrid;
   }
-  function rubbleAt(p){return rubbleIndex().get(Math.floor(p.x/RUBBLE_CELL)+','+Math.floor(p.y/RUBBLE_CELL))||null}
+  // No rubble (most of the time): no key to build (pointBlockedForPeasant asks it for every sample).
+  function rubbleAt(p){const g=rubbleIndex();if(!g.size)return null;return g.get(Math.floor(p.x/RUBBLE_CELL)+','+Math.floor(p.y/RUBBLE_CELL))||null}
   // Burning rubble blocks everyone while it burns, even in a breach (ConquerFire).
   function rubbleBlocks(p){if(window.ConquerFire?.blocks(p))return true;const r=rubbleAt(p);return !!r&&r.h>=RUBBLE_WALL&&!r.breach}
   function rubbleFactor(p,heavy=false){const r=rubbleAt(p);return !r?1:heavy?0:.5}

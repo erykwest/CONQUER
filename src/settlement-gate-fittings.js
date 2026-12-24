@@ -302,15 +302,21 @@
   let spriteKey='';
   // Keeps architectureSprites.gatePortalFrame / gateBanner current; returns a key that changes
   // whenever they are redrawn (part of the 3D decal signature).
+  let pendingAt=-1e9,pendingWant='';
   function ensureSprites(){
     if(typeof architectureSprites==='undefined')return'';
     const h=State.heraldry||{},base=!!architectureSprite('gatePortal');
     const want=JSON.stringify([h.pattern,h.c1,h.c2,h.symbol,h.c3,h.c4])+'|'+base;
     if(want===spriteKey.split('#')[0]&&architectureSprites.gateBanner&&(!base||architectureSprites.gatePortalFrame))return spriteKey;
+    // Arms not paintable yet (still rasterising, or none): retry twice a second, not at every frame
+    // (both sprites were repainted at every draw while they were pending: ~70 canvas fills, 12/2026).
+    const now=typeof performance!=='undefined'?performance.now():Date.now();
+    if(spriteKey.startsWith('pending')&&pendingWant===want&&now-pendingAt<500&&architectureSprites.gateBanner)return spriteKey;
     if(base)architectureSprites.gatePortalFrame=portalFrameSprite();
     const banner=bannerSprite();architectureSprites.gateBanner=banner.canvas;
     // The coat of arms rasterises asynchronously: redraw once it is there.
     spriteKey=(banner.ready?want:'pending')+'#'+(banner.ready?'1':'0');
+    if(!banner.ready){pendingAt=now;pendingWant=want}
     return spriteKey;
   }
   const BANNER={across:.62,width:.235,top:2.06,height:.96},BANNER_MIN=.4;   // no stub of a banner under a low frame

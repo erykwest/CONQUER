@@ -29,6 +29,15 @@ test('cloud uploads are ordered and the latest requested snapshot wins',async()=
   assert.equal(f.State.dirty,false);assert.equal(f.element('saveState').textContent,'saved cloud');
 });
 
+test('the time of the save orders the saved games but never makes a cloud save look old',async()=>{
+  const f=fixture();await f.run('loadCloud()');
+  f.run('Date.now=(()=>{let t=1e12;return()=>t+=1000})()');   // the clock moves between the snapshot and the comparison
+  assert.equal(await f.run('saveCloud()'),true);
+  assert.equal(f.State.dirty,false);assert.equal(f.element('saveState').textContent,'saved cloud');
+  assert.equal(typeof JSON.parse(f.run('localSavePayload()')).savedAt,'number','a local save says when it was made');
+  assert.ok(!('savedAt' in f.writes[0])&&!('savedAt' in f.writes[0].policies),'the cloud row keeps its own updated_at');
+});
+
 test('cloud writes wait for a successful initial read, including an empty slot',async()=>{
   const read=deferred(),f=fixture({readCloud:()=>read.promise});
   assert.equal(await f.run('saveCloud()'),false);

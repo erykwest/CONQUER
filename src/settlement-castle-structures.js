@@ -36,20 +36,6 @@ function palisadeOctagon(center,r,angle=0){
   }
   return pts;
 }
-function drawPalisadePostAt(center,r,z0,bodyZ,tipZ,angle){
-  const base=palisadeOctagon(center,r,angle);
-  extrudePolygonAt(base,z0,bodyZ,{top:'#765238',sideA:'#51341f',sideB:'#65452b',stroke:'#8b6547'});
-  const apex=w2s(center,tipZ),top=projectPath(base,bodyZ),faces=[];
-  for(let i=0;i<8;i++){
-    const j=(i+1)%8,depth=(top[i].y+top[j].y)/2;
-    faces.push({poly:[top[i],top[j],apex],depth,fill:i%2?'#c29a6b':'#b68a5e'});
-  }
-  faces.sort((a,b)=>a.depth-b.depth);
-  for(const f of faces)pathPolygon(f.poly,f.fill,'rgba(90,59,35,.55)',.65);
-}
-function drawPalisadePost(center,r,bodyZ,tipZ,angle){
-  drawPalisadePostAt(center,r,0,bodyZ,tipZ,angle);
-}
 function palisadePatrolSurface(s){
   const g=palisadeLayout(s);
   if(g.tier===1)return{z:structureHeight(s)+.10,offset:0,spread:0};
@@ -714,6 +700,8 @@ function towerBattlementPieces(s){
   }
   return withoutBuriedBattlements(s,crown);
 }
+// DEV free/fast build: feudal restyles (crenels, roof pitch) are free and immediate.
+function devFreeRestyle(){return typeof devBuildMode==='function'&&(devBuildMode('freeBuild')||devBuildMode('fastBuild'))}
 // Restyling the feudal crenellation: every standing stone merlon is rebuilt at the target style's
 // rate (CRENEL_STYLE_COST). Brick structures pay clay instead of stone, as in constructionCost.
 function crenelRestyleQuote(style){
@@ -729,7 +717,7 @@ function crenelRestyleQuote(style){
       cost[key]=(cost[key]||0)+v*n;
     }
   }}finally{State.policies.crenelStyle=prev}
-  return{style,merlons,cost};
+  return{style,merlons,cost:devFreeRestyle()?{}:cost};
 }
 function applyCrenelStyle(style){
   if(!CRENEL_STYLES.includes(style)||style===crenelStyle())return{ok:false,reason:'unchanged'};
@@ -749,7 +737,7 @@ function pitchedRoofOwners(){
 }
 function roofPitchQuote(pitch){
   const roofs=pitchedRoofOwners().length,cost={};
-  for(const [k,v] of Object.entries(ROOF_PITCH_COST[pitch]||{}))cost[k]=v*roofs;
+  if(!devFreeRestyle())for(const [k,v] of Object.entries(ROOF_PITCH_COST[pitch]||{}))cost[k]=v*roofs;
   return{pitch,roofs,cost};
 }
 function applyRoofPitch(pitch){
@@ -1018,8 +1006,11 @@ function chimneySpecs(s){
       return specs;
     }
     // L1 cottage: a single stack on a gable end (houseSideChimney), whatever the ridge length.
-    const side=houseSideChimney(s);if(side)return[side];
+    const side=houseSideChimneys(s);if(side.length)return side;
     const ca=Math.cos(s.angle||0),sa=Math.sin(s.angle||0),ridgeH=houseRidgeHeight(s);
+    // A row of two dwellings (LOT-MERGE): one hearth each, on the shared ridge.
+    if(houseRow(s))return houseFootprintParts(s).filter(p=>p.kind==='body').map((p,index)=>({
+      center:p.center,angle:s.angle||0,z0:ridgeH-.05,z1:ridgeH+.43,index}));
     const ridgeLength=Math.max(.5,Number(s.w)||1.5);
     const count=Math.max(1,Math.ceil(ridgeLength/CHIMNEY_SPACING));
     for(let i=0;i<count;i++){

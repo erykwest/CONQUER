@@ -226,13 +226,6 @@ function leanToTimberFrame(s){
 }
 // Slits along a gate face: two side by side on the field front, one on the flanks.
 function gateSlitOffsets(edge){return edge.index===GATE_FACADE_FRONT?[-.26,.26]:[0]}
-function cutawayOpenEdgeIndexes(s){
-  if(!structureCutaway(s))return null;
-  return cutawayTransparentFaceIndexes(s,cutawayWallGeometry(s));
-}
-function cutawayEdgeIsOpen(s,index){
-  return !!cutawayOpenEdgeIndexes(s)?.has(index);
-}
 function closestFootprintEdge(s,p){
   const fp=footprintPoints(s);if(fp.length<2)return null;
   let best=null,bestD=Infinity;
@@ -388,13 +381,10 @@ function towerDoorVisible(tower,spec){
   // removing them together with the opened shell.
   return viewDepthPoint(spec.contact)>=viewDepthPoint({x:tower.x,y:tower.y})-.015;
 }
-function towerLevelHeight(s,level){
-  const t=towerTier(s);
-  return [2.35,3.55,4.75,5.95][clamp(level,1,maxStructureLevel(s))-1]+(t-1)*.12;
-}
 // One source of truth for tower floors, windows, arrow slits and archer slots:
 // the cutaway floor of each level, and openings at standing eye height above it.
 const TOWER_OPENING_EYE_Z=.44;
+const TOWER_SLIT_HALF_H=.30;   // half the drawn height of an arrow slit
 function towerFloorZ(s,floor){
   const level=structureLevel(s);
   if(floor<=1)return .055;
@@ -426,7 +416,9 @@ function towerFaceBlocked(s,dir,floor){
   return State.structures.some(wall=>{
     if(underConstruction(wall)||!['wall','built','palisade'].includes(wall.type))return false;
     if(wall.aSnap!==s.id&&wall.bSnap!==s.id)return false;
-    if(structureLevel(wall)<floor)return false;
+    // By height, not by level: the storeys follow the stone grid (towerStoreyCount), so a level 2
+    // section (2.80) still covers the slit of floor 3, while an H2 wall (2.35) stops under it.
+    if(structureHeight(wall)<=towerOpeningZ(s,floor)-TOWER_SLIT_HALF_H)return false;
     const contact=wall.aSnap===s.id?wall.a:wall.b;if(!contact)return false;
     const dx=contact.x-s.x,dy=contact.y-s.y,L=Math.hypot(dx,dy)||1;
     // Corner junctions disable both adjacent wall faces.
@@ -465,15 +457,20 @@ function towerWindowGivesWayToDoor(s,edgeOrDir,floor){
 }
 function towerSlitFace(s,face,floor){
   const dir=towerFaceDirections(s).find(d=>d.face===face);
-  return !!dir&&!dir.interior&&floor>=2&&!towerFaceBlocked(s,dir,floor)
+  // A wall-walk door on that face and storey takes the place of the slit, as it does of a window.
+  return !!dir&&!dir.interior&&floor>=2&&!towerFaceBlocked(s,dir,floor)&&!towerWindowGivesWayToDoor(s,dir,floor)
     &&!window.ConquerRoomExterior?.takesTowerFace?.(s,face,floor);
 }
 function towerWindowRows(s){
-  const l=structureLevel(s),rows=[];
-  // P1 keeps its defensive blind walls, except an interior window for the mastio
-  // so even the first completed T1 stone tower can display the hanging heraldry.
-  if(l===1&&s.isMastio)rows.push({floor:1,z:1.53});
-  for(let floor=2;floor<=l;floor++)rows.push({floor,z:towerOpeningZ(s,floor)});
+  // One row per storey above the ground floor, the top one included: a stone tower of level L has
+  // L+1 storeys (towerStoreyCount), so counting levels left its top storey blind.
+  // A framed top storey has no row: its frame carries house windows instead (towerTimberFacade).
+  const framed=typeof towerTimberUpper==='function'&&towerTimberUpper(s);
+  const n=(typeof towerStoreyCount==='function'?towerStoreyCount(s):structureLevel(s))-(framed?1:0),rows=[];
+  // The ground floor keeps its defensive blind walls, except an interior window for a mastio with
+  // no storey above it, so that it can display the hanging heraldry.
+  if(n===1&&s.isMastio)rows.push({floor:1,z:1.53});
+  for(let floor=2;floor<=n;floor++)rows.push({floor,z:towerOpeningZ(s,floor)});
   return rows.filter(r=>r.z<structureHeight(s)-.28);
 }
 function builtWindowSegment(s){

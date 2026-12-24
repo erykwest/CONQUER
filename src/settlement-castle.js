@@ -23,6 +23,14 @@ let reliefBandSpatialCache=null;
 function reliefLevels(){return State.relief?.hills?.flatMap(h=>h.levels||[])||[]}
 let reliefBandRevision=0; // bumped with every band cache reset; keys view-space relief memos
 function clearReliefBandCache(){reliefBandRevision++;reliefBandCache.clear();reliefBandSpatialCache=null;terrainElevationIndex=null;placementGroundZMemo=new WeakMap()}
+function reliefLevelBelow(level){
+  if(!(level?.z0>0))return null;
+  for(const hill of State.relief?.hills||[]){
+    if(!hill.levels?.includes(level))continue;
+    return hill.levels.find(l=>l!==level&&l.z1===level.z0)||null;
+  }
+  return null;
+}
 function reliefEdgeBands(level){
   if(reliefBandCache.has(level.id))return reliefBandCache.get(level.id);
   const pts=level.top||[];if(pts.length<3)return[];
@@ -40,11 +48,23 @@ function reliefEdgeBands(level){
   // Procedural hills are polar/star-shaped. Build the lower edge by moving
   // each shared vertex radially outward. This keeps every slope ring ordered
   // and prevents miter spikes/self-intersections on concave organic outlines.
+  // The foot of a slope must rest on the level below: where the upper level is inset
+  // by less than its slope width, the slope is shortened (steeper) instead of
+  // overhanging past the lower level's edge.
+  const below=reliefLevelBelow(level),belowTop=below?.top?.length>=3?below.top:null;
   const outer=pts.map((vertex,i)=>{
     const prev=edges[(i-1+edges.length)%edges.length],next=edges[i];
-    const width=(prev.width+next.width)*.5;
-    const vx=vertex.x-center.x,vy=vertex.y-center.y,L=Math.hypot(vx,vy)||1;
-    return{x:vertex.x+vx/L*width,y:vertex.y+vy/L*width};
+    let width=(prev.width+next.width)*.5;
+    const vx=vertex.x-center.x,vy=vertex.y-center.y,L=Math.hypot(vx,vy)||1,dx=vx/L,dy=vy/L;
+    if(belowTop){
+      const margin=.15,fits=t=>pointInPolygon({x:vertex.x+dx*(t+margin),y:vertex.y+dy*(t+margin)},belowTop);
+      if(!fits(width)){
+        let lo=0,hi=width;
+        for(let k=0;k<12;k++){const mid=(lo+hi)/2;if(fits(mid))lo=mid;else hi=mid}
+        width=Math.max(.12,lo);
+      }
+    }
+    return{x:vertex.x+dx*width,y:vertex.y+dy*width};
   });
   const bands=edges.map((edge,i)=>{
     const oa=outer[i],ob=outer[(i+1)%outer.length];
@@ -92,7 +112,9 @@ const cliffSampleCache=new Map();
 let cliffSampleRelief=null;
 function cliffSampleAt(p){
   if(cliffSampleRelief!==State.relief){cliffSampleRelief=State.relief;cliffSampleCache.clear()}
-  const gx=Math.round(p.x*10),gy=Math.round(p.y*10),key=gx+','+gy;
+  // A numeric key for a sample within +-1638 U (any map): no string to build per sample; the same
+  // samples and results as the 'gx,gy' key, which stays for points beyond.
+  const gx=Math.round(p.x*10),gy=Math.round(p.y*10),key=gx>=-16384&&gx<16384&&gy>=-16384&&gy<16384?(gx+16384)*32768+(gy+16384):gx+','+gy;
   if(cliffSampleCache.has(key))return cliffSampleCache.get(key);
   const blocked=terrainSlopeKind({x:gx/10,y:gy/10})==='steep';
   if(cliffSampleCache.size>120000)cliffSampleCache.clear();
@@ -144,24 +166,6 @@ function terrainPlateauElevation(p){
   if(terrainSlopeKind(p))return null;
   let z=0;for(const level of reliefLevels())if(pointInPolygon(p,level.top))z=Math.max(z,level.z1);
   return window.ConquerTerraforming?.elevationAt(p,z)??z;   // terrace tops count as plateaus
-}
-function environmentConflictsTestRelief(f){
-  // Mountains may stand on foothills (continuous massif): never dropped for overlapping relief.
-  if(!State.relief?.hills?.length||f.type==='forest'||f.type==='rough'||f.type==='mountain')return false;
-  if(['stream','river'].includes(f.type)){
-    for(let i=0;i<f.points.length-1;i++){
-      const a=f.points[i],b=f.points[i+1],steps=Math.max(3,Math.ceil(dist(a,b)/1.5));
-      for(let j=0;j<=steps;j++){const t=j/steps,p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};if(terrainElevation(p)>.05)return true}
-    }
-    return false;
-  }
-  if(f.points?.length){
-    if(f.points.some(p=>terrainElevation(p)>.05))return true;
-    const cx=f.points.reduce((s,p)=>s+p.x,0)/f.points.length,cy=f.points.reduce((s,p)=>s+p.y,0)/f.points.length;
-    return terrainElevation({x:cx,y:cy})>.05;
-  }
-  if(Number.isFinite(f.x)&&Number.isFinite(f.y))return terrainElevation(f)>.05;
-  return false;
 }
 let structureProjectionGroundZ=null;
 // Plan view (top-down editor aid): world axes map straight to the screen and height is ignored,
@@ -839,8 +843,9 @@ function cutawayFloorShown(s,i){const z=cutawayFloorLevels(s)[i]?.z;return !Numb
 // Timber upper storey of a small gate: from the room floor to the eaves, jettied over the front
 // and the rear (local x), flush with the flanks the walls meet.
 function gateTimberFloorZ(s){return GATE_TIMBER_FLOOR}
-// Framed top of a W3 tower: from its top floor to the eaves, jettied TOWER_JETTY on all faces.
-function towerTimberFloorZ(s){return towerUpperFloorZ(s,structureLevel(s)-1)}
+// Framed top of a W3 tower: its top storey only, from that floor to the eaves, jettied TOWER_JETTY on
+// all faces. Counted in storeys (towerStoreyCount = level + 1 in stone): by level it took two.
+function towerTimberFloorZ(s){return towerUpperFloorZ(s,towerStoreyCount(s)-1)}
 function towerTimberStoreyPoints(s){const d=rectDims(s);return rectWorldPoints(s.x,s.y,d.w+TOWER_JETTY*2,d.h+TOWER_JETTY*2,s.angle||0)}
 // Either timber storey (gate or tower): floor height and jettied outline, or null.
 function timberStorey(s){

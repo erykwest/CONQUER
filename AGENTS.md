@@ -1,5 +1,12 @@
 # CONQUER — Working method for changes and deployments
 
+## Context engineering — progressive disclosure
+
+- This file defines repository-wide rules. Before editing a file, load the `AGENTS.md` files along its directory path (root → nearest ancestor); deeper instructions refine the parent scope, never silently waive its Git, QA, safety or context-update obligations. Agents without automatic discovery must do this explicitly. Do not preload unrelated directories or instruction files.
+- Start with [docs/context/README.md](docs/context/README.md), verify the target HEAD and open PRs, then explicitly consult the [game domain index](docs/context/domains/AGENTS.md). Follow its primary domain → subdomain chain as well as the actual file's physical ancestor instructions, then use the [context protocol](docs/context/PROTOCOL.md) to fetch only the relevant decisions, status/backlog entries, contracts and QA. For cross-system work, expand to all affected owners; for audits or unresolved conflicts, broaden the search as needed.
+- Use `git ls-files`, `rg -n` and bounded reads (or the equivalent GitHub directory/search/file-line tools). Search canonical files by feature ID, module, decision ID and relevant dates; read complete matching sections with surrounding context, not only isolated hits. Do not dump entire historical logs into the prompt for a local change. Verify current source and tests; instructive Markdown is routing, not proof.
+- Keep local `AGENTS.md` concise, stable, scoped and linked to existing canonical material. The domain tree is a logical map; do not move source folders, public routes or persistence contracts just to match it. No new instructions in generated, vendored, published-content or raw-data trees if a parent can govern them. Update the nearest owner if the local contract genuinely changes. Do not duplicate product state or introduce a second backlog.
+
 - Start every implementation on a feature/fix branch created from an updated `main`. Make as many incremental commits as needed for development and debugging; do not push work-in-progress directly to `main`.
 - Run relevant checks and GitHub Actions CI on the development branch. Fix failures there before proposing a merge. CI checks do **not** require a Vercel deployment.
 - When a feature is ready and verified, open a pull request to `main` and merge it (prefer a squash merge to keep the release history legible). Avoid multiple intermediate merges for the same iteration.
@@ -13,7 +20,7 @@ Goal: many development commits and CI checks, **one automatic production deploym
 
 ## Obbligo di aggiornamento documentale in ogni PR operativa
 
-- Leggere [docs/context/AUDIT-2026-10-21.md](docs/context/AUDIT-2026-10-21.md) **come snapshot datato**, poi verificare lo stato live prima di lavorare.
+- Consultare le sezioni pertinenti di [docs/context/AUDIT-2026-10-21.md](docs/context/AUDIT-2026-10-21.md) **come snapshot datato**, poi verificare lo stato live prima di lavorare.
 - **Prima di proporre una pull request che cambia codice, test o asset (anche quando la base non è `main`)**, aggiornare nello *stesso branch* `docs/context/STATUS.md`, `docs/context/BACKLOG.md` e `docs/context/CHANGELOG.md`. Il workflow GitHub Actions `Context sync` verifica il diff e fallisce se uno manca.
 - `docs/context/ROADMAP.md` e `docs/context/DECISIONS.md` si cambiano quando mutano roadmap/contratti/decisioni; altrimenti scrivere nella PR perché sono invariati. Aggiornare `docs/feature-backlog.md` per le feature di cui è owner.
 - Seguire [docs/context/PR-WORKFLOW.md](docs/context/PR-WORKFLOW.md) e la [PR template](.github/pull_request_template.md). Non confondere feature presente su branch, CI passata e merge in main.
@@ -29,6 +36,6 @@ Goal: many development commits and CI checks, **one automatic production deploym
 - Ogni PR che aggiunge o cambia un asset visivo (SVG/PNG, modelli 3D, varianti di torri/mura/porte, renderer di cantiere, danno o cutaway) esegue l'audit del Lab (`node qa/asset-audit.mjs`), rivede i fogli provini e aggiorna `qa/asset-audit-baseline.json` dopo la revisione. Procedura completa: [docs/ASSET-LAB-AUDIT.md](docs/ASSET-LAB-AUDIT.md).
 
 ## Product context / continuity
-- Before estimating scope or starting implementation, read [docs/context/README.md](docs/context/README.md) and follow its links to vision, roadmap, branch-specific status, decisions, and subsystem backlog. Verify the live branch/HEAD and actual source before declaring a feature complete.
+- Before estimating scope or starting implementation, read [docs/context/README.md](docs/context/README.md) and follow its links to the relevant vision, roadmap, branch-specific status, decisions, and subsystem backlog sections, using the progressive-disclosure procedure above. Verify the live branch/HEAD and actual source before declaring a feature complete.
 - Preserve the pyramid in the same PR whenever priorities, implementation status, architectural contracts or design decisions change; keep proposals distinct from code, and code distinct from executed tests.
 - The [docs/feature-backlog.md](docs/feature-backlog.md) remains the detailed Builder/Manager backlog; the context pyramid links it instead of duplicating ownership.

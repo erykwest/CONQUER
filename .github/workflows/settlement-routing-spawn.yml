@@ -7,7 +7,7 @@ concurrency:
 
 # The workflow/job identifiers are retained to avoid changing check names.
 # Every PR that changes anything outside docs/ and *.md runs the complete
-# deterministic suite (~90 s); documentation-only PRs run the fast smoke.
+# deterministic suite (see docs/CI.md); documentation-only PRs run the fast smoke.
 # Weekly/manual runs always run everything.
 on:
   pull_request:
@@ -25,11 +25,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout full history for trusted PR diff
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Verify CI P1 orchestration contracts
@@ -73,18 +73,9 @@ jobs:
           node qa/urban2-spawn-regression.cjs
       - name: Complete deterministic regressions (non-docs PR/manual/weekly)
         if: steps.tier.outputs.full == 'true'
-        shell: bash
-        run: |
-          # Shared runner discovers every qa/*-regression.cjs and reports all failures.
-          node tools/run-regressions.cjs --report output/qa/regressions.json
-      - name: Save complete regression results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: deterministic-regressions
-          path: output/qa/regressions.json
-          if-no-files-found: ignore
-          retention-days: 14
+        # Every qa/*-regression.cjs, on one process per core. Tests that assert on real
+        # elapsed time run alone; all failures are reported, not only the first.
+        run: node tools/run-regressions.cjs
       - name: Syntax-check all source modules (non-docs PR/manual/weekly)
         if: steps.tier.outputs.full == 'true'
         run: |

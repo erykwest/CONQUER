@@ -30,6 +30,25 @@
       // Door side towards the default camera: the thumbnail shows the street front and its sign.
       spec:{type:'house',auto:true,houseLevel:tier,socialTier:tier,w:1.5,h:1,doorSide:1,groundZ:0,shopKind:kind}})));
   }
+  // Residential archetypes L1-L4 x D1-D3 (settlement-house-archetypes.js): only the 8 existing ones,
+  // each on three lots of different size: the rules dress the plan the game generates for each lot.
+  const ARCH_LOTS=[['a',1.5,1],['b',1.9,1.2],['c',1.2,.9]];
+  function archetypeVariants(){
+    const A=window.ConquerHouseArchetypes;if(!A)return[];
+    return A.list().flatMap(k=>{const a=A.ARCHETYPES[k];return ARCH_LOTS.map(([lot,w,h])=>({id:'casa-'+k.toLowerCase()+'-'+lot,
+      label:k+' · '+a.label+' · lotto '+lot.toUpperCase(),family:'Case L1–L4 × D1–D3',category:'Edifici',
+      spec:{type:'house',auto:true,archetype:k,houseLevel:a.tier,socialTier:a.tier,densityLevel:a.density,w,h,doorSide:1,groundZ:0}}))});
+  }
+  // Merged lots (LOT-MERGE, settlement-lot-merge.js): the row of two dwellings on L1 and L2 lots, each
+  // dwelling with the width of its former house. L3 lots draw the ordinary streetfront houses.
+  const ROW_LOTS=[['a',[1.5,1.5],1],['b',[1.9,1.3],1.2],['c',[1.25,1.7],.9]];
+  function rowVariants(){
+    if(!window.ConquerLotMerge)return[];
+    return[[1,'servi'],[2,'artigiani']].flatMap(([tier,who])=>ROW_LOTS.map(([lot,w,h])=>({id:'schiera-l'+tier+'-'+lot,
+      label:'Casa a schiera L'+tier+' · '+who+' · lotto '+lot.toUpperCase(),family:'Case a schiera (lotti uniti)',category:'Edifici',
+      spec:{type:'house',auto:true,houseLevel:tier,socialTier:tier,w:w[0],h,doorSide:1,groundZ:0,householdResidents:6*tier,
+        mergedLot:{version:1,row:{w,h}}}})));
+  }
   // Every variant of the gallery (wood ones too) plus a built section.
   function variants(){
     const G=SP().GALLERY;
@@ -65,7 +84,7 @@
       ['Mura',['Addossato alle mura W1 · pietra',{type:'built',leanTo:true,leanMaterial:'stone',leanSide:1,flip:true,level:1,functions:[]}]],
       ['Mura',['Addossato alle mura W1 · mattoni',{type:'built',leanTo:true,leanMaterial:'brick',masonryMaterial:'brick',leanSide:1,flip:true,level:1,functions:[]}]],
       ['Mura',['Long house W2 · sala comune',{type:'built',material:'wood',span:'wide',level:1,flip:true,functions:['commonHall']}]],...G.gates.map(r=>['Porte',r])]
-      .map(([family,[label,spec]])=>({id:slug(label),label,family,spec})).concat(shopVariants(),hillTowerVariants());
+      .map(([family,[label,spec]])=>({id:slug(label),label,family,spec})).concat(shopVariants(),archetypeVariants(),rowVariants(),hillTowerVariants());
   }
   // Stone towers on a hill crest (user, 24/11/2026): every shape and W with each base, the body
   // half on the hilltop and half on the slope, turned with its door to the summit as placement does.
@@ -92,6 +111,8 @@
     const {spec}=find(id);
     if(spec.hill)return[{id:'intact',label:'Bordo collina',group:'intatto'}];
     // Open front by day (intact), shutters closed (night, Sunday), cutaway when selected.
+    if(spec.type==='house'&&spec.archetype)return[{id:'intact',label:'Nel gioco',group:'intatto'}];
+    if(spec.mergedLot)return[{id:'intact',label:'Nel gioco',group:'intatto'},...BUILD_STEPS.map(p=>({id:'build-'+Math.round(p*100),label:'Cantiere '+Math.round(p*100)+'%',group:'costruzione',progress:p}))];
     if(spec.type==='house')return[{id:'intact',label:'Nel gioco',group:'intatto'},{id:'closed',label:'Bottega chiusa',group:'chiusa'},{id:'cutaway',label:'Cutaway',group:'cutaway'}];
     const s=SP().galleryStructure(spec,0,0);
     const out=[{id:'intact',label:'Nel gioco',group:'intatto'}];
@@ -129,6 +150,7 @@
     // in cutaway (structureCutaway).
     (spec.attach||[]).forEach((a,i)=>State.structures.push({...SP().galleryStructure(a.spec,spot.x+a.dx,spot.y+a.dy),id:'assetlab-'+id+'-sub'+i,parentTowerId:s.id}));
     // Houses are drawn from the urban geometry cache (walls, timber frame, windows): rebuild it.
+    if(s.mergedLot)s.mergedLot={...s.mergedLot,sites:[-1,1].map((k,i)=>({id:i?s.id+'-b':s.id,x:s.x+k*1.6,y:s.y,w:1.5,h:1,angle:0}))};
     if(s.type==='house')invalidateUrbanGeometry();
     if(state.progress!=null){
       // 10 days of work around the fixed clock, so progress is exactly the one asked for.
@@ -150,7 +172,10 @@
     const c=document.getElementById('c'),k=c.width/document.getElementById('wrap').getBoundingClientRect().width;
     const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#fff';
     const fill=pts=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q.x*k,q.y*k):g.moveTo(q.x*k,q.y*k));g.closePath();g.fill()};
-    const entry=urbanHouseGeometry().find(e=>e.house.id===s.id);
+    // Archetype houses (L1–L4 × D1–D3) cover their own mesh, larger than the standard plan.
+    const arch=s.archetype&&window.ConquerHouse3D?.geometry(s);
+    if(arch)for(let t=0;t<arch.col.length;t++){const o=t*9;fill([0,3,6].map(j=>w2sRaw({x:arch.pos[o+j],y:arch.pos[o+j+1]},arch.pos[o+j+2])))}
+    const entry=arch?null:urbanHouseGeometry().find(e=>e.house.id===s.id);
     for(const part of entry?.parts||[]){const gz=terrainElevation(part.center);for(const f of urbanHouseFaces(s,part))fill(f.map(v=>w2s(v.p,v.z-gz)))}
     const m=window.ConquerShopCutaway?.buildFront(s)?.mesh;
     if(m)for(let t=0;t<m.col.length;t++){const o=t*9;fill([0,3,6].map(j=>w2sRaw({x:m.pos[o+j],y:m.pos[o+j+1]},m.pos[o+j+2])))}

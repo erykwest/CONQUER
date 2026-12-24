@@ -11,8 +11,23 @@
   const selectedIds=new Set();
   let transitionFrame=0,recallStartedAt=0,alertState='clear';
   const residentMotion=new Map(),residentLastPosition=new Map();
+  // A resident with no way to his hall or armory waits before trying again: without it every frame
+  // re-ran the whole search for every such resident (a frozen page with 165 people, ASSEDIO 22/12/2026).
+  // Kept per household and mode: the family walks from the same door, so one failed search answers
+  // for all of them; the household's chosen hall or armory is reused by the next member (one family,
+  // one shelter), so the whole search runs once per house instead of once per person.
+  const residentRouteFailedAt=new Map(),householdDestination=new Map(),ROUTE_RETRY_MS=10000,ROUTE_RETRY_MAX_MS=60000,HOUSEHOLD_DEST_MS=15000;
   let transitLastFrame=0,alarmRing=null;
   let combat=null;
+  // /assedio (reverse siege, settlement-attack.js): the player commands the besiegers. They stay
+  // the engine's `enemy` side (assault AI, storms, rams), tagged faction 'player_army'; the
+  // castle's garrison (`units`) is left to the defence AI. Outside that mode nothing changes.
+  const attackMode=()=>!!window.__CONQUER_ATTACK_MODE__;
+  const isArmy=e=>!!e&&e.faction==='player_army';
+  const armyUnits=()=>(combat?.enemy||[]).filter(e=>isArmy(e)&&!e.defeated&&!(e.stats&&e.stats.hp<=0)&&!e.routing);
+  // MATCH-REPLAY (src/match-replay.js): the replay viewer's point of view ({side:0 defender | 1 attacker,
+  // all: every figure, no fog}) and its civilian position override / the recorder's tap. Null in a game.
+  let replayView=null,civilOverride=null,civilTap=null;
   const archerCache=new Map();
   const mobileArcherCache=new WeakMap();
   let archerRoster=[],nextArcherRosterAt=0,archerRosterSize=-1;
@@ -24,22 +39,31 @@
   const circlePatrolWaypointsCache=new Map();
   const renderer=window.ConquerCombatRenderer.create({
     worldSize:WORLD,visionSize:N,
-    readState:()=>({combat,selected,selectedIds,selectionDrag}),
+    readState:()=>({combat,selected,selectedIds,selectionDrag,view:replayView}),
     activeWell:()=>activeWell(),refreshFog,circles,observers,spotted,wallWalk:()=>WW()
   });
 
 
-  function defaults(){return{version:2,fog:false,zones:false,brushRadius:5,strokes:[],units:[],enemy:[],storms:[],recall:false,recallMode:'off',seen:''};}
+  // Benchmark switches (qa/perf/troop-ab.cjs): false runs the code as it was before MAIN-THREAD-LOAD
+  // (alert: updateAlert; sightGrid: spotted). Each is described where it is read.
+  // FORMATION-MOVE (21/12/2026): meleeSnapshot, the melee level check (see meleeObstacles).
+  // sameSegmentOnce, the footprint offsets of safeMilitarySegment (see there).
+  const perf={alert:true,sightGrid:true,meleeSnapshot:true,sameSegmentOnce:true};
+  function defaults(){return{version:2,fog:true,zones:false,brushRadius:5,strokes:[],units:[],enemy:[],storms:[],recall:false,recallMode:'off',seen:''};}
+  // Fog of war is ON in combat: a realistic battle hides what nobody sees (user decision 15/12/2026).
+  // Turning it off is a DEV function (#devCombatFog in the DEV panel, Combattimento): a session switch
+  // that outlives restores (loading a layout keeps it), never saved.
+  let devFogOff=false;
   function restore(raw){
     combat=Object.assign(defaults(),raw&&[1,2].includes(raw.version)?raw:{});
+    stormJob=null;
     // This builder starts with the terrain explored (known) but not currently
     // visible. The fog still hides unseen contacts and darkens unobserved areas.
     if(combat.version!==2){combat.seen='';combat.version=2}
-    // DEV view defaults to fog OFF even for old snapshots saved with fog ON.
-    // The player can still enable it with the Fog button at any time.
-    combat.fog=false;
+    // Fog follows the DEV session switch, whatever an old snapshot saved.
+    combat.fog=!devFogOff;
     // Visibility toggle only: preserve zone geometry and simulation rules.
-    // Like Fog, Zones starts hidden for both fresh and restored games.
+    // Zones starts hidden for both fresh and restored games (the Zones button of the combat menu shows them).
     combat.zones=false;
     combat.recallMode=['off','green','hall'].includes(raw?.recallMode)?raw.recallMode:(combat.recall?'green':'off');
     combat.recall=combat.recallMode!=='off';
@@ -81,8 +105,12 @@
     // Persist game data, never transient navigation graphs. A direct route
     // previously stored [unit, destination], creating unit -> path -> unit
     // and aborting the entire simulation when saveLocal JSON.stringify ran.
-    return {...combat,enemy:combat.enemy.map(({legs,climbing,nextThink,engaged,...e})=>e),units:combat.units.map(u=>{
-      const {path,pathIndex,engaged,nextPatrolAt,patrolLoopPosition,patrolBoundaryIndex,patrolPreviousIndex,patrolAnchorIndex,patrolProbeOffset,legs,climbing,stoneClock,...stored}=u;
+    // `fleeing` (the man's regiment is routing) is set every tick by formation-game.js; regiments
+    // are not saved, so a stored flag would leave the man fleeing forever after a load.
+    // So are a man's time on the ground under a horse (knockT/knockDur), a knight's drawn sword and
+    // being entangled; a knight pulled from the saddle stays on foot (dismounted, profile knightFoot).
+    return {...combat,enemy:combat.enemy.map(({legs,climbing,nextThink,engaged,fleeing,knockT,knockDur,mountedWeapon,entangled,detached,rearRank,...e})=>e),units:combat.units.map(u=>{
+      const {path,pathIndex,engaged,nextPatrolAt,patrolLoopPosition,patrolBoundaryIndex,patrolPreviousIndex,patrolAnchorIndex,patrolProbeOffset,legs,climbing,stoneClock,fleeing,knockT,knockDur,mountedWeapon,entangled,detached,rearRank,...stored}=u;
       return {...stored,target:u.target&&Number.isFinite(u.target.x)&&Number.isFinite(u.target.y)
         ?{x:u.target.x,y:u.target.y}:null};
     })};
@@ -201,6 +229,16 @@
       if(routeAllowed(route)&&peasantSegmentClear(start,route[1],house.id)&&
          peasantSegmentClear(route.at(-2),target,house.id))return route;
     }
+    // Walls and closed gates between the two (the combat area map, cached on the circuit): no walk
+    // exists, and the grid A* would spend up to a second proving it. Evacuees outside a castle
+    // shut by the siege froze the page retrying this (ASSEDIO 22/12/2026).
+    if(!sameAreaLoose(start,target))return[start];
+    // Into (or out of) a castle sector: by checkpoints, the gates between the sectors.
+    const chained=checkpointRoute(start,target,house);
+    if(chained){
+      if(chained.length>1){if(civilianRouteCache.size>600)civilianRouteCache.clear();civilianRouteCache.set(key,chained)}
+      return chained;
+    }
     // Both the existing road graph and the fallback grid A* must honor White:
     // a mathematically short route outside authorized territory is invalid.
     const road=roadNetworkPath(start,target,house.id);
@@ -211,6 +249,85 @@
       return route;
     }
     return[start]; // Unreachable: do not teleport or cross forbidden ground.
+  }
+  // ---------- civilian checkpoints (ASSEDIO 23/12/2026, proposal of the PO) ----------
+  // A walk from a house into a castle sector is cut at the gates between the sectors: house → outer
+  // mouth of the first gate (the household's own leg, usually by road) → straight through the gate →
+  // mouth of the next gate → … → the room's door. The legs between gates and from the last gate to a
+  // door are the same for every household: each is searched once and shared (a failure too), until
+  // the circuit changes. Before, every household ran its own long grid search house → hall (up to
+  // 1-2 s each when it failed), and the evacuation stalled the game for minutes.
+  const checkpointLegs=new Map();let checkpointSig=null;
+  const CHECKPOINT_ID='checkpoint',CHECKPOINT_OUT=.8;
+  const roundKey=p=>Math.round(p.x*2)+','+Math.round(p.y*2);
+  function walkLeg(a,b,id){
+    if(dist(a,b)<.07)return[a,b];
+    if(peasantSegmentClear(a,b,id)&&routeAllowed([a,b]))return[a,b];
+    // A search may stop at the grid cell next to the checkpoint: close the last step to it exactly.
+    const reach=path=>{
+      if(!(path?.length>1)||!routeAllowed(path))return null;
+      const end=path.at(-1),gap=dist(end,b);
+      if(gap<=.08)return path;
+      return gap<=.6&&peasantSegmentClear(end,b,id)?[...path,b]:null;
+    };
+    const road=reach(roadNetworkPath(a,b,id));
+    if(road)return road;
+    return reach(findPeasantPath(a,b,id,12,p=>areaState(p).allowed));
+  }
+  function sharedLeg(a,b,key,id=CHECKPOINT_ID){
+    areaMap();
+    if(areaCache.sig!==checkpointSig){checkpointLegs.clear();checkpointSig=areaCache.sig}
+    if(checkpointLegs.has(key))return checkpointLegs.get(key);
+    const leg=walkLeg(a,b,id);
+    if(checkpointLegs.size>800)checkpointLegs.clear();
+    checkpointLegs.set(key,leg);
+    return leg;
+  }
+  // The gate's two mouths, each with the point a step out in front of it and the sector there.
+  function gateSides(gate,d){
+    const info=gatePassageInfo(gate);if(!info)return null;
+    return[info.sideA,info.sideB].map(m=>{
+      const dx=m.x-info.center.x,dy=m.y-info.center.y,L=Math.hypot(dx,dy)||1;
+      const out={x:m.x+dx/L*CHECKPOINT_OUT,y:m.y+dy/L*CHECKPOINT_OUT};
+      return{mouth:{x:m.x,y:m.y},out,sector:d.sectorAt(out)||null};
+    });
+  }
+  // null: not a walk between castle sectors (the ordinary search decides); [start]: no walk (a gate
+  // on the way is shut, or a leg has no way); otherwise the chained route.
+  function checkpointRoute(start,target,house){
+    const d=circleData();if(!d)return null;
+    const to=d.sectorAt(target)||null,from=d.sectorAt(start)||null;
+    if(!to||from===to)return null;                     // only towards a sector (a door outside: as before)
+    const prev=new Map([[from,null]]),queue=[from];
+    while(queue.length){
+      const here=queue.shift();if(here===to)break;
+      for(const p of d.portals){
+        const next=p.from===here?p.to:p.to===here?p.from:undefined;
+        if(next===undefined||prev.has(next))continue;
+        const gate=gateById(p.id);if(!gate||!gateOpen(gate))continue;
+        prev.set(next,{gate,from:here});queue.push(next);
+      }
+    }
+    if(!prev.has(to))return[start];
+    const hops=[];for(let at=to;prev.get(at);at=prev.get(at).from)hops.unshift(prev.get(at));
+    const path=[start];let cursor=start,last=null;
+    for(const hop of hops){
+      const sides=gateSides(hop.gate,d);if(!sides)return null;
+      let entry=sides.find(sd=>sd.sector===hop.from)||null;
+      if(!entry)entry=sides.slice().sort((a,b)=>dist(a.out,cursor)-dist(b.out,cursor))[0];
+      const exit=sides.find(sd=>sd!==entry);
+      const leg=last?sharedLeg(cursor,entry.out,'g:'+last+'>'+hop.gate.id+':'+roundKey(entry.out))
+        :sharedLeg(cursor,entry.out,'h:'+house.id+':'+roundKey(cursor)+'>'+hop.gate.id,house.id);
+      // The household's own leg found no way to the first gate within its search box (fences in a
+      // dense village): the ordinary search, whose box spans the whole walk, decides instead.
+      if(!leg)return last?[start]:null;
+      path.push(...leg.slice(1),entry.mouth,exit.mouth,exit.out);
+      cursor=exit.out;last=hop.gate.id;
+    }
+    const tail=sharedLeg(cursor,target,'t:'+last+'>'+roundKey(target));
+    if(!tail)return[start];
+    path.push(...tail.slice(1));
+    return path;
   }
   function recallDestination(house,resident,origin){
     const zones=closestSafe(origin);
@@ -252,10 +369,18 @@
   }
   function buildingDestination(house,resident,origin,buildings){
     let best=null;
+    const memoKey=house.id+'|'+buildings.map(b=>b.id).join(','),memo=householdDestination.get(memoKey),now=performance.now();
+    if(memo&&now-memo.at<HOUSEHOLD_DEST_MS&&buildings.some(b=>b.id===memo.structureId)){
+      const path=findCivilianRoute(origin,memo.target,house);
+      if(path&&path.length>=2&&dist(path.at(-1),memo.target)<=.08)return{target:memo.target,path,length:pathLength(path),structureId:memo.structureId};
+    }
     for(const building of buildings.slice().sort((a,b)=>{
       const centerA=structureCenter(a),centerB=structureCenter(b);
       return dist(origin,centerA)-dist(origin,centerB);
     })){
+      // Nearest first: a building whose door cannot be closer than the best walk found is skipped
+      // (a walk is never shorter than the straight line; 3 U covers the widest footprint).
+      if(best&&dist(origin,structureCenter(building))-3>best.length)break;
       const entries=castleAccessCandidates(building,origin,resident);
       for(const target of entries){
         if(pointBlockedForPeasant(target,house.id)||!areaState(target).allowed)continue;
@@ -266,6 +391,7 @@
           best={target,path,length,structureId:building.id};
       }
     }
+    if(best){if(householdDestination.size>400)householdDestination.clear();householdDestination.set(memoKey,{target:best.target,structureId:best.structureId,at:now})}
     return best;
   }
   // Red alarm: the nearest Common Hall that still has room (the Mastio's or any other: towers, built
@@ -369,6 +495,36 @@
     return !!(motion?.mode==='recruit'&&motion.structureId&&now>=motion.startedAt+motion.duration
       &&(window.ConquerSiege?.armories?.()||[]).some(a=>a.id===motion.structureId));
   }
+  // MUSTER (DEV scenario ASSEDIO, 21/12/2026): the recruits who have reached an armory take its
+  // arms and join the garrison as levy units (L1 spear, L2 bow), placed at the armory door. The
+  // regular alarm only gathers them at the armory: only a caller that wants the muster (the siege
+  // scenario) calls this. Enlisted residents (combat.enlisted) are no longer drawn as villagers.
+  let enlistedCache=null,enlistedSource=null;
+  function enlistedIds(){
+    const list=combat?.enlisted;
+    if(list!==enlistedSource||enlistedCache?.size!==(list?.length||0)){enlistedSource=list;enlistedCache=new Set(list||[])}
+    return enlistedCache;
+  }
+  function musterRecruits(houses=State.structures.filter(s=>s.type==='house')){
+    if(!combat||typeof houseResidents!=='function')return[];
+    const enlisted=combat.enlisted||(combat.enlisted=[]),known=enlistedIds(),out=[];
+    for(const house of houses)for(const resident of houseResidents(house)){
+      if(known.has(resident.id)||!recruitedResident(resident.id))continue;
+      const role=combatRole(house,resident);
+      if(role!=='levySpear'&&role!=='levyArcher')continue;
+      const motion=residentMotion.get(resident.id),at=motion?.target||motion?.path?.at(-1);
+      if(!at)continue;
+      const kind=role==='levySpear'?'infantry':'archer',lookId=role+'-'+resident.id;
+      const u={id:'levy-'+resident.id,kind,combatKind:kind,troopRole:role,lookId,residentId:resident.id,homeId:house.id,
+        x:at.x,y:at.y,target:null};
+      const look=window.ConquerCombatAppearance?.levyLook?.(role,lookId);
+      if(look){u.wardrobeColors=look.colors;u.wardrobeOutfit=look.outfit}
+      window.ConquerCombatRules?.ensure?.(u,kind);
+      combat.units.push(u);enlisted.push(resident.id);out.push(u);
+    }
+    if(out.length){visibilityDirty=true;changed()}
+    return out;
+  }
   function motionPosition(motion,now){
     if(!motion.path||motion.path.length<2)return motion.start;
     // Up the Mastio's outer stair after the walk (settlement-keep-entrance.js): z rises.
@@ -413,7 +569,7 @@
       transitionFrame=requestAnimationFrame(animateCivilianPaths);
   }
   function clearCivilianMotions(){
-    residentMotion.clear();residentLastPosition.clear();civilianRouteCache.clear();
+    residentMotion.clear();residentLastPosition.clear();residentRouteFailedAt.clear();householdDestination.clear();civilianRouteCache.clear();checkpointLegs.clear();
     if(transitionFrame)cancelAnimationFrame(transitionFrame);
     transitionFrame=0;
   }
@@ -431,7 +587,14 @@
     return{x:anchor.x+(p.x-anchor.x)*low,y:anchor.y+(p.y-anchor.y)*low};
   }
   function civilPosition(p,house,resident){
+    if(civilOverride)return civilOverride(p,house,resident);
+    const out=civilPositionLive(p,house,resident);
+    if(civilTap)civilTap(resident.id,p,out);
+    return out;
+  }
+  function civilPositionLive(p,house,resident){
     if(!activeWell())return p;
+    if(enlistedIds().has(resident.id))return null;   // under arms: drawn as his levy unit
     const desired=civilianLegalPosition(p,house);
     const id=resident.id,now=performance.now(),alarm=heardAlarm(house,now);
     // Age takes precedence over sex: boys are children, never conscripted. Only L1/L2 men are the
@@ -451,6 +614,9 @@
       const home=typeof houseDoorInfo==='function'?houseDoorInfo(house)?.outside:null;
       const origin=prior?motionPosition(prior,now):residentLastPosition.get(id)||desired||home;
       if(!origin)return desired;
+      // A household that keeps failing waits longer each time (10, 20, 40, then 60 s).
+      const failed=residentRouteFailedAt.get(house.id+'|'+mode);
+      if(failed&&now-failed.at<Math.min(ROUTE_RETRY_MAX_MS,ROUTE_RETRY_MS*2**(failed.n-1)))return desired;
       let result=null;
       if(mode==='green'){
         const target=recallDestination(house,resident,origin);
@@ -462,10 +628,11 @@
         result={target,path:findCivilianRoute(origin,target,house)};
       }
       if(!result?.target||!result.path?.length){
-        residentMotion.delete(id);
+        residentMotion.delete(id);residentRouteFailedAt.set(house.id+'|'+mode,{at:now,n:Math.min(8,(failed?.n||0)+1)});
         // No available/accessible hall or armory: do not teleport.
         return desired;
       }
+      if(failed)residentRouteFailedAt.delete(house.id+'|'+mode);
       const length=pathLength(result.path);
       const walkMs=result.path.length<2?0:Math.max(450,length*550*(window.ConquerCrossings?.routeMultiplier(result.path)||1));
       // Recalled into a Mastio with a raised entrance: the walk ends at the stair foot, then up.
@@ -525,7 +692,8 @@
   // The same simulated visual clock governs torches, daylight and combat LOS.
   // Night vision is exactly one third of the daytime *radius* (not area).
   function combatVisionFactor(){
-    return solarIsNight()?1/3:1;
+    const weather=typeof weatherCombat==='function'?weatherCombat().sight:1;
+    return (solarIsNight()?1/3:1)*weather;
   }
   function combatVisionRadius(height){
     return (VISION_BASE+VISION_PER_HEIGHT*height)*combatVisionFactor();
@@ -540,7 +708,19 @@
     for(let i=0;i<f.points.length;i++)min=Math.min(min,pointSegmentDistance(p,f.points[i],f.points[(i+1)%f.points.length]));
     return min>limit;
   }
+  // The attacker's seers in the replay viewer (view side 1): every hostile man standing, as the
+  // defender's soldiers are seers in observers().
+  function hostileObservers(){
+    const out=[];
+    for(const e of combat.enemy){
+      if(e.neutral||e.defeated||e.stats?.hp<=0||e.kind==='wolf'||e.faction==='wildlife')continue;
+      const h=clamp(Math.round(terrainElevation(e)+(e.z||0)),0,8);
+      out.push({x:e.x,y:e.y,h,r:combatVisionRadius(h),id:e.id,watch:false});
+    }
+    return out;
+  }
   function observers(){
+    if(replayView?.side===1)return hostileObservers();
     const out=[];
     const soldiers=window.ConquerSoldiers;
     for(const tower of State.structures){
@@ -548,12 +728,25 @@
       // A tower watches only with a lookout on duty (MIL-RES-01, settlement-soldiers.js).
       if(soldiers&&!soldiers.towerWatches(tower))continue;
       const h=clamp(Math.round(terrainElevation(tower)+structureLevel(tower)),0,8);
-      out.push({x:tower.x,y:tower.y,h,r:combatVisionRadius(h),id:tower.id});
+      // watch: a seer that can raise or relay the alarm (ConquerSoldiers.sighted reads only towers
+      // and patrols; any other seer is skipped there).
+      out.push({x:tower.x,y:tower.y,h,r:combatVisionRadius(h),id:tower.id,watch:true});
     }
     for(const unit of combat.units){
       const h=clamp(Math.round(terrainElevation(unit)),0,8);
       if(unit.defeated||unit.stats?.hp<=0||unit.campState==='barracks')continue;
-      out.push({x:unit.x,y:unit.y,h,r:combatVisionRadius(h),id:unit.id});
+      out.push({x:unit.x,y:unit.y,h,r:combatVisionRadius(h),id:unit.id,watch:unit.kind==='patrol'});
+    }
+    return out;
+  }
+  // The hostiles' own eyes (field artillery aims only at what its side sees, 22/12/2026): every
+  // living hostile soldier, with the same sight radius as the realm's men (observers()).
+  function hostileObservers(){
+    const out=[];
+    for(const e of combat?.enemy||[]){
+      if(e.defeated||e.neutral||e.stats?.hp<=0||e.kind==='wolf'||e.faction==='wildlife')continue;
+      const h=clamp(Math.round(terrainElevation(e)),0,8);
+      out.push({x:e.x,y:e.y,h,r:combatVisionRadius(h),id:e.id});
     }
     return out;
   }
@@ -640,20 +833,59 @@
         if(lineVisible(source,p,srcForest,f)){visible[i]=1;memory[i]=1}
       }
     }
+    if(replayView?.all)visible.fill(1);
     paintFogBitmap();maskDirty=false;
     const fogMs=performance.now()-fogStart;
     if(window.__conquerPerf)window.__conquerPerf.combatFogMs=fogMs;
     if(fogMs>35)window.__conquerAnalytics?.event('COMBAT_FOG_SLOW',{ms:+fogMs.toFixed(1),observers:sources.length},'warn',3000);
-    updateAlert(sources);
+    if(!window.__CONQUER_REPLAY__)updateAlert(sources);
+  }
+  // perf.sightGrid (MAIN-THREAD-LOAD): "does any of these observers see p?" asks only the observers
+  // whose sight can reach p, nearest first, from a grid of the list built once (observers() makes a
+  // new list per frame or refresh and nobody edits it afterwards). The same answer as the scan of the
+  // list: sourceSees has no side effect. In a battle every soldier is an observer (~490 a side), and
+  // every hostile figure of every frame was tested against all of them (fog of war on).
+  const seerGrids=[];   // the grids of the last two lists (a frame's figures, the alarm refresh)
+  function seerGrid(sources){
+    for(const g of seerGrids)if(g.list===sources)return g;
+    const g=seerGrids.length<2?window.ConquerSpatialGrid.create(8):seerGrids.pop();
+    g.build(sources);g.reach=0;for(const s of sources)if(s.r>g.reach)g.reach=s.r;
+    seerGrids.unshift(g);return g;
   }
   function spotted(p,sources){
     // Enemy contacts must obey actual LOS at this instant, never a stale fog
     // bitmap from the previous day/night phase.
-    return !!sources?.some(s=>sourceSees(s,p));
+    if(!sources?.length)return false;
+    if(!perf.sightGrid||sources.length<24||!window.ConquerSpatialGrid)return sources.some(s=>sourceSees(s,p));
+    const g=seerGrid(sources);
+    return g.some(p.x,p.y,g.reach,s=>sourceSees(s,p));
   }
+  // perf.alert: updateAlert asks "who sees him?" only of the seers that can raise the alarm, and "does
+  // anyone see him?" (first seer found) only when he stands in a yellow or green zone. Before, every
+  // intruder was tested against every observer (each soldier is one): with 490 a side that was ~490 x
+  // 490 lines of sight every 500 ms, ~16% of the main thread (profile 15/12/2026). Same alarms, same
+  // ConquerSoldiers.sighted calls in the same order.
   function updateAlert(sources){
     let next='clear';
     const soldiers=window.ConquerSoldiers;
+    if(perf.alert){
+      const watchers=soldiers?sources.filter(s=>s.watch):null;
+      for(const intruder of combat.enemy){
+        if(intruder.neutral||intruder.defeated||intruder.stats?.hp<=0)continue;
+        let seen=false;
+        if(soldiers&&intruder.kind!=='wolf'&&intruder.faction!=='wildlife'){
+          const seers=watchers.filter(s=>sourceSees(s,intruder));
+          if(seers.length){seen=true;soldiers.sighted(intruder,seers)}
+        }
+        const a=areaState(intruder);
+        if(!a.green&&!a.yellow)continue;
+        if(!seen&&!spotted(intruder,sources))continue;
+        if(a.green){next='general';break}
+        next='local';
+      }
+      setAlertState(next);
+      return;
+    }
     for(const intruder of combat.enemy){
       if(intruder.neutral||intruder.defeated||intruder.stats?.hp<=0)continue;
       // Lookouts, patrols and outposts raise the alarm themselves (settlement-soldiers.js).
@@ -666,9 +898,14 @@
       if(a.green){next='general';break}
       if(a.yellow)next='local';
     }
+    setAlertState(next);
+  }
+  function setAlertState(next){
     if(next!==alertState){
       alertState=next;
-      if(next==='general')status('GENERAL ALARM — hostile unit spotted in safe zone');
+      // /assedio: the alarm is the besieged castle's, seen from outside.
+      if(attackMode()){if(next!=='clear')status(next==='general'?'Il castello suona l\'allarme generale: vi hanno visti dentro la cinta':'Le sentinelle del castello vi hanno avvistati')}
+      else if(next==='general')status('GENERAL ALARM — hostile unit spotted in safe zone');
       else if(next==='local')status('LOCAL ALERT — hostile unit spotted inside yellow zone');
       else status('No hostile contacts in protected zones');
     }
@@ -685,17 +922,26 @@
   // `parts` is a peasantObstacleSnapshot(): without it every sample scans all
   // structures and rebuilds each house footprint, which made a single move
   // order freeze the game for seconds on a built-up map (MOVE-LAG-261116).
-  function cliffClearForFootprint(p,kind,parts=null){
+  const militaryNav=fn=>typeof withMilitaryNav==='function'?withMilitaryNav(fn):fn();   // soldiers climb rubble
+  function cliffClearForFootprint(p,kind,parts=null){return militaryNav(()=>cliffClearForFootprintRaw(p,kind,parts))}
+  function cliffClearForFootprintRaw(p,kind,parts){
     return militaryOffsets(kind).every(([ox,oy])=>{
       const q={x:p.x+ox,y:p.y+oy};
       return !pointBlockedForPeasant(q,undefined,parts)&&(!terrainSegmentCrossesCliff(q,q)||!!window.ConquerCrossings?.segmentCanCrossCliff(q,q));
     });
   }
-  function safeMilitarySegment(a,b,id,kind,parts=null){
-    return peasantSegmentClear(a,b,id,parts)&&militaryOffsets(kind).every(([ox,oy])=>
+  // perf.sameSegmentOnce (FORMATION-MOVE): a single soldier's footprint is the one offset [0,0], the
+  // segment already tested; testing it again gave the same answer at half the cost (about half of the
+  // ~4000 peasantSegmentClear calls a second in a 1960-man CAMPAL melee).
+  function safeMilitarySegment(a,b,id,kind,parts=null){return militaryNav(()=>safeMilitarySegmentRaw(a,b,id,kind,parts))}
+  function safeMilitarySegmentRaw(a,b,id,kind,parts){
+    return peasantSegmentClear(a,b,id,parts)&&militaryOffsets(kind).every(([ox,oy])=>(perf.sameSegmentOnce&&!ox&&!oy)||
       peasantSegmentClear({x:a.x+ox,y:a.y+oy},{x:b.x+ox,y:b.y+oy},id,parts));
   }
-  function infantryRoute(start,goal,id,kind='knight'){
+  function infantryRoute(start,goal,id,kind='knight'){return militaryNav(()=>infantryRouteRaw(start,goal,id,kind))}
+  function infantryRouteRaw(start,goal,id,kind){
+    // Walls or a closed gate between them: no route (each failed grid search costs up to a second).
+    if(apartByCircuit(start,goal))return null;
     const parts=typeof peasantObstacleSnapshot==='function'?peasantObstacleSnapshot():null;
     if(safeMilitarySegment(start,goal,id,kind,parts))return [start,goal];
     const roads=roadNetworkPath(start,goal,id);
@@ -741,7 +987,7 @@
     const key=(x,y)=>x+','+y,pos=(x,y)=>({x:x*step,y:y*step}),blocked=new Map();
     const unavailable=(x,y)=>{
       const k=key(x,y);if(blocked.has(k))return blocked.get(k);
-      const q=pos(x,y),value=x<minX||x>maxX||y<minY||y>maxY||!areaState(q).allowed||pointBlockedForPeasant(q,id);
+      const q=pos(x,y),value=x<minX||x>maxX||y<minY||y>maxY||!areaState(q).allowed||(typeof withMilitaryNav==='function'?withMilitaryNav(()=>pointBlockedForPeasant(q,id)):pointBlockedForPeasant(q,id));
       blocked.set(k,value);return value;
     };
     function nearestFree(p){
@@ -842,9 +1088,11 @@
     }
     selected=[...selectedIds].at(-1)||null;
     syncButtons();
+    window.ConquerFormationPanel?.sync();
   }
   function clearCombatSelection(){
     selectedIds.clear();selected=null;selectionDrag=null;window.ConquerFleet?.clearSelection();syncButtons();
+    window.ConquerFormationPanel?.sync();
   }
   function commanderCoversOrder(unit,target){
     const commander=combat.units.find(u=>u.kind==='captain'&&!u.defeated&&!u.routing);
@@ -890,8 +1138,17 @@
     return true;
   }
   function issueGroupMove(target){
+    if(window.__CONQUER_ATTACK_MODE__)return armyGroupMove(target);
     const units=combat.units.filter(u=>selectedIds.has(u.id)&&!u.defeated&&!u.routing);
     if(!units.length)return;
+    // Clicking an enemy regiment with regiments selected is an attack order (battle AI lock
+    // target: they approach, charge inside the range, pursue if it breaks).
+    const foe=(combat.enemy||[]).filter(u=>u.regimentId&&!u.defeated&&dist(u,target)<1.1).sort((a,b)=>dist(a,target)-dist(b,target))[0];
+    const attacked=foe&&window.ConquerFormationGame?.handleGroupAttack?.(units,foe);
+    if(attacked){changed();status(attacked.ordered+' reggimenti all’attacco di '+attacked.target);return}
+    // A selection made only of regiment soldiers is ordered as formations (shared route).
+    const formed=window.ConquerFormationGame?.handleGroupMove(units,target);
+    if(formed){changed();status(formed.moved+'/'+formed.total+' reggimenti in marcia');return}
     const centroid={x:units.reduce((sum,u)=>sum+u.x,0)/units.length,y:units.reduce((sum,u)=>sum+u.y,0)/units.length};
     let moved=0,outsideCommand=0,unreachable=0;
     for(const unit of units){
@@ -1232,6 +1489,9 @@
           sh.post={cover:slot.kind==='roof'?.7:.9,hit(){tower.archerCount=Math.max(0,(window.ConquerSiege?.stationedArchers(tower)||0)-1);nextArcherRosterAt=0}};
           // From the roof the arrows are incendiary: they can set the wooden siege engines alight.
           sh.onLoose=slot.kind==='roof'?fireArrowAt:null;
+          // A tower garrisoned with crossbowmen (tower.archerProfile 'crossbow') looses bolts:
+          // ConquerCombatRules.rangedProfile reads the shooter's own profile.
+          sh.profile=tower.archerProfile==='crossbow'?'crossbow':undefined;
         }
       }else if(s.type==='gate'){
         if(gateRoofStyle(s)==='battlement')put(s.id+':gate-roof',{x:s.x,y:s.y},ground+structureHeight(s)+.08,ground+structureLevel(s));
@@ -1250,6 +1510,8 @@
     const out=[];
     for(const u of units){
       if((u.kind!=='archer'&&u.combatKind!=='archer')||!livingUnit(u)||u.routing||u.climbing||u.campState)continue;
+      // in a regiment only the first two ranks shoot (rearRank, formation-game.js); not on the walls
+      if(u.rearRank&&!u.wall)continue;
       let shooter=mobileArcherCache.get(u);
       if(!shooter){shooter={id:u.id,owner:u,clock:0,terrainAt:terrainElevation};mobileArcherCache.set(u,shooter)}
       shooter.x=u.x;shooter.y=u.y;shooter.h=terrainElevation(u)+(u.z||0);shooter.visualZ=shooter.h+.6;
@@ -1276,6 +1538,92 @@
     u.wall=null;u.z=0;return null;
   }
   const levelOf=u=>u.climbing?'climb':u.onKeep?'keep:'+u.onKeep:unitWall(u)?'wall:'+WW().component(u.wall):'ground';
+  // Personal space on open ground includes a footman's equipment. Keep it
+  // smaller than the 1U melee reach so facing ranks can exchange blows.
+  // perf.meleeSnapshot (FORMATION-MOVE): the melee "same level" check samples the segment between two
+  // men with the peasant obstacle snapshot, as routes and the formation engine do. Without it every
+  // sample scanned all State.structures (the MOVE-LAG-261116 pattern): on the TEST map (167 structures)
+  // 578 instead of 33 µs a check, at ~8000 checks a second in a 1960-man melee. Same answers
+  // (qa/perf/formation-move-probe.cjs). Rebuilt when the navigation topology changes, or every 200
+  // combat ticks, as in formation-game.js.
+  let meleeParts=null,meleePartsKey='',meleePartsTick=0,combatTicks=0;
+  function meleeObstacles(){
+    if(typeof peasantObstacleSnapshot!=='function')return null;
+    const key=(typeof navPerf!=='undefined'?navPerf.navInvalidations||0:0)+':'+(State.structures?.length||0);
+    if(!meleeParts||key!==meleePartsKey||combatTicks-meleePartsTick>200){meleePartsKey=key;meleePartsTick=combatTicks;meleeParts=peasantObstacleSnapshot()}
+    return meleeParts;
+  }
+  const FOOT_SPACING=.30;
+  const footCells=new Map(),footCellOf=new Map();
+  const occupiesFootSpace=u=>livingUnit(u)&&!u.wall&&!u.climbing&&!u.onKeep&&
+    u.campState!=='camped'&&u.campState!=='barracks'&&!u.atRam&&!u.digging&&!u.assault&&!u.neutral&&
+    (u.kind==='infantry'||u.kind==='archer'||u.kind==='captain'||(!u.kind&&u.combatKind==='infantry'));
+  const footCellKey=(x,y)=>x*1024+y;
+  function indexFoot(u){
+    const key=footCellKey(Math.floor(u.x/FOOT_SPACING),Math.floor(u.y/FOOT_SPACING));
+    const prev=footCellOf.get(u);
+    if(prev===key)return;
+    if(prev!==undefined)footCells.get(prev).delete(u);
+    let bucket=footCells.get(key);
+    if(!bucket){bucket=new Set();footCells.set(key,bucket)}
+    bucket.add(u);footCellOf.set(u,key);
+  }
+  function blockingFoot(u,x,y){
+    const cx=Math.floor(x/FOOT_SPACING),cy=Math.floor(y/FOOT_SPACING);
+    for(let i=cx-1;i<=cx+1;i++)for(let j=cy-1;j<=cy+1;j++){
+      const bucket=footCells.get(footCellKey(i,j));if(!bucket)continue;
+      for(const other of bucket){
+        if(other===u||other.wall||other.climbing||other.onKeep)continue;
+        const dx=x-other.x,dy=y-other.y,d2=dx*dx+dy*dy;
+        if(d2>=FOOT_SPACING*FOOT_SPACING)continue;
+        // A legacy save or spawn can start in penetration. Allow it to move out.
+        const ox=u.x-other.x,oy=u.y-other.y;
+        if(d2<=ox*ox+oy*oy+1e-10)return other;
+      }
+    }
+    return null;
+  }
+  // Return true only if the requested position was reached. A blocked rank
+  // keeps its waypoint, and can slide toward the goal if a flank is clear.
+  function moveFoot(u,x,y){
+    if(!footCellOf.has(u)){u.x=x;u.y=y;return true}
+    const blocker=blockingFoot(u,x,y);
+    if(!blocker){u.x=x;u.y=y;indexFoot(u);return true}
+    if((blocker.faction||'realm')!==(u.faction||'realm'))return false;
+    // Men falling back press through a gate together (a crowd, not a file): one falling back does
+    // not stop for a friend (nor for one already arrived and standing past the gate). A file of 77 men passed the inner gate at 0.4 a second (ASSEDIO 22/12/2026).
+    if(u.retreatTo||(u.retreatInside&&u.retreatInside===u.legs)){u.x=x;u.y=y;indexFoot(u);return true}
+    const dx=x-u.x,dy=y-u.y;
+    const cross=dx*(blocker.y-u.y)-dy*(blocker.x-u.x);
+    const side=cross===0?(u.id<blocker.id?1:-1):Math.sign(cross);
+    for(const s of [side,-side]){
+      const to={x:u.x+.5*dx+s*.866*dy,y:u.y+.5*dy-s*.866*dx};
+      if(to.x<0||to.y<0||to.x>WORLD||to.y>WORLD||blockingFoot(u,to.x,to.y))continue;
+      if(!safeMilitarySegment(u,to,u.id,u.kind||'infantry'))continue;
+      u.x=to.x;u.y=to.y;indexFoot(u);break;
+    }
+    return false;
+  }
+  function prepareFootMovement(dt){
+    combatTicks++;
+    footCells.clear();footCellOf.clear();
+    for(const team of [combat.units,combat.enemy])for(const u of team)if(occupiesFootSpace(u))indexFoot(u);
+    // Saves and fresh spawns may already overlap, even when both men are
+    // engaged and have no movement order. Ease apart through walkable space.
+    let moved=false;
+    for(const u of footCellOf.keys()){
+      const other=blockingFoot(u,u.x,u.y);
+      if(!other)continue;
+      const dx=u.x-other.x,dy=u.y-other.y,d=Math.hypot(dx,dy);
+      const angle=d>1e-5?Math.atan2(dy,dx):(peasantHash(String(u.id))%360)*Math.PI/180;
+      const step=Math.min(FOOT_SPACING-d+.0001,.8*dt);
+      const to={x:u.x+step*Math.cos(angle),y:u.y+step*Math.sin(angle)};
+      if(to.x<0||to.y<0||to.x>WORLD||to.y>WORLD||blockingFoot(u,to.x,to.y))continue;
+      if(!safeMilitarySegment(u,to,u.id,u.kind||'infantry'))continue;
+      u.x=to.x;u.y=to.y;indexFoot(u);moved=true;
+    }
+    return moved;
+  }
   function groundLeg(from,to,u){
     let path=infantryRoute(from,to,u.id,u.kind||'knight');
     // The last stretch may lie inside a wall's clearance (a ladder foot, a gate mouth):
@@ -1304,7 +1652,8 @@
   const best=(list,score)=>{let b=null,bs=Infinity;for(const a of list){const s=score(a);if(s<bs){bs=s;b=a}}return b};
   // Legs from where the unit is to target {wall:{wallId,t}} or {ground:{x,y}}.
   // up/down: which accesses may be used to climb and to come down.
-  function planLegs(u,target,{up='stairs',down='stairs'}={}){
+  // approach(access): the caller's own ground leg to the access (null: not yet, or no way).
+  function planLegs(u,target,{up='stairs',down='stairs',approach=null}={}){
     const ww=WW();if(!ww)return null;
     const legs=[],here=unitWall(u);let pos={x:u.x,y:u.y};
     if(here&&target.wall&&ww.component(here)===ww.component(target.wall)){
@@ -1321,13 +1670,14 @@
     const tc=ww.component(target.wall);
     const a=best(accesses(up).filter(a=>a.comp===tc),a=>Math.hypot(a.ground.x-pos.x,a.ground.y-pos.y)+(ww.route(a.entry,target.wall)?.length??Infinity));
     if(!a)return null;
-    legs.push(groundLeg(pos,a.ground,u),climbLeg(a,true));
+    const walk=approach?approach(a):groundLeg(pos,a.ground,u);if(!walk)return null;
+    legs.push(walk,climbLeg(a,true));
     const r=ww.route(a.entry,target.wall);if(r)legs.push({kind:'wall',points:r.points,end:target.wall});
     return legs;
   }
   // Advance a unit along its legs; men stop to fight while engaged.
   function stepLegs(u,dt,speed){
-    if((u.engaged&&!u.retreatTo)||!u.legs?.length)return false;
+    if((u.engaged&&!u.retreatTo&&!footCellOf.has(u))||!u.legs?.length)return false;
     let budget=dt*speed,moved=false;
     while(budget>1e-6&&u.legs?.length){
       const leg=u.legs[0];
@@ -1355,9 +1705,19 @@
       const next=leg.points[leg.i];
       if(!next){u.legs.shift();if(leg.kind==='wall'&&leg.end)u.wall={...leg.end};continue}
       const d=Math.hypot(next.x-u.x,next.y-u.y);
-      if(d<.02){u.x=next.x;u.y=next.y;leg.i++;continue}
-      const step=Math.min(d,budget);
-      u.x+=(next.x-u.x)*step/d;u.y+=(next.y-u.y)*step/d;budget-=step;moved=true;
+      if(d<.02){
+        if(leg.kind==='ground'&&!moveFoot(u,next.x,next.y))break;
+        u.x=next.x;u.y=next.y;leg.i++;continue;
+      }
+      // Over rubble a man on foot climbs at half pace (ConquerSiege.rubbleFactor).
+      const slow=leg.kind==='ground'?Math.max(.25,window.ConquerSiege?.rubbleFactor?.(u)??1):1;
+      const step=Math.min(d,budget*slow);
+      const x=u.x+(next.x-u.x)*step/d,y=u.y+(next.y-u.y)*step/d;
+      if(leg.kind==='ground'){
+        const oldX=u.x,oldY=u.y;
+        if(!moveFoot(u,x,y)){moved=moved||u.x!==oldX||u.y!==oldY;break}
+      }else{u.x=x;u.y=y}
+      budget-=step/slow;moved=true;
       if(leg.kind==='wall'){
         u.z=next.z;const loc=WW().locate(u,.8);if(loc)u.wall={wallId:loc.wallId,t:loc.t};
       }else{u.z=0;u.wall=null}
@@ -1380,6 +1740,131 @@
     status(ok?ok+' unit(s) sent onto the wall':'No stair (tower or gate) leads onto this wall');
     return ok;
   }
+  // ---------- /assedio: the player's besieging army ----------
+  // A move order puts a man on 'hold': he walks there, then answers only foes within HOLD_R and
+  // walks back to his post. 'free' hands him to the attackers' own AI (sectors, rams, keep).
+  // Joining an engine (a storm) gives him to its assault AI, as for the AI attackers.
+  const HOLD_R=4;
+  const selectedArmy=()=>armyUnits().filter(e=>selectedIds.has(e.id));
+  // A route search around the castle takes 0.4-1.4 s: one per man froze the game for 8 s on a single
+  // order. The latest routes are kept, and a man who starts and ends near one joins it (every stretch
+  // is checked again, so a wall that fell or a new obstacle rules it out). `search` false: never search.
+  const armyRoutes=[],ROUTE_JOIN=12;
+  function joinArmyRoute(e,goal,parts){
+    const safe=(a,b)=>safeMilitarySegment(a,b,e.id,e.kind||'infantry',parts);
+    for(const pts of armyRoutes){
+      if(dist(pts[0],e)>ROUTE_JOIN||dist(pts.at(-1),goal)>ROUTE_JOIN)continue;
+      // On as late and off as early as the ground allows.
+      let i=pts.length-1;while(i>=0&&!safe(e,pts[i]))i--;
+      if(i<0)continue;
+      let j=i;while(j<pts.length&&!safe(pts[j],goal))j++;
+      if(j===pts.length||!pts.slice(i,j).every((p,k)=>safe(p,pts[i+k+1])))continue;
+      return[{x:e.x,y:e.y,z:0},...pts.slice(i,j+1),{x:goal.x,y:goal.y,z:0}];
+    }
+    return null;
+  }
+  function armyLegs(e,goal,search=true){
+    if(unitWall(e)||e.climbing)return planLegs(e,{ground:goal},{down:'stairs'})||planLegs(e,{ground:goal},{down:'storm'});
+    const parts=typeof peasantObstacleSnapshot==='function'?peasantObstacleSnapshot():null;
+    if(!search){
+      if(safeMilitarySegment(e,goal,e.id,e.kind||'infantry',parts))return[{kind:'ground',points:[{x:e.x,y:e.y,z:0},{x:goal.x,y:goal.y,z:0}]}];
+      const joined=joinArmyRoute(e,goal,parts);return joined?[{kind:'ground',points:joined}]:null;
+    }
+    const leg=groundLeg(e,goal,e),end=leg.points.at(-1);
+    if(leg.points.length>=2&&end&&Math.hypot(end.x-goal.x,end.y-goal.y)<.6){
+      if(leg.points.length>2){armyRoutes.unshift(leg.points.map(p=>({...p})));armyRoutes.length=Math.min(armyRoutes.length,6)}
+      return[leg];
+    }
+    return legsViaGate(e,goal);
+  }
+  function armyOrder(e,goal,stance='hold',legs=armyLegs(e,goal)){
+    if(!legs)return false;
+    Object.assign(e,{assault:null,cameDown:false,campaignLegs:false,atKeep:false,stance,order:{x:goal.x,y:goal.y},orderFails:0,legs,nextThink:0});
+    return true;
+  }
+  function armyGroupMove(target){
+    const units=selectedArmy();if(!units.length)return;
+    const c={x:units.reduce((s,u)=>s+u.x,0)/units.length,y:units.reduce((s,u)=>s+u.y,0)/units.length};
+    // A tight block keeps the formation but squeezes long columns to at most 6U across.
+    const spread=Math.max(...units.map(u=>Math.hypot(u.x-c.x,u.y-c.y)),.01),k=Math.min(1,6/spread);
+    // The man in the middle finds the way, the others join it. Whoever cannot gets the order without
+    // legs: holdThink finds his way, one search a tick, instead of all of them inside this click.
+    let moved=0,searches=2;
+    for(const u of units.slice().sort((a,b)=>dist(a,c)-dist(b,c))){
+      const goal=point(target.x+(u.x-c.x)*k,target.y+(u.y-c.y)*k);
+      let legs=armyLegs(u,goal,false);
+      if(!legs&&searches>0&&!moved){searches--;legs=armyLegs(u,goal)}
+      if(legs||moved){armyOrder(u,goal,'hold',legs||[]);moved++}
+    }
+    if(moved)changed();
+    status(moved+'/'+units.length+' uomini in marcia'+(State.clock.speed===0&&moved?' · tempo in pausa: premi 1×':'')+(moved<units.length?' · '+(units.length-moved)+' senza percorso':''));
+  }
+  // A man goes up a ladder or a tower already set. A knight leaves his horse below (as one pulled from
+  // the saddle: `dismounted`, profile knightFoot).
+  const standingStorm=s=>!s.done&&!s.burnt&&['ladder','tower'].includes(s.kind)&&!!WW()?.edgeOf(s.wallId);
+  function joinStorm(e,storm){
+    Object.assign(e,{assault:storm.id,stance:'assault',order:null,legs:null,nextThink:0,cameDown:false,campaignLegs:false});
+    if((e.combatKind||e.kind)==='knight'&&!e.dismounted){e.dismounted=true;e.profile='knightFoot'}
+  }
+  // Clicking a wall top with men selected: they join the ladder or tower on that stretch.
+  function armyWallOrder(loc){
+    const units=selectedArmy();if(!units.length)return;
+    const storm=(combat.storms||[]).find(s=>standingStorm(s)&&s.wallId===loc.wallId);
+    if(!storm){
+      const p=WW()?.at(loc);if(p)armyGroupMove(p);
+      status('Nessuna scala o torre su questo tratto: piazzane una, poi manda gli uomini');return;
+    }
+    for(const e of units)joinStorm(e,storm);
+    changed();status(units.length+' uomini all\'assalto da '+(storm.kind==='ladder'?'la scala':'la torre'));
+  }
+  function setArmyStance(units,stance){
+    let n=0;
+    for(const e of units){
+      if(stance==='hold'){if(!e.assault||e.wall)continue;Object.assign(e,{assault:null,stance:'hold',order:{x:e.x,y:e.y},legs:null,nextThink:0})}
+      else Object.assign(e,{stance,order:null,campaignLegs:false,nextThink:0,...(e.wall||e.assault?{}:{legs:null})});
+      n++;
+    }
+    if(n)changed();return n;
+  }
+  function holdThink(e,now){
+    // Contact as for the AI attackers (raidThink): a man on foot closes to the foot spacing.
+    const foot=occupiesFootSpace(e),stand=foot?FOOT_SPACING+.06:.7;
+    if((e.engaged&&!foot)||e.climbing||unitWall(e)||now<(e.nextThink||0)||e.legs?.length)return;
+    e.nextThink=now+THINK_S*1000;
+    if((e.combatKind||e.kind)!=='archer'){
+      const foe=best(combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&!u.climbing&&Math.hypot(u.x-e.x,u.y-e.y)<=HOLD_R&&sameArea(u,e)),u=>Math.hypot(u.x-e.x,u.y-e.y));
+      if(foe){
+        const d=Math.hypot(foe.x-e.x,foe.y-e.y),k=(d-stand)/d;
+        if(d>stand&&seekBudget>0){seekBudget--;const leg=groundLeg(e,{x:e.x+(foe.x-e.x)*k,y:e.y+(foe.y-e.y)*k},e);if(leg.points.length>=2)e.legs=[leg]}
+        return;
+      }
+    }
+    const o=e.order;
+    if(!o||Math.hypot(o.x-e.x,o.y-e.y)<=1.5)return;
+    let legs=armyLegs(e,o,false);
+    if(!legs){
+      if(seekBudget<=0){e.nextThink=0;return}
+      seekBudget=0;legs=armyLegs(e,o);                                   // one search a tick for the whole army
+    }
+    if(legs){e.legs=legs;e.orderFails=0}
+    // No way there: try again later, and after a few failures hold the ground where he stands.
+    else if((e.orderFails=(e.orderFails||0)+1)>=3)e.order={x:e.x,y:e.y};
+    else e.nextThink=now+4000;
+  }
+  // Who goes to a new engine: the AI attackers all go (the dev assault); the player's army sends
+  // the men selected, or else the nearest free ones, as many as the engine needs.
+  let autoRig=false;
+  const STORM_MEN={ladder:6,tower:8,keep:6};
+  function stormRecruits(storm){
+    const legacy=combat.enemy.filter(e=>livingUnit(e)&&!e.wall);
+    if(!attackMode()||autoRig)return legacy;
+    const need=storm.kind==='ram'?RAM_CREW[storm.variant]+2:STORM_MEN[storm.kind]||6;
+    const picked=selectedArmy().filter(e=>!e.wall&&!e.climbing);
+    const pool=picked.length?picked:armyUnits().filter(e=>!e.wall&&!e.climbing&&!e.assault&&(e.combatKind||e.kind)!=='archer'&&(e.combatKind||e.kind)!=='knight')
+      .sort((a,b)=>dist(a,storm.foot)-dist(b,storm.foot)).slice(0,need);
+    for(const e of pool){if(standingStorm(storm))joinStorm(e,storm);else{e.stance='assault';e.order=null}}
+    return pool;
+  }
   // Storm points: an assault ladder or tower set against a wall (ConquerSiege.assaultCheck).
   function addStorm(kind,loc){
     const ww=WW(),f=ww.frame(loc),s=f.wall,level=structureLevel(s);
@@ -1401,9 +1886,9 @@
     }
     const storm={id:'storm-'+uid(),kind,wallId:s.id,t:loc.t,foot,origin,heading,level};
     (combat.storms||(combat.storms=[])).push(storm);
-    // Every hostile outside joins the assault.
+    // Every hostile outside joins the assault (/assedio: the men the player sends).
     let n=0;
-    for(const e of combat.enemy)if(livingUnit(e)&&!e.wall){e.assault=storm.id;e.legs=null;e.nextThink=0;n++}
+    for(const e of stormRecruits(storm)){e.assault=storm.id;e.legs=null;e.nextThink=0;n++}
     changed();status((kind==='ladder'?'Ladder':'Assault tower')+' set against the wall · '+n+' attacker(s)');
     return storm;
   }
@@ -1421,7 +1906,7 @@
       foot:{x:g.base.x+g.frame.outward.x*.45,y:g.base.y+g.frame.outward.y*.45}};
     (combat.storms||(combat.storms=[])).push(storm);
     let n=0;
-    for(const e of combat.enemy)if(livingUnit(e)&&!e.wall){e.assault=storm.id;e.legs=null;e.nextThink=0;e.cameDown=false;n++}
+    for(const e of stormRecruits(storm)){e.assault=storm.id;e.legs=null;e.nextThink=0;e.cameDown=false;n++}
     changed();status('Ladder set against the Mastio door · '+n+' attacker(s)');
     return storm;
   }
@@ -1434,8 +1919,9 @@
       e.legs=[groundLeg(e,open,e),{kind:'keepClimb',keepId:keep.id,elapsed:0,duration:Math.max(.6,K.climbDuration(keep)/1000)}];
       return;
     }
+    const walk=stormLeg(e,storm,performance.now());if(!walk)return;
     const g=K.ladderGeom(keep),i=combat.enemy.filter(x=>x.assault===storm.id).indexOf(e);
-    e.legs=[groundLeg(e,storm.foot,e),{kind:'climb',from:{x:g.base.x,y:g.base.y,z:0},
+    e.legs=[walk,{kind:'climb',from:{x:g.base.x,y:g.base.y,z:0},
       to:{x:g.top.x,y:g.top.y,z:g.zTop-terrainElevation(g.top)},duration:CLIMB_S*1.2,elapsed:0,toWall:null,keepId:keep.id,stagger:Math.max(0,i)*.9}];
   }
   function keepStep(dt){
@@ -1480,7 +1966,7 @@
       foot:{x:origin.x+out.x*1.2,y:origin.y+out.y*1.2}};
     (combat.storms||(combat.storms=[])).push(storm);
     let n=0;
-    for(const e of combat.enemy)if(livingUnit(e)&&!e.wall){e.assault=storm.id;e.legs=null;e.nextThink=0;e.cameDown=false;n++}
+    for(const e of stormRecruits(storm)){e.assault=storm.id;e.legs=null;e.nextThink=0;e.cameDown=false;n++}
     changed();status('Ram set against the gate · '+n+' attacker(s)');
     return storm;
   }
@@ -1499,8 +1985,73 @@
     // Beyond the four posts the others wait in a loose rank behind the ram.
     const k=i-ramPosts(storm).length,a=storm.heading+Math.PI/2;
     const spot=crew[i].post||{x:storm.foot.x+Math.cos(a)*((k%3)-1)*.55,y:storm.foot.y+Math.sin(a)*((k%3)-1)*.55};
-    if(Math.hypot(spot.x-e.x,spot.y-e.y)>.25&&!e.legs?.length)e.legs=[groundLeg(e,spot,e)];
+    const far=Math.hypot(spot.x-e.x,spot.y-e.y);
+    if(far<=.25||e.legs?.length)return;
+    // Close by, straight to the post (the posts stand in the wall's clearance band, where the grid
+    // router never reaches). Farther off: the storm's shared way (stormLeg).
+    if(far<2.5){e.legs=[{kind:'ground',points:[{x:e.x,y:e.y,z:0},{x:spot.x,y:spot.y,z:0}]}];return}
+    // On the wrong side of the shut gate (inside, after a breach elsewhere): not crew any more.
+    if(storm.foot&&apartByCircuit(e,storm.foot)){e.assault=null;e.legs=null;return}
+    // Route to the ram's foot (open ground in front of the gate), then step in to the post.
+    const leg=stormLeg(e,storm,performance.now());
+    if(leg){leg.points.push({x:spot.x,y:spot.y,z:0});e.legs=[leg]}
   }
+  // ---------- the way to a storm point, shared by its men (SIEGE-STALL-261223) ----------
+  // All the men of a storm walk to the same foot. Each used to run his own grid search (1-2 s of
+  // computing from the camp to the walls): 42 searches froze the page for 72 s when the ASSEDIO
+  // assault began. Now a man who sees the foot walks straight; the others join a way already found,
+  // at the farthest point of it they can see; only when none serves is a search started, one at a
+  // time for all the storms and STORM_SEARCH_RATE slices per game second, and the men wait for it.
+  // A man with no way stays where he is and asks again later (before, a leg with no way ended at once
+  // and the climb put him at the ladder's foot).
+  const STORM_SEARCH_RATE=400,STORM_WAIT_MS=250,STORM_END_U=.9;
+  const stormWays=new WeakMap();let stormJob=null;
+  const navKey=()=>(typeof navPerf!=='undefined'?navPerf.navInvalidations||0:0)+':'+(State.structures?.length||0);
+  const wayClear=(path,id,kind,parts)=>path.slice(1).every((p,i)=>safeMilitarySegment(path[i],p,id,kind,parts));
+  // The last open point before the foot, which may lie in the wall's clearance: a step out from the wall.
+  function stormEnd(storm,parts){
+    const foot=storm.foot,free=p=>!militaryNav(()=>pointBlockedForPeasant(p,undefined,parts));
+    if(free(foot))return foot;
+    const out={x:foot.x-Math.cos(storm.heading)*STORM_END_U,y:foot.y-Math.sin(storm.heading)*STORM_END_U};
+    return free(out)?out:foot;
+  }
+  function stormWaysOf(storm,parts){
+    const key=navKey();let w=stormWays.get(storm);
+    if(!w)stormWays.set(storm,w={key,end:stormEnd(storm,parts),paths:[],fails:0,retryAt:0});
+    // Something was built, fell or opened: keep the ways that are still clear.
+    if(w.key!==key){w.key=key;w.fails=w.retryAt=0;w.end=stormEnd(storm,parts);w.paths=w.paths.filter(p=>dist(p.at(-1),w.end)<.01&&wayClear(p,undefined,'infantry',parts))}
+    return w;
+  }
+  function stormLeg(e,storm,now){
+    const parts=meleeObstacles(),w=stormWaysOf(storm,parts),kind=e.kind||'infantry',foot=storm.foot;
+    const go=points=>({kind:'ground',points:[e,...points,...(w.end===foot?[]:[foot])].map(p=>({x:p.x,y:p.y,z:0}))});
+    if(safeMilitarySegment(e,w.end,e.id,kind,parts))return go([w.end]);
+    if(dist(e,foot)<1.5)return{kind:'ground',points:[{x:e.x,y:e.y,z:0},{x:foot.x,y:foot.y,z:0}]};
+    for(const path of w.paths)for(let i=path.length-1;i>=0;i--)if(safeMilitarySegment(e,path[i],e.id,kind,parts))return go(path.slice(i));
+    if(apartByCircuit(e,w.end)){e.nextThink=now+RAM_RETRY_MS;return null}
+    if(!stormJob&&now>=w.retryAt){
+      const from={x:e.x,y:e.y},roads=roadNetworkPath(from,w.end,e.id);
+      if(roads?.length>1&&wayClear(roads,e.id,kind,parts)){w.paths.push(roads.map(p=>({x:p.x,y:p.y})));return go(roads.slice(1))}
+      stormJob={storm,e,kind,work:findPeasantPathWork(from,{x:w.end.x,y:w.end.y},e.id,14,(p,snapshot)=>cliffClearForFootprint(p,kind,snapshot||parts))};
+    }
+    e.nextThink=now+STORM_WAIT_MS;return null;
+  }
+  // The search under way, a slice of it per tick (by game time, so the same at any frame rate).
+  let stormSlices=0;
+  function stormSearchStep(dt){
+    const j=stormJob;if(!j){stormSlices=0;return}
+    if(j.storm.done||j.storm.burnt||!(combat.storms||[]).includes(j.storm)){stormJob=null;return}
+    stormSlices+=dt*STORM_SEARCH_RATE;let step=null;
+    while(stormSlices>=1&&!step?.done){stormSlices--;step=militaryNav(()=>j.work.next())}
+    if(!step?.done)return;
+    stormJob=null;stormSlices=0;
+    const path=step.value,parts=meleeObstacles(),w=stormWaysOf(j.storm,parts);
+    if(path?.length>1&&wayClear(path,j.e.id,j.kind,parts)){w.fails=0;w.paths.push(path.map(p=>({x:p.x,y:p.y})));return}
+    // No way for him: another man tries next, and a storm nobody can reach asks less and less often,
+    // so it does not keep the search from the others.
+    const now=performance.now();w.fails++;w.retryAt=now+RAM_RETRY_MS*Math.min(5,w.fails);j.e.nextThink=w.retryAt+STORM_WAIT_MS*2;
+  }
+  const RAM_RETRY_MS=4000;
   // Swing the rams that are manned; a blow lands at 72% of each swing.
   function ramStep(dt){
     for(const e of combat.enemy){e.underRoof=false;e.atRam=false}
@@ -1594,6 +2145,23 @@
       }
     }
   }
+  // Hits of the defenders' engines (settlement-field-artillery.js, 23/12/2026): a stone or a bolt breaks
+  // a siege engine's timbers (o.wreck added to s.wreck, 0..1); broken through it is lost as a burnt
+  // one (the same flags: no longer drawn, the assault ends, its men go back to the sector campaign,
+  // a ram is rebuilt after ENGINE_REBUILD_MS). o.fire: an incendiary shot sets it alight (heat added).
+  // Returns the storm, or null when it is no longer a target.
+  function hitStorm(id,o={}){
+    // not a target: lost already, a ram that has broken the gate in, the ladder at the Mastio (inside)
+    const s=(combat?.storms||[]).find(x=>x.id===id);if(!s||s.burnt||s.kind==='ram'&&s.done||s.kind==='keep')return null;
+    if(o.fire>0){if(!s.fire){s.fire={heat:Math.min(1,o.fire)};status(engineName(s)+' set alight by the engines')}else s.fire.heat=Math.min(1,s.fire.heat+o.fire)}
+    s.wreck=Math.min(1,(s.wreck||0)+Math.max(0,o.wreck||0));
+    if(s.wreck>=1){
+      s.burnt=true;s.wrecked=true;s.done=true;s.fire=null;s.burntAt=performance.now();
+      for(const e of combat.enemy)if(e.assault===s.id&&!e.wall&&!e.climbing){e.assault=null;e.legs=null;e.nextThink=0}
+      status(engineName(s)+' broken by the engines');changed();
+    }
+    return s;
+  }
   function breakIn(storm){
     storm.done=true;
     // They go in through the gate passage itself (narrow for the grid router).
@@ -1617,7 +2185,7 @@
       const inside=!storm||e.cameDown;
       if(!inside){
         const i=combat.enemy.filter(x=>x.assault===storm.id).indexOf(e);
-        const legs=planLegs(e,{wall:{wallId:storm.wallId,t:storm.t}},{up:'storm'});
+        const legs=planLegs(e,{wall:{wallId:storm.wallId,t:storm.t}},{up:'storm',approach:a=>stormLeg(e,combat.storms.find(s=>s.id===a.id),now)});
         if(legs){for(const l of legs)if(l.kind==='climb')l.stagger=Math.max(0,i)*.9;e.legs=legs}
         return;
       }
@@ -1647,8 +2215,11 @@
       return;
     }
     if(e.legs?.length)return;
-    const below=best(combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)),u=>Math.hypot(u.x-e.x,u.y-e.y));
+    // Down into the castle: the nearest defender inside its sectors, else the keep. A man of the realm
+    // outside the walls (the squad at the well) is not chased back out through the gate: once the
+    // gate passages could be walked (ASSEDIO, 23/12/2026) the climbers went back out after him.
     const campaign=circleData(),keep=campaign&&keepOf(campaign);
+    const below=best(combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&(!campaign?.sectorAt||!!campaign.sectorAt(u))),u=>Math.hypot(u.x-e.x,u.y-e.y));
     const goal=below||keep?.anchors?.[2]||keep?.centroid;
     if(goal&&seekBudget>0){seekBudget--;const legs=planLegs(e,{ground:{x:goal.x,y:goal.y}},{down:'stairs'});if(legs){e.legs=legs;e.cameDown=true}}
   }
@@ -1813,6 +2384,13 @@
     return -1;
   }
   const sameArea=(a,b)=>{const ca=areaOf(a);return ca>=0&&ca===areaOf(b)};
+  // Different only when both points have a known, different area (unknown: let the search decide).
+  // Both points on open ground (their own cell, no search around) and in different areas.
+  function apartByCircuit(a,b){
+    const comp=areaMap(),at=p=>{const x=Math.floor(p.x/AREA_RES),y=Math.floor(p.y/AREA_RES);return x<0||y<0||x>=AREA_N||y>=AREA_N?-1:comp[y*AREA_N+x]};
+    const ca=at(a),cb=at(b);return ca>=0&&cb>=0&&ca!==cb;
+  }
+  const sameAreaLoose=(a,b)=>{const ca=areaOf(a),cb=areaOf(b);return ca<0||cb<0||ca===cb};
   // At most a few route searches per tick across all the men who seek.
   let seekBudget=0;
   // Same area but no grid route: the way runs through a gate passage, too narrow for the grid
@@ -1834,11 +2412,13 @@
   }
   const hostileFoes=()=>combat.enemy.filter(e=>livingUnit(e)&&!e.routing&&!e.neutral&&!unitWall(e)&&!e.climbing);
   function defenderThink(u,now,foes){
+    // Regiment members are moved and engaged by the Formation Engine (src/combat-formation).
+    if(window.ConquerFormationGame?.owns(u))return;
     // Concentric defence: falling back to the inner sector comes before any fight.
     const rings=circleData();
     if(rings&&livingUnit(u)&&!u.routing&&!u.climbing&&u.campState!=='camped'&&u.campState!=='barracks'&&
       !(u.target&&!u.autoFoe&&!u.retreatTo&&u.kind!=='patrol')&&fallbackThink(u,now,rings))return;
-    if(!livingUnit(u)||u.routing||u.engaged||u.climbing||u.legs?.length||unitWall(u)||now<(u.nextAutoAt||0))return;
+    if(!livingUnit(u)||u.routing||(u.engaged&&!occupiesFootSpace(u))||u.climbing||u.legs?.length||unitWall(u)||now<(u.nextAutoAt||0))return;
     if(u.campState==='camped'||u.campState==='barracks')return;
     // Marching on the player's order (a patrol's own loop target is not an order: it breaks off).
     if(u.target&&!u.autoFoe&&u.kind!=='patrol')return;
@@ -1847,7 +2427,7 @@
     const foe=near.length?best(near.filter(e=>sameArea(u,e)&&(u.kind!=='patrol'||routeAllowed([u,e]))),e=>Math.hypot(e.x-u.x,e.y-u.y)):null;
     if(!foe){u.nextAutoAt=now+THINK_S*1000;if(u.autoFoe){u.autoFoe=null;u.target=null;u.path=null}return}
     const d=Math.hypot(foe.x-u.x,foe.y-u.y);
-    if(d<.8){u.nextAutoAt=now+THINK_S*1000;u.target=null;u.path=null;u.autoFoe=foe.id;return}   // in contact: the rules fight it out
+    if(d<(occupiesFootSpace(u)?FOOT_SPACING+.02:.8)){u.nextAutoAt=now+THINK_S*1000;u.target=null;u.path=null;u.autoFoe=foe.id;return}
     const same=u.autoFoe===foe.id&&u.target&&Math.hypot(u.target.x-foe.x,u.target.y-foe.y)<1;
     if(same){u.nextAutoAt=now+THINK_S*1000;return}
     if(seekBudget<=0)return;                                          // no search left this tick: next tick
@@ -1866,14 +2446,16 @@
     u.target=goal;u.path=route.map(p=>({x:p.x,y:p.y}));u.pathIndex=1;u.autoFoe=foe.id;
   }
   function raidThink(e,now){
-    if(e.engaged||e.climbing||unitWall(e)||now<(e.nextThink||0))return;
+    if(window.ConquerFormationGame?.owns(e))return;
+    if((e.engaged&&!occupiesFootSpace(e))||e.climbing||unitWall(e)||now<(e.nextThink||0))return;
     const foes=combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&!u.climbing&&u.campState!=='barracks'&&Math.hypot(u.x-e.x,u.y-e.y)<=RAID_R);
     const foe=foes.length?best(foes.filter(u=>sameArea(u,e)),u=>Math.hypot(u.x-e.x,u.y-e.y)):null;
     if(!foe){e.nextThink=now+THINK_S*1000;return}
     const d=Math.hypot(foe.x-e.x,foe.y-e.y),archer=(e.combatKind||e.kind)==='archer';
     // Archers keep to bow range; the others close to contact.
-    const stand=archer?10:.6;
-    if(d<=stand+.3){e.nextThink=now+THINK_S*1000;e.legs=null;return}
+    const stand=archer?10:occupiesFootSpace(e)?FOOT_SPACING+.02:.6;
+    const tolerance=occupiesFootSpace(e)&&!archer ? .04 : .3;
+    if(d<=stand+tolerance){e.nextThink=now+THINK_S*1000;e.legs=null;return}
     if(e.legs?.length&&e.raidFoe===foe.id&&Math.hypot(e.raidAt.x-foe.x,e.raidAt.y-foe.y)<1){e.nextThink=now+THINK_S*1000;return}
     if(seekBudget<=0)return;
     seekBudget--;e.nextThink=now+THINK_S*1000;
@@ -1946,7 +2528,7 @@
         if(!reaches(toFront,front)){
           // Last resort: a single-file route (a man walking, not the formation's footprint),
           // e.g. a patrol pressed against a wall.
-          const single=typeof findPeasantPath==='function'?findPeasantPath(u,front,u.id,14):null;
+          const single=typeof findPeasantPath==='function'?militaryNav(()=>findPeasantPath(u,front,u.id,14)):null;
           if(!single||single.length<2)return null;
           toFront={kind:'ground',points:[{x:u.x,y:u.y,z:0},...single.slice(1).map(p=>({x:p.x,y:p.y,z:0}))]};
           if(!reaches(toFront,front))toFront.points.push({...front,z:0});
@@ -1974,13 +2556,18 @@
     if((combat.storms||[]).some(s=>s.kind==='ram'&&s.gateId===gate.id&&(!s.done||s.burnt&&performance.now()-(s.burntAt||0)<ENGINE_REBUILD_MS)))return;
     const keep=new Map(combat.enemy.map(e=>[e,{assault:e.assault,legs:e.legs,cameDown:e.cameDown}]));
     // Eight free men-at-arms bring up the covered ram; fewer carry the light one.
-    const free=combat.enemy.filter(e=>livingUnit(e)&&!e.routing&&(e.combatKind||e.kind)==='infantry'&&!e.assault&&!unitWall(e));
+    // The player's own men on hold are not taken from their post.
+    const free=combat.enemy.filter(e=>livingUnit(e)&&!e.routing&&(e.combatKind||e.kind)==='infantry'&&!e.assault&&!unitWall(e)&&(!isArmy(e)||e.stance==='free'));
+    // /assedio: no men-at-arms free (archers and knights do not work a ram): no ram left unmanned.
+    if(attackMode()&&!free.length)return;
     const variant=free.length>=RAM_CREW.covered?'covered':'light';
-    const storm=addRamStorm(gate,variant);if(!storm)return;
+    autoRig=true;let storm;try{storm=addRamStorm(gate,variant)}finally{autoRig=false}
+    if(!storm)return;
     const crew=new Set(free.sort((a,b)=>dist(a,near)-dist(b,near)).slice(0,RAM_CREW[variant]+2));
     for(const e of combat.enemy){const k=keep.get(e);if(k&&!crew.has(e)){e.assault=k.assault;e.legs=k.legs;e.cameDown=k.cameDown}}
   }
   function campaignThink(e,now,d){
+    if(window.ConquerFormationGame?.owns(e))return;
     if(e.engaged||e.climbing||unitWall(e)||now<(e.nextThink||0))return;
     if(e.legs?.length&&e.campaignLegs)return;                          // on the way through a gate
     // Defenders within reach in the same area: fight them first.
@@ -2013,17 +2600,37 @@
     }
     // Closed: the ram for it, and the others wait out of reach of the door.
     const info=gatePassageInfo(gate,e);
+    // The mouth on the man's own side, as in legsThrough: beside a ring the inner one can be nearer as
+    // the crow flies, and behind a closed gate no one ever gets there.
+    const outOf=m=>{const x=m.x-info.center.x,y=m.y-info.center.y,l=Math.hypot(x,y)||1;return{x:m.x+x/l*.8,y:m.y+y/l*.8}};
+    const own=[info.sideA,info.sideB].filter(m=>(d.sectorAt(outOf(m))||null)===(here||null));
+    if(own.length===1&&own[0]!==info.near){info.far=info.near;info.near=own[0]}
     if(!archer)rigRam(gate,info.near);
     if(e.assault)return;
+    // /assedio: a ladder or a tower is the way in while the gate holds. The archers keep shooting from
+    // outside as long as there is someone else to send up.
+    if(isArmy(e)&&(!archer||!armyUnits().some(o=>(o.combatKind||o.kind)!=='archer'))){
+      const way=best((combat.storms||[]).filter(standingStorm),s=>dist(s.foot,e));
+      if(way){joinStorm(e,way);return}
+    }
+    // /assedio: already walking to his place before this gate. The place does not change, so neither does
+    // the way (searching it again every second was most of the cost of the general assault).
+    if(isArmy(e)&&e.legs?.length&&e.waitGate===gate.id)return;
     const back=archer?10:4,dx=info.near.x-info.center.x,dy=info.near.y-info.center.y,L=Math.hypot(dx,dy)||1;
     // Spread along the wall, each man in his own place (from his id).
     const slot=([...String(e.id)].reduce((a,c)=>a+c.charCodeAt(0),0)%9)-4;
     const wait={x:info.near.x+dx/L*back+slot*.6*info.vx,y:info.near.y+dy/L*back+slot*.6*info.vy};
     if(Math.hypot(wait.x-e.x,wait.y-e.y)<1.2||seekBudget<=0)return;
+    if(isArmy(e)){
+      let legs=armyLegs(e,wait,false);
+      if(!legs){seekBudget=0;legs=armyLegs(e,wait)}
+      if(legs){e.legs=legs;e.campaignLegs=false;e.waitGate=gate.id}else e.nextThink=now+4000;
+      return;
+    }
     seekBudget--;const leg=groundLeg(e,wait,e);if(leg.points.length>=2){e.legs=[leg];e.campaignLegs=false}
   }
-  // Defenders: fall back to the next sector inwards when theirs falls or is overrun (two
-  // hostiles for each defender); open the inner gate to pass and close it behind the last one.
+  // Defenders: fall back to the next sector inwards when theirs falls or is overrun (as many
+  // hostiles as defenders, or a few once it is broken open); open the inner gate to pass and close it behind the last one.
   // A man falling back does not stop to fight.
   function defenceSector(d,u){
     if(!unitWall(u))return d.sectorAt(u);
@@ -2037,17 +2644,44 @@
     }
     return sectors.filter(Boolean).sort((a,b)=>a.depth-b.depth)[0]?.id||null;
   }
+  const RETREAT_RATIO=1,RETREAT_MIN_FOES=3,RETREAT_CLEAR_U=3.5;
+  function clearGateMouth(u,gate){
+    const info=gatePassageInfo(gate,u),dx=u.x-gate.x,dy=u.y-gate.y,L=Math.hypot(dx,dy)||1;
+    for(const k of [3,2.2,1.5]){
+      const side=(([...String(u.id)].reduce((a,c)=>a+c.charCodeAt(0),0)%5)-2)*.5*(info?1:0);
+      const to={x:u.x+dx/L*k+(info?.vx||0)*side,y:u.y+dy/L*k+(info?.vy||0)*side};
+      if(typeof pointBlockedForPeasant==='function'&&pointBlockedForPeasant(to,u.id))continue;
+      if(!safeMilitarySegment(u,to,u.id,u.kind||'infantry'))continue;
+      u.legs=[{kind:'ground',points:[{x:u.x,y:u.y,z:0},{x:to.x,y:to.y,z:0}]}];return true;
+    }
+    return false;
+  }
+  // Through the refuge gate: the fall back is over for him and, if he is the last, the gate shuts.
+  // He keeps walking to his anchor (still pressing through friends), but the gate no longer waits
+  // for him to get there: ASSEDIO t11 kept it open ~130 s, the men already inside counted as
+  // still falling back until they reached the far end of the inner bailey.
+  function retreatArrived(u,gate){
+    u.retreatTo=u.retreatGate=u.retreatFrom=null;
+    // Arrived in the gate's mouth (his last leg found no way on): a few steps further in, out
+    // of the way of the men still coming (t8: 18 men stuck behind those standing at the sill).
+    if(!u.legs?.length&&gate&&Math.hypot(u.x-gate.x,u.y-gate.y)<RETREAT_CLEAR_U)clearGateMouth(u,gate);
+    u.retreatInside=u.legs?.length?u.legs:null;
+    // The last one through shuts the gate (unless it is broken in).
+    const behind=combat.units.some(o=>livingUnit(o)&&o!==u&&!o.routing&&o.retreatGate===gate?.id);   // only men actually falling back (a straggler left on the outer wall kept it open for ever)
+    if(gate&&!behind&&!window.ConquerSiege?.gateBreached?.(gate)){window.ConquerSiege?.setGateClosed?.(gate.id,true);window.ConquerCircle?.invalidate?.('gate closed behind the retreat')}
+  }
   function fallbackThink(u,now,d){
     if(u.retreatTo){
-      if(u.legs?.length)return true;
-      const here=defenceSector(d,u);
-      if(!unitWall(u)&&here===u.retreatTo){
-        const gate=gateById(u.retreatGate),old=u.retreatFrom;u.retreatTo=u.retreatGate=u.retreatFrom=null;
-        // The last one through shuts the gate (unless it is broken in).
-        const behind=combat.units.some(o=>livingUnit(o)&&o!==u&&(o.retreatGate===gate?.id||defenceSector(d,o)===old));
-        if(gate&&!behind&&!window.ConquerSiege?.gateBreached?.(gate)){window.ConquerSiege?.setGateClosed?.(gate.id,true);window.ConquerCircle?.invalidate?.('gate closed behind the retreat')}
-        return false;
+      if(u.legs?.length){
+        // Past the gate on the refuge side (clear of its passage and of its mouth): arrived.
+        if(!unitWall(u)&&!u.climbing){
+          const gate=gateById(u.retreatGate);
+          if(gate&&Math.hypot(u.x-gate.x,u.y-gate.y)>=RETREAT_CLEAR_U&&!passageAt(u)&&defenceSector(d,u)===u.retreatTo)retreatArrived(u,gate);
+        }
+        return true;
       }
+      const here=defenceSector(d,u);
+      if(!unitWall(u)&&here===u.retreatTo){retreatArrived(u,gateById(u.retreatGate));return false}
       const gate=gateById(u.retreatGate);
       // Already in the refuge gate's passage: straight out on the refuge side.
       const inGate=passageAt(u);
@@ -2058,7 +2692,9 @@
       if(now<(u.retreatRetryAt||0))return true;
       if(gate&&seekBudget>0){
         seekBudget--;
-        const goal=sectorById(d,u.retreatTo)?.anchors?.[2]||null;
+        // Each to one of the refuge's anchors (from his id): the crowd spreads out past the gate.
+        const anchors=sectorById(d,u.retreatTo)?.anchors||[];
+        const goal=anchors.length?anchors[[...String(u.id)].reduce((a,ch)=>a+ch.charCodeAt(0),0)%anchors.length]:null;
         if(unitWall(u)){
           // Reach the ground on this side before crossing the refuge gate.
           const info=gatePassageInfo(gate,u),down=planLegs(u,{ground:info.near},{down:'stairs'});
@@ -2077,41 +2713,93 @@
     if(now<(u.holdUntil||0))return false;                               // a failed fall back: hold for a while
     const here=defenceSector(d,u);if(!here)return false;
     const sector=sectorById(d,here);if(!sector||sector.mastio&&!sector.adjacentIds?.length)return false;
-    const hostiles=combat.enemy.filter(e=>livingUnit(e)&&!e.neutral&&d.sectorAt(e)===here).length;
-    const friends=combat.units.filter(o=>livingUnit(o)&&!o.routing&&d.sectorAt(o)===here).length;
-    if(!FALLEN.has(sector.state)&&!(hostiles>=3&&hostiles>=friends*2))return false;
+    // The whole sector counts: men on its walls and on its ground, the enemy's too (the circle's
+    // control tally). Fall back at parity, or at RETREAT_MIN_FOES inside once the sector is open to
+    // the outside (a gate broken in, a breach): at two to one the garrison fought on in the outer
+    // bailey until it was wiped out (ASSEDIO 22/12/2026).
+    const c=sector.control;
+    const hostiles=c?c.groundEnemies+c.wallEnemies:combat.enemy.filter(e=>livingUnit(e)&&!e.neutral&&d.sectorAt(e)===here).length;
+    const friends=c?c.groundDefenders+c.wallDefenders:combat.units.filter(o=>livingUnit(o)&&!o.routing&&d.sectorAt(o)===here).length;
+    const open=!!sector.breached||d.portals.some(p=>(p.from===here||p.to===here)&&
+      (sectorById(d,p.from===here?p.to:p.from)?.depth||0)<sector.depth&&window.ConquerSiege?.gateBreached?.(gateById(p.id)));
+    if(!FALLEN.has(sector.state)&&!(hostiles>=RETREAT_MIN_FOES&&(hostiles>=friends*RETREAT_RATIO||open)))return false;
     // Deeper sector next door: through an open gate, or one the defenders open themselves.
     const inner=d.portals.filter(p=>p.from===here||p.to===here).map(p=>({p,next:p.from===here?p.to:p.from}))
       .map(o=>({...o,sector:sectorById(d,o.next)})).filter(o=>o.sector&&o.sector.depth>sector.depth&&!FALLEN.has(o.sector.state))
       .sort((a,b)=>b.sector.depth-a.sector.depth)[0];
     if(!inner)return false;                                             // last stand
     const gate=gateById(inner.p.id);if(!gate)return false;
-    if(window.ConquerSiege?.gateClosed?.(gate)){window.ConquerSiege?.setGateClosed?.(gate.id,false);window.ConquerCircle?.invalidate?.('gate opened for the retreat')}
+    if(window.ConquerSiege?.gateClosed?.(gate)){
+      // Never open it with the enemy at the door, nor once it was shut on the enemy (the
+      // ultimatum): the men still outside make their last stand.
+      if(hostileAtGate(gate)||combat.sealedGates?.has(gate.id))return false;
+      window.ConquerSiege?.setGateClosed?.(gate.id,false);window.ConquerCircle?.invalidate?.('gate opened for the retreat')}
+    (combat.retreatGates||(combat.retreatGates=new Set())).add(gate.id);
     u.retreatTo=inner.next;u.retreatGate=gate.id;u.retreatFrom=here;u.autoFoe=null;u.target=null;u.path=null;
     return true;
+  }
+  // A hostile at the gate's mouth (or in its passage), on either side.
+  function hostileAtGate(gate){
+    const info=typeof gatePassageInfo==='function'?gatePassageInfo(gate):null;if(!info)return false;
+    return combat.enemy.some(e=>livingUnit(e)&&!e.neutral&&!unitWall(e)&&
+      (Math.hypot(e.x-info.sideA.x,e.y-info.sideA.y)<RETREAT_DOOR_U||Math.hypot(e.x-info.sideB.x,e.y-info.sideB.y)<RETREAT_DOOR_U||Math.hypot(e.x-info.center.x,e.y-info.center.y)<RETREAT_DOOR_U));
+  }
+  // The gates opened for a fall back are watched every tick: shut once nobody is still falling
+  // back through them, or as soon as an enemy comes within the ultimatum radius of the door
+  // (RETREAT_DOOR_U, PO 23/12/2026: 3-4 U). The gate shuts at once, whoever is still outside:
+  // only the men already in the passage get through; the stragglers hold where they are, and
+  // the gate stays sealed for the rest of the fight (they cannot have it opened again).
+  const RETREAT_DOOR_U=3.5;
+  function retreatGateWatch(){
+    const set=combat.retreatGates;if(!set?.size)return;
+    const S=window.ConquerSiege;
+    for(const id of [...set]){
+      const gate=gateById(id);
+      if(!gate||S?.gateClosed?.(gate)||S?.gateBreached?.(gate)){set.delete(id);continue}
+      const coming=combat.units.filter(o=>livingUnit(o)&&!o.routing&&o.retreatGate===id);
+      const ultimatum=hostileAtGate(gate);
+      if(coming.length&&!ultimatum)continue;
+      S?.setGateClosed?.(id,true);set.delete(id);
+      if(ultimatum)(combat.sealedGates||(combat.sealedGates=new Set())).add(id);
+      for(const o of coming){
+        o.retreatTo=o.retreatGate=o.retreatFrom=null;
+        if(passageAt(o)){o.retreatInside=o.legs?.length?o.legs:null;continue}   // already under the arch: through
+        o.legs=null;o.holdUntil=performance.now()+20000;
+      }
+      window.ConquerCircle?.invalidate?.('gate closed behind the retreat');
+    }
   }
   function tick(dt){
     if(!combat||!activeWell()||!Number.isFinite(dt)||dt<=0)return;
     dt=Math.min(dt,.25);
+    // /assedio is a set battle: no wolves, outlaws or random threats join it.
+    if(!attackMode()){
     window.ConquerWolves?.tick(dt);
     // Outlaws (brigands, bandit lair, raiders) are ordinary enemy entities;
     // their spawning and AI belong to settlement-outlaws.js.
     window.ConquerOutlaws?.tick(dt);
     // The threat generator decides, once a game day, what appears next.
     window.ConquerThreats?.tick(dt);
+    }
+    window.ConquerAttack?.tick?.(dt);
+    // A DEV scenario director (src/dev-siege-scenario.js) runs its phases on game time.
+    window.ConquerSiegeScenario?.tick?.(dt);
     window.ConquerCamp?.synchronize();
+    stormSearchStep(dt);
     const thinkAt=performance.now();seekBudget=window.__conquerSeekOff?0:3;   // QA switch: compare with no seeking
     if(combat.enemy.length&&!window.__conquerSeekOff){const foes=hostileFoes();if(foes.length)for(const u of combat.units)defenderThink(u,thinkAt,foes)}
+    if(combat.enemy.length)retreatGateWatch();
     window.ConquerSoldiers?.frame(dt);
     updatePatrols(performance.now());
-    let moved=false;
+    let moved=prepareFootMovement(dt);
     for(const u of combat.units){
       // Orders onto/along/off the walls run as legs (ground, climb, wall walk).
       if(u.legs?.length&&!u.defeated&&!u.routing){
-        if(stepLegs(u,dt,u.kind==='knight'?1.5:u.kind==='patrol'?1.15:.8))moved=true;
+        if(stepLegs(u,dt,u.kind==='knight'?1.5:u.kind==='patrol'||u.retreatTo||(u.retreatInside&&u.retreatInside===u.legs)?1.15:.8))moved=true;   // falling back at the double
         continue;
       }
       if(!u.target||u.defeated||u.routing||u.campState==='camped'||u.campState==='barracks')continue;
+      if(window.ConquerFormationGame?.owns(u))continue;   // the regiment moves its own men
       if(!u.path?.length){
         const route=u.kind==='patrol'?patrolRoute(u,u.target,u.id):infantryRoute(u,u.target,u.id,u.kind);
         u.path=route?.map(p=>({x:p.x,y:p.y}))||null;u.pathIndex=1;
@@ -2122,7 +2810,7 @@
         const next=u.path[u.pathIndex];
         if(!next){u.target=null;u.path=null;break}
         const length=dist(u,next);
-        if(length<.025){u.x=next.x;u.y=next.y;u.pathIndex++;continue}
+        if(length<.025){if(!moveFoot(u,next.x,next.y))break;u.pathIndex++;continue}
         const step=Math.min(length,budget);
         const nextPos={x:u.x+(next.x-u.x)*step/length,y:u.y+(next.y-u.y)*step/length};
         if(!safeMilitarySegment(u,nextPos,u.id,u.kind)||
@@ -2134,19 +2822,26 @@
           }else status('Cliff or obstruction blocks unit footprint: stopped');
           break;
         }
-        u.x=nextPos.x;u.y=nextPos.y;budget-=step;moved=true;
-        if(step>=length-.025){u.x=next.x;u.y=next.y;u.pathIndex++}
+        const oldX=u.x,oldY=u.y;
+        if(!moveFoot(u,nextPos.x,nextPos.y)){moved=moved||u.x!==oldX||u.y!==oldY;break}
+        budget-=step;moved=true;
+        if(step>=length)u.pathIndex++;
       }
       // Record real military movement on snowy ground (knight = horse track).
       window.ConquerSnowTracks?.observe(u.id,u,State.clock.day,u.kind==='knight'?'horse':'person');
     }
+    // Formation Engine: regiments move their soldiers (one shared route each); damage, morale
+    // and engagement stay with ConquerCombatRules below.
+    if(window.ConquerFormationGame?.tick(dt))moved=true;
     // Attackers: assault AI at their storm points, then along the walls.
     const nowMs=performance.now();
     for(const e of combat.enemy){
       if(!livingUnit(e)||e.routing)continue;
       if(e.assault)assaultThink(e,nowMs);
       else if(e.torch)torchThink(e,nowMs);
-      else if(!e.digging&&e.kind!=='wolf'&&!e.neutral){const d=circleData();if(d)campaignThink(e,nowMs,d);else raidThink(e,nowMs)}
+      // 'assault' with no engine left: he came down inside, on towards the keep like the free men.
+      else if(isArmy(e)&&e.stance!=='free'&&e.stance!=='assault')holdThink(e,nowMs);
+      else if(!e.digging&&!e.scripted&&e.kind!=='wolf'&&!e.neutral){const d=circleData();if(d)campaignThink(e,nowMs,d);else raidThink(e,nowMs)}
       if(e.legs?.length&&stepLegs(e,dt,e.kind==='knight'||e.combatKind==='knight'?1.5:.8))moved=true;
     }
     ramStep(dt);
@@ -2186,7 +2881,7 @@
         (a,b)=>{
           const la=levelOf(a);if(la!==levelOf(b)||la==='climb')return false;
           if(la!=='ground')return true;
-          return safeMilitarySegment(a,b,a.id,a.kind||'knight')&&Math.abs(terrainElevation(a)-terrainElevation(b))<=1;
+          return safeMilitarySegment(a,b,a.id,a.kind||'knight',perf.meleeSnapshot?meleeObstacles():null)&&Math.abs(terrainElevation(a)-terrainElevation(b))<=1;
         },mobileArchers(hostiles),sees);
       stoneDrops(step);engineFireStep(step);archerRedeploy(performance.now(),hostiles);
       if(hostiles.length)bartizanDrops(step,hostiles);
@@ -2194,7 +2889,11 @@
       if(window.__conquerPerf)window.__conquerPerf.combatRulesMs=ruleMs;
       if(ruleMs>25)window.__conquerAnalytics?.event('COMBAT_RULES_SLOW',{ms:+ruleMs.toFixed(1),archers:hostiles.length?archerRoster.length:0,hostiles:hostiles.length},'warn',3000);
     }
+    // Data-oriented snapshot of every man after this tick (src/unit-store.js): typed arrays in one
+    // transferable buffer for tight loops, a worker or the GPU. Read-only copy; the objects stay the truth.
+    if(window.ConquerUnitStore){unitStore||(unitStore=window.ConquerUnitStore.create());unitStore.sync([combat.units,combat.enemy])}
   }
+  let unitStore=null;
   function paint(p,mode){
     const q=point(p.x,p.y),r=clamp(Number(combat.brushRadius)||5,1,16);
     if(lastPaint&&dist(lastPaint,q)>r*.55){
@@ -2277,7 +2976,8 @@
       draw();return;
     }
     if(kind==='combat-orders'||kind==='select'){
-      const hit=combat.units.filter(u=>!u.defeated&&!u.routing&&!u.campState&&dist(u,p)<1.1)
+      // /assedio: the player selects his besiegers, never the castle's garrison.
+      const hit=(attackMode()?armyUnits():combat.units).filter(u=>!u.defeated&&!u.routing&&!u.campState&&dist(u,p)<(attackMode()?.6:1.1))
         .sort((a,b)=>dist(a,p)-dist(b,p))[0];
       // The player's warships take the same orders (settlement-fleet.js).
       if(!hit&&window.ConquerFleet?.selectAt(p,e.shiftKey)){
@@ -2323,9 +3023,9 @@
         const x0=Math.min(drag.start.x,drag.end.x),x1=Math.max(drag.start.x,drag.end.x);
         const y0=Math.min(drag.start.y,drag.end.y),y1=Math.max(drag.start.y,drag.end.y);
         const hits=combat.units.filter(u=>{
-          if(u.defeated||u.routing||u.campState)return false;
+          if(u.defeated||u.routing||u.campState||attackMode())return false;
           const q=w2s(u,.08+(u.z||0));return q.x>=x0&&q.x<=x1&&q.y>=y0&&q.y<=y1;
-        });
+        }).concat(attackMode()?armyUnits().filter(u=>{const q=w2s(u,.08+(u.z||0));return q.x>=x0&&q.x<=x1&&q.y>=y0&&q.y<=y1}):[]);
         selectCombatUnits(hits,drag.shift);
         const shipHits=window.ConquerFleet?.selectInBox(x0,y0,x1,y1,drag.shift)||0;
         if(hits.length||shipHits)setTool({kind:'combat-orders',label:'Orders: click destination'});
@@ -2335,7 +3035,8 @@
       }else if(drag.kind==='combat-orders'&&selectedIds.size&&!drag.shift){
         // Clicking a wall top sends the selection up onto the wall walk.
         const wallHit=WW()?.pickScreen(pointerScreen(e));
-        if(wallHit)issueWallOrder(combat.units.filter(u=>selectedIds.has(u.id)&&!u.defeated&&!u.routing),wallHit);
+        if(wallHit&&attackMode())armyWallOrder(wallHit);
+        else if(wallHit)issueWallOrder(combat.units.filter(u=>selectedIds.has(u.id)&&!u.defeated&&!u.routing),wallHit);
         else issueGroupMove(pointerWorld(e));
       }else if(!drag.shift){
         clearCombatSelection();
@@ -2365,8 +3066,8 @@
   document.head.appendChild(styles);
   const ui=document.createElement('div');
   ui.id='combatControls';
-  ui.innerHTML='<h3>COMBAT · Fog / Command</h3>'+
-    '<div class="combat-row"><button id="combatFog">Fog ON</button><button id="combatZones">Zones OFF</button><button id="combatRecall" title="Bell: green safe zones, then red: nearest Common Hall" aria-label="Raise alarm">🔔</button><button id="combatMute" title="Release all recalled civilians and recruits" aria-label="Release">🔕</button></div>'+
+  ui.innerHTML='<h3>COMBAT · Command</h3>'+
+    '<div class="combat-row"><button id="combatZones">Zones OFF</button><button id="combatRecall" title="Bell: green safe zones, then red: nearest Common Hall" aria-label="Raise alarm">🔔</button><button id="combatMute" title="Release all recalled civilians and recruits" aria-label="Release">🔕</button></div>'+
     '<div class="combat-row"><button data-combat-brush="allow">White +</button><button data-combat-brush="deny">White −</button><button data-combat-brush="yellow">Yellow</button><button data-combat-brush="green">Green</button></div>'+
     '<div class="combat-row"><button data-combat-brush="eraseYellow">− Yellow</button><button data-combat-brush="eraseGreen">− Green</button><button id="combatOrders">Orders</button><button id="combatDeselect" title="Clear selection (Esc)">Deselect</button><button id="combatMoor" title="Selected warships tie up at the nearest free military pier">Attracca</button></div>'+
     '<div class="combat-row"><button id="combatRecruit" title="Enlist an L1 man in the Barracks (15 gold, then an L2 wage a day)">Arruola +1</button><button id="combatDismiss" title="Send a free soldier back to L1 work">Congeda −1</button></div>'+
@@ -2376,7 +3077,7 @@
     '<label>Brush radius <input id="combatBrushSize" type="range" min="1" max="16" value="5"><b id="combatBrushReadout">5U</b></label>'+
     '<div class="combat-row"><button id="combatIntruder">Test intruder</button><button id="combatClearEnemies">Clear intruders</button></div>'+
     '<div class="combat-row"><button id="combatTorch" title="Place an attacker with a torch: he sets alight the nearest thing that burns">Torch-bearer</button><button data-combat-fire="arrows" title="Click a structure: a volley of fire arrows from outside">Fire arrows</button><button data-combat-fire="stone" title="Click a structure: a burning trebuchet stone">Fire stone</button><button id="combatBuckets" title="Bucket brigade: women run water from the nearest well to every fire">Buckets ON</button></div>'+
-    '<div class="combat-row"><button data-combat-storm="ladder" title="Set an assault ladder against a wall: intruders storm it">Assault · ladder</button><button data-combat-storm="tower" title="Set an assault tower against a wall: intruders storm it">Assault · tower</button><button data-combat-storm="ram" title="Set a ram against a gate: intruders batter it in">Assault · ram</button><button data-combat-storm="fill" title="Fill a ravine up to the plateau: three moat-fills per level, dug by infantry">Assault · fill</button><button data-combat-storm="trebuchet" title="Place an enemy trebuchet outside the walls: it shoots burning stones at the nearest fortification within 28U">Assault · trebuchet</button></div>'+
+    '<div class="combat-row"><button data-combat-storm="ladder" title="Set an assault ladder against a wall: intruders storm it">Assault · ladder</button><button data-combat-storm="tower" title="Set an assault tower against a wall: intruders storm it">Assault · tower</button><button data-combat-storm="ram" title="Set a ram against a gate: intruders batter it in">Assault · ram</button><button data-combat-storm="fill" title="Fill a ravine up to the plateau: three moat-fills per level, dug by infantry">Assault · fill</button><button data-combat-storm="trebuchet" title="Place an enemy trebuchet outside the walls: it shoots burning stones at the nearest fortification in reach (beyond a tower ballista\u2019s)">Assault · trebuchet</button></div>'+
     '<div class="legend" id="combatSelection">Select a unit to move</div>'+ 
     '<div class="legend" id="combatStats">Combat stats · Coffee Battles</div>'+
     '<div class="legend" id="combatAlarm" data-level="clear">No alert</div>'+
@@ -2384,8 +3085,9 @@
   document.querySelector('#builder h2').insertAdjacentElement('afterend',ui);
   const $=id=>document.getElementById(id);
   function syncButtons(){
-    if(!combat||!$('combatFog'))return;
-    $('combatFog').textContent='Fog '+(combat.fog?'ON':'OFF');
+    if(!combat||!$('combatZones'))return;
+    const devFog=$('devCombatFog');
+    if(devFog){devFog.textContent='🌫 Nebbia '+(combat.fog?'ON':'OFF');devFog.setAttribute('aria-pressed',String(!!combat.fog))}
     $('combatZones').textContent='Zones '+(combat.zones?'ON':'OFF');
     if($('combatBuckets'))$('combatBuckets').textContent='Buckets '+(window.ConquerFire?.brigade.on()===false?'OFF':'ON');
     $('combatRecall').textContent='🔔';
@@ -2412,7 +3114,7 @@
     $('combatOrders').classList.toggle('active',State.tool.kind==='combat-orders');
     $('combatDeselect').disabled=selectedIds.size===0;
   }
-  $('combatFog').onclick=()=>{combat.fog=!combat.fog;changed();draw()};
+  if($('devCombatFog'))$('devCombatFog').onclick=()=>{if(!combat)return;combat.fog=!combat.fog;devFogOff=!combat.fog;visibilityDirty=true;changed();draw()};
   $('combatZones').onclick=()=>{combat.zones=!combat.zones;changed();draw()};
   $('combatRecall').onclick=()=>setAlarmMode(alarmMode()==='green'?'hall':'green');
   $('combatMute').onclick=()=>setAlarmMode('off');
@@ -2435,7 +3137,7 @@
   document.querySelectorAll('[data-combat-fire]').forEach(b=>b.onclick=()=>{
     setTool({kind:'combat-fire',fireKind:b.dataset.combatFire,label:'Click a structure to shoot at it'});syncButtons();
   });
-  $('combatClearEnemies').onclick=()=>{combat.enemy=[];combat.storms=[];window.ConquerTrebuchets?.clear();window.ConquerCombatRules?.reset();alertState='clear';changed();draw()};
+  $('combatClearEnemies').onclick=()=>{combat.enemy=[];combat.storms=[];window.ConquerTrebuchets?.clear();window.ConquerFieldArtillery?.clear();window.ConquerCombatRules?.reset();alertState='clear';changed();draw()};
   document.querySelectorAll('[data-combat-storm]').forEach(b=>b.onclick=()=>{
     setTool({kind:'combat-storm',stormKind:b.dataset.combatStorm,label:'Click the top of a wall to storm it'});syncButtons();
   });
@@ -2461,9 +3163,26 @@
   const priorDraw=draw;
   draw=function(){priorDraw();renderOverlay()};
   const initial=State.combat;restore(initial);
-  window.ConquerCombat={sheltered,tick,serialize,restore,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
-    dynamicMeshes,addStorm,addRamStorm,addKeepStorm,issueWallOrder,planLegs,areaOf,inKeep:()=>combat?.inKeep||[],
+  window.ConquerCombat={drawWorldFigures:()=>{window.ConquerWolves?.ensure();renderer.drawWorldFigures()},sheltered,tick,serialize,restore,perf,_alertForTest:()=>updateAlert(observers()),
+    // GPU pilot (qa/perf/gpu-fog-probe.cjs, src/gpu-visibility.js): the inputs of the fog raster (tile
+    // heights and forests, deep-forest cells, observers) and the CPU raster itself, freshly computed.
+    _fogInputsForTest:()=>{
+      if(!combat||!activeWell())return null;
+      refreshFog(true);
+      const sources=observers(),heights=new Float32Array(N*N),forests=new Float32Array(N*N),deep=new Uint8Array(N*N);
+      for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=idx(x,y),f=tileForest(x,y);heights[i]=tileHeight(x,y);forests[i]=f;
+        deep[i]=f>=0&&inForestDeep({x:(x+.5)*STEP,y:(y+.5)*STEP},f)?1:0}
+      return{N,STEP,heights,forests,deep,sightU:FOREST_SIGHT_U,sight:combatForestSight(),
+        observers:sources.map(s=>({x:s.x,y:s.y,h:s.h,r:s.r,forest:forestAt(s)})),cpuVisible:visible.slice(),cpuMs:window.__conquerPerf?.combatFogMs};
+    },get unitStore(){return unitStore},_spottedForTest:spotted,spotted,hostileObservers,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
+    dynamicMeshes,addStorm,addRamStorm,addKeepStorm,hitStorm,storms:()=>combat?.storms||[],issueWallOrder,planLegs,areaOf,
+    // DEV/QA: the shared civilian checkpoint legs (keys of the failed ones).
+    checkpointStats:()=>({legs:checkpointLegs.size,failed:[...checkpointLegs].filter(([,v])=>!v).map(([k])=>k)}),inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],
+    // /assedio (settlement-attack.js): the player's army and its orders.
+    army:armyUnits,selectedArmy,selectUnits:(list,additive=false)=>{selectCombatUnits(list,additive);draw()},
+    clearSelection:()=>{clearCombatSelection();draw()},setArmyStance,armyOrder,armyGroupMove,
+    attackState:()=>combat?(combat.attack||null):null,setAttackState:v=>{if(combat){combat.attack=v;changed()}},
     recruitKnight,assignCirclePatrol,addPatrol,removePatrol,withdrawPatrols,townRoundPoints,knightRecruitment:()=>{
       const cap=window.ConquerSiege?.capacity?.()||{},current=(combat?.units||[]).filter(u=>u.kind==='knight'&&!u.defeated).length;
       return {current,limit:Math.min(cap.knights||0,cap.horses||0),rooms:cap.knights||0,horses:cap.horses||0};
@@ -2485,7 +3204,7 @@
     // A ground walk for AI that never uses walls (outlaws): same router as the assault AI.
     groundLegs:(u,goal)=>[groundLeg({x:u.x,y:u.y},goal,u)],
     recallCampUnit,clearCampSelection:clearCombatSelection,changedCamp:changed,
-    alarmMode,setAlarmMode,recruitedResident,leviedResident,combatRole,COMBAT_ROLE_BY_LEVEL,refreshLevy,heardAlarm,alarmRing:()=>alarmRing,
+    alarmMode,setAlarmMode,recruitedResident,musterRecruits,leviedResident,combatRole,COMBAT_ROLE_BY_LEVEL,refreshLevy,heardAlarm,alarmRing:()=>alarmRing,
     // Read-only summary for UI shells (UI v2 Difendi): no side effects.
     uiState:()=>{
       const allies=combat?.units.filter(u=>!u.defeated)||[],hostiles=combat?.enemy.filter(e=>!e.defeated&&!e.neutral)||[];
@@ -2504,6 +3223,10 @@
       whiteBoundarySignature='';patrolNavRevision++;patrolRouteCache.clear();circlePatrolWaypointsCache.clear();
       for(const u of combat?.units||[]){u.path=null;if(u.kind==='patrol'){u.target=null;u.nextPatrolAt=0}}},
     invalidateArchers:()=>{nextArcherRosterAt=0;archerRosterSize=-1},
+    // MATCH-REPLAY hooks (src/match-replay.js). Never used by the game itself.
+    replay:{get combat(){return combat},
+      setView(v){replayView=v||null;visibilityDirty=true;lastObserverSig='';refreshFog(true);draw()},
+      setCivil(override,tap){civilOverride=override||null;civilTap=tap||null}},
     visibilityAt:p=>spotted(p,observers()),refresh:()=>{visibilityDirty=true;refreshFog(true);draw()}};
   draw();
 })();

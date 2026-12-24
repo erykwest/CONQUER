@@ -165,6 +165,8 @@ function structureMemoEpoch(){
 }
 let lastCivicCutawayId=null;
 function draw(){
+  if(window.__CONQUER_ENTRY__==='land')return;   // the entry is choosing a land (src/ui/smalti-entry.js): no scene to show
+  window.ConquerLOD?.beginFrame?.();   // one camera-motion answer per draw (settlement-lod.js)
   // A selected church / inn is drawn in cutaway inside the base layer; Escape and the
   // panel's close button deselect without invalidating it.
   const civicCut=window.ConquerCivic3D?.cutawaySig?.()||null;   // id@floor
@@ -211,7 +213,11 @@ function draw(){
   window.ConquerLivestock?.draw();
   drawPeasants();
   window.ConquerHaulage?.draw?.(); // Loaded carts to stockyards, empty return on completed roads
+  window.ConquerMigration?.draw?.(); // families arriving, leaving or moving house (D-MIGR-261221)
+  window.ConquerVisitors?.draw?.(); // merchants, pilgrims, guests, travellers, tourists (D-VISIT-261221)
   window.ConquerRoadSignTests?.drawVehicles?.(); // lord/merchant convoys and coach trips on the roads
+  window.ConquerDiplomacy?.drawCard?.();   // 3D: the courier on his horse, a depth-tested card
+  window.ConquerSoldiers?.drawCards?.();   // 3D: outpost relay riders, the same kind of card
   window.ConquerJoust?.draw();   // spectators, knights and squires on an active joust ground
   window.ConquerEventPeople?.draw();   // feast and circus: diners, sellers, players, queues
   window.ConquerCourtPeople?.draw();   // the tribunal in session in the town hall cutaway
@@ -228,7 +234,9 @@ function draw(){
   drawTowerFlags();
   drawCastleSoldiers();
   window.ConquerTrebuchets?.draw();   // enemy trebuchets: the crews at their posts
+  window.ConquerFieldArtillery?.draw();   // field engines: scorched ground, ammo piles; the crews as World3D cards
   markPhase('castle-units');
+  window.ConquerCombat?.drawWorldFigures?.();
   window.ConquerWorld3D.drawFront(r);
   window.ConquerFleet?.drawFigures();   // 3D: crews, fires and arrows over the ships of the front pass
   window.ConquerGulls?.draw(performance.now()/1000);   // seagulls over the coast, above the ships

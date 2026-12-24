@@ -141,7 +141,7 @@ function setCameraRotation(turns,{pivot=visibleCanvasCenter(),anchor=null,snap=f
   State.view.rotation=turns;
   const after=w2s(a);
   State.view.x+=pivot.x-after.x;State.view.y+=pivot.y-after.y;
-  State.draft=null;invalidateSceneCache();draw();
+  State.draft=null;invalidateSceneCache();cameraChanged();
 }
 function syncPlanToggle(){
   const btn=document.getElementById('planToggle');
@@ -157,7 +157,7 @@ function togglePlanView(){
   status(isPlanView()?'Plan view: top-down, heights flattened':'Isometric view');
 }
 function panCamera(dx,dy){
-  State.view.x+=dx;State.view.y+=dy;invalidateSceneCache();saveLocal();draw();
+  State.view.x+=dx;State.view.y+=dy;invalidateSceneCache();saveLocal();cameraChanged();
 }
 function setTimeSpeed(speed){
   speed=Number(speed)||0;
@@ -278,6 +278,16 @@ function ensureDevControls(){
     toggle.setAttribute('aria-expanded',String(open));
     toggle.textContent=open?'DEV ▴':'DEV ▾';
   };
+  try{
+    const key='conquer.devGroups',saved=JSON.parse(localStorage.getItem(key)||'null');
+    document.querySelectorAll('#devPanel details.dev-group').forEach(d=>{
+      if(saved&&d.dataset.devGroup in saved)d.open=!!saved[d.dataset.devGroup];
+      d.addEventListener('toggle',()=>{
+        const state={};document.querySelectorAll('#devPanel details.dev-group').forEach(g=>state[g.dataset.devGroup]=g.open);
+        try{localStorage.setItem(key,JSON.stringify(state));}catch(_){}
+      });
+    });
+  }catch(_){}
   syncDevButtons();
 }
 function freshLandscapeSeed(){
@@ -322,7 +332,7 @@ function generateNewMap(){
     name:null,wellId:null,founded:false,growthVersion:3,accessRoadVersion:0,
     growthStep:0,nextGrowthDay:null,roadPlan:null,baseRoadAngle:null
   };
-  peasantPathCache.clear();
+  peasantPathCache.clear();peasantPathStale.clear();
   peasantPathSignature='';
   fieldWorkAssignmentCache={key:null,map:new Map()};
 

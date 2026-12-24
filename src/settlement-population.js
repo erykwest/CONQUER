@@ -4,7 +4,7 @@ function peasantHash(id){return biomeHash(String(id||'peasant'))}
 let populationFrameCompletedCache=null;
 function completedSettlement(type){
   if(populationFrameCompletedCache?.has(type))return populationFrameCompletedCache.get(type);
-  const result=State.structures.filter(s=>s.type===type&&!underConstruction(s));
+  const result=State.structures.filter(s=>s.type===type&&(!underConstruction(s)||type==='house'&&houseInhabited(s)));
   if(populationFrameCompletedCache)populationFrameCompletedCache.set(type,result);
   return result;
 }

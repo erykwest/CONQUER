@@ -1,0 +1,112 @@
+name: Campaign engine regression
+
+# Abort superseded PR runs of this workflow (never cancel scheduled/main runs).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+on:
+  pull_request:
+    paths:
+      - 'march/campaign-*.js'
+      - 'qa/campaign-*.cjs'
+      # sources of the CAMPAL adapter (#338): the regiment battle runs headless, and is compared with the session tick
+      - 'src/combat-formation/**'
+      - 'src/settlement-combat.js'
+      - 'src/settlement-combat-rules.js'
+      - 'src/spatial-grid.js'
+      - 'qa/urban-regression.cjs'
+      # the campaign page and the game in its frame (#339)
+      - 'march/campaign.html'
+      - 'qa/campaign-*.mjs'
+      - 'index.html'
+      - 'src/campaign-mode.js'
+      - 'src/settlement-app-simulation.js'
+      - 'src/settlement-app-persistence.js'
+      - 'src/settlement-economy.js'
+      - 'src/settlement-soldiers.js'
+      - '.github/actions/playwright-setup/action.yml'
+      - '.github/workflows/campaign-regression.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'march/campaign-*.js'
+      - 'qa/campaign-*.cjs'
+      # sources of the CAMPAL adapter (#338): the regiment battle runs headless, and is compared with the session tick
+      - 'src/combat-formation/**'
+      - 'src/settlement-combat.js'
+      - 'src/settlement-combat-rules.js'
+      - 'src/spatial-grid.js'
+      - 'qa/urban-regression.cjs'
+      # the campaign page and the game in its frame (#339)
+      - 'march/campaign.html'
+      - 'qa/campaign-*.mjs'
+      - 'index.html'
+      - 'src/campaign-mode.js'
+      - 'src/settlement-app-simulation.js'
+      - 'src/settlement-app-persistence.js'
+      - 'src/settlement-economy.js'
+      - 'src/settlement-soldiers.js'
+      - '.github/actions/playwright-setup/action.yml'
+      - '.github/workflows/campaign-regression.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '27 5 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  campaign-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test campaign engine (P2-a/b/c, #334-#336)
+        run: node qa/campaign-regression.cjs
+      - name: Test battle resolution (P2-b, #335)
+        run: node qa/campaign-battle-regression.cjs
+      - name: Test campaign sieges (P2-c, #336)
+        run: node qa/campaign-siege-regression.cjs
+      - name: End-to-end campaign game (P2-c, #336)
+        run: node qa/campaign-e2e-regression.cjs
+      - name: Test scripted opponent (P2-d, #337)
+        run: node qa/campaign-opponent-regression.cjs
+      - name: Test CAMPAL adapter (P2-e, #338)
+        run: node qa/campaign-campal-regression.cjs
+      - name: Test campaign view and settlement bridge (P2-f, #339)
+        run: node qa/campaign-view-regression.cjs
+      - name: MARCH skeleton unchanged
+        run: node qa/march-regression.cjs
+  campaign-browser:
+    # Pinned like the other browser jobs: Playwright 1.56 has no Chromium build for ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install cached Chromium and pinned Playwright
+        uses: ./.github/actions/playwright-setup
+      - name: Start local server
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/campaign-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4173/index.html >/dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/campaign-http.log
+          exit 1
+      - name: Campaign page, visits to the settlement, battles, a whole game (P2-f, #339)
+        run: node qa/campaign-browser.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: campaign-browser
+          path: output/playwright/campaign/
+          retention-days: 7
