@@ -79,9 +79,9 @@
           ?{x:u.target.x,y:u.target.y}:null};
       }): [];
     combat.enemy=Array.isArray(combat.enemy)?combat.enemy.filter(s=>Number.isFinite(s.x)&&Number.isFinite(s.y))
-      .map(({legs,climbing,nextThink,engaged,gateway,...e})=>e):[];
+      .map(({legs,climbing,nextThink,engaged,gateway,shield,...e})=>e):[];
     // Ladders and assault towers set against the walls (dev assault).
-    combat.storms=Array.isArray(combat.storms)?combat.storms.filter(s=>s&&s.foot&&s.origin&&(['ladder','tower'].includes(s.kind)&&s.wallId||s.kind==='ram'&&s.gateId||s.kind==='keep'&&s.towerId)):[];
+    combat.storms=Array.isArray(combat.storms)?combat.storms.filter(s=>s&&s.foot&&s.origin&&(['ladder','tower'].includes(s.kind)&&s.wallId||s.kind==='ram'&&s.gateId||s.kind==='keep'&&s.towerId||s.kind==='mantlet')):[];
     for(const e of combat.enemy){e.faction??='dev_hostile';e.combatKind??=e.kind==='archer'?'archer':e.kind==='knight'?'knight':'infantry';}
     memory.fill(1);
     try{const saved=atob(combat.seen||'');for(let i=0;i<Math.min(saved.length,memory.length);i++)memory[i]=saved.charCodeAt(i)?1:0}catch(e){}
@@ -1475,31 +1475,23 @@
       shooter.nx=face?.nx??null;shooter.ny=face?.ny??null;shooter.foot=foot;
       shooter.terrainAt=terrainElevation;out.push(shooter);
     }
+    // Only the men stationed in the towers. Gates and castle sections have no posts of their own:
+    // whoever defends them is a man on the walls or on the ground (mobileArchers).
     for(const s of State.structures){
-      if(!['tower','built','gate'].includes(s.type)||underConstruction(s))continue;
-      const ground=terrainElevation({x:s.x??s.a?.x,y:s.y??s.a?.y});
-      if(s.type==='tower'){
-        // Combat shooters are exactly the staffed slots shown by the Builder.
-        // No unassigned tower fires and slits have outward firing arcs.
-        for(const slot of window.ConquerSiege?.occupiedArcherSlots(s)||[]){
-          put(slot.id,slot.p,slot.visualZ,slot.h,['slit','bartizan'].includes(slot.kind)?slot:null,slot.foot||null);
-          // The staffed post can be shot at; a hit that beats the cover kills that archer.
-          const sh=archerCache.get(slot.id),tower=s;
-          // A slit (or a bartizan's loops) covers 90% of the arrows, the merlons of a battlemented roof 70%.
-          sh.post={cover:slot.kind==='roof'?.7:.9,hit(){tower.archerCount=Math.max(0,(window.ConquerSiege?.stationedArchers(tower)||0)-1);nextArcherRosterAt=0}};
-          // From the roof the arrows are incendiary: they can set the wooden siege engines alight.
-          sh.onLoose=slot.kind==='roof'?fireArrowAt:null;
-          // A tower garrisoned with crossbowmen (tower.archerProfile 'crossbow') looses bolts:
-          // ConquerCombatRules.rangedProfile reads the shooter's own profile.
-          sh.profile=tower.archerProfile==='crossbow'?'crossbow':undefined;
-        }
-      }else if(s.type==='gate'){
-        if(gateRoofStyle(s)==='battlement')put(s.id+':gate-roof',{x:s.x,y:s.y},ground+structureHeight(s)+.08,ground+structureLevel(s));
-      }else if(s.type==='built'){
-        const center={x:(s.a.x+s.b.x)/2,y:(s.a.y+s.b.y)/2};
-        const level=structureLevel(s);
-        const base=terrainElevation(center);
-        put(s.id+':arrow-slit',center,base+Math.min(structureHeight(s)-.22,level>=2?2.36:1.3),base+level);
+      if(s.type!=='tower'||underConstruction(s))continue;
+      // Combat shooters are exactly the staffed slots shown by the Builder.
+      // No unassigned tower fires and slits have outward firing arcs.
+      for(const slot of window.ConquerSiege?.occupiedArcherSlots(s)||[]){
+        put(slot.id,slot.p,slot.visualZ,slot.h,['slit','bartizan'].includes(slot.kind)?slot:null,slot.foot||null);
+        // The staffed post can be shot at; a hit that beats the cover kills that archer.
+        const sh=archerCache.get(slot.id),tower=s;
+        // A slit (or a bartizan's loops) covers 90% of the arrows, the merlons of a battlemented roof 70%.
+        sh.post={cover:slot.kind==='roof'?.7:.9,hit(){tower.archerCount=Math.max(0,(window.ConquerSiege?.stationedArchers(tower)||0)-1);nextArcherRosterAt=0}};
+        // From the roof the arrows are incendiary: they can set the wooden siege engines alight.
+        sh.onLoose=slot.kind==='roof'?fireArrowAt:null;
+        // A tower garrisoned with crossbowmen (tower.archerProfile 'crossbow') looses bolts:
+        // ConquerCombatRules.rangedProfile reads the shooter's own profile.
+        sh.profile=tower.archerProfile==='crossbow'?'crossbow':undefined;
       }
     }
     for(const key of archerCache.keys())if(!active.has(key))archerCache.delete(key);
@@ -1647,7 +1639,7 @@
     const ww=WW();if(!ww)return[];
     const stairs=ww.stairs().map(s=>({id:s.id,ground:s.ground,entry:s.entry,comp:ww.component(s.entry)}));
     if(kind!=='storm')return stairs;
-    return(combat.storms||[]).filter(s=>!s.burnt&&ww.edgeOf(s.wallId)).map(s=>({id:s.id,ground:s.foot,entry:{wallId:s.wallId,t:s.t},comp:ww.component({wallId:s.wallId})}));
+    return(combat.storms||[]).filter(s=>!s.burnt&&!s.goal&&s.kind!=='mantlet'&&ww.edgeOf(s.wallId)).map(s=>({id:s.id,ground:s.foot,entry:{wallId:s.wallId,t:s.t},comp:ww.component({wallId:s.wallId})}));
   }
   const best=(list,score)=>{let b=null,bs=Infinity;for(const a of list){const s=score(a);if(s<bs){bs=s;b=a}}return b};
   // Legs from where the unit is to target {wall:{wallId,t}} or {ground:{x,y}}.
@@ -1709,8 +1701,8 @@
         if(leg.kind==='ground'&&!moveFoot(u,next.x,next.y))break;
         u.x=next.x;u.y=next.y;leg.i++;continue;
       }
-      // Over rubble a man on foot climbs at half pace (ConquerSiege.rubbleFactor).
-      const slow=leg.kind==='ground'?Math.max(.25,window.ConquerSiege?.rubbleFactor?.(u)??1):1;
+      // Over rubble a man on foot climbs at half pace (ConquerSiege.rubbleFactor); he wades a moat slowly too.
+      const slow=leg.kind==='ground'?Math.max(.25,Math.min(window.ConquerSiege?.rubbleFactor?.(u)??1,moatPace(u))):1;
       const step=Math.min(d,budget*slow);
       const x=u.x+(next.x-u.x)*step/d,y=u.y+(next.y-u.y)*step/d;
       if(leg.kind==='ground'){
@@ -1889,6 +1881,7 @@
     // Every hostile outside joins the assault (/assedio: the men the player sends).
     let n=0;
     for(const e of stormRecruits(storm)){e.assault=storm.id;e.legs=null;e.nextThink=0;n++}
+    if(kind==='tower')holdAtMoat(storm,{x:p.x,y:p.y});
     changed();status((kind==='ladder'?'Ladder':'Assault tower')+' set against the wall · '+n+' attacker(s)');
     return storm;
   }
@@ -1967,6 +1960,7 @@
     (combat.storms||(combat.storms=[])).push(storm);
     let n=0;
     for(const e of stormRecruits(storm)){e.assault=storm.id;e.legs=null;e.nextThink=0;e.cameDown=false;n++}
+    holdAtMoat(storm,{x:gate.x,y:gate.y});
     changed();status('Ram set against the gate · '+n+' attacker(s)');
     return storm;
   }
@@ -2051,6 +2045,209 @@
     // so it does not keep the search from the others.
     const now=performance.now();w.fails++;w.retryAt=now+RAM_RETRY_MS*Math.min(5,w.fails);j.e.nextThink=w.retryAt+STORM_WAIT_MS*2;
   }
+  // ---------- moats and mantlets (D-SIEGE-MOAT-261224) ----------
+  // A ram or an assault tower cannot cross a moat: it stands on the outer bank (storm.hold) until the
+  // men of the storm have thrown in enough fascines (storm.ditch: the crossing they are filling,
+  // ConquerCrossings.progressFilling), then they push it to its place (storm.goal). A bridge wide
+  // enough serves as well. Ladders are carried across: men on foot wade, slowly (moatPace).
+  // Eight men fill a dry moat in 45 s, a wet one in 72 s; at most FILL_MEN work at once.
+  const FILL_MEN=9,FILL_RATE=2.5/(8*45),FILL_BATCH_S=3,FILL_MARGIN=.3,ENGINE_ROLL=.5,APPROACH_U=8;
+  const ENGINE_STAND={ram:2.8,tower:2.4},HEAVY_KIND={ram:'ram',tower:'siegeTower'};
+  // A mantlet is a wheeled shield: whoever stands behind it (half its width, depth U back) is covered
+  // from arrows (ConquerCombatRules MANTLET_COVER), not from stones, and it burns. The archers of a siege
+  // push one up to a shut gate (from..from+roll U); a storm of guardMen or more covers its men at the moat.
+  const MANTLET={men:9,minMen:4,guardMen:8,from:9,roll:5,aside:1.4,half:.5,depth:1.6};
+  const outOf=s=>({x:-Math.cos(s.heading),y:-Math.sin(s.heading)});
+  const along=(p,v,d)=>({x:p.x+v.x*d,y:p.y+v.y*d});
+  const stormOf=e=>(combat.storms||[]).find(s=>s.id===e.assault);
+  const guardOf=storm=>(combat.storms||[]).find(s=>s.guard===storm.id&&!s.done&&!s.burnt);
+  const crewOf=storm=>combat.enemy.filter(e=>e.assault===(storm.guard||storm.id)&&livingUnit(e)&&!e.routing&&!e.wall&&!e.climbing&&!e.cameDown);
+  // The k-th place of a file of `cols` men behind a point, `back` U from it.
+  function rankSpot(p,out,k,back,cols=3,gap=.3){
+    const c=k%cols-(cols-1)/2,r=back+Math.floor(k/cols)*.32;
+    return{x:p.x+out.x*r-out.y*c*gap,y:p.y+out.y*r+out.x*c*gap};
+  }
+  // Is a moat in the way of this engine? Then it waits on the bank. end: the wall or gate it goes for.
+  function holdAtMoat(storm,end){
+    const C=window.ConquerCrossings,kind=HEAVY_KIND[storm.kind];if(!C?.heavyObstacle||!kind)return false;
+    const out=outOf(storm),goal=storm.goal||{origin:storm.origin,foot:storm.foot,end};
+    const ob=C.heavyObstacle(along(goal.origin,out,APPROACH_U),goal.end,kind);
+    if(!ob){storm.ditch=null;return false}
+    const first=!storm.goal,same=storm.ditch?.moatId===ob.moatId;
+    storm.goal=goal;storm.hold=along(ob.bank,out,ENGINE_STAND[storm.kind]);storm.foot=along(ob.bank,out,.45);
+    storm.ditch={...ob,work:0,clock:0};if(first)storm.origin={...storm.hold};
+    if(!same)stormWays.delete(storm);
+    return true;
+  }
+  function setGuard(storm){
+    // One at a time; a lost one takes a while to replace, like the other engines.
+    const last=combat.storms.filter(s=>s.guard===storm.id).at(-1);
+    if(last&&(!last.burnt||performance.now()-(last.burntAt||0)<ENGINE_REBUILD_MS)||crewOf(storm).length<MANTLET.guardMen)return;
+    const at=along(storm.ditch.bank,outOf(storm),.35);
+    combat.storms.push({id:'storm-'+uid(),kind:'mantlet',guard:storm.id,origin:at,foot:{...at},heading:storm.heading});
+  }
+  // A mantlet before a gate or a wall point, as far as MANTLET.from in the open ground before it.
+  function addMantlet(target){
+    let at,out,id;
+    if(target?.type==='gate'){const a=Number(target.angle)||0;at={x:target.x,y:target.y};out={x:Math.cos(a),y:Math.sin(a)};id={gateId:target.id}}
+    else{const f=target?.wallId&&WW()?.frame(target);if(!f)return null;at=WW().at(target);out={x:f.ex,y:f.ey};id={wallId:target.wallId,t:target.t}}
+    const parts=meleeObstacles(),free=p=>!militaryNav(()=>pointBlockedForPeasant(p,undefined,parts));
+    let near=null,reach=0;
+    for(let d=2.5;d<=MANTLET.from+MANTLET.roll;d+=.5){
+      const p=along(at,out,d);if(!free(p)||near&&apartByCircuit(near,p)){if(near)break;continue}
+      near??=p;reach=d;
+    }
+    if(reach<4){status(attackMode()?'Qui davanti non c\'è spazio per un mantelletto':'No open ground for a mantlet here');return null}
+    const stop=Math.min(MANTLET.from,reach),place=d=>({origin:along(at,out,d),foot:along(at,out,d+.6)});
+    const storm={id:'storm-'+uid(),kind:'mantlet',...id,heading:Math.atan2(-out.y,-out.x),...place(reach)};
+    if(reach>stop)storm.goal=place(stop);
+    (combat.storms||(combat.storms=[])).push(storm);
+    return storm;
+  }
+  // Set by hand: the archers outside take it (every hostile, if there is no archer). /assedio: the men the
+  // player selected, or else his nearest archers with no engine of their own, as for the other engines.
+  function mantletRecruits(storm){
+    const bow=e=>(e.combatKind||e.kind)==='archer',ready=e=>livingUnit(e)&&!e.wall&&!e.climbing;
+    const picked=attackMode()?selectedArmy().filter(ready):[];
+    const pool=picked.length?picked:attackMode()?armyUnits().filter(e=>ready(e)&&!e.assault):combat.enemy.filter(ready);
+    const bows=pool.filter(bow);
+    return(bows.length?bows:pool).sort((a,b)=>dist(a,storm.foot)-dist(b,storm.foot)).slice(0,MANTLET.men);
+  }
+  function addMantletStorm(target){
+    const storm=addMantlet(target);if(!storm)return null;
+    const men=mantletRecruits(storm);
+    for(const e of men)Object.assign(e,{assault:storm.id,legs:null,nextThink:0,cameDown:false,...(isArmy(e)?{stance:'assault',order:null,campaignLegs:false}:{})});
+    changed();
+    status(attackMode()?(men.length?'Mantelletto · '+men.length+' uomini lo portano avanti':'Mantelletto piazzato: nessun uomo libero per spingerlo'):'Mantlet brought up · '+men.length+' attacker(s)');
+    return storm;
+  }
+  // Archers held up by a shut gate: at least minMen of them bring up a mantlet, the others join it.
+  function joinMantlet(e,gate,now){
+    const all=combat.storms?.filter(s=>s.kind==='mantlet'&&s.gateId===gate.id)||[];
+    let m=all.find(s=>!s.done&&!s.burnt);
+    if(!m){
+      if(all.some(s=>s.burnt&&now-(s.burntAt||0)<ENGINE_REBUILD_MS)||now<(mantletRetry.get(gate.id)||0))return false;
+      const bows=combat.enemy.filter(o=>livingUnit(o)&&!o.routing&&!o.assault&&!unitWall(o)&&(o.combatKind||o.kind)==='archer'&&(!isArmy(o)||o.stance!=='hold')&&dist(o,gate)<35);
+      if(bows.length<MANTLET.minMen)return false;
+      m=addMantlet(gate);if(!m){mantletRetry.set(gate.id,now+ENGINE_REBUILD_MS);return false}
+      status('The archers bring up a mantlet');
+    }
+    if(crewOf(m).length>=MANTLET.men)return false;
+    e.assault=m.id;e.legs=null;e.nextThink=0;return true;
+  }
+  const mantletRetry=new Map();
+  function walkToSpot(e,storm,spot,now){
+    const far=dist(e,spot);if(far<=.2)return;
+    if(far<2.5||safeMilitarySegment(e,spot,e.id,e.kind||'infantry',meleeObstacles())){e.legs=[{kind:'ground',points:[{x:e.x,y:e.y,z:0},{...spot,z:0}]}];return}
+    const leg=stormLeg(e,storm,now);if(leg){leg.points.push({...spot,z:0});e.legs=[leg]}
+  }
+  // The men of an engine held by a moat, or being pushed over it; and the men of a mantlet.
+  function approachThink(e,storm,now){
+    if(e.legs?.length)return;
+    if(apartByCircuit(e,storm.foot)){e.assault=null;return}
+    const k=crewOf(storm).indexOf(e),out=outOf(storm);if(k<0)return;
+    if(storm.kind==='mantlet'){
+      // Too many behind it; or (/assedio) only archers are left and there is a ladder to send them up.
+      if(k>=MANTLET.men||isArmy(e)&&combat.storms.some(standingStorm)&&!armyUnits().some(o=>(o.combatKind||o.kind)!=='archer')){e.assault=null;return}
+      return walkToSpot(e,storm,rankSpot(storm.origin,out,k,.4),now);
+    }
+    if(!storm.ditch)return walkToSpot(e,storm,rankSpot(storm.foot,out,k,0),now);
+    if(k>=FILL_MEN)return walkToSpot(e,storm,rankSpot(storm.origin,out,k-FILL_MEN,1.8,7,.4),now);
+    const shield=guardOf(storm);
+    walkToSpot(e,storm,rankSpot(shield?shield.origin:storm.foot,out,k,shield?.4:0),now);
+  }
+  // An attacker on his way through a gate that is shut in front of him stops there: legs planned while it
+  // stood open took him through the closed door. Under the arch already, he goes on.
+  function heldAtGate(e,now){
+    const gate=State.structures.find(g=>g.id===e.throughGate);
+    if(!gate||!e.legs?.length||gatePointInPassage(gate,e,.2)){e.throughGate=null;return}
+    if(gateOpen(gate)&&!window.ConquerGates?.portcullisBlocks?.(gate))return;
+    e.throughGate=null;e.legs=null;e.campaignLegs=false;e.nextThink=now;
+  }
+  const passable=g=>gateOpen(g)&&!window.ConquerGates?.portcullisBlocks?.(g)&&!['raised','moving'].includes(window.ConquerCrossings?.stateOfGate?.(g));
+  const release=storm=>{for(const e of combat.enemy)if(e.assault===storm.id&&!e.wall&&!e.climbing){e.assault=null;e.legs=null;e.nextThink=0}};
+  function approachStep(dt){
+    for(const s of combat.storms||[]){
+      if(s.done||s.burnt)continue;
+      if(s.guard){
+        const parent=combat.storms.find(x=>x.id===s.guard);
+        if(!parent||parent.done||parent.burnt){s.done=true;continue}
+        // The moat is filled: the shield is drawn aside, out of the engine's way.
+        if(!parent.ditch&&!s.aside){const v=outOf(s),to=along(s.origin,{x:-v.y,y:v.x},MANTLET.aside);s.aside=true;s.goal={origin:to,foot:{...to}}}
+      }else if(s.kind==='mantlet'&&s.gateId){
+        const gate=State.structures.find(g=>g.id===s.gateId);
+        if(!gate||passable(gate)){s.done=true;release(s);continue}
+      }
+      if(s.ditch)fillStep(s,dt);
+      if(s.goal)rollStep(s,dt);
+    }
+    shelterStep();
+  }
+  function fillStep(s,dt){
+    setGuard(s);
+    const men=crewOf(s).filter(e=>!e.engaged&&!e.legs?.length&&dist(e,s.foot)<1.7).slice(0,FILL_MEN),d=s.ditch;
+    s.fillers=men.length;d.work+=men.length*dt*FILL_RATE;d.clock+=dt;
+    if(d.clock<FILL_BATCH_S)return;
+    // Every few seconds: the bundles thrown in since, and a fresh look at the way (a bridge let down,
+    // another storm's crossing).
+    const r=d.work>0?window.ConquerCrossings.progressFilling(d.moatId,d.at,d.width+FILL_MARGIN,d.work):null;
+    for(const e of men)window.ConquerCombatAnim?.strike?.(e,d.at);
+    d.work=d.clock=0;if(r?.ok&&!r.complete){d.progress=r.progress;return}
+    if(holdAtMoat(s))return;
+    s.foot={...s.goal.foot};s.fillers=0;stormWays.delete(s);changed();
+    for(const e of crewOf(s)){e.legs=null;e.nextThink=0}
+    status('The moat is filled: the '+engineName(s).toLowerCase()+' goes forward');
+  }
+  function rollStep(s,dt){
+    const to=s.ditch?s.hold:s.goal.origin,d=dist(s.origin,to),guard=!s.guard&&guardOf(s);
+    if(d>1e-6){
+      if(guard?.goal)return;                                              // the shield is still in the way
+      // Two men at it push an engine; they go along with it.
+      const near=s.aside||s.ditch?[]:crewOf(s).filter(e=>!e.engaged&&!e.legs?.length&&dist(e,s.origin)<(s.kind==='tower'?2.6:1.7));
+      if(!s.aside&&!s.ditch&&near.length<2)return;
+      const step=Math.min(1,ENGINE_ROLL*dt/d),dx=(to.x-s.origin.x)*step,dy=(to.y-s.origin.y)*step;
+      s.origin={x:s.origin.x+dx,y:s.origin.y+dy};s.rolled=(s.rolled||0)+Math.hypot(dx,dy);
+      for(const e of near){e.x+=dx;e.y+=dy}
+      if(step<1)return;
+    }
+    if(s.ditch)return;
+    s.origin=s.goal.origin;s.foot=s.goal.foot;delete s.goal;delete s.hold;stormWays.delete(s);
+    for(const e of crewOf(s))e.nextThink=0;
+    changed();
+  }
+  // Who stands behind a mantlet now.
+  let sheltering=false;
+  function shelterStep(){
+    const shields=(combat.storms||[]).filter(s=>s.kind==='mantlet'&&!s.done&&!s.burnt);
+    if(!shields.length&&!sheltering)return;
+    sheltering=shields.length>0;
+    const faces=shields.map(s=>({s,x:Math.cos(s.heading),y:Math.sin(s.heading)}));
+    for(const e of combat.enemy){
+      e.shield=null;if(!livingUnit(e)||e.wall||e.climbing)continue;
+      for(const f of faces){
+        const dx=e.x-f.s.origin.x,dy=e.y-f.s.origin.y,ahead=dx*f.x+dy*f.y;
+        if(ahead<.1&&ahead>-MANTLET.depth&&Math.abs(dy*f.x-dx*f.y)<MANTLET.half){e.shield={x:f.x,y:f.y};break}
+      }
+    }
+  }
+  // Pace of a man on foot through a moat (ConquerCrossings.movementMultiplier): asked only inside one.
+  let moatBoxes=[],moatBoxKey='';
+  function moatAreas(){
+    const key=navKey();
+    if(key!==moatBoxKey){
+      moatBoxKey=key;
+      moatBoxes=State.structures.filter(s=>s.type==='moat'&&s.a&&s.b).map(s=>{const w=(Number(s.width)||1.5)/2;
+        return[Math.min(s.a.x,s.b.x)-w,Math.max(s.a.x,s.b.x)+w,Math.min(s.a.y,s.b.y)-w,Math.max(s.a.y,s.b.y)+w]});
+    }
+    return moatBoxes;
+  }
+  function moatPace(u){
+    for(const b of moatAreas())if(u.x>b[0]&&u.x<b[1]&&u.y>b[2]&&u.y<b[3])return window.ConquerCrossings?.movementMultiplier?.(u)??1;
+    return 1;
+  }
+  // For the regiments (formation-game.js world.speedAt): null while there is no moat to wade.
+  const wadePoint={x:0,y:0},wadeAt=(x,y)=>{wadePoint.x=x;wadePoint.y=y;return Math.max(.1,moatPace(wadePoint))};
+  const wading=()=>moatAreas().length?wadeAt:null;
   const RAM_RETRY_MS=4000;
   // Swing the rams that are manned; a blow lands at 72% of each swing.
   function ramStep(dt){
@@ -2061,10 +2258,13 @@
       // A lowered portcullis is battered first; the way is open with the door broken and no grate down.
       const breached=g=>window.ConquerSiege?.gateBreached?window.ConquerSiege.gateBreached(g):window.ConquerSiege?.doorStage(g)==='broken';
       if(!gate||breached(gate)){breakIn(storm);continue}
+      // The gate stands open (let down for a sortie, or for the men falling back): nobody batters it,
+      // the first of the crew to reach it lead the others in. Shut again, it gets a ram again (rigRam).
+      if(passable(gate)&&combat.enemy.some(e=>e.assault===storm.id&&livingUnit(e)&&!e.routing&&Math.min(dist(e,storm.foot),dist(e,storm.origin))<2.5)){breakIn(storm,true);continue}
       const manned=ramCrew(storm).filter(c=>c.post&&!c.e.engaged&&!c.e.legs?.length&&Math.hypot(c.post.x-c.e.x,c.post.y-c.e.y)<.3);
       storm.manned=manned.length;
       for(const c of manned){c.e.atRam=true;if(storm.variant==='covered')c.e.underRoof=true}
-      if(manned.length<2)continue;
+      if(manned.length<2||storm.goal)continue;                           // still held by a moat, or on its way
       const before=(storm.clock%RAM_CYCLE)/RAM_CYCLE;storm.clock+=dt;const after=(storm.clock%RAM_CYCLE)/RAM_CYCLE;
       if(!(before<RAM_BLOW&&after>=RAM_BLOW)&&!(after<before&&before<RAM_BLOW))continue;
       // A gate door is oak and iron: a full crew of four needs ~90 blows (~2.7 min) for the
@@ -2128,13 +2328,13 @@
     if(!storm.fire){storm.fire={heat:.15};status(engineName(storm)+' set alight by fire arrows')}
     else storm.fire.heat=Math.min(1,storm.fire.heat+.08);
   }
-  const engineName=s=>s.kind==='ram'?'Ram':s.kind==='ladder'?'Ladder':'Assault tower';
+  const engineName=s=>s.kind==='ram'?'Ram':s.kind==='ladder'?'Ladder':s.kind==='mantlet'?'Mantlet':'Assault tower';
   function engineFireStep(dt){
     for(const s of combat.storms||[]){
       const f=s.fire;if(!f||s.burnt)continue;
       f.heat+=dt*ENGINE_GROW*(s.kind==='ladder'?2:1)*(engineWet()?.3:1);
       if(f.heat<ENGINE_DOUSABLE){
-        const crew=combat.enemy.filter(e=>e.assault===s.id&&livingUnit(e)&&!e.engaged&&!e.wall&&Math.hypot(e.x-s.origin.x,e.y-s.origin.y)<2.5).length;
+        const crew=combat.enemy.filter(e=>e.assault===(s.guard||s.id)&&livingUnit(e)&&!e.engaged&&!e.wall&&Math.hypot(e.x-s.origin.x,e.y-s.origin.y)<2.5).length;
         f.heat-=dt*ENGINE_DOUSE*crew;
         if(f.heat<=0){s.fire=null;continue}
       }
@@ -2152,7 +2352,7 @@
   // Returns the storm, or null when it is no longer a target.
   function hitStorm(id,o={}){
     // not a target: lost already, a ram that has broken the gate in, the ladder at the Mastio (inside)
-    const s=(combat?.storms||[]).find(x=>x.id===id);if(!s||s.burnt||s.kind==='ram'&&s.done||s.kind==='keep')return null;
+    const s=(combat?.storms||[]).find(x=>x.id===id);if(!s||s.burnt||['ram','mantlet'].includes(s.kind)&&s.done||s.kind==='keep')return null;
     if(o.fire>0){if(!s.fire){s.fire={heat:Math.min(1,o.fire)};status(engineName(s)+' set alight by the engines')}else s.fire.heat=Math.min(1,s.fire.heat+o.fire)}
     s.wreck=Math.min(1,(s.wreck||0)+Math.max(0,o.wreck||0));
     if(s.wreck>=1){
@@ -2162,11 +2362,11 @@
     }
     return s;
   }
-  function breakIn(storm){
+  function breakIn(storm,open=false){
     storm.done=true;
     // They go in through the gate passage itself (narrow for the grid router).
     for(const e of combat.enemy)if(e.assault===storm.id){e.cameDown=true;e.gateway=storm.gateId;e.legs=null;e.nextThink=0}
-    status('The gate is broken in: the attackers pour through');
+    status(open?'The gate stands open: the attackers pour through':'The gate is broken in: the attackers pour through');
   }
   // Attackers: climb at their storm point, then hunt defenders along the walls; with no
   // one left on the walls they come down inside through a stair and go for the garrison.
@@ -2176,6 +2376,8 @@
     const keepStorm=(combat.storms||[]).find(s=>s.id===e.assault&&s.kind==='keep');
     if(keepStorm&&!keepStorm.done){keepThink(e,keepStorm);return}
     const ww=WW();if(!ww)return;
+    const task=stormOf(e);
+    if(task&&!e.cameDown&&!unitWall(e)&&(task.kind==='mantlet'||task.goal&&!task.done&&(task.kind!=='ram'||task.ditch))){approachThink(e,task,now);return}
     const ram=(combat.storms||[]).find(s=>s.id===e.assault&&s.kind==='ram');
     if(ram&&!ram.done&&!e.cameDown){ramThink(e,ram);return}
     const here=unitWall(e);
@@ -2190,12 +2392,14 @@
         return;
       }
       if(e.gateway){
-        const gate=State.structures.find(s=>s.id===e.gateway&&s.type==='gate');e.gateway=null;
+        const gate=State.structures.find(s=>s.id===e.gateway&&s.type==='gate');
+        if(gate&&seekBudget<=0){e.nextThink=0;return}                     // a few route searches a tick, no more
+        seekBudget--;e.gateway=null;
         if(gate&&typeof gatePassageInfo==='function'){
           // Through the passage and a step beyond its inner mouth (clear of the gatehouse).
           const info=gatePassageInfo(gate,e),dx=info.far.x-info.center.x,dy=info.far.y-info.center.y,L=Math.hypot(dx,dy)||1;
           const inside={x:info.far.x+dx/L*.6,y:info.far.y+dy/L*.6,z:0};
-          e.legs=[groundLeg(e,info.near,e),{kind:'ground',points:[{...info.near,z:0},{...info.far,z:0},inside]}];
+          e.legs=[groundLeg(e,info.near,e),{kind:'ground',points:[{...info.near,z:0},{...info.far,z:0},inside]}];e.throughGate=gate.id;
           return;
         }
       }
@@ -2220,7 +2424,7 @@
     // gate passages could be walked (ASSEDIO, 23/12/2026) the climbers went back out after him.
     const campaign=circleData(),keep=campaign&&keepOf(campaign);
     const below=best(combat.units.filter(u=>livingUnit(u)&&!u.routing&&!unitWall(u)&&(!campaign?.sectorAt||!!campaign.sectorAt(u))),u=>Math.hypot(u.x-e.x,u.y-e.y));
-    const goal=below||keep?.anchors?.[2]||keep?.centroid;
+    const goal=below||keep&&keepHeart(keep);
     if(goal&&seekBudget>0){seekBudget--;const legs=planLegs(e,{ground:{x:goal.x,y:goal.y}},{down:'stairs'});if(legs){e.legs=legs;e.cameDown=true}}
   }
   // Torch-bearers: walk to the nearest standing thing that burns (ConquerFire.parts) and
@@ -2305,14 +2509,15 @@
   // Ladders and assault towers against the walls, for the 3D renderer.
   function dynamicMeshes(){
     const SE=window.ConquerSiegeEngines3D;if(!SE||!combat?.storms?.length)return[];
-    return combat.storms.filter(s=>!s.burnt&&(s.kind==='ram'||s.kind==='keep'?!s.done:WW()?.edgeOf(s.wallId))).map(s=>{
+    return combat.storms.filter(s=>!s.burnt&&(['ram','keep','mantlet'].includes(s.kind)?!s.done:WW()?.edgeOf(s.wallId))).map(s=>{
       if(s.kind==='keep'){const keep=State.structures.find(x=>x.id===s.towerId);return keep&&window.ConquerKeepEntrance?.assaultLadderMesh(keep)}
       const g=terrainElevation(s.origin);
       if(s.kind==='ram')return SE.triangles(s.variant==='light'?'ramLight':'ram',{x:s.origin.x,y:s.origin.y,z:g,heading:s.heading},
         (s.manned||0)>=2?{mode:'fire',t:s.clock}:{mode:'idle'});
+      if(s.kind==='mantlet')return SE.triangles('mantlet',{x:s.origin.x,y:s.origin.y,z:g,heading:s.heading},{mode:s.goal?'move':'idle',distance:s.rolled||0});
       return s.kind==='ladder'
         ?SE.triangles('ladder',{x:s.origin.x,y:s.origin.y,z:g,heading:s.heading},{up:1})
-        :SE.triangles(s.level>1?'tower2':'tower',{x:s.origin.x,y:s.origin.y,z:g,heading:s.heading},{bridge:1});
+        :SE.triangles(s.level>1?'tower2':'tower',{x:s.origin.x,y:s.origin.y,z:g,heading:s.heading},{bridge:s.goal?0:1});
     }).filter(Boolean);
   }
   // ---------- defenders and free attackers seek each other ----------
@@ -2551,7 +2756,11 @@
   }
   // A ram for a closed gate on the way: the nearest free men-at-arms crew it; the storm grabs
   // every hostile outside, so the others keep their own task.
-  function rigRam(gate,near){
+  function rigRam(gate,near,e){
+    // One stands there already: the man waiting takes the place of a fallen (or missing) crewman. A
+    // ram left with fewer than two men never struck again, and nobody else could set another.
+    const live=(combat.storms||[]).find(s=>s.kind==='ram'&&s.gateId===gate.id&&!s.done&&!s.burnt);
+    if(live){if((e?.combatKind||e?.kind)==='infantry'&&ramCrew(live).length<RAM_CREW[live.variant]){e.assault=live.id;e.legs=null;e.cameDown=false;e.nextThink=0}return}
     // A burnt ram takes a while to replace (ENGINE_REBUILD_MS from the fire).
     if((combat.storms||[]).some(s=>s.kind==='ram'&&s.gateId===gate.id&&(!s.done||s.burnt&&performance.now()-(s.burntAt||0)<ENGINE_REBUILD_MS)))return;
     const keep=new Map(combat.enemy.map(e=>[e,{assault:e.assault,legs:e.legs,cameDown:e.cameDown}]));
@@ -2565,6 +2774,19 @@
     if(!storm)return;
     const crew=new Set(free.sort((a,b)=>dist(a,near)-dist(b,near)).slice(0,RAM_CREW[variant]+2));
     for(const e of combat.enemy){const k=keep.get(e);if(k&&!crew.has(e)){e.assault=k.assault;e.legs=k.legs;e.cameDown=k.cameDown}}
+  }
+  // Where the men who are in stand: the middle anchor of the keep's sector, or, when something is built
+  // over it, the next one that a man can stand on.
+  // heartMiss: the last search that found no way there; it holds for the men around as well.
+  let heartKey='',heartAt=null,heartMiss=null;
+  function keepHeart(keep){
+    const list=[2,1,3,0,4].map(i=>keep.anchors?.[i]).concat(keep.centroid).filter(Boolean);if(!list.length)return null;
+    const key=navKey()+':'+keep.id+':'+list.map(p=>p.x+','+p.y).join(';');
+    if(key!==heartKey){
+      heartKey=key;heartMiss=null;const parts=meleeObstacles();
+      heartAt=list.find(p=>!militaryNav(()=>pointBlockedForPeasant(p,undefined,parts)))||list[0];
+    }
+    return heartAt;
   }
   function campaignThink(e,now,d){
     if(window.ConquerFormationGame?.owns(e))return;
@@ -2587,14 +2809,21 @@
     if(!route.hop){
       // In the keep's sector (or nowhere to go): stand at its heart.
       e.atKeep=here===route.keep.id;
-      const at=route.keep.anchors?.[2]||route.keep.centroid;
-      if(at&&Math.hypot(at.x-e.x,at.y-e.y)>2&&seekBudget>0){seekBudget--;const leg=groundLeg(e,at,e);if(leg.points.length>=2){e.legs=[leg];e.campaignLegs=true}}
+      const at=keepHeart(route.keep);
+      if(at&&Math.hypot(at.x-e.x,at.y-e.y)>2&&seekBudget>0){
+        const near=heartMiss&&dist(e,heartMiss)<6;
+        if(near&&now<heartMiss.until){e.nextThink=heartMiss.until;return}
+        seekBudget--;const leg=groundLeg(e,at,e);
+        if(leg.points.length>=2){e.legs=[leg];e.campaignLegs=true}
+        // No way there: they stand where they are and ask less and less often (a failed search is a whole one).
+        else{const n=Math.min(6,near?heartMiss.n+1:1);heartMiss={x:e.x,y:e.y,n,until:now+5000*n};e.nextThink=heartMiss.until}
+      }
       return;
     }
     const gate=gateById(route.hop.portal.id);if(!gate)return;
     if(gateOpen(gate)&&route.hop.portal.open!==false){
       if(seekBudget<=0){e.nextThink=0;return}
-      seekBudget--;e.legs=legsThrough(e,gate);e.campaignLegs=!!e.legs;
+      seekBudget--;e.legs=legsThrough(e,gate);e.campaignLegs=!!e.legs;e.throughGate=gate.id;
       if(!e.legs)e.nextThink=now+4000;                                  // no way to the mouth: try again later
       return;
     }
@@ -2605,7 +2834,7 @@
     const outOf=m=>{const x=m.x-info.center.x,y=m.y-info.center.y,l=Math.hypot(x,y)||1;return{x:m.x+x/l*.8,y:m.y+y/l*.8}};
     const own=[info.sideA,info.sideB].filter(m=>(d.sectorAt(outOf(m))||null)===(here||null));
     if(own.length===1&&own[0]!==info.near){info.far=info.near;info.near=own[0]}
-    if(!archer)rigRam(gate,info.near);
+    if(!archer)rigRam(gate,info.near,e);
     if(e.assault)return;
     // /assedio: a ladder or a tower is the way in while the gate holds. The archers keep shooting from
     // outside as long as there is someone else to send up.
@@ -2613,6 +2842,7 @@
       const way=best((combat.storms||[]).filter(standingStorm),s=>dist(s.foot,e));
       if(way){joinStorm(e,way);return}
     }
+    if(archer&&joinMantlet(e,gate,now))return;
     // /assedio: already walking to his place before this gate. The place does not change, so neither does
     // the way (searching it again every second was most of the cost of the general assault).
     if(isArmy(e)&&e.legs?.length&&e.waitGate===gate.id)return;
@@ -2785,7 +3015,7 @@
     // A DEV scenario director (src/dev-siege-scenario.js) runs its phases on game time.
     window.ConquerSiegeScenario?.tick?.(dt);
     window.ConquerCamp?.synchronize();
-    stormSearchStep(dt);
+    stormSearchStep(dt);approachStep(dt);
     const thinkAt=performance.now();seekBudget=window.__conquerSeekOff?0:3;   // QA switch: compare with no seeking
     if(combat.enemy.length&&!window.__conquerSeekOff){const foes=hostileFoes();if(foes.length)for(const u of combat.units)defenderThink(u,thinkAt,foes)}
     if(combat.enemy.length)retreatGateWatch();
@@ -2842,6 +3072,7 @@
       // 'assault' with no engine left: he came down inside, on towards the keep like the free men.
       else if(isArmy(e)&&e.stance!=='free'&&e.stance!=='assault')holdThink(e,nowMs);
       else if(!e.digging&&!e.scripted&&e.kind!=='wolf'&&!e.neutral){const d=circleData();if(d)campaignThink(e,nowMs,d);else raidThink(e,nowMs)}
+      if(e.throughGate)heldAtGate(e,nowMs);
       if(e.legs?.length&&stepLegs(e,dt,e.kind==='knight'||e.combatKind==='knight'?1.5:.8))moved=true;
     }
     ramStep(dt);
@@ -2926,6 +3157,13 @@
       const s=structureAtScreen(pointerScreen(e))||structureAt(p);
       if(s?.type!=='gate'){status('Click a gate to set the ram against it');return}
       if(addRamStorm(s))setTool({kind:'select',label:'Select'});
+      syncButtons();draw();return;
+    }
+    if(kind==='combat-storm'&&State.tool.stormKind==='mantlet'){
+      e.preventDefault();e.stopImmediatePropagation();
+      const s=structureAtScreen(pointerScreen(e))||structureAt(p),hit=s?.type==='gate'?s:WW()?.pickScreen(pointerScreen(e))||WW()?.locate(p,1.2);
+      if(!hit){status(attackMode()?'Clicca una porta o la sommità di un muro':'Click a gate or the top of a wall to bring a mantlet before it');return}
+      if(addMantletStorm(hit))setTool({kind:'select',label:'Select'});
       syncButtons();draw();return;
     }
     if(kind==='combat-storm'&&State.tool.stormKind==='trebuchet'){
@@ -3077,7 +3315,7 @@
     '<label>Brush radius <input id="combatBrushSize" type="range" min="1" max="16" value="5"><b id="combatBrushReadout">5U</b></label>'+
     '<div class="combat-row"><button id="combatIntruder">Test intruder</button><button id="combatClearEnemies">Clear intruders</button></div>'+
     '<div class="combat-row"><button id="combatTorch" title="Place an attacker with a torch: he sets alight the nearest thing that burns">Torch-bearer</button><button data-combat-fire="arrows" title="Click a structure: a volley of fire arrows from outside">Fire arrows</button><button data-combat-fire="stone" title="Click a structure: a burning trebuchet stone">Fire stone</button><button id="combatBuckets" title="Bucket brigade: women run water from the nearest well to every fire">Buckets ON</button></div>'+
-    '<div class="combat-row"><button data-combat-storm="ladder" title="Set an assault ladder against a wall: intruders storm it">Assault · ladder</button><button data-combat-storm="tower" title="Set an assault tower against a wall: intruders storm it">Assault · tower</button><button data-combat-storm="ram" title="Set a ram against a gate: intruders batter it in">Assault · ram</button><button data-combat-storm="fill" title="Fill a ravine up to the plateau: three moat-fills per level, dug by infantry">Assault · fill</button><button data-combat-storm="trebuchet" title="Place an enemy trebuchet outside the walls: it shoots burning stones at the nearest fortification in reach (beyond a tower ballista\u2019s)">Assault · trebuchet</button></div>'+
+    '<div class="combat-row"><button data-combat-storm="ladder" title="Set an assault ladder against a wall: intruders storm it">Assault · ladder</button><button data-combat-storm="tower" title="Set an assault tower against a wall: intruders storm it">Assault · tower</button><button data-combat-storm="ram" title="Set a ram against a gate: intruders batter it in">Assault · ram</button><button data-combat-storm="mantlet" title="Bring a mantlet before a gate or a wall: the archers behind it are covered from arrows">Assault · mantlet</button><button data-combat-storm="fill" title="Fill a ravine up to the plateau: three moat-fills per level, dug by infantry">Assault · fill</button><button data-combat-storm="trebuchet" title="Place an enemy trebuchet outside the walls: it shoots burning stones at the nearest fortification in reach (beyond a tower ballista\u2019s)">Assault · trebuchet</button></div>'+
     '<div class="legend" id="combatSelection">Select a unit to move</div>'+ 
     '<div class="legend" id="combatStats">Combat stats · Coffee Battles</div>'+
     '<div class="legend" id="combatAlarm" data-level="clear">No alert</div>'+
@@ -3175,7 +3413,7 @@
       return{N,STEP,heights,forests,deep,sightU:FOREST_SIGHT_U,sight:combatForestSight(),
         observers:sources.map(s=>({x:s.x,y:s.y,h:s.h,r:s.r,forest:forestAt(s)})),cpuVisible:visible.slice(),cpuMs:window.__conquerPerf?.combatFogMs};
     },get unitStore(){return unitStore},_spottedForTest:spotted,spotted,hostileObservers,mapContacts,civilPosition,areaState,sourceSees,observers,spawnOccupants,civilSpawnPosition,
-    dynamicMeshes,addStorm,addRamStorm,addKeepStorm,hitStorm,storms:()=>combat?.storms||[],issueWallOrder,planLegs,areaOf,
+    dynamicMeshes,wading,addStorm,addRamStorm,addMantletStorm,addKeepStorm,hitStorm,storms:()=>combat?.storms||[],issueWallOrder,planLegs,areaOf,
     // DEV/QA: the shared civilian checkpoint legs (keys of the failed ones).
     checkpointStats:()=>({legs:checkpointLegs.size,failed:[...checkpointLegs].filter(([,v])=>!v).map(([k])=>k)}),inKeep:()=>combat?.inKeep||[],
     units:()=>combat?.units||[],enemy:()=>combat?.enemy||[],

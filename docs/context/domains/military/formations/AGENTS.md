@@ -7,5 +7,6 @@
 - Preserve individual soldiers and simulation-only core with injected world adapter. Verify current combat contracts before modifying ownership of damage, morale, LOS and targeting.
 - Do not conflate an animation formation with authoritative position or identity; measure hot loops and avoid uncontrolled allocations.
 - The campaign fights whole battles with these scripts, without a page: after changing them run `node qa/campaign-campal-regression.cjs`.
+- Slow ground: only `world.speedAt` (null when the map has none; the game feeds it from `ConquerCombat.wading`, the headless campaign leaves it out). The core turns it into `r.wade` per man and `r.ground` for the march: multiply any new speed cap by the man's `wade`.
 
 **Evidence:** `qa/combat-formation-*-regression.cjs`, matching combat tests and controlled benchmarks for performance.
