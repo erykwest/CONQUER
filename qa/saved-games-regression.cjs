@@ -27,7 +27,7 @@ check('the village everybody has keeps its key; the others have their own',()=>{
   assert.equal(page({session:{'conquer.play':A}}).run('localStorageKey()'),slot(A));
   assert.equal(page({session:{'conquer.play':A},host:'x.github.io',path:'/CONQUER/dev/index.html'}).run('localStorageKey()'),'conquer.pages.dev.schema2.settlement.0.0.slot.'+A);
   assert.equal(page({session:{'conquer.play':'../evil'}}).run('localStorageKey()'),MAIN,'an unknown id is not a key');
-  for(const [flag,key] of [['__CONQUER_REPLAY__','conquer.replay.sandbox'],['__CONQUER_ASSET_LAB__','conquer.assetlab.sandbox'],['__CONQUER_CAMP_MODE__','conquer.camp.schema2.settlement.0.0']]){
+  for(const [flag,key] of [['__CONQUER_REPLAY__','conquer.replay.sandbox'],['__CONQUER_ASSET_LAB__','conquer.assetlab.sandbox'],['__CONQUER_CAMP_MODE__','conquer.camp.schema2.settlement.0.0'],['__CONQUER_ATTACK_MODE__','conquer.assedio.schema2.portoreale']]){
     const p=page({session:{'conquer.play':A},flags:{[flag]:true}});
     assert.equal(p.run('localStorageKey()'),key);
     assert.equal(page({flags:{[flag]:true}}).entry,null,flag+' has no entry');

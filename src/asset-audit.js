@@ -22,9 +22,15 @@
 
   const find=id=>{const item=C().items.find(x=>x.id===id);if(!item)throw new Error('audit: unknown asset '+id);return item};
   const statesOf=item=>item.states?item.states.map(s=>s.id):[null];
+  // Levels of one variant (same spec, other level): the only entries compared with each other, by
+  // "altezza-per-livello". Parallel audits (shardIds in qa/asset-audit-scope.cjs) keep them together.
+  function levelGroup(item){
+    if(item.kind!=='castle'||!item.mesh||item.spec?.level==null)return null;
+    const {level,...rest}=item.spec;return JSON.stringify(rest);
+  }
   function catalog(){
     return C().items.map(x=>({id:x.id,title:x.title,category:x.category,family:x.family,kind:x.kind,format:x.format,
-      source:x.source,states:x.states?x.states.map(s=>({id:s.id,label:s.label,group:s.group})):null}));
+      source:x.source,levelGroup:levelGroup(x),states:x.states?x.states.map(s=>({id:s.id,label:s.label,group:s.group})):null}));
   }
 
   // ---------- rendering through the Lab ----------
@@ -193,8 +199,8 @@
     // L1 < L2 < L3 for the same variant (3D height).
     const groups=new Map();
     for(const item of C().items){
-      if(item.kind!=='castle'||!item.mesh||item.spec?.level==null)continue;
-      const {level,...rest}=item.spec,key=JSON.stringify(rest);
+      const key=levelGroup(item);if(key===null)continue;
+      const level=item.spec.level;
       let top=0;for(let i=2;i<item.mesh.pos.length;i+=3)top=Math.max(top,item.mesh.pos[i]);
       if(!groups.has(key))groups.set(key,[]);groups.get(key).push({id:item.id,level,top});
     }

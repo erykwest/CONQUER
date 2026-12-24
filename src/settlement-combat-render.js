@@ -469,12 +469,19 @@
         if(!down&&(seeAll||attackerEyes||!combat.fog||spotted(e,sightSources)))characters.push({p:e,wildlife:true,z:0});
         continue;
       }
-      if(!seeAll&&!attackerEyes&&!spotted(e,sightSources))continue;
+      const own=!!window.__CONQUER_ATTACK_MODE__&&e.faction==='player_army';
+      if(!seeAll&&!attackerEyes&&!own&&!spotted(e,sightSources))continue;
       if(e.artilleryCrew&&window.ConquerFieldArtillery?.drawsCrew(e))continue;
       const baseType=e.atRam?'unarmed':e.kind==='knight'||e.combatKind==='knight'?'knight':e.kind==='archer'||e.combatKind==='archer'?'archer':e.weapon==='axe'?'axeman':'spearman';
       const type=window.ConquerCombatAppearance?.typeOf(e,baseType)||baseType;
       characters.push({p:e,type,id:e.id,unit:e,z:.08+(e.z||0),hostile:true,
         livery:window.ConquerCombatRules?.liveryOf(e.faction||'dev_hostile')});
+    }
+    // /assedio: the garrison wears its lord's colours; the player's army (faction player_army, on the
+    // enemy side) wears the realm's and is always seen (below: it is never left out for lack of sight).
+    if(window.__CONQUER_ATTACK_MODE__){
+      const lord=window.ConquerCombatRules?.liveryOf('enemy_lord')||null;
+      for(const c of characters)if(c.unit&&!c.hostile)c.livery=lord;
     }
     for(const c of characters)if(c.unit?.standardBearer){
       c.flag=true;
@@ -566,6 +573,9 @@
     renderTacticalBackdrop(d);
     if(!activeWell())return;
     const captain=combat.units.find(u=>u.kind==='captain');
+    // /assedio: the player commands the besiegers (faction player_army, on the enemy side).
+    const attack=!!window.__CONQUER_ATTACK_MODE__,ownArmy=e=>attack&&e.faction==='player_army';
+    // (/assedio: only the besiegers can be selected, and their selection is the ring drawn with the figures below)
     for(const u of combat.units){
       if(!selectedIds.has(u.id)||u.defeated||u.campState)continue;
       g.strokeStyle=u.kind==='captain'?'rgba(255,211,116,.86)':'#e3fcac';
@@ -588,6 +598,12 @@
             typeof heraldStandardRole==='function'?heraldStandardRole(soldier.unit):null));
         if(soldier.hostile){
           const e=soldier.unit;
+          // /assedio: a ring under the feet of the player's own men, growing with the zoom (pale when selected).
+          if(ownArmy(e)){
+            const p=w2s(e,soldier.z),sel=selectedIds.has(e.id),r=Math.max(2.5,Math.min(10,State.view.scale*2.6));
+            g.strokeStyle=sel?'#e3fcac':'rgba(95,168,232,.85)';g.lineWidth=sel?2:1.25;
+            g.beginPath();g.ellipse(p.x,p.y,r,r*.55,0,0,Math.PI*2);g.stroke();
+          }
           if(e.torch)window.ConquerFire?.drawTorch(g,w2s(e,soldier.z),State.view.scale,e.id);
           continue;
         }

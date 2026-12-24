@@ -1,0 +1,61 @@
+name: Reverse siege regression
+
+# Abort superseded PR runs of this workflow (never cancel scheduled/main runs).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+on:
+  pull_request:
+    paths:
+      - 'assedio/**'
+      - 'march/**'
+      - 'layouts/TEST.json'
+      - 'src/settlement-attack.js'
+      - 'src/settlement-combat.js'
+      - 'src/settlement-combat-render.js'
+      - 'src/settlement-combat-rules.js'
+      - 'src/settlement-app-persistence.js'
+      - 'qa/attack-siege-scenario.cjs'
+      - '.github/workflows/attack-siege-regression.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'assedio/**'
+      - 'march/**'
+      - 'layouts/TEST.json'
+      - 'src/settlement-attack.js'
+      - 'src/settlement-combat.js'
+      - 'src/settlement-combat-render.js'
+      - 'src/settlement-combat-rules.js'
+      - 'src/settlement-app-persistence.js'
+      - 'qa/attack-siege-scenario.cjs'
+      - '.github/workflows/attack-siege-regression.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  attack-siege:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax
+        run: node --check src/settlement-attack.js
+      - name: MARCH outcome handoff
+        run: node qa/march-regression.cjs
+      - name: Install browser
+        uses: ./.github/actions/playwright-setup
+      - name: Reverse siege end to end (/assedio)
+        run: node qa/attack-siege-scenario.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: attack-siege-screenshot
+          path: output/playwright/attack-siege/*.png
+          retention-days: 14
