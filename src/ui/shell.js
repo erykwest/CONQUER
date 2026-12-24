@@ -3,7 +3,7 @@
 // ?ui=3 keeps these commands, inspector, pages and alerts and swaps the frame around them for
 // «Smalti» (smalti.js, D-UI-SMALTI-261224), loaded only then.
 import { html, render, useState, useEffect, useRef } from '../vendor/htm-preact-3.1.1.js';
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-lotmerge1-ui3b';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-lotmerge1-ui3b-smoat1';
 import { CATALOG, WELL_UPGRADES, activeEntry } from './builder-catalog.js?v=extended261124-harmony261224';
 import { createAlertCenter } from './alerts.js?v=alerts4';
 import { createWatchers } from './alert-watchers.js?v=alerts4';
@@ -648,7 +648,7 @@ function DefendCard({ section, game, snap }) {
       opt(D.tests.clear, 'clear', { a: 'clearEnemies' })]} onPick=${o => def(o.a)} /></${Row}>
     <${Row} label=${D.testGroups.fire}><${Seg} options=${['arrows', 'stone'].map(k =>
       opt(D.tests[k], k, { active: tool.kind === 'combat-fire' && tool.fireKind === k, k }))} onPick=${o => def('fire', o.k)} /></${Row}>
-    <${Row} label=${D.testGroups.assault}><${Seg} options=${['ladder', 'tower', 'ram', 'fill'].map(k =>
+    <${Row} label=${D.testGroups.assault}><${Seg} options=${['ladder', 'tower', 'ram', 'mantlet', 'fill'].map(k =>
       opt(D.tests[k], k, { active: tool.kind === 'combat-storm' && tool.stormKind === k, k }))} onPick=${o => def('storm', o.k)} /></${Row}>`;
   return html`<${Card} title=${D.sections[section]} sub=${D.alert[s.alert] || ''}>
     <div class="u2-stats u2-stats-4">
@@ -806,7 +806,7 @@ if (enabled) {
   document.body.classList.add('ui2');
   if (smalti) {
     // A file that does not arrive must not leave the loading wall up for ever.
-    const [{ createSmalti }, entry] = await Promise.all([import('./smalti.js?v=smalti2c1'), import('./smalti-entry.js?v=entry1')]).catch(error => {
+    const [{ createSmalti }, entry] = await Promise.all([import('./smalti.js?v=smalti2c1'), import('./smalti-entry.js?v=entry2c1')]).catch(error => {
       const box = document.getElementById('smBoot'), E = T.entry;
       if (box) { box.setAttribute('role', 'alert'); box.innerHTML = '<div style="font-size:32px;font-weight:700"></div><div></div><p></p>'; box.children[0].textContent = E.failed; box.children[1].textContent = E.failedSub;
         for (const [label, act] of [[E.retry, () => location.reload()], [E.classic, () => { location.search = '?ui=1'; }]]) box.lastChild.append(Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: act, style: 'font:inherit;padding:8px 18px;margin:0 6px;cursor:pointer' })); }

@@ -1,5 +1,5 @@
 // Pure construction read model: only snapshots and localized labels, no DOM or simulation.
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-lotmerge1-ui3b';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-lotmerge1-ui3b-smoat1';
 
 /**
  * Plain command union shared by both Builder adapters; never a selector or DOM node.

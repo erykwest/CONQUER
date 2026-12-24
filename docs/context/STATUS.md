@@ -1,4 +1,25 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-24 — SIEGE-APPROACH: porta aperta, fossato e mantelletto nell'assalto (`fix/siege-gate-ghost-shooter`, NON MERGE)
+
+- **CODICE (su branch), decisione D-SIEGE-MOAT-261224:**
+  - **Porta aperta:** l'ariete non la batte più, i suoi uomini entrano (`ramStep`, `passable`). Una porta chiusa davanti a un assalitore in cammino lo ferma (`heldAtGate`): prima attraversava il battente chiuso.
+  - **Equipaggio dell'ariete:** chi aspetta alla porta prende il posto dei caduti (`rigRam`). Prima un ariete rimasto con meno di 2 uomini non colpiva più e impediva di portarne un altro.
+  - **Fossato:** `ConquerCrossings.heavyObstacle` trova il primo fossato non riempito né attraversabile su un ponte lungo la via della macchina; ariete e torre aspettano sulla riva (`storm.hold`/`ditch`/`goal`), gli uomini riempiono (`fillStep` → `progressFilling`), poi la spingono (`rollStep`). A piedi il fossato rallenta (`moatPace` in `stepLegs`).
+  - **Mantelletto:** nuova macchina `kind:'mantlet'` in `combat.storms`, portata dagli arcieri davanti a una porta chiusa (`joinMantlet`) o dagli uomini fermi a un fossato (`setGuard`), e dal pulsante DEV «Mantelletto». Copertura in `ConquerCombatRules` (`target.shield`, `MANTLET_COVER`); brucia e si rompe come le altre.
+- **MISURE (pagina reale, passi fissi, porta esterna dell'ASSEDIO):** primo colpo d'ariete con 10 uomini 15 s → 65 s con fossato asciutto, 89 s d'acqua; primo uomo sul muro dalla torre 13 → 67 s; porta aperta 30 colpi e nessuno dentro → 0 colpi e 10 dentro; 9 arcieri per 60 s sotto 6 arcieri di torre: 81 colpi allo scoperto, 14 dietro il mantelletto.
+- **Prove:** nuovo `qa/siege-approach-regression.cjs` (13 casi); un caso nuovo in `qa/combat-formation-movement-regression.cjs`.
+- **Reggimenti nel fossato:** `ConquerCombat.wading()` alimenta `world.speedAt` del Formation Engine (nullo se la mappa non ha fossati). Ogni uomo rallenta dove si trova (`r.wade`) e il reggimento marcia al passo del più lento finché almeno un decimo dei suoi uomini è nel fossato (`feelGround`), carica compresa. Su un passaggio riempito o un ponte il passo è pieno. Costo, 960 uomini in 40 reggimenti: nessuno senza fossati, circa +10 ms per passo con tutti dentro (banco in Node, PC non dedicato).
+- **Con `/assedio/` (#384):** merge di main. Pulsante «Mantelletto» fra le macchine del pannello (24/12): clic su una porta o su un muro; lo portano gli uomini selezionati, altrimenti i 9 arcieri senza macchina più vicini, anche se tengono la posizione (`mantletRecruits`). `qa/attack-siege-scenario.cjs` PASS: usa il pulsante e il clic sulla porta con il mouse, 8 arcieri al riparo dopo 60 s (il campo è a 30 U).
+- **Ricerche di strada dentro il castello (24/12, rosso di `attack-siege` in CI):** il punto centrale del settore del mastio cadeva sotto il campo d'addestramento di Portoreale; ogni uomo entrato lo cercava di nuovo ogni secondo (268–312 ricerche intere in un minuto, difetto già in main, visibile solo con certi andamenti della battaglia). Ora `keepHeart` prende il primo punto libero del settore; se una strada non c'è, il tentativo fallito vale per chi sta attorno e si riprova ogni 5–30 s. Caso nuovo in `qa/combat-sectors-regression.cjs`: 360 ricerche → al massimo 16.
+- **Non coperto:** lo scenario ASSEDIO e il castello di `/assedio/` non hanno fossati; il percorso di un reggimento non preferisce il ponte.
+
+### 2026-12-24 — GATE-GHOST: le porte e le sezioni vuote non tirano più frecce (`fix/siege-gate-ghost-shooter`, NON MERGE)
+
+- **CAUSA:** `archers()` in `settlement-combat.js` dava un tiratore fisso a ogni porta merlata (`<id>:gate-roof`) e a ogni sezione edificata del castello (`<id>:arrow-slit`, comprese long house e annessi in legno): nessun uomo assegnato, nessuna figura disegnata, non colpibile. Residuo dell'8/10: il 9/10 la regola «tira solo chi occupa una postazione» era stata applicata alle sole torri.
+- **CODICE (su branch):** `archers()` raccoglie solo le postazioni occupate delle torri. Porte e sezioni le difende chi c'è davvero: gli arcieri sulle mura o a terra (`mobileArchers`) e gli uomini sotto ballatoi e caditoie, invariati.
+- **MISURE (pagina reale, passi fissi):** 8 uomini fermi 60 s davanti alla porta esterna dell'ASSEDIO: senza difensori 13–17 colpi → 0; con 6 arcieri nelle due torri accanto 33–43 → 21–25. Ariete leggero (6 uomini) contro la porta senza difensori: equipaggio perso in 3 prove su 3 → porta sfondata in 166 s, 6 vivi su 6.
+- **Prove:** 2 casi nuovi in `qa/combat-sectors-regression.cjs` (porta e sezioni vuote; arciere sulle mura e torre presidiata), falliscono sul codice precedente.
+
 ### 2026-12-24 — UI-SMALTI: ingresso con `?ui=3` — titolo, tipo di partita, nuovo villaggio, partite salvate (`feature/ui-smalti`, NON MERGE)
 
 - **Caricamento:** con `?ui=3` `index.html` mostra dal primo istante un muro che sale con i file arrivati, al posto della pagina classica a metà. Lo toglie `shell.js`; se un file dell'ingresso manca, propone di ricaricare o di aprire la classica.

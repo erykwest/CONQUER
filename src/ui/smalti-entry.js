@@ -6,7 +6,7 @@
 // game loads the page again on a clean State. Choosing a land uses State as a sketch (__CONQUER_ENTRY__ 'land'):
 // from then on nothing is saved, and the way back to the loaded game is a reload too.
 import { html, useState, useEffect, useRef } from '../vendor/htm-preact-3.1.1.js';
-import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-lotmerge1-ui3b';
+import { T } from './i18n-it.js?v=ui2-insp-2-wallpatrol2-alerts3-upg2-fieldworks1-wallmoat1-l2shop1-shopl3a-lotmerge1-ui3b-smoat1';
 import { gonfalon, chargeSvg, useDress, useFit, raw } from './smalti.js?v=smalti2c1';
 import { paintLand } from './smalti-land.js?v=land1';
 

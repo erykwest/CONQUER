@@ -1,4 +1,18 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-24 — SIEGE-APPROACH · Porta aperta, fossato e mantelletto nell'assalto (`fix/siege-gate-ghost-shooter`)
+
+- Il fossato ferma arieti e torri mobili finché non è riempito e rallenta chi lo attraversa a piedi; il mantelletto copre dalle frecce arcieri e riempitori; l'ariete non batte una porta aperta e gli uomini entrano.
+- Anche i reggimenti in formazione rallentano nel fossato, restando in ordine.
+- `/assedio/`: pulsante «Mantelletto» fra le macchine del giocatore.
+- Chi è entrato nel castello non ricalcola più ogni secondo una strada impossibile verso il suo centro.
+- Corretti due difetti trovati nel lavoro: assalitori attraverso una porta appena chiusa; ariete senza più uomini che bloccava l'assalto alla porta.
+- DECISIONS: aggiunta D-SIEGE-MOAT-261224. BACKLOG: chiusi ariete e porta aperta, fossato, mantelletto. Codex: pagine Mantelletto e Fossato aggiornate, cataloghi rigenerati. Profilo di dominio `military/siege` aggiornato. ROADMAP invariata.
+
+### 2026-12-24 — GATE-GHOST · Le porte e le sezioni vuote non tirano più frecce (`fix/siege-gate-ghost-shooter`)
+
+- Tolti i tiratori fissi, senza uomo e non colpibili, da porte merlate e sezioni edificate: tira solo chi c'è davvero. Un castello senza arcieri non ha più frecce gratis; l'ariete leggero riesce contro una porta indifesa.
+- BACKLOG: chiuso il tiratore fantasma. Profilo di dominio `military/siege` aggiornato. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-24 — UI-SMALTI · Ingresso: titolo, tipo di partita, nuovo villaggio, partite salvate (`feature/ui-smalti`, NON MERGE)
 
 - Nuovi `src/ui/smalti-entry.js`, `smalti-entry.css`, `smalti-land.js` e sette immagini in `src/assets/ui-smalti/` (quattro terre dipinte dal gioco, villaggio e battaglia ripresi in gioco, titolo dal mockup approvato).
