@@ -1,4 +1,9 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-24 — UI-SMALTI: mockup dell'interfaccia completa (`feature/ui-smalti`, NON MERGE)
+
+- **Solo mockup:** `docs/mockups/smalti-completo.html` copre sito, schermata titolo, scelta del tipo di partita, preparazione, gioco e lobby. Non è collegato al gioco.
+- **Prove:** percorsi cliccati e otto formati di schermo in Chrome headless, sul mockup e non sul gioco.
+
 ### 2026-12-23 — SIEGE-STALL: blocco all'inizio dell'assalto e inseguimento fuori dal castello (`feature/campal-artillery`, PR #380, NON MERGE)
 
 - **Blocco, causa misurata (profiler di Chrome, ASSEDIO):** quando il regista ordina l'assalto, ~170 uomini chiedono insieme la strada verso scale, torri e ariete; ognuno faceva per intero la propria ricerca a griglia, 1-2 s l'una, senza limiti. 42 ricerche = 72 s reali per 0,4 s di gioco. Il 45% del tempo era in `ConquerCoast.shore()`, che riscriveva tutta la costa in JSON a ogni punto campionato.

@@ -1,5 +1,20 @@
 # Livello 3 — Decisioni, ipotesi e conflitti
 
+## D-UI-SMALTI-261224 — Interfaccia «Smalti»: dal titolo al gioco (24/12/2026)
+
+- **RICHIESTA del product owner (23–24/12/2026):** interfaccia completa «da t0 appena apro il sito», anche passando da Steam; unire l'ingresso al restyle in gioco; «una schermata di selezione del tipo di partita»; poi «commit push e poi si parte: portalo nel gioco vero».
+- **Riferimento visivo:** [docs/mockups/smalti-completo.html](../mockups/smalti-completo.html), file unico da aprire nel browser. È un mockup: numeri, mondi online e scontro sono di esempio.
+- **DECISO dal product owner (24/12/2026):**
+  - il bordo del muro in basso segue lo stile dei merli del feudo (`State.policies.crenelStyle`), con i merli piatti come predefinito;
+  - lo stemma in alto a sinistra apre il **menu**, non l'araldica;
+  - due palette distinte: **Difendi** (icona della torre) ed **Esercito** (icona dell'elmo).
+- **SCELTE DELL'AGENTE, DA CONFERMARE:** l'araldica diventa la voce «Stemma» del menu; niente pulsante «Menu» nella barra; il tipo di partita si sceglie dopo «Nuova partita» e «Continua» lo salta; nel gioco Smalti si attiva con `?ui=3` e l'interfaccia classica resta quella predefinita finché non è completa.
+- **APERTO:**
+  - lingua: WEB-D02 vuole il sito in inglese, Smalti è in italiano;
+  - al primo rilascio, mostrare solo Villaggio e Battaglia o anche Campagna e Multigiocatore «in arrivo» (WEBSITE-SRS §2 vieta di promettere funzioni solo progettate);
+  - la battaglia per l'ospite senza account: WEB-D05 prevede solo il villaggio;
+  - l'ingresso della bozza PR #292 (`gamesite`) copre in parte lo stesso percorso: da riusare o sostituire.
+
 ## D-FIELD-ART-261222 — Artiglieria campale: massi che schiacciano e buttano a terra, dardi che trafiggono, fuoco, serventi al lavoro (22/12/2026)
 
 - **Regola di bersaglio in difesa** (PO 23/12/2026, «le macchine d'assedio in difesa cercano per primi invece proprio i macchinari d'assedio come regola di targeting»): le macchine del regno (sulle torri o in campo) scelgono prima una macchina d'assedio nemica a tiro e in vista (trabucco 4, torre d'assalto, ariete, macchina da campo 3, scala 1; a parità la più vicina), poi i reggimenti, poi gli uomini fuori dai reggimenti. Un colpo rompe il legname (`WRECK`, provvisorio: masso 0,25 ariete, 0,5 ariete leggero, 0,2 torre, 1 scala; dardo 0,06 / 0,15 / 0,05 / 0,5); a 1 la macchina è persa (`ConquerCombat.hitStorm`, come una bruciata); l'incendiario la incendia. I serventi dei trabucchi muoiono sotto i colpi (`crewHit`).

@@ -1,4 +1,14 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-24 — UI-SMALTI · Interfaccia «Smalti» nel gioco
+
+Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
+
+- [ ] **1. Cornice in gioco** (`?ui=3`): barra, quadrante, stemma con menu, quattro modalità, muro con i merli del feudo, avvisi sul bordo.
+- [ ] **2. Ingresso:** schermata titolo, scelta del tipo di partita, nuovo villaggio con seed, terra e minacce, più salvataggi, partenza di giorno.
+- [ ] **3. Battaglia:** scelta dello scontro, esito, replay.
+- [ ] **4. Campagna:** dipende da #339 (vista) e #340 (salvataggio).
+- [ ] **5. Multigiocatore:** dipende da server e lobby (MP-01…MP-06).
+
 ## 2026-12-22 — ASSEDIO · Scenario DEV d'assedio completo
 
 - [x] Scenario `ASSEDIO` nel menu DEV: castello a doppia cerchia (interna = 1/4 dell'area), 300 invasori dal confine est, marcia, campo, trabucchi, ariete, torri d'assedio, scale; 60 difensori più la leva.
