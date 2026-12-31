@@ -275,7 +275,7 @@ function simulationFrame(now){
 
     // A camera move asks for a draw (cameraChanged): it is drawn at the 30 FPS cadence even when a
     // heavy scene has slowed the steady cadence to 24 or 15.
-    if((sceneDrawRequested&&now-simDrawAt>=VISUAL_FRAME_FAST_MS-FRAME_SLACK_MS)||now-simDrawAt>=adaptiveVisualFrameMs-FRAME_SLACK_MS){
+    if(window.__CAMPAL_BENCH_UNCAPPED__===true||(sceneDrawRequested&&now-simDrawAt>=VISUAL_FRAME_FAST_MS-FRAME_SLACK_MS)||now-simDrawAt>=adaptiveVisualFrameMs-FRAME_SLACK_MS){
       const t0=performance.now();
       sceneDrawRequested=false;
       draw();
