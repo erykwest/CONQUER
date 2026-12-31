@@ -1,4 +1,10 @@
 # Livello 2 — Stato tecnico e prove
+### 2026-12-31 — NAV-CHUNK-P0 · Sonda di navigazione per chunk (branch `perf/nav-chunk-p0-20261231`, NON MERGE)
+
+- **Solo QA**, `qa/perf/nav-chunk-p0.cjs`: confronta il vero `findPeasantPath` di main `40936a1a` con un grafo di visibilità a nodi d'angolo e ancore, indicizzati per chunk (8U), tabelle di destinazione Dijkstra condivise, controllo di ogni segmento e fallback A* misurato. È un'approssimazione indipendente del concetto presentato in [Arvarum](https://youtu.be/9Kw1G5Qtb6Q), non replica delle sue tabelle angolari. Nessun caricamento in runtime.
+- **PASS locale** `node qa/perf/nav-chunk-p0.cjs`, Node 22.21.0 Windows x64, tre prove alternate, stessa geometria sintetica rettangolare piana e oracolo analitico per entrambi, solo query ostruite: villaggio 33, assedio 34, concavità 32. Mediane dei tempi totali A*/candidato (ms): 531.132/5.610, 293.660/4.006, 531.134/1.037; precalcolo separato 3.949/2.957/1.049 ms. Zero collisioni, zero fallback; 88 percorsi restituiti da entrambi, 11 dal solo candidato (A* limitato al pad ordinario 8U); massimo rapporto di lunghezza 1.018. Porta aperta/chiusa/riaperta PASS dopo ricostruzione completa.
+- **Limiti:** confronto sul solo fallback A*, non sull'intero sistema stradale e cache esistente; collisioni vere di gioco, pendenze, costi stradali, macerie, livelli, navi e layout TEST/ASSEDIO reali NON provati. Ricostruzione integrale, non ancora invalidazione incrementale; costo memoria e prestazioni browser non provati. Non è un risultato FPS e non autorizza sostituzione del motore. QA browser/CI completa non eseguite. Prossimo gate: benchmark su collisioni e costi effettivi, incluse modifiche topologiche e destinazioni uniche; confronto contro `roadNetworkPath` e cache correnti.
+
 ### 2026-12-24 — SIEGE-APPROACH: porta aperta, fossato e mantelletto nell'assalto (`fix/siege-gate-ghost-shooter`, NON MERGE)
 
 - **CODICE (su branch), decisione D-SIEGE-MOAT-261224:**
