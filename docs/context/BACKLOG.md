@@ -2,6 +2,8 @@
 ## 2026-12-31 — NAV-CHUNK-P0 · Esperimento navigazione per chunk
 
 - [x] Sonda offline con confronto contro A* attuale, geometrie sintetiche, 99 query ostruite e porta aperta/chiusa/riaperta (`perf/nav-chunk-p0-20261231`, non merge).
+- [x] Secondo gate offline su geometrie TEST (111 strutture) e ASSEDIO (124), predicati/costi reali, 25 richieste incluse porte chiuse, 15 raggiungibili e 10 no concordi; 5/5 regressioni movimento PASS (PR #393). Il costo di costruzione di 3,4–3,8 s per grafo rende prioritario limitarlo e distribuirlo.
+- [ ] Gate runtime browser: mantenere road-first e cache residenti; valutare NAV-CHUNK solo come fallback prima di A*, con invalidazione locale, limitazione delle tabelle, caso dinamico, profili militari e fallback sicuro. 
 - [ ] Baseline A/B sul runtime reale (TEST e ASSEDIO), con costi terreno/strade, ostacoli effettivi, profili militari e percorsi non raggiungibili; comparare anche alberi di destinazione stradali e cache esistenti.
 - [ ] Misurare memoria, query a destinazioni uniche, ricostruzione locale dei chunk e riuso a invalidazione; fallback esplicito per geometrie e costi non rappresentati. Nessun cambiamento runtime prima di gate di equivalenza e decisione PO.
 
