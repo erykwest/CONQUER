@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-31 — NAV-CHUNK-P0 · Benchmark offline navigazione
+
+- Aggiunta sonda `qa/perf/nav-chunk-p0.cjs` su branch `perf/nav-chunk-p0-20261231`: confronto con A* vero in sandbox geometrica sintetica, 99 query, zero collisioni/fallback e test chiusura/riapertura porta PASS. Nessuna modifica runtime; non merge. Risultati e limiti in STATUS, passi aperti in BACKLOG. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-24 — SIEGE-APPROACH · Porta aperta, fossato e mantelletto nell'assalto (`fix/siege-gate-ghost-shooter`)
 
 - Il fossato ferma arieti e torri mobili finché non è riempito e rallenta chi lo attraversa a piedi; il mantelletto copre dalle frecce arcieri e riempitori; l'ariete non batte una porta aperta e gli uomini entrano.
