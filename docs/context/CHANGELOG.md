@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-31 — NAV-CHUNK-P0 · Preparazione urban e Web Worker (PR #393)
+
+- Aggiunte sonde `nav-chunk-worker.cjs` (Node thread, guard generazioni e parità 25 query) e `nav-chunk-web-worker.cjs` (Web Worker reale Edge Chromium 159 headless, due corse, 11.110 coppie e fence tile equivalenti, seconda anche anchor/archi). Profilo urban attribuisce il costo ai lotti, non all'indice tile; adozione Node 1,6–2,8 ms e roundtrip browser 215–261 ms. Nessuna modifica runtime; prossimo gate prototipo worker persistente con integrazione e budget su browser di gioco. ROADMAP/DECISIONS invariate.
+
 ### 2026-12-31 — NAV-CHUNK-P0 · Ricalcolo cooperativo (PR #393)
 
 - Sonda `nav-chunk-budget.cjs`: budget soft, generazioni e cancellazione, rifiuto grafo incompleto, equivalenza a rebuild PASS. Budget temporale parziale: identificata preparazione recinzioni lazy come picco; variante sperimentale gate-only senza invalidazione urban riduce picco a ~4,7 ms con equivalenza. Cold start e geometria non locale ancora da risolvere; nessuna modifica runtime. ROADMAP/DECISIONS invariate.
