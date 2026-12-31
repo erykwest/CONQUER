@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="it"><meta charset="utf-8"><title>CONQUER · CAMPAL 1000 vs 1000 A/B</title>
+<html lang="it"><meta charset="utf-8"><title>CONQUER · CAMPAL 1000 vs 1000 · UNCAPPED fino alla rotta</title>
 <style>html,body{margin:0;background:#17130f;color:#eee;font:14px system-ui}iframe{display:block;width:min(1440px,100vw);height:min(900px,100vh);border:0;margin:auto}#report{position:fixed;z-index:9;right:10px;bottom:10px;background:#151515ed;padding:12px;border:1px solid #aaa;max-width:640px;white-space:pre-wrap;overflow:auto;max-height:42vh}button{padding:8px 14px}</style>
 <iframe id="game" src="/index.html?world3d=1" title="CAMPAL renderer"></iframe>
-<section id="report"><button id="run">Esegui CAMPAL·IA 1000 vs 1000</button><pre id="result">In attesa del gioco...</pre></section>
+<section id="report"><button id="run">Esegui CAMPAL·IA 1000 vs 1000 · fino alla rotta</button><pre id="result">In attesa del gioco...</pre></section>
 <script>
 const frame=document.getElementById('game'),res=document.getElementById('result'),btn=document.getElementById('run');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -28,34 +28,45 @@ const runInGame=async function(){
   await pause(4500);const doctrines=ConquerCampalBattle.aiOrders();
   if(doctrines.realm!=='commander'||doctrines.dev_hostile!=='commander')throw Error('Commander doctrine not active on both armies');
   const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
-  const report={origin,doctrines,segments:[]};
-  const segment=async(label,ms)=>{
+  window.__CAMPAL_BENCH_UNCAPPED__=true;
+  const report={origin:{...origin,uncapped:true,nominalRefresh:'requestAnimationFrame'},doctrines,segments:[],peakEngaged:0,terminal:null};
+  const sideState=side=>{const units=side==='realm'?State.combat.units:State.combat.enemy,regs=engine.regiments.filter(r=>r.side===side),g=commander.info(side);return {alive:units.filter(u=>!u.defeated).length,routing:units.filter(u=>!u.defeated&&u.routing).length,activeRegs:regs.filter(r=>r.alive>0&&!r.routed).length,routedRegs:regs.filter(r=>r.alive>0&&r.routed).length,plan:g.plan,withdrawing:g.withdrawing}};
+  const endState=()=>({realm:sideState('realm'),enemy:sideState('dev_hostile')});
+  const terminal=(s)=>{const losing=Object.entries(s).filter(([_,x])=>x.withdrawing||x.plan==='sconfitto'||x.activeRegs===0).map(([side,x])=>({side,reason:x.withdrawing?'ritirata generale':x.plan==='sconfitto'?'sconfitto':'nessun reggimento attivo'}));return losing.length?losing:null};
+  const start=performance.now(),simStart=ConquerCombatRules.time;
+  const allGaps=[];let totalFrames=0,totalDraw=0,wall=0;
+  const segment=async(ms)=>{
    const before=count(),levelStart={...levels},t=performance.now(),rulesStart=ConquerCombatRules.time;
+   let peak=before.engaged,terminalNow=null,visibility=[document.visibilityState];
    frames.length=0;measuring=true;
-   await pause(ms);measuring=false;const elapsed=performance.now()-t,after=count();
+   while(performance.now()-t<ms){await pause(250);const snapshot=count(),side=endState();peak=Math.max(peak,snapshot.engaged);
+    if(!visibility.includes(document.visibilityState))visibility.push(document.visibilityState);
+    const losers=terminal(side);if(losers){terminalNow={losers,sides:side,wallSeconds:(performance.now()-start)/1000,simSeconds:ConquerCombatRules.time-simStart};break}}
+   measuring=false;const elapsed=performance.now()-t,after=count(),sides=endState();
    const gaps=frames.slice(1).map((f,i)=>f[0]-frames[i][0]).sort((a,b)=>a-b);
-   const p95=gaps.length?gaps[Math.min(gaps.length-1,Math.floor(gaps.length*.95))]:null;
-   const metrics={label,wallSeconds:elapsed/1000,frames:frames.length,fps:frames.length*1000/elapsed,meanDrawMs:frames.reduce((a,f)=>a+f[1],0)/Math.max(1,frames.length),p95FrameGapMs:p95,before,after,ticks:Object.fromEntries(Object.keys(levels).map(k=>[k,levels[k]-levelStart[k]])),simTime:ConquerCombatRules.time-rulesStart,visible:document.visibilityState};
-   report.segments.push(metrics);parent.postMessage({type:'campal-progress',report},location.origin);
+   allGaps.push(...gaps);const p95=gaps.length?gaps[Math.min(gaps.length-1,Math.floor(gaps.length*.95))]:null;
+   const drawMs=frames.reduce((a,f)=>a+f[1],0),fps=frames.length*1000/elapsed,simTime=ConquerCombatRules.time-rulesStart;
+   const metrics={window:report.segments.length+1,wallSeconds:elapsed/1000,elapsedSeconds:(performance.now()-start)/1000,frames:frames.length,fps,meanDrawMs:drawMs/Math.max(1,frames.length),p95FrameGapMs:p95,peakEngaged:peak,before,after,ticks:Object.fromEntries(Object.keys(levels).map(k=>[k,levels[k]-levelStart[k]])),simTime,visibility,sides,throttled:visibility.includes('hidden')||(fps<3&&drawMs/elapsed<.3&&simTime<elapsed/1000*.7)};
+   report.segments.push(metrics);report.peakEngaged=Math.max(report.peakEngaged,peak);totalFrames+=frames.length;totalDraw+=drawMs;wall+=elapsed;
+   report.summary={wallSeconds:wall/1000,simSeconds:ConquerCombatRules.time-simStart,avgFps:totalFrames*1000/wall,avgDrawMs:totalDraw/Math.max(1,totalFrames),minWindowFps:Math.min(...report.segments.map(x=>x.fps)),peakEngaged:report.peakEngaged,windows:report.segments.length,throttledWindows:report.segments.filter(x=>x.throttled).length};
+   report.terminal=terminalNow;
+   parent.postMessage({type:'campal-progress',report},location.origin);
    return metrics;
   };
-  await segment('avvicinamento IA',15000);
-  const waitStart=performance.now();
-  while(count().engaged<10&&performance.now()-waitStart<45000){await pause(500)}
-  report.contact=count();
-  await segment(report.contact.engaged>=10?'contatto IA':'fase successiva (contatto non raggiunto)',15000);
+  while(!report.terminal){await segment(15000);if(window.__conquerCombatSuspended)throw Error('Combat suspended by runtime');if(performance.now()-start>1800000){report.terminal={timeout:true,reason:'30 min wall safety timeout, no army rout detected'};break}}
+  allGaps.sort((a,b)=>a-b);report.summary.p95FrameGapMs=allGaps[Math.min(allGaps.length-1,Math.floor(allGaps.length*.95))]??null;
   report.commanders={realm:commander.info('realm'),enemy:commander.info('dev_hostile')};
   report.allLevelsActive=Object.values(levels).every(n=>n>0);
   report.end=count();report.perf=window.ConquerFpsCounter?.stats();
   return report;
- }finally{measuring=false;window.draw=draw0;restore.forEach(f=>f());State.clock.speed=0}
+ }finally{measuring=false;window.draw=draw0;restore.forEach(f=>f());State.clock.speed=0;window.__CAMPAL_BENCH_UNCAPPED__=false}
 };
-window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data?.type==='campal-progress')output({status:'IN CORSO',...e.data.report})});
+window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data?.type==='campal-progress'&&btn.disabled)output({status:'IN CORSO',...e.data.report})});
 btn.onclick=async()=>{btn.disabled=true;output('Caricamento scenario...');try{
  const w=frame.contentWindow,t=performance.now();
  while(!w.ConquerCampalBattle||!w.ConquerFormationGame||!w.ConquerFpsCounter){if(performance.now()-t>60000)throw Error('Game did not initialize');await sleep(250)}
  output('CAMPAL·IA: preparazione...');
  const report=await w.eval('('+runInGame.toString()+')()');
- output({status:'COMPLETATO',...report});
+ btn.disabled=false;output({status:'COMPLETATO',...report});
 }catch(e){output({status:'ERRORE',message:e.stack||String(e)})}finally{btn.disabled=false}};
 </script></html>
