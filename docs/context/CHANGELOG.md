@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-31 — NAV-CHUNK-P0 · Geometrie TEST/ASSEDIO (PR #393)
+
+- Nuova sonda offline `qa/perf/nav-chunk-real.cjs` su layout reale e castello generato, costi e collisioni del motore, 25 query; esiti di raggiungibilità concordi, check segmenti/estremi e porte chiuse PASS; 5 regressioni movimento PASS. Costo iniziale grafo rilevante; non integrare prima di invalidazione locale e confronto browser. Nessun runtime/deploy; ROADMAP/DECISIONS invariate.
+
 ### 2026-12-31 — NAV-CHUNK-P0 · Benchmark offline navigazione
 
 - Aggiunta sonda `qa/perf/nav-chunk-p0.cjs` su branch `perf/nav-chunk-p0-20261231`: confronto con A* vero in sandbox geometrica sintetica, 99 query, zero collisioni/fallback e test chiusura/riapertura porta PASS. Nessuna modifica runtime; non merge. Risultati e limiti in STATUS, passi aperti in BACKLOG. ROADMAP e DECISIONS invariate.
