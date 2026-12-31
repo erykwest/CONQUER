@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const qa=path.resolve(__dirname,'..');
 const harness=fs.readFileSync(path.join(qa,'urban-regression.cjs'),'utf8').split('let passed=0;')[0];
-new Function('require','__dirname',harness+String.raw`
+const core=String.raw`
 for(const n of ['coast','crossings','collapse','fire','wallwalk','slopeways'])run(moduleFile(n));
 const layout=JSON.parse(fs.readFileSync(__dirname+'/../layouts/TEST.json','utf8'));
 const siegeSource=fs.readFileSync(__dirname+'/../src/dev-siege-scenario.js','utf8');
@@ -21,6 +21,9 @@ function setup(mode){
   run('State.structures=State.structures.filter(s=>!([\"tower\",\"gate\",\"wall\"].includes(s.type)||s.type===\"training\"||s.siegeTestBay||s.type===\"eventVenue\"&&s.siegeScenario)&&!(s.type===\"road\"&&s.a&&s.b&&(qaInCastle(s.a)||qaInCastle(s.b))));State.structures.push(...qaCastle(),...qaCastleRoads());window.ConquerSiege.restore(null);invalidateNavigation()');
   if(mode==='ASSEDIO-closed')run('for(const s of State.structures.filter(s=>s.type===\"gate\"))s.closed=true;invalidateNavigation()');
  }
+ return currentOracle();
+}
+function currentOracle(){
  const parts=run('peasantObstacleSnapshot()');
  sandbox.parts=parts;
  const blocked=run('(p)=>pointBlockedForPeasant(p,null,parts)');
@@ -35,9 +38,15 @@ class Heap{
  pop(){const a=this.a,first=a[0],last=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1][0]<a[j][0])j++;if(a[j][0]>=last[0])break;a[i]=a[j];i=j}a[i]=last}return first}
 }
 const X0=68,X1=132,Y0=54,Y1=141,C=8,R=9;
+const pointKey=p=>p.x+','+p.y;
+const edgeKey=(a,b)=>{const x=pointKey(a),y=pointKey(b);return x<y?x+'|'+y:y+'|'+x};
+// Conservative: all chunks in the segment AABB, including those crossed by edges whose endpoints are outside.
+function dirtySegment(a,b,dirty){for(let x=Math.floor(Math.min(a.x,b.x)/C);x<=Math.floor(Math.max(a.x,b.x)/C);x++)for(let y=Math.floor(Math.min(a.y,b.y)/C);y<=Math.floor(Math.max(a.y,b.y)/C);y++)if(dirty.has(x+','+y))return true;return false;}
 class Router{
- constructor(o){
-  this.o=o;this.nodes=[];this.cells=new Map();this.trees=new Map();this.keys=new Set();this.edges=0;
+ constructor(o,previous=null,dirty=null){
+  this.o=o;this.nodes=[];this.cells=new Map();this.trees=new Map();this.keys=new Set();this.edges=0;this.pairs=new Map();this.reused=0;this.tested=0;this.retired=false;
+  if(previous){previous.retired=true;previous.trees.clear()}
+  // Re-enumerate candidate nodes globally: local edge repairs are the expensive part under test.
   for(let x=X0;x<=X1;x+=7)for(let y=Y0;y<=Y1;y+=7)this.add({x,y});
   for(const s of o.structures){
    if(s.type==='road'&&s.a&&s.b){let n=Math.max(1,Math.ceil(distance(s.a,s.b)/7));for(let i=0;i<=n;i++)this.add({x:s.a.x+(s.b.x-s.a.x)*i/n,y:s.a.y+(s.b.y-s.a.y)*i/n});continue}
@@ -47,9 +56,13 @@ class Router{
    if(s.a&&s.b&&['wall','palisade','built'].includes(s.type)){for(const p of [s.a,s.b])for(let k=0;k<8;k++){let a=k*Math.PI/4,d=(s.width||.5)/2+.36;this.add({x:p.x+d*Math.cos(a),y:p.y+d*Math.sin(a)})}continue}
    if(['well','tower','ruin'].includes(s.type))for(let k=0;k<8;k++){let a=k*Math.PI/4,d=Math.max(.65,s.r||0,(s.size||0)*.71)+.38;this.add({x:s.x+d*Math.cos(a),y:s.y+d*Math.sin(a)})}
   }
-  console.log('building graph nodes='+this.nodes.length);for(let i=0;i<this.nodes.length;i++)for(const j of this.near(this.nodes[i].p))if(j>i){
-   const a=this.nodes[i],b=this.nodes[j];if(distance(a.p,b.p)<.15||!o.clear(a.p,b.p))continue;
-   const w=o.cost(a.p,b.p);a.edges.push([j,w]);b.edges.push([i,w]);this.edges++;
+  for(let i=0;i<this.nodes.length;i++)for(const j of this.near(this.nodes[i].p))if(j>i){
+   const a=this.nodes[i],b=this.nodes[j],key=edgeKey(a.p,b.p);let w;
+   // Both accepted and rejected pairs are cached. New nodes or intersecting dirty chunks must be checked.
+   if(previous&&dirty&&previous.pairs.has(key)&&!dirtySegment(a.p,b.p,dirty)){w=previous.pairs.get(key);this.reused++}
+   else{w=distance(a.p,b.p)>=.15&&o.clear(a.p,b.p)?o.cost(a.p,b.p):null;this.tested++}
+   this.pairs.set(key,w);if(w===null)continue;
+   a.edges.push([j,w]);b.edges.push([i,w]);this.edges++;
   }
  }
  add(p){
@@ -68,7 +81,7 @@ class Router{
   const tree={d,next};this.trees.set(k,tree);return tree;
  }
  route(a,b){
-  const o=this.o;if(o.blocked(a)||o.blocked(b))return null;
+  if(this.retired)return null;const o=this.o;if(o.blocked(a)||o.blocked(b))return null;
   let best=o.clear(a,b)?o.cost(a,b):Infinity,i=-1;
   const t=this.tree(b);
   for(const j of this.near(a)){const p=this.nodes[j].p;if(!Number.isFinite(t.d[j])||!o.clear(a,p))continue;const c=o.cost(a,p)+t.d[j];if(c<best){best=c;i=j}}
@@ -88,6 +101,8 @@ function queries(o,mode){
  if(mode!=='TEST'){const a={x:100,y:96},b={x:100.5,y:117};if(!o.blocked(a)&&!o.blocked(b))out.push([a,b])}
  return out;
 }
+`;
+const benchmark=String.raw`
 for(const mode of ['TEST','ASSEDIO-open','ASSEDIO-closed']){
  const o=setup(mode),q=queries(o,mode);
  assert.ok(q.length>=3,mode+' insufficient queries');
@@ -107,4 +122,7 @@ for(const mode of ['TEST','ASSEDIO-open','ASSEDIO-closed']){
  const warm=elapsed(()=>q.map(([a,z])=>router.route(a,z)));assert.deepEqual(warm.value.map((p,i)=>!!p),rows.map(r=>r.candidateValid));console.log(JSON.stringify({mode,warmCandidateMs:round(warm.ms)}));
  if(mode==='ASSEDIO-closed')assert.equal(router.route({x:100,y:96},{x:100.5,y:117}),null,'closed rings must never leak');
 }
-`)(require,qa);
+`;
+function runProbe(extra=benchmark){return new Function('require','__dirname',harness+core+'\n'+extra)(require,qa)}
+module.exports={runProbe};
+if(require.main===module)runProbe();
