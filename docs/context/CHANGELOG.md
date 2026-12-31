@@ -1,4 +1,8 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-31 — NAV-CHUNK-P0 · Ricalcolo cooperativo (PR #393)
+
+- Sonda `nav-chunk-budget.cjs`: budget soft, generazioni e cancellazione, rifiuto grafo incompleto, equivalenza a rebuild PASS. Budget temporale parziale: identificata preparazione recinzioni lazy come picco; variante sperimentale gate-only senza invalidazione urban riduce picco a ~4,7 ms con equivalenza. Cold start e geometria non locale ancora da risolvere; nessuna modifica runtime. ROADMAP/DECISIONS invariate.
+
 ### 2026-12-31 — NAV-CHUNK-P0 · Invalidazione locale (PR #393)
 
 - Sonda `nav-chunk-incremental.cjs`, riuso delle verifiche di visibilità fuori dai chunk modificati, invalidazione completa degli alberi del grafo ritirato. Sei modifiche ASSEDIO, 72 richieste per due corse, equivalenza completa delle coppie, 7,9x riparazione media totale rispetto a rebuild. Ancora sincrona: prossimo gate budget e runtime browser. Nessun codice gameplay, ROADMAP/DECISIONS invariate.
