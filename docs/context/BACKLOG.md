@@ -3,6 +3,8 @@
 
 - [x] Sonda offline con confronto contro A* attuale, geometrie sintetiche, 99 query ostruite e porta aperta/chiusa/riaperta (`perf/nav-chunk-p0-20261231`, non merge).
 - [x] Secondo gate offline su geometrie TEST (111 strutture) e ASSEDIO (124), predicati/costi reali, 25 richieste incluse porte chiuse, 15 raggiungibili e 10 no concordi; 5/5 regressioni movimento PASS (PR #393). Il costo di costruzione di 3,4–3,8 s per grafo rende prioritario limitarlo e distribuirlo.
+- [x] Terzo gate offline: riparazione delle coppie nei chunk sporchi (sei modifiche ASSEDIO, due corse 72 query ciascuna, zero differenze da rebuild intero; 7,9x, 86,9% verifiche riusate). Grafo vecchio rifiutato, modifica ignota ricostruisce tutto. PR #393.
+- [ ] Distribuire preparazione e riparazione su budget per frame, invalidare per generazioni e pubblicare atomicamente; derivare dirty bounds da modifiche reali e usare fallback conservativo in caso ignoto. Cold start 2,4 s; singola riparazione fino a 513 ms (Node), non ancora adatta a frame. Verificare memoria, riuso anchor e sessioni browser.
 - [ ] Gate runtime browser: mantenere road-first e cache residenti; valutare NAV-CHUNK solo come fallback prima di A*, con invalidazione locale, limitazione delle tabelle, caso dinamico, profili militari e fallback sicuro. 
 - [ ] Baseline A/B sul runtime reale (TEST e ASSEDIO), con costi terreno/strade, ostacoli effettivi, profili militari e percorsi non raggiungibili; comparare anche alberi di destinazione stradali e cache esistenti.
 - [ ] Misurare memoria, query a destinazioni uniche, ricostruzione locale dei chunk e riuso a invalidazione; fallback esplicito per geometrie e costi non rappresentati. Nessun cambiamento runtime prima di gate di equivalenza e decisione PO.
