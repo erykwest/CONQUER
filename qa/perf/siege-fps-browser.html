@@ -15,8 +15,8 @@ const runInGame=async function(){
  State.seed=12345;setCameraRotation(0);S.start();S.frame('wide');
  const alive=u=>!u.defeated&&!(u.stats&&u.stats.hp<=0);
  const roles=arr=>arr.reduce((a,u)=>(a[u.troopRole]=(a[u.troopRole]||0)+1,a),{});
- const initial={attackers:roles(C.enemy()),defenders:roles(C.units()),engines:S.summary().storms.reduce((a,s)=>(a[s.kind]=(a[s.kind]||0)+1,a),{}),trebuchets:S.summary().trebuchets.length,regiments:F.regiments().length,towerArchers:S.summary().towerArchers,viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,uncapped:true};
- if(C.enemy().length!==1000||C.units().length!==100||initial.engines.ram!==2||initial.engines.tower!==2||initial.engines.ladder!==12||initial.trebuchets!==3)throw Error('Scenario mismatch: '+JSON.stringify(initial)+' '+JSON.stringify(S.log()));
+ const initial={attackers:roles(C.enemy().filter(u=>String(u.id).startsWith('A-'))),defenders:roles(C.units().filter(u=>String(u.id).startsWith('D-'))),extraEntities:C.enemy().filter(u=>!String(u.id).startsWith('A-')).map(u=>({id:u.id,kind:u.kind,neutral:u.neutral,faction:u.faction})),engines:S.summary().storms.reduce((a,s)=>(a[s.kind]=(a[s.kind]||0)+1,a),{}),trebuchets:S.summary().trebuchets.length,regiments:F.regiments().length,towerArchers:S.summary().towerArchers,viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,uncapped:true};
+ if(C.enemy().filter(u=>String(u.id).startsWith('A-')).length!==1000||C.units().filter(u=>String(u.id).startsWith('D-')).length!==100||initial.engines.ram!==2||initial.engines.tower!==2||initial.engines.ladder!==12||initial.trebuchets!==3)throw Error('Scenario mismatch: '+JSON.stringify(initial)+' '+JSON.stringify(S.log()));
  const ai=F.ai(),commander=F.commander(),engine=F.engine();
  const instrument=(obj,key,name)=>{const original=obj[key];if(typeof original!=='function')throw Error('Missing '+name);obj[key]=function(...args){levels[name]++;return original.apply(this,args)};return ()=>obj[key]=original};
  const restore=[instrument(ConquerCombatRules,'update','individual'),instrument(ai,'tick','regiment'),instrument(commander,'tick','commander'),instrument(engine,'tick','formation')];
@@ -24,7 +24,7 @@ const runInGame=async function(){
  window.draw=function(...args){const t=performance.now();try{return draw0.apply(this,args)}finally{if(measuring)frames.push([performance.now(),performance.now()-t])}};
  const report={initial,segments:[],terminal:null};
  const start=performance.now();let totalFrames=0,totalDraw=0,wall=0;const allGaps=[];
- const counts=()=>({...S.summary(),routingA:C.enemy().filter(u=>alive(u)&&u.routing).length,routingD:C.units().filter(u=>alive(u)&&u.routing).length,engaged:[...C.units(),...C.enemy()].filter(u=>alive(u)&&u.engaged).length,climbing:[...C.units(),...C.enemy()].filter(u=>alive(u)&&u.climbing).length,wallUnits:[...C.units(),...C.enemy()].filter(u=>alive(u)&&u.wall).length});
+ const counts=()=>({...S.summary(),attackers:C.enemy().filter(u=>String(u.id).startsWith('A-')&&alive(u)).length,defenders:C.units().filter(u=>String(u.id).startsWith('D-')&&alive(u)).length,routingA:C.enemy().filter(u=>alive(u)&&u.routing).length,routingD:C.units().filter(u=>alive(u)&&u.routing).length,engaged:[...C.units(),...C.enemy()].filter(u=>alive(u)&&u.engaged).length,climbing:[...C.units(),...C.enemy()].filter(u=>alive(u)&&u.climbing).length,wallUnits:[...C.units(),...C.enemy()].filter(u=>alive(u)&&u.wall).length});
  try{
   window.__CAMPAL_BENCH_UNCAPPED__=true;
   parent.postMessage({type:'siege-progress',report:{...report,status:'PRONTO',current:counts()}},location.origin);
@@ -32,7 +32,7 @@ const runInGame=async function(){
   while(!report.terminal){
    const t=performance.now(),before=counts(),ticks={...levels};frames.length=0;measuring=true;let peak=before.engaged,climb=before.climbing,visibility=[document.visibilityState];
    while(performance.now()-t<15000){await pause(250);const now=counts();peak=Math.max(peak,now.engaged);climb=Math.max(climb,now.climbing);if(!visibility.includes(document.visibilityState))visibility.push(document.visibilityState);
-    if(S.state().ended){report.terminal={reason:'native siege end',state:now,events:S.log().slice(-8)};break}}
+    if(S.state().ended||now.attackers-now.routingA<=0||now.defenders-now.routingD<=0){report.terminal={reason:'native siege end',state:now,events:S.log().slice(-8)};break}}
    measuring=false;const elapsed=performance.now()-t,after=counts(),gaps=frames.slice(1).map((f,i)=>f[0]-frames[i][0]).sort((a,b)=>a-b),drawMs=frames.reduce((n,f)=>n+f[1],0),fps=frames.length*1000/elapsed;
    allGaps.push(...gaps);totalFrames+=frames.length;totalDraw+=drawMs;wall+=elapsed;
    report.segments.push({window:report.segments.length+1,wallSeconds:elapsed/1000,fps,meanDrawMs:drawMs/Math.max(1,frames.length),p95FrameGapMs:gaps[Math.floor(gaps.length*.95)]??null,before,after,peakEngaged:peak,peakClimbing:climb,ticks:Object.fromEntries(Object.keys(levels).map(k=>[k,levels[k]-ticks[k]])),visibility,throttled:visibility.includes('hidden')||(fps<3&&drawMs/elapsed<.3&&after.t-before.t<elapsed/1000*.7)});
