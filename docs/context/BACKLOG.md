@@ -1,4 +1,10 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-31 — NAV-CHUNK-P0 · Esperimento navigazione per chunk
+
+- [x] Sonda offline con confronto contro A* attuale, geometrie sintetiche, 99 query ostruite e porta aperta/chiusa/riaperta (`perf/nav-chunk-p0-20261231`, non merge).
+- [ ] Baseline A/B sul runtime reale (TEST e ASSEDIO), con costi terreno/strade, ostacoli effettivi, profili militari e percorsi non raggiungibili; comparare anche alberi di destinazione stradali e cache esistenti.
+- [ ] Misurare memoria, query a destinazioni uniche, ricostruzione locale dei chunk e riuso a invalidazione; fallback esplicito per geometrie e costi non rappresentati. Nessun cambiamento runtime prima di gate di equivalenza e decisione PO.
+
 ## 2026-12-24 — UI-SMALTI · Interfaccia «Smalti» nel gioco
 
 Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
