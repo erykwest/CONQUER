@@ -43,26 +43,30 @@ const edgeKey=(a,b)=>{const x=pointKey(a),y=pointKey(b);return x<y?x+'|'+y:y+'|'
 // Conservative: all chunks in the segment AABB, including those crossed by edges whose endpoints are outside.
 function dirtySegment(a,b,dirty){for(let x=Math.floor(Math.min(a.x,b.x)/C);x<=Math.floor(Math.max(a.x,b.x)/C);x++)for(let y=Math.floor(Math.min(a.y,b.y)/C);y<=Math.floor(Math.max(a.y,b.y)/C);y++)if(dirty.has(x+','+y))return true;return false;}
 class Router{
- constructor(o,previous=null,dirty=null){
+ constructor(o,previous=null,dirty=null,deferred=false){
   this.o=o;this.nodes=[];this.cells=new Map();this.trees=new Map();this.keys=new Set();this.edges=0;this.pairs=new Map();this.reused=0;this.tested=0;this.retired=false;
   if(previous){previous.retired=true;previous.trees.clear()}
+  const work=this.buildWork(previous,dirty);
+  if(deferred)this.work=work;else for(const _ of work){}
+ }
+ *buildWork(previous,dirty){
+  const o=this.o;
   // Re-enumerate candidate nodes globally: local edge repairs are the expensive part under test.
-  for(let x=X0;x<=X1;x+=7)for(let y=Y0;y<=Y1;y+=7)this.add({x,y});
+  for(let x=X0;x<=X1;x+=7)for(let y=Y0;y<=Y1;y+=7){this.add({x,y});yield 'anchor'}
   for(const s of o.structures){
-   if(s.type==='road'&&s.a&&s.b){let n=Math.max(1,Math.ceil(distance(s.a,s.b)/7));for(let i=0;i<=n;i++)this.add({x:s.a.x+(s.b.x-s.a.x)*i/n,y:s.a.y+(s.b.y-s.a.y)*i/n});continue}
+   if(s.type==='road'&&s.a&&s.b){let n=Math.max(1,Math.ceil(distance(s.a,s.b)/7));for(let i=0;i<=n;i++){this.add({x:s.a.x+(s.b.x-s.a.x)*i/n,y:s.a.y+(s.b.y-s.a.y)*i/n});yield 'anchor'}continue}
    const parts=o.parts.get(s);
-   if(parts?.length){for(const poly of parts){const center=poly.points.reduce((m,p)=>({x:m.x+p.x/poly.points.length,y:m.y+p.y/poly.points.length}),{x:0,y:0});for(const p of poly.points){let a=Math.atan2(p.y-center.y,p.x-center.x);this.add({x:p.x+.57*Math.cos(a),y:p.y+.57*Math.sin(a)})}}continue}
-   if(s.type==='gate'){for(let t=-3;t<=3;t+=.75)this.add({x:s.x+Math.cos(s.angle||0)*t,y:s.y+Math.sin(s.angle||0)*t});continue}
-   if(s.a&&s.b&&['wall','palisade','built'].includes(s.type)){for(const p of [s.a,s.b])for(let k=0;k<8;k++){let a=k*Math.PI/4,d=(s.width||.5)/2+.36;this.add({x:p.x+d*Math.cos(a),y:p.y+d*Math.sin(a)})}continue}
-   if(['well','tower','ruin'].includes(s.type))for(let k=0;k<8;k++){let a=k*Math.PI/4,d=Math.max(.65,s.r||0,(s.size||0)*.71)+.38;this.add({x:s.x+d*Math.cos(a),y:s.y+d*Math.sin(a)})}
+   if(parts?.length){for(const poly of parts){const center=poly.points.reduce((m,p)=>({x:m.x+p.x/poly.points.length,y:m.y+p.y/poly.points.length}),{x:0,y:0});for(const p of poly.points){let a=Math.atan2(p.y-center.y,p.x-center.x);this.add({x:p.x+.57*Math.cos(a),y:p.y+.57*Math.sin(a)});yield 'anchor'}}continue}
+   if(s.type==='gate'){for(let t=-3;t<=3;t+=.75){this.add({x:s.x+Math.cos(s.angle||0)*t,y:s.y+Math.sin(s.angle||0)*t});yield 'anchor'}continue}
+   if(s.a&&s.b&&['wall','palisade','built'].includes(s.type)){for(const p of [s.a,s.b])for(let k=0;k<8;k++){let a=k*Math.PI/4,d=(s.width||.5)/2+.36;this.add({x:p.x+d*Math.cos(a),y:p.y+d*Math.sin(a)});yield 'anchor'}continue}
+   if(['well','tower','ruin'].includes(s.type))for(let k=0;k<8;k++){let a=k*Math.PI/4,d=Math.max(.65,s.r||0,(s.size||0)*.71)+.38;this.add({x:s.x+d*Math.cos(a),y:s.y+d*Math.sin(a)});yield 'anchor'}
   }
   for(let i=0;i<this.nodes.length;i++)for(const j of this.near(this.nodes[i].p))if(j>i){
    const a=this.nodes[i],b=this.nodes[j],key=edgeKey(a.p,b.p);let w;
    // Both accepted and rejected pairs are cached. New nodes or intersecting dirty chunks must be checked.
    if(previous&&dirty&&previous.pairs.has(key)&&!dirtySegment(a.p,b.p,dirty)){w=previous.pairs.get(key);this.reused++}
-   else{w=distance(a.p,b.p)>=.15&&o.clear(a.p,b.p)?o.cost(a.p,b.p):null;this.tested++}
-   this.pairs.set(key,w);if(w===null)continue;
-   a.edges.push([j,w]);b.edges.push([i,w]);this.edges++;
+   else{const visible=distance(a.p,b.p)>=.15&&o.clear(a.p,b.p);yield 'collision';w=visible?o.cost(a.p,b.p):null;this.tested++}
+   this.pairs.set(key,w);if(w!==null){a.edges.push([j,w]);b.edges.push([i,w]);this.edges++}yield 'pair';
   }
  }
  add(p){
