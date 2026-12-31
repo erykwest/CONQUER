@@ -1,0 +1,133 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><title>CONQUER · città organica · marcia 1000 uomini</title><style>body{margin:0;background:#17130f;color:#eee;font:14px system-ui}iframe{display:block;width:min(1440px,100vw);height:min(900px,100vh);border:0;margin:auto}#report{position:fixed;right:10px;bottom:10px;background:#151515ed;padding:12px;border:1px solid #aaa;width:min(530px,42vw);max-height:42vh;overflow:auto}pre{white-space:pre-wrap}button{padding:8px 14px}</style><iframe id="game" src="/index.html?world3d=1" title="Urban benchmark"></iframe><section id="report"><button id="run">Esegui attraversamento urbano 1000</button><pre id="result">In attesa del gioco...</pre></section><script>
+const frame=document.getElementById('game'),res=document.getElementById('result'),btn=document.getElementById('run');
+const graphSource="class Heap{\n constructor(){this.a=[]}\n push(v){const a=this.a;a.push(v);for(let i=a.length-1;i>0;){const p=(i-1)>>1;if(a[p][0]<=v[0])break;a[i]=a[p];i=p;a[i]=v}}\n pop(){const a=this.a,first=a[0],last=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1][0]<a[j][0])j++;if(a[j][0]>=last[0])break;a[i]=a[j];i=j}a[i]=last}return first}\n}\nconst X0=58,X1=146,Y0=72,Y1=133,C=8,R=9;\nconst pointKey=p=>p.x+','+p.y;\nconst edgeKey=(a,b)=>{const x=pointKey(a),y=pointKey(b);return x<y?x+'|'+y:y+'|'+x};\n// Conservative: all chunks in the segment AABB, including those crossed by edges whose endpoints are outside.\nfunction dirtySegment(a,b,dirty){for(let x=Math.floor(Math.min(a.x,b.x)/C);x<=Math.floor(Math.max(a.x,b.x)/C);x++)for(let y=Math.floor(Math.min(a.y,b.y)/C);y<=Math.floor(Math.max(a.y,b.y)/C);y++)if(dirty.has(x+','+y))return true;return false;}\nclass Router{\n constructor(o,previous=null,dirty=null,deferred=false){\n  this.o=o;this.nodes=[];this.cells=new Map();this.trees=new Map();this.keys=new Set();this.edges=0;this.pairs=new Map();this.reused=0;this.tested=0;this.retired=false;\n  if(previous){previous.retired=true;previous.trees.clear()}\n  const work=this.buildWork(previous,dirty);\n  if(deferred)this.work=work;else for(const _ of work){}\n }\n *buildWork(previous,dirty){\n  const o=this.o;\n  // Re-enumerate candidate nodes globally: local edge repairs are the expensive part under test.\n  for(let x=X0;x<=X1;x+=7)for(let y=Y0;y<=Y1;y+=7){this.add({x,y});yield 'anchor'}\n  for(const s of o.structures){\n   if(s.type==='road'&&s.a&&s.b){let n=Math.max(1,Math.ceil(distance(s.a,s.b)/7));for(let i=0;i<=n;i++){this.add({x:s.a.x+(s.b.x-s.a.x)*i/n,y:s.a.y+(s.b.y-s.a.y)*i/n});yield 'anchor'}continue}\n   const parts=o.parts.get(s);\n   if(parts?.length){for(const poly of parts){const center=poly.points.reduce((m,p)=>({x:m.x+p.x/poly.points.length,y:m.y+p.y/poly.points.length}),{x:0,y:0});for(const p of poly.points){let a=Math.atan2(p.y-center.y,p.x-center.x);this.add({x:p.x+.57*Math.cos(a),y:p.y+.57*Math.sin(a)});yield 'anchor'}}continue}\n   if(s.type==='gate'){for(let t=-3;t<=3;t+=.75){this.add({x:s.x+Math.cos(s.angle||0)*t,y:s.y+Math.sin(s.angle||0)*t});yield 'anchor'}continue}\n   if(s.a&&s.b&&['wall','palisade','built'].includes(s.type)){for(const p of [s.a,s.b])for(let k=0;k<8;k++){let a=k*Math.PI/4,d=(s.width||.5)/2+.36;this.add({x:p.x+d*Math.cos(a),y:p.y+d*Math.sin(a)});yield 'anchor'}continue}\n   if(['well','tower','ruin'].includes(s.type))for(let k=0;k<8;k++){let a=k*Math.PI/4,d=Math.max(.65,s.r||0,(s.size||0)*.71)+.38;this.add({x:s.x+d*Math.cos(a),y:s.y+d*Math.sin(a)});yield 'anchor'}\n  }\n  for(let i=0;i<this.nodes.length;i++)for(const j of this.near(this.nodes[i].p))if(j>i){\n   const a=this.nodes[i],b=this.nodes[j],key=edgeKey(a.p,b.p);let w;\n   // Both accepted and rejected pairs are cached. New nodes or intersecting dirty chunks must be checked.\n   if(previous&&dirty&&previous.pairs.has(key)&&!dirtySegment(a.p,b.p,dirty)){w=previous.pairs.get(key);this.reused++}\n   else{const visible=distance(a.p,b.p)>=.15&&o.clear(a.p,b.p);yield 'collision';w=visible?o.cost(a.p,b.p):null;this.tested++}\n   this.pairs.set(key,w);if(w!==null){a.edges.push([j,w]);b.edges.push([i,w]);this.edges++}yield 'pair';\n  }\n }\n add(p){\n   if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<X0||p.x>X1||p.y<Y0||p.y>Y1)return;\n   // Quantize candidate anchors only; the precise runtime collision oracle is applied after snapping.\n   p={x:Math.round(p.x*4)/4,y:Math.round(p.y*4)/4};let key=p.x+','+p.y;\n   if(this.keys.has(key)||this.o.blocked(p))return;this.keys.add(key);\n   const i=this.nodes.length;this.nodes.push({p,edges:[]});key=Math.floor(p.x/C)+','+Math.floor(p.y/C);if(!this.cells.has(key))this.cells.set(key,[]);this.cells.get(key).push(i);\n }\n *near(p){for(let x=Math.floor((p.x-R)/C);x<=Math.floor((p.x+R)/C);x++)for(let y=Math.floor((p.y-R)/C);y<=Math.floor((p.y+R)/C);y++)for(const i of this.cells.get(x+','+y)||[])if(distance(this.nodes[i].p,p)<=R)yield i}\n tree(goal){\n  const k=goal.x+','+goal.y;if(this.trees.has(k))return this.trees.get(k);\n  const n=this.nodes.length,d=new Float64Array(n).fill(Infinity),next=new Int32Array(n).fill(-2),heap=new Heap();\n  for(const i of this.near(goal))if(this.o.clear(this.nodes[i].p,goal)){d[i]=this.o.cost(this.nodes[i].p,goal);next[i]=-1;heap.push([d[i],i])}\n  while(heap.a.length){const [v,i]=heap.pop();if(v!==d[i])continue;for(const [j,w] of this.nodes[i].edges){let c=v+w;if(c<d[j]){d[j]=c;next[j]=i;heap.push([c,j])}}}\n  const tree={d,next};this.trees.set(k,tree);return tree;\n }\n route(a,b){\n  if(this.retired)return null;const o=this.o;if(o.blocked(a)||o.blocked(b))return null;\n  let best=o.clear(a,b)?o.cost(a,b):Infinity,i=-1;\n  const t=this.tree(b);\n  for(const j of this.near(a)){const p=this.nodes[j].p;if(!Number.isFinite(t.d[j])||!o.clear(a,p))continue;const c=o.cost(a,p)+t.d[j];if(c<best){best=c;i=j}}\n  if(i<0)return Number.isFinite(best)?[a,b]:null;\n  const p=[a];for(let n=0;i>=0&&n<=this.nodes.length;n++){p.push(this.nodes[i].p);i=t.next[i]}\n  if(i!==-1)return null;p.push(b);return p.slice(1).every((q,j)=>o.clear(p[j],q))?p:null;\n }\n}\n";
+const runInGame=async function(graphSource){
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms)),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const C=ConquerCombat,F=ConquerFormationGame, W=F.world;
+ const send=(status,report)=>parent.postMessage({type:'urban-progress',status,report},location.origin);
+ if(typeof holdAutosave==='function')holdAutosave();
+ State.seed=12345;State.clock.speed=0;State.clock.day=20.45;State.daylightOverride='day';State.seasonOverride='summer';State.weatherOverride='sun';
+ State.biome='test';State.environment=[];State.relief={hills:[],seed:12345};clearReliefBandCache();
+ State.fire=State.siege=null;window.ConquerFieldArtillery?.clear();window.ConquerTrebuchets?.clear();
+ State.village={...State.village,founded:true,name:'Città di prova organica',wellId:'urban-bench-well',growthVersion:3,roadPlan:null,roadPlanVersion:0,baseRoadAngle:null,deletedMainRoutes:[],growthStep:0,nextGrowthDay:1e9};
+ State.structures=[{id:'urban-bench-well',type:'well',x:100,y:100},{id:'bench-well-2',type:'well',x:84,y:91},{id:'bench-well-3',type:'well',x:111,y:114},{id:'bench-well-4',type:'well',x:119,y:90}];
+ ConquerSiege.restore(null);F.reset();
+ // Native founding road planner and native house/lot placement; no synthetic houses or roads.
+ C.restore({version:2,units:[],enemy:[],zones:false,strokes:[],storms:[],wolvesSpawnedFor:State.seed+':urban-bench-well:packs-v3'});
+ C.threatState().lastDay=1e9;invalidateNavigation();
+ send('Generazione arterie native',{});await sleep(0);
+ ensureRoadPlan();connectSelectedBorderMainRoads();if(!primaryRoadList(true).length)ensureVillageMainStreet();
+ reconcileWellMainConnections(true);
+ let generationStart=performance.now(),attempts=0,n=0;
+ State.village.growthStep=45;
+ for(let step=45;step<1545&&n<100;step++){
+   State.village.growthStep=step;attempts++;
+   const ok=spawnHouse(step);if(ok){
+     n=State.structures.filter(s=>s.type==='house').length;
+     // Finish already placed buildings before generating the next, without waiting game days.
+     for(const h of State.structures.filter(s=>s.type==='house'&&underConstruction(s)))if(h.construction&&h.construction.version!==2)h.construction.completeDay=State.clock.day;
+   }else if(step%5===0)spawnRoad(step);
+   if(step%5===0||n===100){send('Generazione nativa '+n+'/100',{generation:{houses:n,attempts,roads:roadList(true).length,elapsedMs:performance.now()-generationStart}});await sleep(0)}
+ }
+ if(n!==100)throw Error('Native generator reached '+n+' houses after '+attempts+' attempts');
+ State.village.nextGrowthDay=1e9;reconcileSettlementAccessRoads(Infinity,true);
+ const houses=State.structures.filter(s=>s.type==='house'), bounds={xmin:Math.min(...houses.map(h=>h.x)),xmax:Math.max(...houses.map(h=>h.x)),ymin:Math.min(...houses.map(h=>h.y)),ymax:Math.max(...houses.map(h=>h.y))};
+ const cityLeft=bounds.xmin-2,cityRight=bounds.xmax+2,cityHeight=bounds.ymax-bounds.ymin;
+ const gen={houses:n,roads:roadList(true).length,wells:4,attempts,elapsedMs:performance.now()-generationStart,bounds};
+ invalidateNavigation();invalidateSceneCache();
+ const ids=[],roster=[],goals={};
+ for(let lane=0;lane<5;lane++)for(let col=0;col<10;col++){
+   let id='urban-reg-'+lane+'-'+col,x=cityLeft-18+col*1.65,y=bounds.ymin+cityHeight*(lane+1)/6;ids.push(id);goals[id]={x:cityRight+3+col*1.65,y};
+   for(let j=0;j<20;j++)roster.push({id:id+'-u'+j,kind:'infantry',combatKind:'infantry',troopRole:'infantry',lookId:id+'-u'+j,x:x-(Math.floor(j/4))*.4,y:y+(j%4-1.5)*.4,benchReg:id,target:null,facing:0});
+ }
+ C.restore({version:2,units:roster,enemy:[],zones:false,strokes:[],storms:[],wolvesSpawnedFor:State.seed+':urban-bench-well:packs-v3'});
+ C.threatState().lastDay=1e9;if(C.uiState()?.fog)document.getElementById('devCombatFog')?.click();
+ ConquerWallWalk?.invalidate();invalidateNavigation();invalidateSceneCache();window.ConquerWorld3D?.invalidate?.();
+ for(const id of ids){const members=C.units().filter(u=>u.benchReg===id),first=members[0],r=F.formRegiment(members.map(u=>u.id),{id,formation:'block',frontage:4,heading:0,anchor:{x:first.x,y:first.y+.6},spacing:{x:.4,y:.4},radius:.15,reach:.32});if(!r.ok||r.size!==20)throw Error('Regiment '+id+JSON.stringify(r))}
+ if(C.units().length!==1000||State.structures.filter(s=>s.type==='house').length!==100)throw Error('Incorrect roster');
+ F.ai().setStance(ids,'hold');
+ setCameraRotation(0);State.view.scale=.60;const rect=wrap.getBoundingClientRect();for(let i=0;i<4;i++){const p=w2s({x:(bounds.xmin+bounds.xmax)/2,y:(bounds.ymin+bounds.ymax)/2},0);State.view.x+=rect.width/2-p.x;State.view.y+=rect.height/2-p.y}
+ draw();await sleep(2500);
+ const report={scenario:{houses:100,roads:gen.roads,generator:gen,soldiers:1000,regiments:50,menPerRegiment:20,viewport:[innerWidth,innerHeight],seed:12345,uncapped:true},planning:{},graph:[],movement:[]};
+ const original=W.route.bind(W);let routeCalls=[],candidateStats={direct:0,road:0,graph:0,fallback:0},graphs=new Map(),parts=null,revision=0;
+ const militaryOffsets=wide=>wide?[[0,0],[-.55,-.22],[0,-.22],[.55,-.22],[-.55,.33],[0,.33]]:[[0,0]];
+ function oracle(wide){
+  const offsets=militaryOffsets(wide),blocked=p=>withMilitaryNav(()=>offsets.some(([x,y])=>{let q={x:p.x+x,y:p.y+y};return pointBlockedForPeasant(q,null,parts)||terrainSegmentCrossesCliff(q,q)&&!window.ConquerCrossings?.segmentCanCrossCliff?.(q,q)}));
+  const clear=(a,b)=>withMilitaryNav(()=>offsets.every(([x,y])=>peasantSegmentClear({x:a.x+x,y:a.y+y},{x:b.x+x,y:b.y+y},null,parts)));
+  return {structures:State.structures,parts,blocked,clear,cost:peasantSegmentTravelCost};
+ }
+ const adaptedSource=graphSource.replace('const X0=58,X1=146,Y0=72,Y1=133,C=8,R=9;', 'const X0='+Math.floor(cityLeft-22)+',X1='+Math.ceil(cityRight+23)+',Y0='+Math.floor(bounds.ymin-12)+',Y1='+Math.ceil(bounds.ymax+12)+',C=8,R=9;');const Router=new Function('distance',adaptedSource+';return Router;')(distance);
+ const pathLength=p=>p?.slice(1).reduce((s,b,i)=>s+distance(p[i],b),0)||0;
+ const costOf=p=>p?.slice(1).reduce((s,b,i)=>s+peasantSegmentTravelCost(p[i],b),0)||0;
+ const isFull=(p,b)=>p?.length>1&&distance(p.at(-1),b)<=.5;
+ const stats=(xs)=>{const a=xs.slice().sort((x,y)=>x-y);return{n:a.length,totalMs:a.reduce((s,n)=>s+n,0),medianMs:a[Math.floor(a.length/2)]||0,p95Ms:a[Math.min(a.length-1,Math.floor(a.length*.95))]||0,maxMs:a.at(-1)||0}};
+ const native=(a,b,clear,reg)=>original(a,b,clear,reg);
+ const candidate=(a,b,clear,reg)=>{
+   if(navPerf.navInvalidations!==revision){candidateStats.fallback++;return native(a,b,clear,reg)}
+   const g=graphs.get(clear>.45?'wide':'narrow'),o=g.o;
+   // Match the native router's direct and road-first paths before replacing only the grid search.
+   if(o.clear(a,b)){candidateStats.direct++;return[a,b]}
+   const roads=withMilitaryNav(()=>roadNetworkPath(a,b,'formation:'+reg.id));
+   if(roads?.length>1&&roads.slice(1).every((p,i)=>o.clear(roads[i],p))){candidateStats.road++;return roads}
+   const p=g.route(a,b);
+   if(isFull(p,b)&&p.slice(1).every((q,i)=>o.clear(p[i],q))){candidateStats.graph++;return p}
+   candidateStats.fallback++;return native(a,b,clear,reg);
+ };
+ async function plan(mode,router){
+   routeCalls=[];W.route=function(a,b,clear,reg){const t=performance.now();try{return router(a,b,clear,reg)}finally{routeCalls.push(performance.now()-t)}};
+   let rows=[],t=performance.now();
+   for(let i=0;i<ids.length;i++){const id=ids[i],s=performance.now(),r=F.move(id,goals[id]);rows.push({id,ms:performance.now()-s,ok:!!r?.ok,partial:!!r?.partial,length:pathLength(r?.path),cost:costOf(r?.path)});
+     if(i%5===4){send('Pianificazione '+mode+' '+(i+1)+'/50',report);await sleep(0)}}
+   const result={wallMs:performance.now()-t,route:stats(routeCalls),orders:stats(rows.map(r=>r.ms)),accepted:rows.filter(r=>r.ok&&!r.partial).length,partial:rows.filter(r=>r.partial).length,totalLength:rows.reduce((s,r)=>s+r.length,0),totalCost:rows.reduce((s,r)=>s+r.cost,0),rows};
+   report.planning[mode]=result;return result;
+ }
+ const draw0=window.draw;let measuring=false,frames=[];
+ window.draw=function(...a){const t=performance.now();try{return draw0.apply(this,a)}finally{if(measuring)frames.push([performance.now(),performance.now()-t])}};
+ try{
+   send('Città pronta · baseline nativa',report);
+   const cold=await plan('nativeCold',native);
+   const warm=await plan('nativeWarm',native);
+   revision=navPerf.navInvalidations;parts=peasantObstacleSnapshot();
+   for(const wide of [true,false]){
+     const t=performance.now(),g=new Router(oracle(wide),null,null,true);let cpu=0,done=false,slices=0,maxSlice=0;
+     while(!done){let start=performance.now();do{done=g.work.next().done}while(!done&&performance.now()-start<6);
+       const ms=performance.now()-start;cpu+=ms;maxSlice=Math.max(maxSlice,ms);slices++;
+       if(slices%50===0)send('Preparazione grafo '+(wide?'larga':'stretta')+' · '+g.tested+' coppie',report);
+       if(!done)await sleep(0);
+     }
+     graphs.set(wide?'wide':'narrow',g);report.graph.push({wide,wallMs:performance.now()-t,cpuMs:cpu,maxSliceMs:maxSlice,nodes:g.nodes.length,edges:g.edges,tests:g.tested});
+   }
+   const cand=await plan('chunk',candidate);
+   report.planning.candidateStats={...candidateStats};report.planning.sameReachability=warm.rows.every((r,i)=>r.ok===cand.rows[i].ok&&r.partial===cand.rows[i].partial);
+   report.planning.costRatio=cand.totalCost/warm.totalCost;report.planning.pathLengthRatio=cand.totalLength/warm.totalLength;
+   // If a candidate order is worse or failed, reissue the native order before marching.
+   let reissued=0;
+   for(let i=0;i<ids.length;i++)if(!cand.rows[i].ok||cand.rows[i].partial||warm.rows[i].ok&&!warm.rows[i].partial&&cand.rows[i].cost>warm.rows[i].cost*1.25){
+     W.route=native;F.move(ids[i],goals[ids[i]]);reissued++;
+   }
+   report.planning.reissued=reissued;W.route=candidate;
+   window.__CAMPAL_BENCH_UNCAPPED__=true;
+   send('Ordini conclusi · avvio marcia',report);
+   const one=document.querySelector('[data-speed="1"]');if(one)one.click();else State.clock.speed=1;
+   const start=performance.now(),simStart=ConquerCombatRules.time;
+   const progress=()=>{
+     const units=C.units().filter(u=>u.benchReg),states=ids.map(id=>F.engine().state(id));
+     return{crossed:units.filter(u=>u.x>cityRight).length,inside:units.filter(u=>u.x>=cityLeft&&u.x<=cityRight).length,west:units.filter(u=>u.x<cityLeft).length,arrivedRegiments:states.filter(r=>r&&distance(r,goals[r.id])<1.6&&!r.unreachable).length,unreachable:states.filter(r=>r?.unreachable).length,routed:states.filter(r=>r?.routed).length,alive:units.filter(u=>!u.defeated).length,simSeconds:ConquerCombatRules.time-simStart};
+   };
+   let last=progress(),wall=0,nFrames=0,drawMs=0;
+   do {
+     let t=performance.now();frames.length=0;measuring=true;
+     while(performance.now()-t<15000){await sleep(250);last=progress();if(last.crossed===1000)break}
+     measuring=false;const dur=performance.now()-t,ms=frames.reduce((s,f)=>s+f[1],0);wall+=dur;nFrames+=frames.length;drawMs+=ms;
+     report.movement.push({wallSeconds:dur/1000,fps:frames.length*1000/dur,avgDrawMs:ms/Math.max(1,frames.length),visibility:document.visibilityState,...last});
+     report.summary={wallSeconds:wall/1000,avgFps:nFrames*1000/wall,avgDrawMs:drawMs/Math.max(1,nFrames),minFps:Math.min(...report.movement.map(r=>r.fps)),...last};send('Marcia in corso',report);
+   }while(last.crossed<1000&&performance.now()-start<180000);
+   report.terminal=last.crossed===1000?'1000 uomini hanno attraversato':'timeout 180 s: attraversamento non completato';return report;
+ }finally{W.route=original;measuring=false;window.draw=draw0;window.__CAMPAL_BENCH_UNCAPPED__=false;State.clock.speed=0}
+};
+window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data?.type==='urban-progress'&&btn.disabled){let r=e.data.report;let short={...r,planning:Object.fromEntries(Object.entries(r.planning||{}).map(([k,v])=>[k,v?.rows?{...v,rows:undefined}:v]))};res.textContent=JSON.stringify({status:e.data.status,...short},null,2)}});
+btn.onclick=async()=>{btn.disabled=true;res.textContent='Caricamento…';try{let w=frame.contentWindow,t=performance.now();while(!w.ConquerFormationGame||!w.ConquerCombat||!w.ConquerCampalBattle){if(performance.now()-t>60000)throw Error('Game not ready');await new Promise(r=>setTimeout(r,250))}
+ const report=await w.eval('('+runInGame.toString()+')('+JSON.stringify(graphSource)+')');
+ res.textContent=JSON.stringify({status:'COMPLETATO',...report,planning:Object.fromEntries(Object.entries(report.planning).map(([k,v])=>[k,v?.rows?{...v,rows:undefined}:v]))},null,2);
+}catch(e){res.textContent=JSON.stringify({status:'ERRORE',message:e.stack||String(e)},null,2)}finally{btn.disabled=false}};
+</script></html>
