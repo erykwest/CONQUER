@@ -1,4 +1,24 @@
 # Livello 5 — Diario delle variazioni del contesto
+### 2026-12-31 — NAV-CHUNK-P0 · Preparazione urban e Web Worker (PR #393)
+
+- Aggiunte sonde `nav-chunk-worker.cjs` (Node thread, guard generazioni e parità 25 query) e `nav-chunk-web-worker.cjs` (Web Worker reale Edge Chromium 159 headless, due corse, 11.110 coppie e fence tile equivalenti, seconda anche anchor/archi). Profilo urban attribuisce il costo ai lotti, non all'indice tile; adozione Node 1,6–2,8 ms e roundtrip browser 215–261 ms. Nessuna modifica runtime; prossimo gate prototipo worker persistente con integrazione e budget su browser di gioco. ROADMAP/DECISIONS invariate.
+
+### 2026-12-31 — NAV-CHUNK-P0 · Ricalcolo cooperativo (PR #393)
+
+- Sonda `nav-chunk-budget.cjs`: budget soft, generazioni e cancellazione, rifiuto grafo incompleto, equivalenza a rebuild PASS. Budget temporale parziale: identificata preparazione recinzioni lazy come picco; variante sperimentale gate-only senza invalidazione urban riduce picco a ~4,7 ms con equivalenza. Cold start e geometria non locale ancora da risolvere; nessuna modifica runtime. ROADMAP/DECISIONS invariate.
+
+### 2026-12-31 — NAV-CHUNK-P0 · Invalidazione locale (PR #393)
+
+- Sonda `nav-chunk-incremental.cjs`, riuso delle verifiche di visibilità fuori dai chunk modificati, invalidazione completa degli alberi del grafo ritirato. Sei modifiche ASSEDIO, 72 richieste per due corse, equivalenza completa delle coppie, 7,9x riparazione media totale rispetto a rebuild. Ancora sincrona: prossimo gate budget e runtime browser. Nessun codice gameplay, ROADMAP/DECISIONS invariate.
+
+### 2026-12-31 — NAV-CHUNK-P0 · Geometrie TEST/ASSEDIO (PR #393)
+
+- Nuova sonda offline `qa/perf/nav-chunk-real.cjs` su layout reale e castello generato, costi e collisioni del motore, 25 query; esiti di raggiungibilità concordi, check segmenti/estremi e porte chiuse PASS; 5 regressioni movimento PASS. Costo iniziale grafo rilevante; non integrare prima di invalidazione locale e confronto browser. Nessun runtime/deploy; ROADMAP/DECISIONS invariate.
+
+### 2026-12-31 — NAV-CHUNK-P0 · Benchmark offline navigazione
+
+- Aggiunta sonda `qa/perf/nav-chunk-p0.cjs` su branch `perf/nav-chunk-p0-20261231`: confronto con A* vero in sandbox geometrica sintetica, 99 query, zero collisioni/fallback e test chiusura/riapertura porta PASS. Nessuna modifica runtime; non merge. Risultati e limiti in STATUS, passi aperti in BACKLOG. ROADMAP e DECISIONS invariate.
+
 ### 2026-12-24 — SIEGE-APPROACH · Porta aperta, fossato e mantelletto nell'assalto (`fix/siege-gate-ghost-shooter`)
 
 - Il fossato ferma arieti e torri mobili finché non è riempito e rallenta chi lo attraversa a piedi; il mantelletto copre dalle frecce arcieri e riempitori; l'ariete non batte una porta aperta e gli uomini entrano.

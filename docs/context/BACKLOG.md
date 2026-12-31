@@ -1,4 +1,18 @@
 # Livello 4 — Indice dei requisiti e backlog inter-sistemi
+## 2026-12-31 — NAV-CHUNK-P0 · Esperimento navigazione per chunk
+
+- [x] Sonda offline con confronto contro A* attuale, geometrie sintetiche, 99 query ostruite e porta aperta/chiusa/riaperta (`perf/nav-chunk-p0-20261231`, non merge).
+- [x] Secondo gate offline su geometrie TEST (111 strutture) e ASSEDIO (124), predicati/costi reali, 25 richieste incluse porte chiuse, 15 raggiungibili e 10 no concordi; 5/5 regressioni movimento PASS (PR #393). Il costo di costruzione di 3,4–3,8 s per grafo rende prioritario limitarlo e distribuirlo.
+- [x] Terzo gate offline: riparazione delle coppie nei chunk sporchi (sei modifiche ASSEDIO, due corse 72 query ciascuna, zero differenze da rebuild intero; 7,9x, 86,9% verifiche riusate). Grafo vecchio rifiutato, modifica ignota ricostruisce tutto. PR #393.
+- [ ] Distribuire preparazione e riparazione su budget per frame, invalidare per generazioni e pubblicare atomicamente; derivare dirty bounds da modifiche reali e usare fallback conservativo in caso ignoto. Cold start 2,4 s; singola riparazione fino a 513 ms (Node), non ancora adatta a frame. Verificare memoria, riuso anchor e sessioni browser.
+- [x] Quarto gate funzionale: generatore a slice, pubblicazione atomica, annullamento di generazione e unione dirty bounds, fallback signal e rilevamento invalidazione ignota, equivalenza di 16.138 coppie e 24 query per esecuzione (`nav-chunk-budget.cjs`, PR #393).
+- [ ] Gate temporale ancora parziale: p95 ~2,2–2,4 ms a budget 2, ~4,1 ms a budget 4; indice recinzioni lazy causa picchi 25–50 ms. Verificare in browser la variante gate-only `urban:false` (offline max ~4,7 ms, equivalente) e rendere cooperativo il rebuild urban; cold start ~20 s proiettati a 60Hz con budget 4, serve caricamento/priorità/worker. Verificare inoltre Dijkstra/query, fallback A* cooperativo e bounds automatici prima del runtime.
+- [x] Quinto gate: scomporre costi urban (lotti dominanti), snapshot e build worker, pubblicazione con guard e parità Node 25 query; Web Worker nativo Edge Chromium 159 headless, due corse, 11.110 coppie equivalenti, roundtrip 215–261 ms. PR #393, solo QA.
+- [ ] P0 successivo: prototipo worker persistente con confine dati puro e snapshot coerente, trasferimento/adozione atomici, rebuild incrementale con dirty bounds, invalidazioni e failover verificati in browser di gioco; prewarm al loading, priorità durante pending, profiling con città dense e unità. Tenere road-first; budget anche fallback A* e Dijkstra. Nessun merge prima dei gate runtime.
+- [ ] Gate runtime browser: mantenere road-first e cache residenti; valutare NAV-CHUNK solo come fallback prima di A*, con invalidazione locale, limitazione delle tabelle, caso dinamico, profili militari e fallback sicuro. 
+- [ ] Baseline A/B sul runtime reale (TEST e ASSEDIO), con costi terreno/strade, ostacoli effettivi, profili militari e percorsi non raggiungibili; comparare anche alberi di destinazione stradali e cache esistenti.
+- [ ] Misurare memoria, query a destinazioni uniche, ricostruzione locale dei chunk e riuso a invalidazione; fallback esplicito per geometrie e costi non rappresentati. Nessun cambiamento runtime prima di gate di equivalenza e decisione PO.
+
 ## 2026-12-24 — UI-SMALTI · Interfaccia «Smalti» nel gioco
 
 Decisione [D-UI-SMALTI-261224](DECISIONS.md). Ordine proposto, un pezzo per PR:
